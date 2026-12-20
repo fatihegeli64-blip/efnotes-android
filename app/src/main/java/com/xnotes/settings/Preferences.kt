@@ -12,7 +12,7 @@ import org.json.JSONObject
  * field falls back to its default if missing or malformed.
  */
 data class Preferences(
-    val uiAppearance: String = "system", // "system" (follows OS dark/light) | "dark" | "light" | "oled"
+    val uiAppearance: String = "light", // "system" (follows OS dark/light) | "dark" | "light" | "oled"
     val materialMode: MaterialColourMode = MaterialColourMode.CUSTOM,
     val materialAccent: Rgba = DEFAULT_MATERIAL_ACCENT,
     val materialStyle: MaterialStyle = MaterialStyle.TONAL_SPOT,
@@ -23,7 +23,7 @@ data class Preferences(
     val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
     val toolbarLook: ToolbarLook = ToolbarLook(),
     /** Whether the chrome is drawn as liquid glass; off unless turned on. */
-    val liquidGlass: Boolean = false,
+    val liquidGlass: Boolean = true,
     /** How tinted the glass is, from 0 (more clear) through [GLASS_DEFAULT] to 100 (more tinted). */
     val glassIntensity: Int = GLASS_DEFAULT,
     val hideWindowDecoration: Boolean = false,
@@ -200,8 +200,8 @@ data class Preferences(
             if (cornerStyle != CornerStyle.ROUNDED) put("corner_style", cornerStyle.id)
             if (toolbarLook.position != ToolbarPosition.TOP) put("toolbar_position", toolbarLook.position.id)
             if (toolbarLook.size != ToolbarSize.REGULAR) put("toolbar_size", toolbarLook.size.id)
-            if (toolbarLook.floating) put("toolbar_floating", true)
-            if (liquidGlass) put("liquid_glass", true)
+            put("toolbar_floating", toolbarLook.floating)
+            put("liquid_glass", liquidGlass)
             if (glassIntensity != GLASS_DEFAULT) put("glass_intensity", glassIntensity)
             startFullscreen?.let { put("start_fullscreen", it) }
             if (openInTabs) put("open_in_tabs", true)
@@ -240,9 +240,9 @@ data class Preferences(
         /** The sync intervals offered, in minutes; 0 is manual only. */
         val SYNC_INTERVALS = listOf(1, 3, 5, 15, 30, 0)
 
-        /** Bubblegum, the default theme: the launcher icon's pink over its violet. */
-        val DEFAULT_MATERIAL_ACCENT = Rgba(255, 107, 154, 255)
-        val DEFAULT_MATERIAL_SURFACE = Rgba(122, 92, 255, 255)
+        /** Efnotes: varsayılan tema "Gece mavisi" (#4f46e5), yüzeyler de aynı tondan. */
+        val DEFAULT_MATERIAL_ACCENT = Rgba(79, 70, 229, 255)
+        val DEFAULT_MATERIAL_SURFACE = Rgba(79, 70, 229, 255)
 
         /** The accent a single-tone setting saved without a seed of its own loads as. */
         private val SINGLE_TONE_ACCENT = Rgba(244, 67, 54, 255)
@@ -268,7 +268,7 @@ data class Preferences(
 
         fun fromJson(o: JSONObject?): Preferences {
             if (o == null) return Preferences()
-            val appearance = o.optString("ui_appearance", "system")
+            val appearance = o.optString("ui_appearance", "light")
                 .let { if (it == "dark" || it == "light" || it == "oled") it else "system" }
             val template = o.optString("default_template", "color").let { if (it == "pdf") "pdf" else "color" }
             val zoomLockPan = o.optString("zoom_lock_pan", "single").let { if (it == "double" || it == "none") it else "single" }
@@ -306,9 +306,9 @@ data class Preferences(
                 toolbarLook = ToolbarLook(
                     position = ToolbarPosition.fromId(o.optString("toolbar_position")),
                     size = ToolbarSize.fromId(o.optString("toolbar_size")),
-                    floating = o.optBoolean("toolbar_floating", false),
+                    floating = o.optBoolean("toolbar_floating", true),
                 ),
-                liquidGlass = o.optBoolean("liquid_glass", false),
+                liquidGlass = o.optBoolean("liquid_glass", true),
                 glassIntensity = o.optInt("glass_intensity", GLASS_DEFAULT).coerceIn(0, 100),
                 hideWindowDecoration = o.optBoolean("hide_window_decoration", false),
                 pageColor = if (o.isNull("page_color")) null else Rgba.fromHex(o.optString("page_color")),

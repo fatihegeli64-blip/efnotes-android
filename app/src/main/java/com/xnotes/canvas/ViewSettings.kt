@@ -66,7 +66,8 @@ data class ViewSettings(
         val ROTATIONS = listOf(0, 90, 180, 270)
 
         /** The defaults until the user saves their own: dark and OLED invert PDF pages, and images keep their colours. */
-        fun factory(dark: Boolean): ViewSettings = ViewSettings(invert = if (dark) 95 else 0, keepImages = true)
+        // Efnotes: iki sayfa yan yana, sayfa çevirerek (dikey kaydırma yerine)
+        fun factory(dark: Boolean): ViewSettings = ViewSettings(mode = ViewingMode.DOUBLE, verticalScroll = false, invert = if (dark) 95 else 0, keepImages = true)
 
         /** Snap any degree value onto the supported quarter turns. */
         fun normalizeRotation(deg: Int): Int = (((deg % 360) + 360) % 360) / 90 * 90
