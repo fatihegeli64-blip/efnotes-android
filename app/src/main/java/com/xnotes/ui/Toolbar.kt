@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -227,6 +230,7 @@ private fun ToolButton(
             active = armed,
             hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
             shortcut = PAGED_TOOL_KEYS[tool],
+            tool = tool,
         ) {
             if (armed && configurable) {
                 setConfigForTool(tool)
@@ -362,10 +366,16 @@ internal fun ToolbarIcon(
     enabled: Boolean = true,
     hint: String? = null,
     shortcut: String? = null,
+    tool: Tool? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val bar = LocalBar.current
+    val pen = tool?.let { PEN_IMAGES[it] }?.takeIf { !bar.vertical }
+    if (pen != null) {
+        PenPictureButton(pen, contentDescription, active, hint, shortcut, onClick)
+        return
+    }
     val tint = when {
         !enabled -> palette.disabled.toComposeColor()
         active -> palette.selectionForeground.toComposeColor()
@@ -394,6 +404,44 @@ internal fun ToolbarIcon(
             ) {
                 Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(bar.icon).graphicsLayer { scaleX = press; scaleY = press })
             }
+        }
+    }
+}
+
+/**
+ * Efnotes pen: the picture stands in the bar tip up, its back hidden below the bar's edge; the
+ * armed pen rises so more of it shows. Each pen takes only its own width, so the gaps are even.
+ */
+@Composable
+private fun PenPictureButton(pen: PenImage, contentDescription: String, active: Boolean, hint: String?, shortcut: String?, onClick: () -> Unit) {
+    val bar = LocalBar.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val h = bar.button * 1.7f
+    val w = h * (pen.w.toFloat() / pen.h)
+    val lift by androidx.compose.animation.core.animateDpAsState(
+        if (active) 1.dp else bar.button * 0.3f,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "penLift",
+    )
+    Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
+        Box(
+            Modifier
+                .width(w + 6.dp)
+                .height(bar.button)
+                .clipToBounds()
+                .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Image(
+                androidx.compose.ui.res.painterResource(pen.res),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .offset(y = lift + if (pressed) 3.dp else 0.dp)
+                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                    .size(w, h),
+            )
         }
     }
 }

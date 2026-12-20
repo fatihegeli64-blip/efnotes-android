@@ -111,6 +111,7 @@ fun InfiniteToolbar(
                                     stringResource(tool.labelRes),
                                     active = armed,
                                     hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
+                                    tool = tool,
                                 ) {
                                     when {
                                         tool == Tool.ERASER && editor.tool == tool -> eraserOpen = true
