@@ -452,9 +452,34 @@ class CanvasView @JvmOverloads constructor(
         invalidate()
     }
 
+    // Efnotes: the desk behind the pages is a soft blue wash with light clouds, like the web app (light theme).
+    private var deskW = 0
+    private var deskH = 0
+    private val deskPaints = Array(4) { Paint(Paint.DITHER_FLAG) }
+
+    private fun drawDesk(canvas: Canvas, st: CanvasState) {
+        if (st.palette.isDark || width <= 0 || height <= 0) {
+            canvas.drawColor(st.palette.desk.toArgb())
+            return
+        }
+        if (width != deskW || height != deskH) {
+            deskW = width; deskH = height
+            val w = width.toFloat(); val h = height.toFloat(); val m = maxOf(w, h)
+            val clear = 0x00FFFFFF
+            deskPaints[0].shader = android.graphics.LinearGradient(
+                0f, 0f, w * 0.3f, h, intArrayOf(0xFFE7EEF7.toInt(), 0xFFC6D9EE.toInt(), 0xFFD3E0F0.toInt()), floatArrayOf(0f, 0.55f, 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+            deskPaints[1].shader = android.graphics.RadialGradient(w * 0.18f, h * 0.3f, m * 0.55f, 0xC09DC2E6.toInt(), clear and 0x9DC2E6, android.graphics.Shader.TileMode.CLAMP)
+            deskPaints[2].shader = android.graphics.RadialGradient(w * 0.85f, h * 0.72f, m * 0.5f, 0xB0A0C4E8.toInt(), clear and 0xA0C4E8, android.graphics.Shader.TileMode.CLAMP)
+            deskPaints[3].shader = android.graphics.RadialGradient(w * 0.9f, h * 0.08f, m * 0.4f, 0xB0F4F7FB.toInt(), clear and 0xF4F7FB, android.graphics.Shader.TileMode.CLAMP)
+        }
+        for (p in deskPaints) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
+    }
+
     override fun onDraw(canvas: Canvas) {
         val st = state ?: return
-        canvas.drawColor(st.palette.desk.toArgb())
+        drawDesk(canvas, st)
         // Room made and its page's caches rebuilt to hold it: the page draws as any other again.
         st.roomView?.let { v -> if (!v.live && st.roomSettled(v.page)) st.roomView = null }
         val room = st.roomView
