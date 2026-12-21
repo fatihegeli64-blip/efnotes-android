@@ -820,13 +820,13 @@
     <string name="paste_here">Buraya yapıştır</string>
     <string name="paste_markdown">Markdown olarak yapıştır</string>
     <string name="paste_code">Kod olarak yapıştır</string>
-    <string name="app_tagline">Android için el yazısı not ve çizim uygulaması (xnotes tabanlı)</string>
+    <string name="app_tagline">Android için el yazısı not ve çizim uygulaması</string>
     <string name="copy_version">Sürümü kopyala</string>
     <string name="help_make_better">Efnotes\'u geliştirmeye yardım et</string>
     <string name="report_bug">Hata bildir</string>
     <string name="request_feature">Özellik iste</string>
     <string name="sponsor">Destekle</string>
-    <string name="enjoying_xnotes">"xnotes\'un geliştiricisini destekle: "</string>
+    <string name="enjoying_xnotes">"Efnotes\'un geliştiricisini destekle: "</string>
     <string name="star_on_github">GitHub\'da yıldız ver</string>
     <string name="mit_license">MIT Lisansı</string>
     <string name="version_n">Sürüm %1$s</string>

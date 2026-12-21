@@ -1116,7 +1116,7 @@ private fun EditorScreen(
         val importCodeTheme = { importCodeThemeLauncher.launch(arrayOf("*/*")) }
         val importFont = { importFontLauncher.launch(arrayOf("*/*")) }
         val backup = { export: Boolean ->
-            if (export) exportSettingsLauncher.launch("xnotes-settings-${java.time.LocalDate.now()}.zip")
+            if (export) exportSettingsLauncher.launch("efnotes-settings-${java.time.LocalDate.now()}.zip")
             else importSettingsLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
         }
         Box(modifier = Modifier.fillMaxSize().padding(inner).consumeWindowInsets(contentInsets)) {
