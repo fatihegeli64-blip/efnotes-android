@@ -2198,77 +2198,72 @@ private fun ExplorerSection(
     if (createMode == CreateMode.PLANNER || createMode == CreateMode.DIARY) {
         val kind = if (createMode == CreateMode.PLANNER) com.xnotes.planner.PlannerPdf.Kind.PLANNER else com.xnotes.planner.PlannerPdf.Kind.DIARY
         var progress by remember { mutableStateOf<Float?>(null) }
-        // Efnotes: the create screens show no theme colour.
-        com.xnotes.ui.theme.NeutralAccent {
-            PlannerDialog(
-                kind = kind,
-                busy = progress,
-                onDismiss = { onCreateMode(CreateMode.NONE) },
-                onCreate = { spec ->
-                    progress = 0f
-                    scope.launch {
-                        val fallback = context.getString(if (kind == com.xnotes.planner.PlannerPdf.Kind.PLANNER) R.string.planner_new else R.string.diary_new) + " " + spec.year
-                        val name = spec.name.trim().ifEmpty { fallback }
-                        val uri = withContext(Dispatchers.IO) {
-                            val f = editor.plannerScratch()
+        PlannerDialog(
+            kind = kind,
+            busy = progress,
+            onDismiss = { onCreateMode(CreateMode.NONE) },
+            onCreate = { spec ->
+                progress = 0f
+                scope.launch {
+                    val fallback = context.getString(if (kind == com.xnotes.planner.PlannerPdf.Kind.PLANNER) R.string.planner_new else R.string.diary_new) + " " + spec.year
+                    val name = spec.name.trim().ifEmpty { fallback }
+                    val uri = withContext(Dispatchers.IO) {
+                        val f = editor.plannerScratch()
+                        try {
+                            val res = com.xnotes.planner.PlannerPdf.generate(spec.copy(name = name), f) { p -> progress = p * 0.8f }
+                            progress = 0.85f
                             try {
-                                val res = com.xnotes.planner.PlannerPdf.generate(spec.copy(name = name), f) { p -> progress = p * 0.8f }
-                                progress = 0.85f
-                                try {
-                                    editor.createPlannerNote(root, currentDocId, name, res.file, res.bookmarks)
-                                        ?: editor.createPlannerNote(root, currentDocId, name, res.plain, res.bookmarks)
-                                } finally {
-                                    res.plain.delete()
-                                }
-                            } catch (t: Throwable) {
-                                android.util.Log.w("Efnotes", "planner", t)
-                                null
+                                editor.createPlannerNote(root, currentDocId, name, res.file, res.bookmarks)
+                                    ?: editor.createPlannerNote(root, currentDocId, name, res.plain, res.bookmarks)
                             } finally {
-                                f.delete()
+                                res.plain.delete()
                             }
-                        }
-                        progress = null
-                        onCreateMode(CreateMode.NONE)
-                        if (uri != null) {
-                            refreshKey++
-                            callsNow.value.openFile(uri)
-                        } else {
-                            editor.message = context.getString(R.string.err_create_note)
+                        } catch (t: Throwable) {
+                            android.util.Log.w("Efnotes", "planner", t)
+                            null
+                        } finally {
+                            f.delete()
                         }
                     }
-                },
-            )
-        }
+                    progress = null
+                    onCreateMode(CreateMode.NONE)
+                    if (uri != null) {
+                        refreshKey++
+                        callsNow.value.openFile(uri)
+                    } else {
+                        editor.message = context.getString(R.string.err_create_note)
+                    }
+                }
+            },
+        )
     }
     // A new note gets the full-screen New note; it opens once it is made.
     if (createMode == CreateMode.FILE && pendingImport == null && !editor.importing) {
         var busy by remember { mutableStateOf(false) }
-        com.xnotes.ui.theme.NeutralAccent {
-            NewNoteScreen(
-                editor = editor,
-                initialName = remember { nextUntitled(editor, editor.cachedChildren(root, currentDocId)) },
-                error = fieldError,
-                busy = busy,
-                onImportTemplate = { callsNow.value.importTemplate() },
-                onTemplateFromImage = { callsNow.value.templateFromImage(it) },
-                onCreate = { n, setup ->
-                    busy = true
-                    scope.launch {
-                        val uri = withContext(Dispatchers.IO) { editor.createNoteFile(root, currentDocId, n, setup) }
-                        busy = false
-                        if (uri != null) {
-                            fieldError = null
-                            onCreateMode(CreateMode.NONE)
-                            refreshKey++
-                            callsNow.value.openFile(uri)
-                        } else {
-                            fieldError = context.getString(R.string.err_create_note)
-                        }
+        NewNoteScreen(
+            editor = editor,
+            initialName = remember { nextUntitled(editor, editor.cachedChildren(root, currentDocId)) },
+            error = fieldError,
+            busy = busy,
+            onImportTemplate = { callsNow.value.importTemplate() },
+            onTemplateFromImage = { callsNow.value.templateFromImage(it) },
+            onCreate = { n, setup ->
+                busy = true
+                scope.launch {
+                    val uri = withContext(Dispatchers.IO) { editor.createNoteFile(root, currentDocId, n, setup) }
+                    busy = false
+                    if (uri != null) {
+                        fieldError = null
+                        onCreateMode(CreateMode.NONE)
+                        refreshKey++
+                        callsNow.value.openFile(uri)
+                    } else {
+                        fieldError = context.getString(R.string.err_create_note)
                     }
-                },
-                onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
-            )
-        }
+                }
+            },
+            onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
+        )
     }
     // Name entry for a new canvas, new folder, or a pending PDF import. Hidden while an import is
     // actually being written, so only the "Importing…" dialog shows.

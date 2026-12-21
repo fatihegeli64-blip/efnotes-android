@@ -22,19 +22,13 @@ data class Palette(
     val materialColors: MaterialColors,
     /** Efnotes: which desk is drawn behind the pages; see [Preferences.DESK_STYLES]. */
     val deskStyle: String = "aurora",
-    /** Efnotes: a chosen thing shows as a plain grey fill with the text colour, not in a colour. */
-    val plainSelection: Boolean = false,
 ) {
     fun accentAlpha(alpha: Int): Rgba = accent.withAlpha(alpha)
 
     val onAccent: Rgba get() = materialColors.onPrimary
     /** A chosen thing: dark sets it on its tonal container, light fills it with the accent itself. */
-    val selectionBackground: Rgba get() = when {
-        plainSelection -> if (isDark) Rgba(64, 66, 72) else Rgba(224, 225, 229)
-        isDark -> materialColors.primaryContainer
-        else -> accent
-    }
-    val selectionForeground: Rgba get() = if (plainSelection) text else if (isDark) materialColors.onPrimaryContainer else onAccent
+    val selectionBackground: Rgba get() = if (isDark) materialColors.primaryContainer else accent
+    val selectionForeground: Rgba get() = if (isDark) materialColors.onPrimaryContainer else onAccent
 
     /** What lies behind the pages and the home screen: Material's near-white surface in light, the darkest fill in dark. */
     val desk: Rgba get() = if (isDark) bg else materialColors.surface

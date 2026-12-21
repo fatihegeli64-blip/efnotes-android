@@ -1280,28 +1280,25 @@ private fun EditorScreen(
                     window.keepScreenOn = keepAwake
                     onDispose { window.keepScreenOn = false }
                 }
-                // Efnotes: an open note's chrome is neutral, black and white, whatever the theme colour.
-                com.xnotes.ui.theme.NeutralAccent {
-                    Box(Modifier.fillMaxSize()) {
-                        Column(Modifier.fillMaxSize()) {
-                            if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.TabBar(editor, tabBar, onClose = ::closeTabs)
-                            Box(Modifier.weight(1f).fillMaxWidth()) {
-                                CompositionLocalProvider(
-                                    com.xnotes.ui.LocalClosePaneLabel provides if (tabs.enabled) R.string.tab_out_of_split else R.string.close_pane,
-                                ) { SplitHost(editor, actions) }
-                            }
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.TabBar(editor, tabBar, onClose = ::closeTabs)
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            CompositionLocalProvider(
+                                com.xnotes.ui.LocalClosePaneLabel provides if (tabs.enabled) R.string.tab_out_of_split else R.string.close_pane,
+                            ) { SplitHost(editor, actions) }
                         }
-                        if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.TabDragLayer(editor, tabBar)
-                        if (editor.tray.preferencesOpen) {
-                            com.xnotes.ui.PreferencesSheet(
-                                editor,
-                                top = if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.STRIP_H else 0.dp,
-                                onImportCodeTheme = importCodeTheme,
-                                onImportFont = importFont,
-                                onBackup = backup,
-                                onOpenSync = { backstageView = com.xnotes.ui.BackstageView.SYNC; goHome() },
-                            )
-                        }
+                    }
+                    if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.TabDragLayer(editor, tabBar)
+                    if (editor.tray.preferencesOpen) {
+                        com.xnotes.ui.PreferencesSheet(
+                            editor,
+                            top = if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.STRIP_H else 0.dp,
+                            onImportCodeTheme = importCodeTheme,
+                            onImportFont = importFont,
+                            onBackup = backup,
+                            onOpenSync = { backstageView = com.xnotes.ui.BackstageView.SYNC; goHome() },
+                        )
                     }
                 }
             }
