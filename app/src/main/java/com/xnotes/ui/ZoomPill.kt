@@ -76,7 +76,8 @@ fun BoxScope.ZoomPill(host: ZoomPillHost) {
     val locked = host.zoomLocked
     AnimatedVisibility(
         visible = visible,
-        modifier = Modifier.align(Alignment.TopCenter).padding(LocalToolbarCover.current).padding(top = 8.dp),
+        // Efnotes: under the page, out of the way of the bar and its menus.
+        modifier = Modifier.align(Alignment.BottomCenter).padding(LocalToolbarCover.current).padding(bottom = 20.dp),
         enter = fadeIn(),
         exit = fadeOut(),
     ) {

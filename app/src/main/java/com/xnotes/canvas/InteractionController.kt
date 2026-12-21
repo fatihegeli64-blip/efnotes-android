@@ -3773,19 +3773,74 @@ class InteractionController(
     }
 
     private fun onDoubleTap(viewport: Pt, toolType: Int, selectedBefore: Set<CanvasItem>) {
-        if (readOnly) return
-        val fingerPans = toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool.fingerPansWhenOff
-        if (tool != Tool.SHAPE && tool != Tool.SELECT && !fingerPans) return
+        val fingerPans = toolType == MotionEvent.TOOL_TYPE_FINGER && (tool == Tool.PAN || (!fingerDraws && tool.fingerPansWhenOff))
+        if (!readOnly && labelOnDoubleTap(viewport, fingerPans, selectedBefore)) return
+        // Efnotes: a finger's double tap zooms in on that spot, and the next one back out to the page.
+        if (fingerPans || (readOnly && toolType == MotionEvent.TOOL_TYPE_FINGER)) toggleDoubleTapZoom(viewport)
+    }
+
+    private fun labelOnDoubleTap(viewport: Pt, fingerPans: Boolean, selectedBefore: Set<CanvasItem>): Boolean {
+        if (tool != Tool.SHAPE && tool != Tool.SELECT && !fingerPans) return false
         // The free polygon's own double tap closes its outline.
-        if (tool == Tool.SHAPE && shapeConfig.placesCorners) return
-        if (editingText != null || editingLabel != null) return
+        if (tool == Tool.SHAPE && shapeConfig.placesCorners) return true
+        if (editingText != null || editingLabel != null) return true
         val content = state.viewportToContent(viewport)
-        val pi = state.pageIndexAtContent(content) ?: return
+        val pi = state.pageIndexAtContent(content) ?: return false
         val local = state.toPageSpace(pi, content)
         val reach = OUTLINE_GRAB / state.zoom
-        val shape = state.document.pages[pi].items.lastOrNull { !it.locked && labelTargetHit(it, local, reach) } as? Labelled ?: return
-        if (shape in selectedBefore) return
+        val shape = state.document.pages[pi].items.lastOrNull { !it.locked && labelTargetHit(it, local, reach) } as? Labelled ?: return false
+        if (shape in selectedBefore) return true
         startLabelEdit(shape, pi)
+        return true
+    }
+
+    /** The zoom the page sits at untouched: the row fitted in paginated mode, the width otherwise. */
+    private fun restingZoom(): Double {
+        val w = state.fitWidthZoom()
+        val h = state.fitHeightZoom()
+        return when {
+            h > 0.0 && (w <= 0.0 || h < w) -> h
+            w > 0.0 -> w
+            else -> state.zoom
+        }
+    }
+
+    private var dtZoomFrom = 0.0
+    private var dtZoomTo = 0.0
+    private var dtZoomStart = 0L
+    private var dtZoomFocus = Pt.ZERO
+    private var dtZoomOut = false
+    private val dtZoomFrame = Choreographer.FrameCallback { stepDoubleTapZoom(it) }
+
+    private fun toggleDoubleTapZoom(viewport: Pt) {
+        if (state.zoomLocked || pageFlipAnimating) return
+        val rest = restingZoom()
+        stopFling()
+        dtZoomOut = state.zoom > rest * 1.15
+        dtZoomFrom = state.zoom
+        dtZoomTo = if (dtZoomOut) rest else rest * DOUBLE_TAP_ZOOM
+        dtZoomFocus = viewport
+        dtZoomStart = System.nanoTime()
+        choreographer.removeFrameCallback(dtZoomFrame)
+        choreographer.postFrameCallback(dtZoomFrame)
+    }
+
+    private fun stepDoubleTapZoom(frameTimeNanos: Long) {
+        val t = ((frameTimeNanos - dtZoomStart) / 1_000_000.0 / DOUBLE_TAP_ZOOM_MS).coerceIn(0.0, 1.0)
+        val eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t)
+        // Zoom moves in ratio, so the step feels even at either end.
+        val z = dtZoomFrom * Math.pow(dtZoomTo / dtZoomFrom, eased)
+        state.setZoomAnchored(dtZoomFocus, z)
+        if (t >= 1.0) {
+            // Back out, the page lands squarely fitted the way it opened.
+            if (dtZoomOut) {
+                if (state.fitHeightZoom() > 0.0 && state.fitHeightZoom() <= state.fitWidthZoom()) state.fitHeight() else state.fitWidth()
+            }
+            onViewChanged()
+        } else {
+            choreographer.postFrameCallback(dtZoomFrame)
+        }
+        requestRender()
     }
 
     // --- LONG-PRESS GRAB ---
@@ -5455,6 +5510,9 @@ class InteractionController(
 
         /** Two taps on the same vertex dot within this long (ms) delete the vertex. */
         const val DOUBLE_TAP_MS = 320L
+        /** How far a double tap zooms in past the resting fit, and how long it takes. */
+        const val DOUBLE_TAP_ZOOM = 2.5
+        const val DOUBLE_TAP_ZOOM_MS = 240.0
 
         /** How far apart, in dp, the two taps of a double tap may land. */
         const val DOUBLE_TAP_SLOP_DP = 24.0
