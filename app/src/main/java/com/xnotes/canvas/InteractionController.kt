@@ -380,6 +380,7 @@ class InteractionController(
     private var pageFlipTargetOffset = 0.0
     private var pageFlipDestinationRow: Int? = null
     private var pageFlipDurationMs = 0.0
+    private var pageFlipFromRest = false
     private val pageFlipFrame = Choreographer.FrameCallback { frameTimeNanos -> stepPageFlip(frameTimeNanos) }
 
     // ELASTIC OVERSCROLL (pull past the bottom end to add a page)
@@ -4623,7 +4624,8 @@ class InteractionController(
         // uses a longer but still brisk ease-out.
         val remainingFraction = abs(to - from) / maxOf(abs(to), state.viewportW * 0.5)
         // Efnotes: 3B yaprak dönüşü gözle görülsün diye daha uzun
-        pageFlipDurationMs = durationMs ?: (240.0 + remainingFraction * 360.0).coerceIn(260.0, 600.0)
+        pageFlipDurationMs = durationMs ?: (200.0 + remainingFraction * 260.0).coerceIn(220.0, 460.0)
+        pageFlipFromRest = durationMs != null
         pageFlipAnimating = true
         state.pageFlipAnimating = true
         choreographer.postFrameCallback(pageFlipFrame)
@@ -4633,9 +4635,9 @@ class InteractionController(
         if (!pageFlipAnimating) return
         val now = frameTimeNanos / 1_000_000L
         val t = ((now - pageFlipStartMs) / pageFlipDurationMs).coerceIn(0.0, 1.0)
-        // Efnotes: a turn from rest eases in and out like a page lifted and laid down; one that carries
-        // on from the finger keeps its speed and only slows as it lands.
-        val eased = if (pageFlipStartOffset == 0.0) {
+        // Efnotes: the book opening by itself eases in and out like a cover lifted and laid down; a turn
+        // that carries on from the finger keeps its speed and only slows as it lands.
+        val eased = if (pageFlipFromRest) {
             t * t * (3.0 - 2.0 * t)
         } else {
             val remaining = 1.0 - t

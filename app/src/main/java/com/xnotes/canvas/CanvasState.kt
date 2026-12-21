@@ -144,6 +144,9 @@ class CanvasState(
     private val surfaceFactory: SurfaceFactory,
     var palette: Palette,
 ) {
+    /** Efnotes: the two-page slot a lone page's row takes in a paginated spread view, by its page's index. */
+    private val loneSlots = HashMap<Int, Rect>()
+
     /**
      * Efnotes: when a notebook opens on a page past its cover, the cover shows first and this is the
      * row the book then opens to, with the view it had there. Called back through [onOpenBook].
@@ -817,6 +820,7 @@ class CanvasState(
     }
 
     fun relayout() {
+        loneSlots.clear()
         sharpGen++ // page layout / viewport size changed: the sharp viewport must re-render
         val pages = document.pages
         if (pages.isEmpty()) {
@@ -851,15 +855,24 @@ class CanvasState(
             // Paginated: rows run left-to-right in one strip, each top-aligned below the margin.
             val maxH = rowHeights.max()
             var x = sideMargin
-            // Efnotes: a lone page (the closed cover) is a row of its own, so it sits in the middle of
-            // the desk and, fitted, fills the screen like a closed book; the turn opens it onto the spine.
+            val spreads = viewingMode != ViewingMode.SINGLE && rows.any { it.count() >= 2 }
             for ((ri, row) in rows.withIndex()) {
                 var rx = x
+                // Efnotes: a lone page among spreads (the closed cover, a last page) keeps a two-page
+                // slot, so the zoom and the book's place match the spreads, but sits in its middle, as a
+                // closed book lies on the desk. The turn slides the book over to fold on the spine.
+                val lone = spreads && row.count() == 1
+                val half = if (lone) displayW(pages[row.first]) else 0.0
+                if (lone) rx += half / 2.0
                 for (i in row) {
                     rects[i] = Rect(rx, vertMargin + (rowHeights[ri] - displayH(pages[i])) / 2.0, displayW(pages[i]), displayH(pages[i]))
                     rx += displayW(pages[i]) + spreadGap
                 }
-                x += rowWidths[ri] + pageGap
+                if (lone) {
+                    val pr = rects[row.first]!!
+                    loneSlots[row.first] = Rect(x, pr.top, rowWidths[ri] + half, pr.h)
+                }
+                x += rowWidths[ri] + half + pageGap
             }
             contentW = (x - pageGap) + sideMargin
             contentH = maxH + 2 * vertMargin
@@ -879,6 +892,7 @@ class CanvasState(
 
     /** The union of a row's page rects (content space). */
     fun rowBounds(row: IntRange): Rect {
+        loneSlots[row.first]?.let { if (row.count() == 1) return it }
         var acc: Rect? = null
         for (i in row) pageRects.getOrNull(i)?.let { acc = acc?.union(it) ?: it }
         return acc ?: Rect(0.0, 0.0, 1.0, 1.0)
@@ -886,44 +900,19 @@ class CanvasState(
 
 
     /** The paginated scroll target for [rowIndex]: keep the zoom, land centred if the row fits, else at its top. */
-    fun rowTargetScroll(rowIndex: Int, z: Double = zoom): Pt {
+    fun rowTargetScroll(rowIndex: Int): Pt {
         val rows = rowRanges()
         if (rows.isEmpty()) return Pt(0.0, 0.0)
         val rb = rowBounds(rows[rowIndex.coerceIn(0, rows.lastIndex)])
-        val minX = (rb.left - sideMargin) * z - insetLeft
-        val maxX = (rb.right + sideMargin) * z - viewportW + insetRight
+        val minX = (rb.left - sideMargin) * zoom - insetLeft
+        val maxX = (rb.right + sideMargin) * zoom - viewportW + insetRight
         val sx = if (maxX < minX) (minX + maxX) / 2.0 else minX
-        val sy = if (rb.h * z < clearH) {
-            rb.centerY * z - clearCenter().y
+        val sy = if (rb.h * zoom < clearH) {
+            rb.centerY * zoom - clearCenter().y
         } else {
-            (rb.top * z - TOP_GAP - insetTop).coerceAtLeast(-insetTop)
+            (rb.top * zoom - TOP_GAP - insetTop).coerceAtLeast(-insetTop)
         }
         return Pt(sx, sy)
-    }
-
-    /** Efnotes: a lone page among spreads: the closed book (its cover), or the back. */
-    fun isClosedBookRow(rowIndex: Int): Boolean {
-        val rows = rowRanges()
-        if (rowIndex !in rows.indices || rows[rowIndex].count() != 1) return false
-        return viewingMode != ViewingMode.SINGLE && rows.any { it.count() >= 2 }
-    }
-
-    /**
-     * Efnotes: the zoom a turn to [rowIndex] lands at: while the view is fitted, the fit of that row
-     * (a closed book fills the screen, an open one fits its spread); else the zoom stays.
-     */
-    fun landingZoom(rowIndex: Int): Double {
-        if (verticalScroll) return zoom
-        openRestore?.let { if (openRow == rowIndex) return it.zoom.coerceIn(minZoom, maxZoom) }
-        if (zoomLocked || !(fitWidthActive || fitHeightActive)) return zoom
-        val z = if (fitHeightActive) fitHeightZoom(rowIndex) else fitWidthZoom(rowIndex)
-        return if (z > 0.0) z else zoom
-    }
-
-    /** Efnotes: where a row's content-space origin sits on screen when it rests at zoom [z]. */
-    fun restOrigin(rowIndex: Int, z: Double): Pt {
-        val t = rowTargetScroll(rowIndex, z)
-        return Pt(-t.x, -t.y)
     }
 
     /** True when the paginated view rests against its row's [next]-side edge (a flip is armed). */
@@ -1202,15 +1191,6 @@ class CanvasState(
             clearSharpViewport()
             return
         }
-        // Efnotes: a fitted view refits on landing, so the closed book fills the screen and an open one its spread.
-        val z = landingZoom(row)
-        if (abs(z - zoom) > 1e-9) {
-            zoom = z
-            invalidateCachesForZoom()
-            goToPage(rows[row].first)
-            clearSharpViewport()
-            return
-        }
         val landing = flipLandingScrollY(row)
         goToPage(rows[row].first)
         scrollY = landing
@@ -1318,19 +1298,13 @@ class CanvasState(
 
     /** The zoom at which the page column exactly fills the viewport width, or 0 if not measurable.
      *  Paginated mode fits the current row (the strip as a whole is never the fit target). */
-    fun fitWidthZoom(rowIndex: Int = currentRow): Double {
+    fun fitWidthZoom(): Double {
         if (viewportW == 0) return 0.0
         if (!verticalScroll) {
             val rows = rowRanges()
             if (rows.isEmpty()) return 0.0
-            val ri = rowIndex.coerceIn(0, rows.lastIndex)
-            val rb = rowBounds(rows[ri])
-            val w = rb.w + 2 * sideMargin
-            if (w <= 0.0) return 0.0
-            var z = clearW / w
-            // Efnotes: a closed book shows whole, as large as the screen allows.
-            if (isClosedBookRow(ri) && rb.h > 0.0) z = min(z, clearH / (rb.h + 2 * vertMargin))
-            return z.coerceIn(minZoom, maxZoom)
+            val w = rowBounds(rows[currentRow.coerceIn(0, rows.lastIndex)]).w + 2 * sideMargin
+            return if (w <= 0.0) 0.0 else (clearW / w).coerceIn(minZoom, maxZoom)
         }
         if (contentW <= 0.0) return 0.0
         return (clearW / contentW).coerceIn(minZoom, maxZoom)
@@ -1338,11 +1312,11 @@ class CanvasState(
 
     /** The zoom at which the current paginated row (plus the vertical margins) exactly fills
      *  the viewport height. 0 in vertical mode — the height magnet only exists paginated. */
-    fun fitHeightZoom(rowIndex: Int = currentRow): Double {
+    fun fitHeightZoom(): Double {
         if (verticalScroll || viewportH == 0) return 0.0
         val rows = rowRanges()
         if (rows.isEmpty()) return 0.0
-        val h = rowBounds(rows[rowIndex.coerceIn(0, rows.lastIndex)]).h + 2 * vertMargin
+        val h = rowBounds(rows[currentRow.coerceIn(0, rows.lastIndex)]).h + 2 * vertMargin
         return if (h <= 0.0) 0.0 else (clearH / h).coerceIn(minZoom, maxZoom)
     }
 
@@ -1457,11 +1431,6 @@ class CanvasState(
         if (withCover && restored != null && !verticalScroll && row > 0 && onOpenBook != null) {
             openRestore = restored
             openRow = row
-            if (fitWidthActive || fitHeightActive) {
-                val z = if (fitHeightActive) fitHeightZoom(0) else fitWidthZoom(0)
-                if (z > 0.0) zoom = z
-                invalidateCachesForZoom()
-            }
             goToPage(0)
             onOpenBook?.invoke(row)
         }
