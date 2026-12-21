@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.shadow
@@ -1151,7 +1152,7 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, artHeight: Dp? = nul
                 // The back, its tab, the sheets inside, then the front with its glow.
                 drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.45f, h * 0.2f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
                 drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r)
-                androidx.compose.ui.graphics.drawscope.rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
+                rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
                     drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.07f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
                 }
                 drawRoundRect(Color(0xFFF8F4EA), topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.17f), size = androidx.compose.ui.geometry.Size(w * 0.77f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
