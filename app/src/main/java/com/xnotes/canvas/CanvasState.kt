@@ -144,6 +144,8 @@ class CanvasState(
     private val surfaceFactory: SurfaceFactory,
     var palette: Palette,
 ) {
+    /** Efnotes: the two-page slot a lone page's row takes in a paginated spread view, by its page's index. */
+    private val loneSlots = HashMap<Int, Rect>()
     var zoom: Double = 1.0
     var scrollX: Double = 0.0
     var scrollY: Double = 0.0
@@ -801,6 +803,7 @@ class CanvasState(
     }
 
     fun relayout() {
+        loneSlots.clear()
         sharpGen++ // page layout / viewport size changed: the sharp viewport must re-render
         val pages = document.pages
         if (pages.isEmpty()) {
@@ -835,13 +838,23 @@ class CanvasState(
             // Paginated: rows run left-to-right in one strip, each top-aligned below the margin.
             val maxH = rowHeights.max()
             var x = sideMargin
+            val spreads = viewingMode != ViewingMode.SINGLE && rows.any { it.count() >= 2 }
             for ((ri, row) in rows.withIndex()) {
                 var rx = x
+                // Efnotes: a lone page among spreads keeps to its half of the open book, the front
+                // cover right of the spine and a last page left of it, so a turn folds on the spine.
+                val lone = spreads && row.count() == 1
+                val half = if (lone) displayW(pages[row.first]) else 0.0
+                if (lone && ri == 0) rx += half
                 for (i in row) {
                     rects[i] = Rect(rx, vertMargin + (rowHeights[ri] - displayH(pages[i])) / 2.0, displayW(pages[i]), displayH(pages[i]))
                     rx += displayW(pages[i]) + spreadGap
                 }
-                x += rowWidths[ri] + pageGap
+                if (lone) {
+                    val pr = rects[row.first]!!
+                    loneSlots[row.first] = Rect(x, pr.top, rowWidths[ri] + half, pr.h)
+                }
+                x += rowWidths[ri] + half + pageGap
             }
             contentW = (x - pageGap) + sideMargin
             contentH = maxH + 2 * vertMargin
@@ -861,10 +874,12 @@ class CanvasState(
 
     /** The union of a row's page rects (content space). */
     fun rowBounds(row: IntRange): Rect {
+        loneSlots[row.first]?.let { if (row.count() == 1) return it }
         var acc: Rect? = null
         for (i in row) pageRects.getOrNull(i)?.let { acc = acc?.union(it) ?: it }
         return acc ?: Rect(0.0, 0.0, 1.0, 1.0)
     }
+
 
     /** The paginated scroll target for [rowIndex]: keep the zoom, land centred if the row fits, else at its top. */
     fun rowTargetScroll(rowIndex: Int): Pt {
