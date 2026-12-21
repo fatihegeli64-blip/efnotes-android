@@ -174,3 +174,26 @@ object ColorMath {
         return Rgba(ch(r1), ch(g1), ch(b1), alpha)
     }
 }
+
+/** Efnotes: this colour moved [t] of the way to [to]. */
+fun Rgba.mixTo(to: Rgba, t: Double): Rgba = Rgba(
+    (r + (to.r - r) * t).toInt().coerceIn(0, 255),
+    (g + (to.g - g) * t).toInt().coerceIn(0, 255),
+    (b + (to.b - b) * t).toInt().coerceIn(0, 255),
+    255,
+)
+
+private val WHITE = Rgba(255, 255, 255)
+private val BLACK = Rgba(0, 0, 0)
+
+/** Efnotes: the book's hard cover, a deep shade of the theme colour. */
+val Palette.bookCover: Rgba get() = accent.mixTo(BLACK, if (isDark) 0.25 else 0.35)
+
+/**
+ * Efnotes: the desk wash behind the pages and the library, tinted by the theme colour: the light top,
+ * the middle, the bottom, then the two clouds and the highlight.
+ */
+val Palette.deskTints: List<Rgba> get() = listOf(
+    accent.mixTo(WHITE, 0.90), accent.mixTo(WHITE, 0.74), accent.mixTo(WHITE, 0.82),
+    accent.mixTo(WHITE, 0.58), accent.mixTo(WHITE, 0.62), accent.mixTo(WHITE, 0.95),
+)
