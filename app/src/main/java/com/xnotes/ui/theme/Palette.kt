@@ -241,3 +241,16 @@ fun Palette.deskLayers(style: String = deskStyle): List<DeskLayer> {
             }
     }
 }
+
+/** Efnotes: these washes faded [t] of the way to white (light) or to the plain desk (dark), for a calmer library. */
+fun List<DeskLayer>.paler(palette: Palette, t: Double): List<DeskLayer> {
+    val to = if (palette.isDark) palette.desk else WHITE
+    fun Rgba.f() = mixTo(to, t)
+    return map { l ->
+        when (l) {
+            is DeskLayer.Fill -> DeskLayer.Fill(l.color.f())
+            is DeskLayer.Linear -> l.copy(colors = l.colors.map { it.f() })
+            is DeskLayer.Cloud -> l.copy(color = l.color.f())
+        }
+    }
+}

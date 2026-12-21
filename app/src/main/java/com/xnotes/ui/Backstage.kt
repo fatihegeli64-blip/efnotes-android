@@ -167,6 +167,7 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.deskLayers
+import com.xnotes.ui.theme.paler
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
@@ -279,7 +280,8 @@ private const val EFNOTES_DRAWER_ONLY = true
  * colour (plain in dark mode).
  */
 internal fun Modifier.efnotesDesk(palette: com.xnotes.ui.theme.Palette): Modifier =
-    drawBehind { drawEfnotesDesk(palette.deskLayers()) }
+    // The library's desk is the pages' one, faded: the books stand out, not the wash behind them.
+    drawBehind { drawEfnotesDesk(palette.deskLayers().paler(palette, if (palette.isDark) 0.4 else 0.6)) }
 
 /** Efnotes: the desk's washes over this whole area. */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEfnotesDesk(layers: List<com.xnotes.ui.theme.DeskLayer>) {
@@ -1942,6 +1944,7 @@ private fun ExplorerSection(
         // The header floats over the files; its controls take on their own backing once files slide under them.
         Column(Modifier.fillMaxWidth()) {
             // Header: where we are, then search, the layout switcher, View options and ⋮.
+            var searchOpen by remember { mutableStateOf(false) }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val wide = maxWidth >= 760.dp
                 val headerWidth = maxWidth
@@ -1982,13 +1985,7 @@ private fun ExplorerSection(
                                 Text(stringResource(R.string.in_every_folder), color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1)
                                 ExplorerIcon(XnotesIcons.close, stringResource(R.string.clear_colour_filter), palette.textDim.toComposeColor()) { colorFilter = null; selection.clear() }
                             } else if (stack.isEmpty()) {
-                                // Efnotes: the top folder is the library, named like the web app's.
-                                Text(
-                                    stringResource(R.string.library_title), color = palette.text.toComposeColor(),
-                                    fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                // Efnotes: the library's name is drawn centred over the whole header, below.
                             } else Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     XnotesIcons.home, stringResource(R.string.top_folder),
@@ -2008,7 +2005,7 @@ private fun ExplorerSection(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    ExplorerSearchField(query, { query = it }, expandedWidth = if (wide) 320.dp else (headerWidth - 144.dp).coerceAtLeast(160.dp), lift = liftNow)
+                    ExplorerSearchField(query, { query = it }, expandedWidth = if (wide) 320.dp else (headerWidth - 144.dp).coerceAtLeast(160.dp), lift = liftNow, onExpanded = { searchOpen = it })
                     if (wide && switcherLayouts.size > 1) {
                         Spacer(Modifier.width(8.dp))
                         LayoutSwitcher(switcherLayouts, layout, liftNow) { setView(view.copy(layout = it)); columnsPick = null }
@@ -2036,6 +2033,14 @@ private fun ExplorerSection(
                             )
                         }
                     }
+                }
+                // Efnotes: "Kütüphane" sits in the middle of the screen, not of the room the buttons leave.
+                if (stack.isEmpty() && !showRecent && colorFilter == null && !searchOpen) {
+                    Text(
+                        stringResource(R.string.library_title), color = palette.text.toComposeColor(),
+                        fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
                 }
             }
             // While items are picked, the selection bar stays pinned where the chip row starts.
@@ -2446,7 +2451,7 @@ private val SEARCH_HEIGHT = 40.dp
  * and so does Back once the keyboard is down; the keyboard's Search key only hides the keyboard.
  */
 @Composable
-internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit, expandedWidth: Dp, lift: () -> Float = { 0f }) {
+internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit, expandedWidth: Dp, lift: () -> Float = { 0f }, onExpanded: (Boolean) -> Unit = {}) {
     val palette = LocalPalette.current
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -2456,6 +2461,7 @@ internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit,
     var active by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     val expanded = active || focused
+    LaunchedEffect(expanded) { onExpanded(expanded) }
     // 0 is the bare icon, 1 the open pill; eased so it decelerates into place with no rebound.
     val open by animateFloatAsState(
         if (expanded) 1f else 0f,

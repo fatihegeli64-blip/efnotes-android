@@ -523,7 +523,23 @@ internal fun ViewOptionsMenu(
         })
         MenuCard(listOf<MenuGroup> { MenuSwitch(stringResource(R.string.view_every_folder), everyFolder, onChange = onEveryFolder) })
         // Efnotes: what the old ⋮ menu held besides creating, which the + button does.
-        if (extras.isNotEmpty()) MenuCard(extras.map { (label, icon, action) -> { MenuAction(label, icon) { onDismiss(); action() } } })
+        if (extras.isNotEmpty()) MenuCard(extras.map { (label, icon, action) -> { ExtraRow(label, icon) { onDismiss(); action() } } })
+    }
+}
+
+/** Efnotes: one of the View menu's extra commands, a whole row of the card like the settings above it. */
+@Composable
+private fun ExtraRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().height(48.dp)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
+        Text(label, color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1)
     }
 }
 
