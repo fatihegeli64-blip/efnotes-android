@@ -863,8 +863,9 @@ class CanvasView @JvmOverloads constructor(
         }
 
         // The leaf turns about the spine like a sheet of paper in the hand: the front rises until it
-        // stands edge on, then its back lays down on the other side. Its bottom corner leads, so the
-        // free edge runs slanting, and the face darkens as it turns from the light.
+        // stands edge on, then its back lays down on the other side. It turns a little askew, so the
+        // free edge runs slanting (its top leftmost, either way), and the face darkens as it turns
+        // from the light.
         val edge = (kotlin.math.acos((1.0 - 2.0 * p).coerceIn(-1.0, 1.0)) / Math.PI).toFloat()
         val angle = (0.5f * p + 0.5f * edge) * 180f
         val showFront = angle < 90f
@@ -882,7 +883,7 @@ class CanvasView @JvmOverloads constructor(
         // How far this face has turned from flat on its own side, and how much further its bottom is.
         val theta = Math.toRadians((if (showFront) angle else 180f - angle).toDouble())
         val wave = kotlin.math.sin(Math.PI * p)
-        val twist = 0.42 * wave * (if (showFront) 1.0 else -1.0)
+        val twist = -side * 0.5 * wave
 
         // The leaf's shadow down the spine over the page it uncovers, deepest while it stands up.
         val lift = kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()
@@ -963,14 +964,14 @@ class CanvasView @JvmOverloads constructor(
         val w = lr.width().toDouble()
         val h = lr.height()
         val cy = lr.centerY()
-        val dist = maxOf(lr.height(), lr.width()) * 3.2
+        val dist = maxOf(lr.height(), lr.width()) * 9.0 // a faint perspective: the page stays its height
         val du = w / cols
         val verts = FloatArray((cols + 1) * (rowsN + 1) * 2)
         val colors = IntArray((cols + 1) * (rowsN + 1))
         for (j in 0..rowsN) {
             val v = j.toDouble() / rowsN
             val th = (theta + twist * (v - 0.5)).coerceIn(0.0, Math.PI / 2)
-            val curl = 0.5 * kotlin.math.sin(th * 2.0).coerceAtLeast(0.0) + 0.22 * kotlin.math.sin(th)
+            val curl = 0.34 * kotlin.math.sin(th * 2.0).coerceAtLeast(0.0) + 0.16 * kotlin.math.sin(th)
             val y0 = lr.top + h * v
             var x = 0.0
             var zz = 0.0
