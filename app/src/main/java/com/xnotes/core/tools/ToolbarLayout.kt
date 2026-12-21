@@ -116,6 +116,15 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
         return copy(sections = mutable.mapIndexed { idx, e -> sections[idx].copy(entries = e) })
     }
 
+    /** Efnotes: the sticker button gets a section of its own right after the one holding the eraser. */
+    fun withStickerAfterEraser(): ToolbarLayout {
+        val stripped = sections.map { s -> s.copy(entries = s.entries.filter { it.item != ToolbarItem.STICKER }) }
+            .filterIndexed { i, s -> s.entries.isNotEmpty() || sections[i].entries.isEmpty() }
+        val at = stripped.indexOfFirst { s -> s.entries.any { it.item == ToolbarItem.ERASER } }
+        if (at < 0) return this
+        return copy(sections = stripped.toMutableList().also { it.add(at + 1, ToolbarSection(listOf(ToolbarEntry(ToolbarItem.STICKER)))) })
+    }
+
     /** Add any of [among] missing from this layout, visible, so the bar never goes stale
      *  across versions: an item with a designated neighbour ([INSERT_AFTER]) slots in right
      *  after it; anything else is appended to the last section. */
@@ -184,9 +193,10 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
                 ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
+            listOf(ToolbarItem.STICKER),
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
-            listOf(ToolbarItem.IMAGE, ToolbarItem.STICKER),
+            listOf(ToolbarItem.IMAGE),
             listOf(ToolbarItem.COLORS),
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
             listOf(ToolbarItem.SEARCH),

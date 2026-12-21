@@ -200,7 +200,9 @@ data class Settings(
                 toolbarColorCount = o.optInt("toolbar_color_count", 5).coerceIn(1, InkPalette.MAX_SWATCHES),
                 // Efnotes: a bar saved before its layout came in loses the colour row (colours live in the pen menu).
                 toolbarLayout = toolbarLayout(o.optJSONObject("toolbar_layout")).let {
-                    if (o.optInt("efnotes_layout", 0) < EFNOTES_LAYOUT) it.hiding(com.xnotes.core.tools.ToolbarItem.COLORS) else it
+                    val v = o.optInt("efnotes_layout", 0)
+                    val a = if (v < 1) it.hiding(com.xnotes.core.tools.ToolbarItem.COLORS) else it
+                    if (v < 2) a.withStickerAfterEraser() else a
                 },
                 canvasToolbarLayout = toolbarLayout(
                     o.optJSONObject("canvas_toolbar_layout"),
@@ -560,7 +562,7 @@ data class Settings(
         }
 
         /** Which Efnotes toolbar change a stored bar has had. */
-        private const val EFNOTES_LAYOUT = 1
+        private const val EFNOTES_LAYOUT = 2
         private const val EFNOTES_VIEW = 1
 
         private fun toolbarLayoutJson(layout: ToolbarLayout): JSONObject {

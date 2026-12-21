@@ -432,10 +432,11 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
     val bar = LocalBar.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val h = bar.button * 1.7f
+    // Efnotes: pens hang long like the web app's, more of the barrel showing below the bar's top edge.
+    val h = bar.button * 1.9f
     val w = h * (pen.w.toFloat() / pen.h)
     val lift by androidx.compose.animation.core.animateDpAsState(
-        if (active) 0.dp else -bar.button * 0.3f,
+        if (active) 0.dp else -bar.button * 0.2f,
         spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
         label = "penLift",
     )
@@ -443,7 +444,7 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
         Box(
             Modifier
                 .width(w + 6.dp)
-                .height(bar.button)
+                .height(bar.button * 1.45f)
                 .clipToBounds()
                 .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.BottomCenter,

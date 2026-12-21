@@ -84,7 +84,8 @@ internal data class BarMetrics(
     val vertical: Boolean = false,
 ) {
     /** Across the bar: one button with a little air either side. */
-    val thickness: Dp get() = button + 8.dp
+    // Efnotes: taller across, so the pens hang long and the names under the icons have room.
+    val thickness: Dp get() = if (vertical) button + 8.dp else button + 20.dp
 }
 
 internal fun barMetrics(size: ToolbarSize): BarMetrics = when (size) {
