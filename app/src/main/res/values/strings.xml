@@ -1471,23 +1471,23 @@
     </plurals>
     <!-- Preferences, by category -->
     <string name="prefcat_appearance">Appearance</string>
-    <string name="prefcat_appearance_sub">Theme colour, desk, corners</string>
+    <string name="prefcat_appearance_sub">Theme, colours, corners, glass</string>
     <string name="prefcat_toolbar">Toolbar</string>
-    <string name="prefcat_toolbar_sub">Position, size and which tools it holds</string>
-    <string name="prefcat_pen">Pen</string>
-    <string name="prefcat_pen_sub">Pen buttons, double tap, shape snapping</string>
-    <string name="prefcat_touch">Fingers and gestures</string>
-    <string name="prefcat_touch_sub">Finger drawing, multi-finger taps, volume keys</string>
-    <string name="prefcat_notes">While a note is open</string>
-    <string name="prefcat_notes_sub">Full screen, tabs, keep screen on, page edges</string>
+    <string name="prefcat_toolbar_sub">Look, and the tools on each bar</string>
+    <string name="prefcat_pen">Pen and stylus</string>
+    <string name="prefcat_pen_sub">Side buttons, double-tap, shapes</string>
+    <string name="prefcat_touch">Touch and keys</string>
+    <string name="prefcat_touch_sub">Finger, taps, panning, volume keys</string>
+    <string name="prefcat_notes">Notes</string>
+    <string name="prefcat_notes_sub">Fullscreen, tabs, page gaps, zoom</string>
     <string name="prefcat_new_notes">New notes</string>
-    <string name="prefcat_new_notes_sub">Default name, page size and page colour</string>
-    <string name="prefcat_text">Text</string>
-    <string name="prefcat_text_sub">Markdown shortcuts, / menu, fonts</string>
-    <string name="prefcat_home">Library and files</string>
-    <string name="prefcat_home_sub">Start screen, file list, trash, PDF import</string>
-    <string name="prefcat_device">Advanced</string>
-    <string name="prefcat_device_sub">Zoom limits, code, memory, backup and reset</string>
+    <string name="prefcat_new_notes_sub">Name, page size, page colour</string>
+    <string name="prefcat_text">Text and code</string>
+    <string name="prefcat_text_sub">Markdown, slash menu, fonts, code</string>
+    <string name="prefcat_home">Home and files</string>
+    <string name="prefcat_home_sub">Explorer, trash, PDFs, colour names</string>
+    <string name="prefcat_device">Device</string>
+    <string name="prefcat_device_sub">Memory, front buffering, backup</string>
     <string name="pref_search">Search settings</string>
     <string name="pref_clear_search">Clear search</string>
     <plurals name="pref_matches">
@@ -1599,7 +1599,7 @@
     <string name="pref_reset_everything_desc">Every preference goes back to its default. Notes stay as they are.</string>
     <string name="pref_reset_everything">Reset everything</string>
     <string name="prefcat_sync">Cloud</string>
-    <string name="prefcat_sync_sub">Google Drive account, when and how to sync</string>
+    <string name="prefcat_sync_sub">Google Drive, downloads, checks</string>
     <string name="pref_connect">Connect</string>
     <string name="pref_drive_folder">Drive folder</string>
     <string name="pref_drive_folder_desc">Mirrors the notes folder on Home.</string>
@@ -1734,12 +1734,6 @@
     <string name="sticker_cutting">Removing the background…</string>
     <string name="lock_state_locked">Locked</string>
     <string name="lock_state_open">Unlocked</string>
-    <string name="pref_memory_caption">Memory</string>
-    <string name="pref_open_in_tabs_desc">Several notes stay open as tabs along the top.</string>
-    <string name="pref_hide_page_borders_desc">The thin line around each page is not drawn.</string>
-    <string name="pref_scroll_momentum_desc">The page keeps gliding for a moment after you lift your finger.</string>
-    <string name="pref_volume_keys_desc">Volume up and down go to the next and previous page.</string>
-    <string name="pref_start_fullscreen_desc">The status bar hides when a note opens.</string>
     <string name="sync_now_button">Sync now</string>
     <string name="favourite">Favourite</string>
 </resources>

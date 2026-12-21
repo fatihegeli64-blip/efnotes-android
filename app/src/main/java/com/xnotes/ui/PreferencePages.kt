@@ -148,6 +148,12 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 keepScreenOn = d.keepScreenOn,
                 sideMargin = d.sideMargin,
                 hidePageBorders = d.hidePageBorders,
+                minZoomEnabled = d.minZoomEnabled,
+                minZoomPercent = d.minZoomPercent,
+                maxZoomEnabled = d.maxZoomEnabled,
+                maxZoomPercent = d.maxZoomPercent,
+                canvasMinZoomPercent = d.canvasMinZoomPercent,
+                canvasMaxZoomPercent = d.canvasMaxZoomPercent,
             ),
         )
         PrefCategory.NEW_NOTES -> s.update(
@@ -164,6 +170,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
             // These two keep their own state for the text tool's menu, so they go through their setters.
             s.editor.setMarkdownInputPref(d.markdownInput)
             s.editor.setSlashCommandsPref(d.slashCommands)
+            s.update(s.editor.preferences.copy(defaultCodeLanguage = d.defaultCodeLanguage))
         }
         PrefCategory.HOME -> s.updateHome(
             p.copy(
@@ -188,13 +195,6 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
         )
         PrefCategory.DEVICE -> s.update(
             p.copy(
-                minZoomEnabled = d.minZoomEnabled,
-                minZoomPercent = d.minZoomPercent,
-                maxZoomEnabled = d.maxZoomEnabled,
-                maxZoomPercent = d.maxZoomPercent,
-                canvasMinZoomPercent = d.canvasMinZoomPercent,
-                canvasMaxZoomPercent = d.canvasMaxZoomPercent,
-                defaultCodeLanguage = d.defaultCodeLanguage,
                 cacheMemoryMb = d.cacheMemoryMb,
                 tabMemoryMb = d.tabMemoryMb,
                 disableFrontBuffering = d.disableFrontBuffering,
@@ -396,7 +396,7 @@ private fun touchGroups(s: PrefsState): List<PrefGroup> {
         PrefGroup(
             listOf(
                 switchItem(stringResource(R.string.pref_draw_finger), p.fingerDraws, stringResource(R.string.pref_draw_finger_desc)) { s.update(p.copy(fingerDraws = it)) },
-                switchItem(stringResource(R.string.pref_scroll_momentum), p.scrollMomentum, stringResource(R.string.pref_scroll_momentum_desc)) { s.update(p.copy(scrollMomentum = it)) },
+                switchItem(stringResource(R.string.pref_scroll_momentum), p.scrollMomentum) { s.update(p.copy(scrollMomentum = it)) },
                 choiceItem(stringResource(R.string.pref_zoom_lock_pan), pans, p.zoomLockPan) { s.update(p.copy(zoomLockPan = it)) },
             ),
         ),
@@ -409,7 +409,7 @@ private fun touchGroups(s: PrefsState): List<PrefGroup> {
             caption = stringResource(R.string.pref_taps),
         ),
         PrefGroup(
-            listOf(switchItem(stringResource(R.string.pref_volume_keys_turn_pages), p.volumeKeysTurnPages, stringResource(R.string.pref_volume_keys_desc)) { s.update(p.copy(volumeKeysTurnPages = it)) }),
+            listOf(switchItem(stringResource(R.string.pref_volume_keys_turn_pages), p.volumeKeysTurnPages) { s.update(p.copy(volumeKeysTurnPages = it)) }),
             caption = stringResource(R.string.pref_keys),
         ),
     )
@@ -429,11 +429,20 @@ private fun zoomStops(none: Boolean, stops: List<Int>, range: IntRange, current:
 private fun notesGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val e = s.editor
+    val low = Preferences.ZOOM_LIMIT_MIN_PCT
+    val high = Preferences.ZOOM_LIMIT_MAX_PCT
+    // A limit that is off reads 0 here; each end offers only what keeps it on its side of the other.
+    val noteMax = if (p.maxZoomEnabled) p.maxZoomPercent else high
+    val noteMin = if (p.minZoomEnabled) p.minZoomPercent else low
+    val noteSmallest = zoomStops(true, listOf(25, 50, 75, 100), low..noteMax, if (p.minZoomEnabled) p.minZoomPercent else -1)
+    val noteLargest = zoomStops(true, listOf(200, 400, 800, 1600), noteMin..high, if (p.maxZoomEnabled) p.maxZoomPercent else -1)
+    val canvasSmallest = zoomStops(false, listOf(1, 2, 5, 10, 25, 50, 100), 1..100, p.canvasMinZoomPercent)
+    val canvasLargest = zoomStops(false, listOf(400, 800, 1600, 3200, 6400, 12800, 25600), 200..100000, p.canvasMaxZoomPercent)
     return listOf(
         PrefGroup(
             listOf(
-                switchItem(stringResource(R.string.pref_start_fullscreen), e.fullscreen, stringResource(R.string.pref_start_fullscreen_desc)) { e.setFullscreenPref(it) },
-                switchItem(stringResource(R.string.pref_open_in_tabs), p.openInTabs, stringResource(R.string.pref_open_in_tabs_desc)) { s.update(p.copy(openInTabs = it)) },
+                switchItem(stringResource(R.string.pref_start_fullscreen), e.fullscreen) { e.setFullscreenPref(it) },
+                switchItem(stringResource(R.string.pref_open_in_tabs), p.openInTabs) { s.update(p.copy(openInTabs = it)) },
                 switchItem(stringResource(R.string.pref_keep_screen_on_title), p.keepScreenOn, stringResource(R.string.pref_keep_screen_on_desc)) {
                     s.update(p.copy(keepScreenOn = it))
                 },
@@ -448,9 +457,34 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
                     0f..64f,
                     info = stringResource(R.string.pref_page_margin_info),
                 ) { s.update(p.copy(sideMargin = Math.round(it).toDouble())) },
-                switchItem(stringResource(R.string.pref_hide_page_borders), p.hidePageBorders, stringResource(R.string.pref_hide_page_borders_desc)) { s.update(p.copy(hidePageBorders = it)) },
+                switchItem(stringResource(R.string.pref_hide_page_borders), p.hidePageBorders) { s.update(p.copy(hidePageBorders = it)) },
             ),
             caption = stringResource(R.string.pref_pages),
+        ),
+        PrefGroup(
+            listOf(
+                pairItem(
+                    stringResource(R.string.pref_zoom_notes),
+                    first = {
+                        ChoiceField(noteSmallest, if (p.minZoomEnabled) p.minZoomPercent else 0) {
+                            s.update(if (it == 0) p.copy(minZoomEnabled = false) else p.copy(minZoomEnabled = true, minZoomPercent = it))
+                        }
+                    },
+                    second = {
+                        ChoiceField(noteLargest, if (p.maxZoomEnabled) p.maxZoomPercent else 0) {
+                            s.update(if (it == 0) p.copy(maxZoomEnabled = false) else p.copy(maxZoomEnabled = true, maxZoomPercent = it))
+                        }
+                    },
+                ),
+                pairItem(
+                    stringResource(R.string.pref_zoom_canvases),
+                    first = { ChoiceField(canvasSmallest, p.canvasMinZoomPercent) { s.update(p.copy(canvasMinZoomPercent = it)) } },
+                    second = { ChoiceField(canvasLargest, p.canvasMaxZoomPercent) { s.update(p.copy(canvasMaxZoomPercent = it)) } },
+                ),
+            ),
+            caption = stringResource(R.string.title_zoom_limits),
+            info = stringResource(R.string.pref_zoom_limits_info),
+            head = { TableHead(stringResource(R.string.pref_smallest), stringResource(R.string.pref_largest)) },
         ),
     )
 }
@@ -571,6 +605,30 @@ private fun textGroups(s: PrefsState): List<PrefGroup> {
                 ),
             ),
         )
+        if (e.treeSitterAvailable) {
+            val languages = listOf("plain" to stringResource(R.string.pref_code_plain)) + e.scmLanguages().map { it to it }
+            val themeName = if (e.hasCustomCodeTheme) p.codeThemeName ?: stringResource(R.string.custom_theme) else stringResource(R.string.pref_code_theme_default)
+            add(
+                PrefGroup(
+                    listOf(
+                        choiceItem(stringResource(R.string.pref_default_code_language), languages, p.defaultCodeLanguage, info = stringResource(R.string.pref_code_language_help)) {
+                            s.update(p.copy(defaultCodeLanguage = it))
+                        },
+                        controlItem(stringResource(R.string.pref_code_theme), info = stringResource(R.string.pref_code_theme_help)) {
+                            PrefField(themeName) { close ->
+                                ChoiceMenuItem(!e.hasCustomCodeTheme, onClick = { close(); if (e.hasCustomCodeTheme) e.resetCodeTheme() }) { fg ->
+                                    Text(stringResource(R.string.pref_code_theme_default), color = fg)
+                                }
+                                if (e.hasCustomCodeTheme) ChoiceMenuItem(true, onClick = close) { fg -> Text(themeName, color = fg) }
+                                MenuDivider()
+                                DropdownMenuItem(text = { Text(stringResource(R.string.pref_import_theme)) }, onClick = { close(); s.onImportCodeTheme() })
+                            }
+                        },
+                    ),
+                    caption = stringResource(R.string.pref_code),
+                ),
+            )
+        }
         add(
             PrefGroup(
                 e.customFonts.map { font ->
@@ -797,9 +855,7 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val e = s.editor
     val danger = LocalPalette.current.danger.toComposeColor()
-    return listOfNotNull(
-        zoomLimitsGroup(s),
-        codeGroup(s),
+    return listOf(
         PrefGroup(
             listOf(
                 memoryItem(
@@ -821,7 +877,6 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
                     e.automaticTabBudget(),
                 ) { s.update(p.copy(tabMemoryMb = it)) },
             ),
-            caption = stringResource(R.string.pref_memory_caption),
         ),
         PrefGroup(
             listOf(
@@ -854,74 +909,6 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
             caption = stringResource(R.string.reset),
         ),
     )
-}
-
-/** Efnotes: the zoom limits, moved to Advanced; rarely changed. */
-@Composable
-private fun zoomLimitsGroup(s: PrefsState): PrefGroup {
-    val p = s.prefs
-    val low = Preferences.ZOOM_LIMIT_MIN_PCT
-    val high = Preferences.ZOOM_LIMIT_MAX_PCT
-    // A limit that is off reads 0 here; each end offers only what keeps it on its side of the other.
-    val noteMax = if (p.maxZoomEnabled) p.maxZoomPercent else high
-    val noteMin = if (p.minZoomEnabled) p.minZoomPercent else low
-    val noteSmallest = zoomStops(true, listOf(25, 50, 75, 100), low..noteMax, if (p.minZoomEnabled) p.minZoomPercent else -1)
-    val noteLargest = zoomStops(true, listOf(200, 400, 800, 1600), noteMin..high, if (p.maxZoomEnabled) p.maxZoomPercent else -1)
-    val canvasSmallest = zoomStops(false, listOf(1, 2, 5, 10, 25, 50, 100), 1..100, p.canvasMinZoomPercent)
-    val canvasLargest = zoomStops(false, listOf(400, 800, 1600, 3200, 6400, 12800, 25600), 200..100000, p.canvasMaxZoomPercent)
-    return PrefGroup(
-            listOf(
-                pairItem(
-                    stringResource(R.string.pref_zoom_notes),
-                    first = {
-                        ChoiceField(noteSmallest, if (p.minZoomEnabled) p.minZoomPercent else 0) {
-                            s.update(if (it == 0) p.copy(minZoomEnabled = false) else p.copy(minZoomEnabled = true, minZoomPercent = it))
-                        }
-                    },
-                    second = {
-                        ChoiceField(noteLargest, if (p.maxZoomEnabled) p.maxZoomPercent else 0) {
-                            s.update(if (it == 0) p.copy(maxZoomEnabled = false) else p.copy(maxZoomEnabled = true, maxZoomPercent = it))
-                        }
-                    },
-                ),
-                pairItem(
-                    stringResource(R.string.pref_zoom_canvases),
-                    first = { ChoiceField(canvasSmallest, p.canvasMinZoomPercent) { s.update(p.copy(canvasMinZoomPercent = it)) } },
-                    second = { ChoiceField(canvasLargest, p.canvasMaxZoomPercent) { s.update(p.copy(canvasMaxZoomPercent = it)) } },
-                ),
-            ),
-            caption = stringResource(R.string.title_zoom_limits),
-            info = stringResource(R.string.pref_zoom_limits_info),
-            head = { TableHead(stringResource(R.string.pref_smallest), stringResource(R.string.pref_largest)) },
-        )
-}
-
-/** Efnotes: the code block settings, moved to Advanced; null without code highlighting. */
-@Composable
-private fun codeGroup(s: PrefsState): PrefGroup? {
-    val p = s.prefs
-    val e = s.editor
-    if (!e.treeSitterAvailable) return null
-    val languages = listOf("plain" to stringResource(R.string.pref_code_plain)) + e.scmLanguages().map { it to it }
-    val themeName = if (e.hasCustomCodeTheme) p.codeThemeName ?: stringResource(R.string.custom_theme) else stringResource(R.string.pref_code_theme_default)
-    return PrefGroup(
-                    listOf(
-                        choiceItem(stringResource(R.string.pref_default_code_language), languages, p.defaultCodeLanguage, info = stringResource(R.string.pref_code_language_help)) {
-                            s.update(p.copy(defaultCodeLanguage = it))
-                        },
-                        controlItem(stringResource(R.string.pref_code_theme), info = stringResource(R.string.pref_code_theme_help)) {
-                            PrefField(themeName) { close ->
-                                ChoiceMenuItem(!e.hasCustomCodeTheme, onClick = { close(); if (e.hasCustomCodeTheme) e.resetCodeTheme() }) { fg ->
-                                    Text(stringResource(R.string.pref_code_theme_default), color = fg)
-                                }
-                                if (e.hasCustomCodeTheme) ChoiceMenuItem(true, onClick = close) { fg -> Text(themeName, color = fg) }
-                                MenuDivider()
-                                DropdownMenuItem(text = { Text(stringResource(R.string.pref_import_theme)) }, onClick = { close(); s.onImportCodeTheme() })
-                            }
-                        },
-                    ),
-                    caption = stringResource(R.string.pref_code),
-                )
 }
 
 // Sync
