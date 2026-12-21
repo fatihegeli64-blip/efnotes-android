@@ -181,7 +181,7 @@ import kotlin.math.roundToInt
 enum class BackstageView { HOME, PREFERENCES, ABOUT, TRASH, SYNC }
 
 /** Whether the Home explorer is awaiting a new file/folder name. */
-private enum class CreateMode { NONE, FILE, CANVAS, FOLDER }
+private enum class CreateMode { NONE, FILE, CANVAS, FOLDER, QUICK }
 
 /** Entries copied or cut in the explorer; each remembers the folder it was listed in. */
 private data class ClipItem(val entries: List<BrowseEntry>, val isCut: Boolean)
@@ -494,7 +494,7 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 2.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("xnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Tooltip(stringResource(R.string.collapse_sidebar)) {
                 IconButton(onClick = onCollapse) {
@@ -543,7 +543,6 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
             }
         }
         Command(XnotesIcons.sliders, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
-        Command(XnotesIcons.info, stringResource(R.string.about), selected = nav.view == BackstageView.ABOUT) { nav.onSelectView(BackstageView.ABOUT) }
     }
 }
 
@@ -588,7 +587,6 @@ private fun BackstageRail(modifier: Modifier, nav: SidebarNav, onExpand: () -> U
         }
         if (nav.trashCount >= 0) RailItem(XnotesIcons.trash, stringResource(R.string.trash), selected = nav.view == BackstageView.TRASH) { nav.onSelectView(BackstageView.TRASH) }
         RailItem(XnotesIcons.sliders, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
-        RailItem(XnotesIcons.info, stringResource(R.string.about), selected = nav.view == BackstageView.ABOUT) { nav.onSelectView(BackstageView.ABOUT) }
     }
 }
 
@@ -943,6 +941,8 @@ private fun NewItemMenuItems(
         onClick = { onClose(); onPick() },
         modifier = Modifier.height(50.dp),
     )
+    // Efnotes: a quick note opens at once, blank on the usual paper, no questions asked.
+    item(XnotesIcons.quickPen, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
     item(XnotesIcons.edit, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
     item(XnotesIcons.canvas, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
     item(XnotesIcons.importDoc, stringResource(R.string.import_pdf)) { onImportPdf() }
@@ -1004,7 +1004,7 @@ private fun CreateButton(
                 text = { Text(exportLabel) },
                 icon = {
                     Crossfade(exporting, label = "createButtonIcon") { e ->
-                        Icon(if (e) XnotesIcons.pdfFile else XnotesIcons.edit, if (e) exportLabel else createLabel, Modifier.size(24.dp))
+                        Icon(if (e) XnotesIcons.pdfFile else XnotesIcons.plus, if (e) exportLabel else createLabel, Modifier.size(24.dp))
                     }
                 },
                 onClick = { if (exporting) onExport() else menuOpen = true },
@@ -1045,7 +1045,7 @@ private fun ExplorerSection(
                         }
                     }
                     Spacer(Modifier.width(4.dp))
-                    Text("xnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
                 }
             }
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2132,6 +2132,27 @@ private fun ExplorerSection(
     val pendingImport = editor.pendingImport
     // Clear any stale error when a fresh name dialog opens for a new operation.
     LaunchedEffect(createMode, pendingImport) { fieldError = null }
+    if (createMode == CreateMode.QUICK) {
+        LaunchedEffect(Unit) {
+            val p = editor.preferences
+            val mm = when {
+                p.defaultPageSize == com.xnotes.core.model.PageSize.CUSTOM -> p.customPageWidthMm to p.customPageHeightMm
+                p.defaultPageOrientation == com.xnotes.core.model.Orientation.PORTRAIT -> p.defaultPageSize.shortMm to p.defaultPageSize.longMm
+                else -> p.defaultPageSize.longMm to p.defaultPageSize.shortMm
+            }
+            val name = context.getString(R.string.quick_note) + " " + java.text.SimpleDateFormat("d MMM HH.mm", java.util.Locale.getDefault()).format(java.util.Date())
+            val uri = withContext(Dispatchers.IO) {
+                editor.createNoteFile(root, currentDocId, name, Editor.NewNoteSetup(mm.first, mm.second, editor.newNoteStyle, null))
+            }
+            onCreateMode(CreateMode.NONE)
+            if (uri != null) {
+                refreshKey++
+                callsNow.value.openFile(uri)
+            } else {
+                editor.message = context.getString(R.string.err_create_note)
+            }
+        }
+    }
     // A new note gets the full-screen New note; it opens once it is made.
     if (createMode == CreateMode.FILE && pendingImport == null && !editor.importing) {
         var busy by remember { mutableStateOf(false) }

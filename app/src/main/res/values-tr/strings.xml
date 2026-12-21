@@ -560,7 +560,7 @@
     <string name="custom_size_range">Her kenar %1$s ile %2$s mm arasında</string>
     <string name="new_canvas">Yeni tuval</string>
     <string name="about">Hakkında</string>
-    <string name="new_note_menu">Yeni not</string>
+    <string name="new_note_menu">Yeni defter</string>
     <string name="new_canvas_menu">Yeni tuval</string>
     <string name="import_pdf">PDF içe aktar</string>
     <string name="create_new">Yeni</string>
@@ -1577,4 +1577,5 @@
     <string name="sticker_pack_name">Paket adı</string>
     <string name="sticker_pack_delete">“%1$s” paketi silinsin mi?</string>
     <string name="sticker_pack_count">%1$d sticker</string>
+    <string name="quick_note">Hızlı not</string>
 </resources>
