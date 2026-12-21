@@ -966,14 +966,15 @@ private fun NewItemMenuItems(
     // Efnotes: the web app's create menu, each choice on a soft coloured tile.
     @Composable
     fun item(icon: ImageVector, tile: Long, ink: Long, label: String, onPick: () -> Unit) = DropdownMenuItem(
-        text = { Text(label, fontSize = 15.sp) },
+        text = { Text(label, fontSize = 13.5.sp, maxLines = 1) },
         leadingIcon = {
-            Box(Modifier.size(32.dp).clip(MaterialTheme.shapes.small).background(Color(tile)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(ink), modifier = Modifier.size(18.dp))
+            Box(Modifier.size(26.dp).clip(MaterialTheme.shapes.small).background(Color(tile)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color(ink), modifier = Modifier.size(15.dp))
             }
         },
         onClick = { onClose(); onPick() },
-        modifier = Modifier.height(50.dp),
+        // Efnotes: a compact menu, so it covers less of the library.
+        modifier = Modifier.height(40.dp),
     )
     item(XnotesIcons.quickPen, 0xFFDDF3E8, 0xFF2E8B57, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
     MenuDivider()

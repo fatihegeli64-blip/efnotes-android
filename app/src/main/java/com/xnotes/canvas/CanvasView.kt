@@ -853,15 +853,7 @@ class CanvasView @JvmOverloads constructor(
         val rot = (if (showFront) angle else angle - 180f) * (if (forward) -1f else 1f)
         val lift = kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()
 
-        // The leaf's shadow over the page it uncovers, deepest while it stands up.
-        val reach = (1f - kotlin.math.abs(kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat())) * 60f * dp + 8f * dp
-        val dir = if (showFront == forward) 1f else -1f
-        shadePaint.shader = android.graphics.LinearGradient(
-            spine, 0f, spine + dir * reach, 0f,
-            android.graphics.Color.argb((70 * lift).toInt(), 0, 0, 0), 0, android.graphics.Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(minOf(spine, spine + dir * reach), bounds.top, maxOf(spine, spine + dir * reach), bounds.bottom, shadePaint)
-        shadePaint.shader = null
+        // Efnotes: no shadow is cast under the lifting leaf; on the light paper it read as a glow.
 
         val leaf = if (showFront) leafFront else leafBack
         val leafOrigin = if (showFront) fromOrigin else toOrigin
@@ -873,16 +865,6 @@ class CanvasView @JvmOverloads constructor(
         val bmp = leafBitmap(st, leaf, leafOrigin, lr) ?: return
         // How far this face has turned from flat on its own side, 0..90°.
         val theta = Math.toRadians((if (showFront) angle else 180f - angle).toDouble())
-        // The shadow the raised leaf casts past its free edge onto the page it is uncovering.
-        val lean = kotlin.math.sin(theta).toFloat()
-        val free = (if (side > 0) lr.left else lr.right) + side * lr.width() * kotlin.math.cos(theta).toFloat()
-        val cast = lr.width() * (0.12f + 0.3f * lean)
-        shadePaint.shader = android.graphics.LinearGradient(
-            free, 0f, free + side * cast, 0f,
-            android.graphics.Color.argb((85 * lean).toInt(), 0, 0, 0), 0, android.graphics.Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(minOf(free, free + side * cast), lr.top, maxOf(free, free + side * cast), lr.bottom, shadePaint)
-        shadePaint.shader = null
         // A cover is board, not paper: it swings flat instead of bending.
         val last = st.document.pages.lastIndex
         val rigid = leafFront.any { it == 0 || it == last } || leafBack.any { it == 0 || it == last }
