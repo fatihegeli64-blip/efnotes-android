@@ -460,7 +460,9 @@ class CanvasView @JvmOverloads constructor(
         val room = st.roomView
 
         // Efnotes: a paginated turn between two rows is drawn as a leaf turning on the book's spine.
-        val turnRow = if (room == null && !st.verticalScroll && st.flipOffsetX != 0.0) st.linkedNeighbourRow() else null
+        // A pinch's edge give also sets the pull, but a zoom is no turn: the book stays as it is.
+        val pinching = st.zoomingInProgress
+        val turnRow = if (room == null && !pinching && !st.verticalScroll && st.flipOffsetX != 0.0) st.linkedNeighbourRow() else null
         if (turnRow != null) {
             drawBookTurn(canvas, st, turnRow)
             drawScrollbar(canvas, st)
@@ -469,7 +471,7 @@ class CanvasView @JvmOverloads constructor(
         }
         if (!st.verticalScroll) {
             // The cover stays put while a row is pulled at the note's ends: drawn where the row rests.
-            drawBookCover(canvas, st, st.currentRow, st.origin() + Pt(st.flipOffsetX, 0.0))
+            drawBookCover(canvas, st, st.currentRow, if (pinching) st.origin() else st.origin() + Pt(st.flipOffsetX, 0.0))
         }
 
         val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE }
