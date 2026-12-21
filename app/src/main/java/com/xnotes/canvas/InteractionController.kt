@@ -380,6 +380,7 @@ class InteractionController(
     private var pageFlipTargetOffset = 0.0
     private var pageFlipDestinationRow: Int? = null
     private var pageFlipDurationMs = 0.0
+    private var pageFlipFromRest = false
     private val pageFlipFrame = Choreographer.FrameCallback { frameTimeNanos -> stepPageFlip(frameTimeNanos) }
 
     // ELASTIC OVERSCROLL (pull past the bottom end to add a page)
@@ -3797,8 +3798,11 @@ class InteractionController(
     /** The zoom the page sits at untouched: the row fitted in paginated mode, the width otherwise. */
     /** Efnotes: closer than the page's resting fit, where a drag pans instead of turning. */
     private fun zoomedIn(): Boolean {
-        val fit = maxOf(state.fitWidthZoom(), state.fitHeightZoom())
-        return fit > 0.0 && state.zoom > fit * 1.03
+        // Efnotes: zoomed in past this notebook's own Fit width, as the zoom field shows the two, a
+        // drag or flick only moves round the page and never turns it; at Fit width or below it turns.
+        val fit = state.fitWidthZoom()
+        if (fit <= 0.0) return false
+        return Math.round(state.zoom * 100.0) > Math.round(fit * 100.0)
     }
 
     private fun restingZoom(): Double {
@@ -4333,6 +4337,17 @@ class InteractionController(
         onContentChanged()
     }
 
+    /** Efnotes: lock [items] again after they were let go for editing; a selection holding one is dropped. */
+    fun relockItems(items: List<CanvasItem>) {
+        val live = items.filter { !it.locked }
+        if (live.isEmpty()) return
+        if (selection.any { s -> live.any { it === s.item } }) clearSelection()
+        for (item in live) item.locked = true
+        history.push(LockItems(live, true))
+        onContentChanged()
+        requestRender()
+    }
+
     fun duplicateSelection() {
         if (selection.isEmpty()) return
         val pageIndex = selection.first().pageIndex
@@ -4545,7 +4560,7 @@ class InteractionController(
                 if (grown > rows) flipTo(grown - 1) else { onViewChanged(); requestRender() }
             }
             deliberate && pull > 0.0 && state.currentRow < rows - 1 ->
-                flipTo(state.currentRow + 1)
+                flipTo(state.linkedNeighbourRow()?.takeIf { it > state.currentRow } ?: (state.currentRow + 1))
             deliberate && pull < 0.0 && state.currentRow > 0 ->
                 flipTo(state.currentRow - 1)
             pull != 0.0 -> {
@@ -4558,11 +4573,32 @@ class InteractionController(
     }
 
     /** Continue the existing drag until the linked neighbouring row fully occupies the viewport. */
-    private fun flipTo(rowIndex: Int) {
+    private fun flipTo(rowIndex: Int, durationMs: Double? = null) {
         stopFling()
         val direction = if (rowIndex > state.currentRow) 1.0 else -1.0
         val target = direction * state.linkedPageTravel(rowIndex)
-        beginPageFlipAnimation(state.flipOffsetX, target, rowIndex)
+        beginPageFlipAnimation(state.flipOffsetX, target, rowIndex, durationMs)
+        state.flipTargetRow = rowIndex
+    }
+
+    private var openBookRow: Int? = null
+    private val openBookRun = Runnable {
+        val row = openBookRow
+        openBookRow = null
+        // Only if the cover still shows, untouched, and the book still waits to open there.
+        if (row != null && state.openRow == row && state.currentRow == 0 && !state.verticalScroll &&
+            !pageFlipAnimating && state.flipOffsetX == 0.0 && row in state.rowRanges().indices
+        ) {
+            flipTo(row, OPEN_BOOK_TURN_MS)
+            requestRender()
+        }
+    }
+
+    /** Efnotes: with the cover showing, open the book on [row] after a moment, as the cover would be lifted. */
+    fun openBookTo(row: Int) {
+        handler.removeCallbacks(openBookRun)
+        openBookRow = row
+        handler.postDelayed(openBookRun, OPEN_BOOK_DELAY_MS)
     }
 
     /** A cancelled drag simply slides the same two pages back into their starting positions. */
@@ -4575,6 +4611,7 @@ class InteractionController(
     private fun stopPageFlipAnimation() {
         pageFlipAnimating = false
         state.pageFlipAnimating = false
+        state.flipTargetRow = null
         pageFlipDestinationRow = null
         choreographer.removeFrameCallback(pageFlipFrame)
     }
@@ -4589,7 +4626,7 @@ class InteractionController(
         requestRender()
     }
 
-    private fun beginPageFlipAnimation(from: Double, to: Double, destination: Int?) {
+    private fun beginPageFlipAnimation(from: Double, to: Double, destination: Int?, durationMs: Double? = null) {
         stopPageFlipAnimation()
         pageFlipStartOffset = from
         pageFlipTargetOffset = to
@@ -4601,7 +4638,8 @@ class InteractionController(
         // uses a longer but still brisk ease-out.
         val remainingFraction = abs(to - from) / maxOf(abs(to), state.viewportW * 0.5)
         // Efnotes: 3B yaprak dönüşü gözle görülsün diye daha uzun
-        pageFlipDurationMs = (200.0 + remainingFraction * 260.0).coerceIn(220.0, 460.0)
+        pageFlipDurationMs = durationMs ?: (200.0 + remainingFraction * 260.0).coerceIn(220.0, 460.0)
+        pageFlipFromRest = durationMs != null
         pageFlipAnimating = true
         state.pageFlipAnimating = true
         choreographer.postFrameCallback(pageFlipFrame)
@@ -4611,8 +4649,14 @@ class InteractionController(
         if (!pageFlipAnimating) return
         val now = frameTimeNanos / 1_000_000L
         val t = ((now - pageFlipStartMs) / pageFlipDurationMs).coerceIn(0.0, 1.0)
-        val remaining = 1.0 - t
-        val eased = 1.0 - remaining * remaining * remaining
+        // Efnotes: the book opening by itself eases in and out like a cover lifted and laid down; a turn
+        // that carries on from the finger keeps its speed and only slows as it lands.
+        val eased = if (pageFlipFromRest) {
+            t * t * (3.0 - 2.0 * t)
+        } else {
+            val remaining = 1.0 - t
+            1.0 - remaining * remaining * remaining
+        }
         state.flipOffsetX = pageFlipStartOffset +
             (pageFlipTargetOffset - pageFlipStartOffset) * eased
         if (t >= 1.0 || abs(state.flipOffsetX - pageFlipTargetOffset) < 0.35) {
@@ -5562,6 +5606,8 @@ class InteractionController(
 
         // Paginated page-flip tuning.
         const val ADD_PAGE_PULL_GAIN = 0.85
+        const val OPEN_BOOK_DELAY_MS = 650L // how long the cover shows before the book opens
+        const val OPEN_BOOK_TURN_MS = 900.0 // the cover lifting onto the page it was left at
         const val FLIP_RESIST = 0.48 // keep movement free near the edge without arming the flip too soon
         const val FLIP_MAX_FRACTION = 0.78 // maximum visual pull before the page settles
     }

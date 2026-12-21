@@ -712,8 +712,30 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val pages = state.document.pages
         val items = state.drawablePageRange().flatMap { i -> pages.getOrNull(i)?.items?.filter { it.locked }.orEmpty() }
         for (item in items) controller.unlockItem(item)
+        released.addAll(items)
         countLockedInView()
         view.requestRender()
+    }
+
+    /** Efnotes: true while the locked items on the pages in view are let go for editing (the bar's lock is open). */
+    var lockEditing by mutableStateOf(false)
+        private set
+    private val released = ArrayList<com.xnotes.core.model.CanvasItem>()
+
+    /** Efnotes: the bar's lock: open lets the locked items in view be edited, closed locks them again. */
+    fun toggleLockEditing() {
+        if (!lockEditing) {
+            unlockInView()
+            lockEditing = true
+        } else {
+            val pages = state.document.pages
+            val present = released.filter { item -> pages.any { p -> p.items.any { it === item } } }
+            controller.relockItems(present)
+            released.clear()
+            lockEditing = false
+            countLockedInView()
+            view.requestRender()
+        }
     }
     var canRedo by mutableStateOf(false)
         private set
@@ -1910,6 +1932,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     init {
         com.xnotes.platform.MathRendering.addListener(mathLanded)
+        // Efnotes: a notebook opened past its cover shows the cover, then turns to the page it was left at.
+        state.onOpenBook = { row -> controller.openBookTo(row) }
         if (pane == Pane.PRIMARY) reloadTemplateLibrary()
         view.input = { ev ->
             // Any fresh canvas touch quietly retires the flow action bar and still does its job.
@@ -7102,6 +7126,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         installViewOverrides(saved?.overrides ?: com.xnotes.canvas.NoteViewOverrides())
         state.pendingInitialView =
             if (saved != null) InitialView.Restore(saved.zoom, saved.scrollX, saved.scrollY) else InitialView.FitWidth
+        state.openWithCover = true
         state.didInitialFit = false
         if (state.viewportW > 0) state.establishInitialView()
     }
@@ -7953,6 +7978,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun replaceDocument(doc: Document) {
+        released.clear()
+        lockEditing = false
         yieldPane()
         if (canvasOpen) { canvasOpen = false; canvasAutosaveUri = null }
         AudioRecording.stopFor(this) // closing the note places its recording
@@ -11273,6 +11300,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             replaceDocument(doc)
             installViewOverrides(snap.viewOverrides)
             state.pendingInitialView = if (snap.zoom > 0.0) InitialView.Restore(snap.zoom, snap.scrollX, snap.scrollY) else InitialView.FitWidth
+            state.openWithCover = true
             state.didInitialFit = false
             if (state.viewportW > 0) state.establishInitialView()
             zoomLocked = snap.zoomLocked

@@ -146,6 +146,20 @@ class CanvasState(
 ) {
     /** Efnotes: the two-page slot a lone page's row takes in a paginated spread view, by its page's index. */
     private val loneSlots = HashMap<Int, Rect>()
+
+    /**
+     * Efnotes: when a notebook opens on a page past its cover, the cover shows first and this is the
+     * row the book then opens to, with the view it had there. Called back through [onOpenBook].
+     */
+    var openRestore: InitialView.Restore? = null
+    var openRow: Int? = null
+    /** Efnotes: set by whoever turns pages, to open the book on [openRow] once the cover has shown. */
+    var onOpenBook: ((Int) -> Unit)? = null
+    /** Efnotes: true just before a notebook is opened (not when a tab is shown again): its cover shows first. */
+    var openWithCover: Boolean = false
+
+    /** Efnotes: a turn running to a row further than the next one (opening the book on its last page). */
+    var flipTargetRow: Int? = null
     var zoom: Double = 1.0
     var scrollX: Double = 0.0
     var scrollY: Double = 0.0
@@ -263,6 +277,12 @@ class CanvasState(
      */
     fun linkedNeighbourRow(): Int? {
         if (verticalScroll || flipOffsetX == 0.0) return null
+        flipTargetRow?.let { t ->
+            if (t in rowRanges().indices && (t > currentRow) == (flipOffsetX > 0.0) && t != currentRow) return t
+        }
+        // Efnotes: turning the cover of a book just opened reveals the page it was left at.
+        val resume = openRow
+        if (resume != null && currentRow == 0 && flipOffsetX > 0.0 && resume in rowRanges().indices) return resume
         val target = currentRow + if (flipOffsetX > 0.0) 1 else -1
         return target.takeIf { it in rowRanges().indices }
     }
@@ -841,11 +861,12 @@ class CanvasState(
             val spreads = viewingMode != ViewingMode.SINGLE && rows.any { it.count() >= 2 }
             for ((ri, row) in rows.withIndex()) {
                 var rx = x
-                // Efnotes: a lone page among spreads keeps to its half of the open book, the front
-                // cover right of the spine and a last page left of it, so a turn folds on the spine.
+                // Efnotes: a lone page among spreads (the closed cover, a last page) keeps a two-page
+                // slot, so the zoom and the book's place match the spreads, but sits in its middle, as a
+                // closed book lies on the desk. The turn slides the book over to fold on the spine.
                 val lone = spreads && row.count() == 1
                 val half = if (lone) displayW(pages[row.first]) else 0.0
-                if (lone && ri == 0) rx += half
+                if (lone) rx += half / 2.0
                 for (i in row) {
                     rects[i] = Rect(rx, vertMargin + (rowHeights[ri] - displayH(pages[i])) / 2.0, displayW(pages[i]), displayH(pages[i]))
                     rx += displayW(pages[i]) + spreadGap
@@ -1164,6 +1185,15 @@ class CanvasState(
     fun landFlip(row: Int) {
         val rows = rowRanges()
         if (row !in rows.indices) return
+        // Efnotes: opening the book on the page it was left at lands on the view it had there.
+        val restore = openRestore?.takeIf { openRow == row }
+        openRestore = null
+        openRow = null
+        if (restore != null) {
+            setView(restore.zoom, restore.scrollX, restore.scrollY)
+            clearSharpViewport()
+            return
+        }
         val landing = flipLandingScrollY(row)
         goToPage(rows[row].first)
         scrollY = landing
@@ -1388,12 +1418,25 @@ class CanvasState(
      */
     fun establishInitialView() {
         if (viewportW <= 0 || viewportH <= 0) return
+        val withCover = openWithCover
+        openWithCover = false
+        openRestore = null
+        openRow = null
+        val restored = pendingInitialView as? InitialView.Restore
         when (val v = pendingInitialView) {
             is InitialView.Restore -> setView(v.zoom, v.scrollX, v.scrollY)
             else -> resetViewToFitWidth()
         }
         pendingInitialView = null
         didInitialFit = true
+        // Efnotes: a notebook opens on its cover and stays there; turning the cover goes straight
+        // to the page it was left at (see [linkedNeighbourRow]).
+        val row = currentRow
+        if (withCover && restored != null && !verticalScroll && row > 0) {
+            openRestore = restored
+            openRow = row
+            goToPage(0)
+        }
     }
 
     // --- page cache ---

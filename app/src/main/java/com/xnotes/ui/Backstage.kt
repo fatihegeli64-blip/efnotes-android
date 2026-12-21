@@ -1,6 +1,7 @@
 package com.xnotes.ui
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -260,7 +261,7 @@ private const val SIDEBAR_ANIM_MS = 150
 private val SIDEBAR_WIDTH = 264.dp
 private val RAIL_WIDTH = 80.dp
 private val PANE_GUTTER = 16.dp
-private val DRAWER_WIDTH = 296.dp
+private val DRAWER_WIDTH = 228.dp
 
 /** The sidebar's sheet floats this far off the screen's edges, as the floating toolbar does. */
 private val SHEET_MARGIN = 8.dp
@@ -543,7 +544,7 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
         Spacer(Modifier.height(4.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Command(XnotesIcons.home, stringResource(R.string.home), selected = nav.homeSelected) { nav.onHome() }
-            nav.recent?.let { on -> Command(XnotesIcons.clock, stringResource(R.string.recent), selected = on) { nav.onRecent() } }
+            // Efnotes: no Recent and no Trash in the drawer.
             if (nav.colors.isNotEmpty()) {
                 SidebarLabel(stringResource(R.string.toolbar_colours))
                 nav.colors.forEach { (color, name) ->
@@ -568,16 +569,11 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
         if (nav.sync != null) {
             val selected = nav.view == BackstageView.SYNC
             Command(
-                XnotesIcons.sync, stringResource(R.string.sync), selected = selected,
+                XnotesIcons.cloud, stringResource(R.string.sync), selected = selected,
                 mark = { tint -> SyncArrows(tint, stringResource(R.string.sync), nav.syncLive) },
                 trailing = { SyncCount(rail = false, selected, nav.syncLive) },
             ) {
                 nav.onSelectView(BackstageView.SYNC)
-            }
-        }
-        if (nav.trashCount >= 0) {
-            Command(XnotesIcons.trash, stringResource(R.string.trash), selected = nav.view == BackstageView.TRASH, count = nav.trashCount.takeIf { it > 0 }?.toString()) {
-                nav.onSelectView(BackstageView.TRASH)
             }
         }
         Command(XnotesIcons.sliders, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
@@ -600,7 +596,6 @@ private fun BackstageRail(modifier: Modifier, nav: SidebarNav, onExpand: () -> U
         Spacer(Modifier.height(6.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             RailItem(XnotesIcons.home, stringResource(R.string.home), selected = nav.homeSelected) { nav.onHome() }
-            nav.recent?.let { on -> RailItem(XnotesIcons.clock, stringResource(R.string.recent), selected = on) { nav.onRecent() } }
             if (nav.pins.isNotEmpty()) Spacer(Modifier.height(8.dp))
             nav.pins.forEachIndexed { i, pin ->
                 key(pin.uri) {
@@ -617,13 +612,12 @@ private fun BackstageRail(modifier: Modifier, nav: SidebarNav, onExpand: () -> U
         if (nav.sync != null) {
             val selected = nav.view == BackstageView.SYNC
             val label = stringResource(R.string.sync)
-            RailItem(XnotesIcons.sync, label, selected = selected, mark = { tint ->
+            RailItem(XnotesIcons.cloud, label, selected = selected, mark = { tint ->
                 SyncArrows(tint, label, nav.syncLive)
                 // At the arrows' top end, as Material places a badge; a long count runs past the pill.
                 SyncCount(rail = true, selected, nav.syncLive, Modifier.align(Alignment.TopStart).offset(x = 31.dp, y = 2.dp))
             }) { nav.onSelectView(BackstageView.SYNC) }
         }
-        if (nav.trashCount >= 0) RailItem(XnotesIcons.trash, stringResource(R.string.trash), selected = nav.view == BackstageView.TRASH) { nav.onSelectView(BackstageView.TRASH) }
         RailItem(XnotesIcons.sliders, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
     }
 }
@@ -756,10 +750,11 @@ private fun rememberSyncTally(live: () -> Boolean): SyncTally {
 @Composable
 private fun SyncArrows(tint: Color, label: String, live: () -> Boolean) {
     val turning = live() && rememberSyncTally(live).left > 0
-    val angle = if (turning) {
-        rememberInfiniteTransition(label = "syncTurn").animateFloat(0f, 360f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "syncAngle")
+    // Efnotes: the entry is Cloud, so its mark is a cloud that breathes while notes move.
+    val pulse = if (turning) {
+        rememberInfiniteTransition(label = "syncTurn").animateFloat(1f, 0.35f, infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse), label = "syncAngle")
     } else null
-    Icon(XnotesIcons.sync, label, tint = tint, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = angle?.value ?: 0f })
+    Icon(XnotesIcons.cloud, label, tint = tint, modifier = Modifier.size(20.dp).graphicsLayer { alpha = pulse?.value ?: 1f })
 }
 
 /** The Sync entry's badge: the questions waiting in red, a red ! when sync stopped, else the notes left while they move. */
@@ -973,14 +968,15 @@ private fun NewItemMenuItems(
     // Efnotes: the web app's create menu, each choice on a soft coloured tile.
     @Composable
     fun item(icon: ImageVector, tile: Long, ink: Long, label: String, onPick: () -> Unit) = DropdownMenuItem(
-        text = { Text(label, fontSize = 15.sp) },
+        text = { Text(label, fontSize = 13.5.sp, maxLines = 1) },
         leadingIcon = {
-            Box(Modifier.size(32.dp).clip(MaterialTheme.shapes.small).background(Color(tile)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(ink), modifier = Modifier.size(18.dp))
+            Box(Modifier.size(26.dp).clip(MaterialTheme.shapes.small).background(Color(tile)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color(ink), modifier = Modifier.size(15.dp))
             }
         },
         onClick = { onClose(); onPick() },
-        modifier = Modifier.height(50.dp),
+        // Efnotes: a compact menu, so it covers less of the library.
+        modifier = Modifier.height(40.dp),
     )
     item(XnotesIcons.quickPen, 0xFFDDF3E8, 0xFF2E8B57, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
     MenuDivider()
@@ -1298,8 +1294,8 @@ private fun ExplorerSection(
         colorFilter != null -> colorResults
         searching -> results
         layout == ExplorerLayout.TIMELINE -> timeline?.files
-        // A pinned note living in the top folder shows under Pinned only.
-        showPinned && pinnedUris.isNotEmpty() -> listed?.filterNot { it.documentUri in pinnedUris }
+        // Efnotes: favourites (pinned notes) sit first in the top folder's own grid, with no shelf of their own.
+        showPinned && pinnedUris.isNotEmpty() -> listed?.let { l -> pinnedRaw.filterNot { it.isDir } + l.filterNot { it.documentUri in pinnedUris } }
         else -> listed
     }
     // Page counts, PDF flags and the created times files record fill in behind the listing, a few files at a time.
@@ -1339,12 +1335,15 @@ private fun ExplorerSection(
     }
     val pool = remember(arranged, view.folders) { if (view.folders == FolderPlacement.MIXED) arranged.orEmpty() else arranged.orEmpty().filterNot { it.isDir } }
     val colorNames = editor.colorNames
-    val groups = remember(pool, view.groupBy, view.sortKey, view.descending, colorNames, metaTick, showRecent) {
+    val groups = remember(pool, view.groupBy, view.sortKey, view.descending, colorNames, metaTick, showRecent, pinnedUris) {
         groupEntries(
             words,
             pool, if (showRecent) GroupBy.NONE else view.groupBy, view.sortKey, view.descending, kindOf, { colorNames[it] }, now, ZoneId.systemDefault(),
             WeekFields.of(java.util.Locale.getDefault()).firstDayOfWeek,
-        )
+        ).let { gs ->
+            // Efnotes: favourites first within each group, the rest in the order chosen.
+            if (pinnedUris.isEmpty()) gs else gs.map { g -> EntryGroup(g.key, g.label, g.items.sortedBy { if (it.documentUri in pinnedUris) 0 else 1 }, g.color) }
+        }
     }
     val metas = remember(arranged, metaTick) { arranged.orEmpty().filter { !it.isDir }.associate { it.documentUri to editor.cachedMeta(it) } }
     val counts by produceState(emptyMap<String, Int>(), root, arranged, prefs.showFolderCounts) {
@@ -1566,7 +1565,8 @@ private fun ExplorerSection(
         folders = folderRow,
         groups = groups,
         // Home's shelves, when they're up, take the pinned notes in among their own.
-        pinned = if (shelves) emptyList() else pinned,
+        // Efnotes: no Pinned shelf; favourites lead the grid itself.
+        pinned = emptyList(),
         restLabel = restLabel,
         pinnedWhere = { e -> e.parentDocId.takeIf { it != rootDocId }?.removePrefix("$rootDocId/")?.replace("/", " / ") },
         metas = metas,
@@ -1864,7 +1864,7 @@ private fun ExplorerSection(
         ) {
             val shelfBlock: (@Composable () -> Unit)? = if (!shelves) null else ({
                 HomeShelves(
-                    body, recents.orEmpty(), pinned, layout == ExplorerLayout.GALLERY || (layout == ExplorerLayout.GRID && view.thumb == ThumbShape.PAGE),
+                    body, recents.orEmpty(), emptyList(), layout == ExplorerLayout.GALLERY || (layout == ExplorerLayout.GRID && view.thumb == ThumbShape.PAGE),
                     editor.sidebarPins, rootName ?: stringResource(R.string.folder),
                     counts = countsLabel(words, arranged.orEmpty().count { it.isDir }, arranged.orEmpty().count { !it.isDir }),
                     onSeeAll = { showRecent = true; selection.clear() },
@@ -2087,7 +2087,7 @@ private fun ExplorerSection(
                                     } else {
                                         if (editor.isNotePinned(one.documentUri)) R.string.unpin_from_top else R.string.pin_to_top
                                     }
-                                    MenuItem(stringResource(pinLabel), XnotesIcons.pin, onClick = {
+                                    MenuItem(stringResource(pinLabel), if (one.isDir) XnotesIcons.pin else XnotesIcons.star, onClick = {
                                         moreOpen = false
                                         selection.clear()
                                         if (one.isDir) host.menu.togglePin(one) else host.menu.toggleNotePin(one)
@@ -2596,7 +2596,7 @@ internal fun EntryMenu(
                 MenuItem(if (pinned) stringResource(R.string.unpin_from_sidebar) else stringResource(R.string.pin_to_sidebar), XnotesIcons.pin, onClick = { onDismiss(); onTogglePin() })
             }
             if (onToggleNotePin != null) {
-                MenuItem(if (notePinned) stringResource(R.string.unpin_from_top) else stringResource(R.string.pin_to_top), XnotesIcons.pin, onClick = { onDismiss(); onToggleNotePin() })
+                MenuItem(if (notePinned) stringResource(R.string.unpin_from_top) else stringResource(R.string.pin_to_top), XnotesIcons.star, onClick = { onDismiss(); onToggleNotePin() })
             }
             syncRows?.invoke(onDismiss)
             MenuItem(deleteLabel, XnotesIcons.trash, danger = true, onClick = { onDismiss(); onDelete?.invoke() })

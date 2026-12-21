@@ -54,8 +54,6 @@ import com.xnotes.settings.SwatchRole
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.CornerStyle
 import com.xnotes.settings.ExplorerLayout
-import com.xnotes.settings.MaterialColourMode
-import com.xnotes.settings.MaterialStyle
 import com.xnotes.core.tools.InkPalette
 import com.xnotes.settings.Preferences
 import com.xnotes.settings.Settings
@@ -222,43 +220,17 @@ private const val GLASS_DETENT = 3
 @Composable
 private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
-    val system = p.materialMode == MaterialColourMode.SYSTEM
-    val light = p.uiAppearance == "light"
     val themes = listOf(
         "system" to stringResource(R.string.theme_system),
         "dark" to stringResource(R.string.theme_dark),
         "light" to stringResource(R.string.theme_light),
         "oled" to stringResource(R.string.theme_oled),
     )
-    val styles = listOf(
-        MaterialStyle.TONAL_SPOT to stringResource(R.string.material_style_soft),
-        MaterialStyle.VIBRANT to stringResource(R.string.material_style_vivid),
-        MaterialStyle.FIDELITY to stringResource(R.string.material_style_original),
-        MaterialStyle.EXPRESSIVE to stringResource(R.string.material_style_playful),
-        MaterialStyle.FRUIT_SALAD to stringResource(R.string.material_style_fresh),
-        MaterialStyle.RAINBOW to stringResource(R.string.material_style_clean),
-        MaterialStyle.NEUTRAL to stringResource(R.string.material_style_muted),
-        MaterialStyle.MONOCHROME to stringResource(R.string.material_style_grayscale),
-    )
-    val styleLine = stringResource(
-        when (p.materialStyle) {
-            MaterialStyle.TONAL_SPOT -> R.string.material_style_soft_description
-            MaterialStyle.VIBRANT -> R.string.material_style_vivid_description
-            MaterialStyle.FIDELITY -> R.string.material_style_original_description
-            MaterialStyle.EXPRESSIVE -> R.string.material_style_playful_description
-            MaterialStyle.FRUIT_SALAD -> R.string.material_style_fresh_description
-            MaterialStyle.RAINBOW -> R.string.material_style_clean_description
-            MaterialStyle.NEUTRAL -> R.string.material_style_muted_description
-            MaterialStyle.MONOCHROME -> R.string.material_style_grayscale_description
-        },
-    )
     val corners = listOf(
         CornerStyle.SHARP to stringResource(R.string.corners_sharp),
         CornerStyle.ROUNDED to stringResource(R.string.corners_rounded),
         CornerStyle.SOFT to stringResource(R.string.corners_soft),
     )
-    val colour = stringResource(R.string.pref_colour)
-    val contrast = Math.round(p.materialContrast * 100).toInt()
     val glassName = when {
         p.glassIntensity == Preferences.GLASS_DEFAULT -> stringResource(R.string.glass_default)
         p.glassIntensity < Preferences.GLASS_DEFAULT -> stringResource(R.string.glass_more_clear)
@@ -268,34 +240,7 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
         // Efnotes: the web app's appearance card leads; the finer Material settings follow it.
         PrefGroup(listOf(PrefItem(stringResource(R.string.look_theme_colour), stringResource(R.string.look_desk)) { EfnotesLookCard(p, s::update, s::updateHome) })),
         PrefGroup(listOf(choiceItem(stringResource(R.string.pref_theme), themes, p.uiAppearance) { s.update(p.copy(uiAppearance = it)) }), caption = stringResource(R.string.look_more)),
-        PrefGroup(
-            buildList {
-                // Below Android 12 there are no wallpaper colours, and the default accent stands in.
-                val systemLine = stringResource(if (system && Build.VERSION.SDK_INT < 31) R.string.material_system_fallback else R.string.pref_system_colours_desc)
-                add(switchItem(stringResource(R.string.material_system_colours), system, systemLine) {
-                    s.update(p.copy(materialMode = if (it) MaterialColourMode.SYSTEM else MaterialColourMode.CUSTOM))
-                })
-                if (!system) {
-                    add(PrefItem(colour) { ColourPresetsRow(p, s::update) })
-                    // The light theme's surfaces are always neutral, and it takes the accent as picked whatever the style.
-                    if (!light) {
-                        val surfaceLine = stringResource(if (!tintedSurfaces(p) && p.materialSurface != null) R.string.material_untinted_surfaces else R.string.pref_surface_desc)
-                        add(controlItem(stringResource(R.string.material_surface_colour), surfaceLine) { SurfaceColourField(p, s::update) })
-                        add(choiceItem(stringResource(R.string.material_style), styles, p.materialStyle, styleLine) { s.update(p.copy(materialStyle = it)) })
-                    }
-                    add(
-                        sliderItem(
-                            stringResource(R.string.pref_contrast),
-                            if (contrast > 0) "+$contrast%" else "$contrast%",
-                            p.materialContrast.toFloat(),
-                            -1f..1f,
-                            steps = 19,
-                        ) { s.update(p.copy(materialContrast = Math.round(it * 10) / 10.0)) },
-                    )
-                }
-            },
-            caption = colour,
-        ),
+        // Efnotes: the theme colour is picked in the card above; the second colour section is gone.
         PrefGroup(
             buildList {
                 add(choiceItem(stringResource(R.string.pref_corners), corners, p.cornerStyle) { s.updateHome(p.copy(cornerStyle = it)) })
@@ -751,13 +696,11 @@ private fun homeGroups(s: PrefsState): List<PrefGroup> {
         "last" to stringResource(R.string.last_folder),
         "shelves" to stringResource(R.string.recent_and_pinned),
     )
-    // The sidebar's sections; Trash is one only while deleting keeps things there.
+    // The sidebar's sections. Efnotes: no Recent or Trash in the sidebar.
     val sections = buildList {
-        add(Triple(stringResource(R.string.recent), p.sidebarRecent) { q: Preferences -> q.copy(sidebarRecent = !q.sidebarRecent) })
         add(Triple(stringResource(R.string.pinned), p.sidebarPinned) { q: Preferences -> q.copy(sidebarPinned = !q.sidebarPinned) })
         add(Triple(stringResource(R.string.toolbar_colours), p.sidebarColours) { q: Preferences -> q.copy(sidebarColours = !q.sidebarColours) })
         add(Triple(stringResource(R.string.sync), p.sidebarSync) { q: Preferences -> q.copy(sidebarSync = !q.sidebarSync) })
-        if (p.trashDays != 0) add(Triple(stringResource(R.string.trash), p.sidebarTrash) { q: Preferences -> q.copy(sidebarTrash = !q.sidebarTrash) })
     }
     val layouts = ExplorerLayout.entries.map { it to stringResource(it.labelRes) }
     val dates = listOf(

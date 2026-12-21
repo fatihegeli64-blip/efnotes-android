@@ -107,7 +107,7 @@ internal val PrefCategory.icon: ImageVector
         PrefCategory.NEW_NOTES -> XnotesIcons.filePlus
         PrefCategory.TEXT -> XnotesIcons.textCode
         PrefCategory.HOME -> XnotesIcons.folder
-        PrefCategory.SYNC -> XnotesIcons.sync
+        PrefCategory.SYNC -> XnotesIcons.cloud
         PrefCategory.DEVICE -> XnotesIcons.tablet
     }
 
@@ -325,7 +325,7 @@ private fun CategoryRow(c: PrefCategory, selected: Boolean, chevron: Boolean, on
     Row(
         Modifier
             .fillMaxWidth()
-            .height(if (chevron) 60.dp else 58.dp)
+            .height(if (chevron) 54.dp else 52.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(if (selected) panelColors().raised else Color.Transparent)
             .selectable(selected, role = Role.Tab, onClick = onClick)
@@ -333,10 +333,11 @@ private fun CategoryRow(c: PrefCategory, selected: Boolean, chevron: Boolean, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Icon(c.icon, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(22.dp))
+        // Efnotes: the list's icons keep the plain icon grey whatever the theme colour.
+        Icon(c.icon, null, tint = if (palette.isDark) Color(0xFFC4C7CE) else Color(0xFF5C606A), modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(c.title), color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(stringResource(c.subtitle), color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Efnotes: titles only, no grey line under them.
         }
         if (chevron) Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
     }

@@ -66,6 +66,9 @@ import com.xnotes.ui.theme.toComposeColor
 /** Wide enough for four template tiles and a peek of the fifth. */
 internal val PANEL_WIDTH = 380.dp
 
+/** Efnotes: how much smaller than its own design the gear's panel is drawn. */
+private const val PANEL_SCALE = 0.76f
+
 private const val PAGE_MS = 220
 
 /**
@@ -106,9 +109,15 @@ internal fun SettingsButton(open: Boolean, onOpen: (Boolean) -> Unit, pinned: Bo
             inWindow = true,
             pinned = pinned,
         ) {
-            // Sized text keeps material's 24sp line otherwise, which the panel's fixed rows and tiles clip.
-            ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
-                Column(Modifier.width(PANEL_WIDTH).padding(horizontal = 12.dp, vertical = 4.dp), content = content)
+            // Efnotes: the whole panel drawn a size smaller, so it covers less of the page.
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * PANEL_SCALE, d.fontScale),
+            ) {
+                // Sized text keeps material's 24sp line otherwise, which the panel's fixed rows and tiles clip.
+                ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+                    Column(Modifier.width(PANEL_WIDTH).padding(horizontal = 12.dp, vertical = 4.dp), content = content)
+                }
             }
         }
     }
@@ -411,12 +420,13 @@ internal fun QuickTile(
             .clip(MaterialTheme.shapes.medium)
             .background(if (active) palette.selectionBackground.toComposeColor() else panelColors().card)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(start = if (compact) 10.dp else 14.dp, top = 14.dp, end = if (compact) 6.dp else 12.dp, bottom = 13.dp),
+            .padding(start = if (compact) 10.dp else 12.dp, top = 11.dp, end = if (compact) 6.dp else 8.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, color = if (enabled) fg else palette.disabled.toComposeColor(), fontSize = if (compact) 12.sp else 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, null, tint = iconTint, modifier = Modifier.size(20.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            // Efnotes: a long name such as Otomatik kaydırma wraps to a second line instead of being cut.
+            Text(name, color = if (enabled) fg else palette.disabled.toComposeColor(), fontSize = if (compact) 12.sp else 12.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(state, color = if (active) fg.copy(alpha = 0.8f) else palette.textDim.toComposeColor(), fontSize = if (compact) 11.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

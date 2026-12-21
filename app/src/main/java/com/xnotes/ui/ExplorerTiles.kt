@@ -315,7 +315,34 @@ internal fun ThumbBadges(b: ExplorerBody, e: BrowseEntry, inset: Dp = 8.dp) {
         val pages = b.pages(e)
         if (b.view.showPages && pages > 1) TileBadge(XnotesIcons.pages, "$pages", Modifier.align(Alignment.BottomEnd))
         ExportRing(e, Modifier.align(Alignment.TopEnd))
-        SyncBadge(b, e, Modifier.align(Alignment.TopStart))
+        Row(Modifier.align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FavouriteStar(b, e)
+            SyncBadge(b, e)
+        }
+    }
+}
+
+/** Efnotes: a small yellow star on the cover of a favourite. */
+@Composable
+internal fun FavouriteStar(b: ExplorerBody, e: BrowseEntry) {
+    if (e.isDir || !b.host.isNotePinned(e)) return
+    val label = stringResource(R.string.favourite)
+    androidx.compose.foundation.Canvas(Modifier.size(18.dp).semantics { contentDescription = label }) {
+        val star = androidx.compose.ui.graphics.Path()
+        val cx = size.width / 2f
+        val cy = size.height / 2f + size.height * 0.04f
+        val outer = size.minDimension * 0.5f
+        val inner = outer * 0.45f
+        for (k in 0 until 10) {
+            val r = if (k % 2 == 0) outer else inner
+            val a = Math.toRadians(-90.0 + k * 36.0)
+            val x = cx + (r * kotlin.math.cos(a)).toFloat()
+            val y = cy + (r * kotlin.math.sin(a)).toFloat()
+            if (k == 0) star.moveTo(x, y) else star.lineTo(x, y)
+        }
+        star.close()
+        drawPath(star, Color(0xFFF5C542))
+        drawPath(star, Color(0xFFB8860B), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 
@@ -818,7 +845,9 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry, shelf: Dp) {
     val selected = b.host.isSelected(e)
     val kind = b.kind(e)
     val img = rememberThumb(b.editor, e, whole = true)
-    val ratio = pageRatio(img, if (kind == EntryKind.CANVAS) CANVAS_RATIO else A4_RATIO)
+    // Efnotes: a canvas stands upright like the notebooks beside it, its drawing cropped to that shape.
+    val canvas = kind == EntryKind.CANVAS
+    val ratio = if (canvas) A4_RATIO else pageRatio(img, A4_RATIO)
     val code = b.colorOf(e)?.let { codeTint(it, palette) }
     val edge = if (selected) palette.accent.toComposeColor() else (code ?: palette.paperBorder.toComposeColor())
     val pages = b.pages(e)
@@ -836,11 +865,14 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry, shelf: Dp) {
             Box(Modifier.size(pageW + 8.dp, pageH + 8.dp)) {
                 val sheet = RoundedCornerShape(3.dp)
                 Box(Modifier.offset(0.dp, 8.dp).size(pageW, pageH).clip(sheet).border(if (selected) 2.dp else 1.dp, edge, sheet)) {
-                    ThumbImage(img, whole = true, Modifier.fillMaxSize())
+                    ThumbImage(img, whole = !canvas, Modifier.fillMaxSize())
                     if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
                     if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp))
                     ExportRing(e, Modifier.align(Alignment.TopEnd).padding(6.dp))
-                    SyncBadge(b, e, Modifier.align(Alignment.TopStart).padding(6.dp))
+                    Row(Modifier.align(Alignment.TopStart).padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (!selecting) FavouriteStar(b, e)
+                        SyncBadge(b, e)
+                    }
                 }
             }
         }
@@ -1055,11 +1087,12 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         if (whole) {
             // Every card keeps an upright page's height, so the names line up whatever shape stands on it.
             val img = rememberThumb(b.editor, e, whole = true)
-            val (pageW, pageH) = pageFit(pageRatio(img, if (b.kind(e) == EntryKind.CANVAS) CANVAS_RATIO else A4_RATIO), width, width / A4_RATIO)
+            val canvas = b.kind(e) == EntryKind.CANVAS // Efnotes: upright like the notebooks
+            val (pageW, pageH) = pageFit(if (canvas) A4_RATIO else pageRatio(img, A4_RATIO), width, width / A4_RATIO)
             val sheet = RoundedCornerShape(3.dp)
             Box(Modifier.size(width, width / A4_RATIO), contentAlignment = Alignment.BottomStart) {
                 Box(Modifier.size(pageW, pageH).clip(sheet).border(if (selected) 2.dp else 1.dp, if (selected) palette.accent.toComposeColor() else (code ?: palette.paperBorder.toComposeColor()), sheet)) {
-                    ThumbImage(img, whole = true, Modifier.fillMaxSize())
+                    ThumbImage(img, whole = !canvas, Modifier.fillMaxSize())
                     if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
                     ThumbBadges(b, e, 6.dp)
                     if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp))

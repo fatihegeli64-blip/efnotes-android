@@ -252,7 +252,8 @@ fun SelectionMenu(
                     }
                 }
             }
-            ActionIcon(XnotesIcons.duplicate, stringResource(R.string.duplicate)) { host.duplicateSelection() }
+            // Efnotes: Kilitle sits on the bar and Çoğalt in the ⋮ menu.
+            ActionIcon(XnotesIcons.lock, stringResource(R.string.lock)) { host.lockSelection() }
             Box {
                 ActionIcon(XnotesIcons.more, stringResource(R.string.more)) { overflowOpen = true }
                 DropdownMenu(
@@ -297,7 +298,7 @@ fun SelectionMenu(
                     if (host.canUngroupSelection()) {
                         MenuItem(stringResource(R.string.ungroup), XnotesIcons.ungroup) { overflowOpen = false; host.ungroupSelection() }
                     }
-                    MenuItem(stringResource(R.string.lock), XnotesIcons.lock) { overflowOpen = false; host.lockSelection() }
+                    MenuItem(stringResource(R.string.duplicate), XnotesIcons.duplicate) { overflowOpen = false; host.duplicateSelection() }
                     MenuDivider()
                     MenuItem(stringResource(R.string.copy_as_image), XnotesIcons.image) { overflowOpen = false; host.copySelectionAsImage() }
                     onShareImage?.let { share ->

@@ -441,7 +441,7 @@
     <string name="add_section">Bölüm ekle</string>
     <string name="back_to_home">Ana sayfaya dön</string>
     <string name="show_sidebar">Kenar çubuğunu göster</string>
-    <string name="preferences">Tercihler</string>
+    <string name="preferences">Ayarlar</string>
     <string name="use_default">Varsayılanı kullan</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_dark">Koyu</string>
@@ -509,7 +509,7 @@
     <string name="tray_went_off">%1$s çaldı</string>
     <string name="tray_cell">%1$s, %2$s</string>
     <string name="tray_battery">Pil %%%1$d</string>
-    <string name="tray_close_preferences">Tercihleri kapat</string>
+    <string name="tray_close_preferences">Ayarları kapat</string>
     <string name="show_debug_menu">Hata ayıklama menüsünü göster</string>
     <string name="pref_filename_template_help">YYYY YY MM DD HH mm ss oluşturma tarih ve saatine dönüşür. # klasörde adı boş tutan sayıya dönüşür.</string>
     <string name="pref_next_note_named">Sonraki notun adı %1$s olacak</string>
@@ -712,9 +712,9 @@
     <string name="merging_notes">Notlar birleştiriliyor…</string>
     <string name="merged_into">%1$s içinde birleştirildi</string>
     <string name="err_merge_notes">Notlar birleştirilemedi.</string>
-    <string name="pin_to_top">En üste sabitle</string>
-    <string name="unpin_from_top">En üstten kaldır</string>
-    <string name="err_pin_note">Not sabitlenemedi.</string>
+    <string name="pin_to_top">Favorilere ekle</string>
+    <string name="unpin_from_top">Favorilerden çıkar</string>
+    <string name="err_pin_note">Favorilere eklenemedi.</string>
     <string name="pref_backup">Yedek</string>
     <string name="pref_backup_help">Kalemlerin ve araçların, araç çubukları, renkler, tema, hareketler ve kalem düğmeleri, yeni not, tuval ve tablo varsayılanları, gezgin görünümleri, içe aktarılan yazı tipleri ve kod teması: başka cihaza taşımak için tek dosyada. Not klasörü, sabitlenenler, son açılanlar ve bu cihazın performans ayarları dahil değil.</string>
     <string name="import_settings_title">Ayarlar içe aktarılsın mı?</string>
@@ -820,13 +820,13 @@
     <string name="paste_here">Buraya yapıştır</string>
     <string name="paste_markdown">Markdown olarak yapıştır</string>
     <string name="paste_code">Kod olarak yapıştır</string>
-    <string name="app_tagline">Android için el yazısı not ve çizim uygulaması (xnotes tabanlı)</string>
+    <string name="app_tagline">Android için el yazısı not ve çizim uygulaması</string>
     <string name="copy_version">Sürümü kopyala</string>
     <string name="help_make_better">Efnotes\'u geliştirmeye yardım et</string>
     <string name="report_bug">Hata bildir</string>
     <string name="request_feature">Özellik iste</string>
     <string name="sponsor">Destekle</string>
-    <string name="enjoying_xnotes">"xnotes\'un geliştiricisini destekle: "</string>
+    <string name="enjoying_xnotes">"Efnotes\'un geliştiricisini destekle: "</string>
     <string name="star_on_github">GitHub\'da yıldız ver</string>
     <string name="mit_license">MIT Lisansı</string>
     <string name="version_n">Sürüm %1$s</string>
@@ -1095,8 +1095,8 @@
     <string name="toolbar_size_compact">Küçük</string>
     <string name="toolbar_size_regular">Normal</string>
     <string name="toolbar_size_comfortable">Geniş</string>
-    <string name="sync">Eşitleme</string>
-    <string name="sync_channel">Eşitleme</string>
+    <string name="sync">Bulut</string>
+    <string name="sync_channel">Bulut</string>
     <string name="sync_notification">Notlar eşitleniyor</string>
     <string name="sync_notify_up">%1$s yükleniyor · %%%2$d</string>
     <string name="sync_notify_down">%1$s indiriliyor · %%%2$d</string>
@@ -1176,7 +1176,7 @@
     <string name="sync_folder_top">üst klasör</string>
     <string name="sync_read_all">Drive\'ın tamamını yeniden oku</string>
     <string name="sync_fetch">Getir</string>
-    <string name="sync_about">Eşitleme nasıl çalışır</string>
+    <string name="sync_about">Bulut nasıl çalışır</string>
     <string name="sync_lead">Bu klasörü Google Drive ile eşitle</string>
     <string name="sync_state_up_to_date">Güncel</string>
     <string name="sync_state_checking">Denetleniyor</string>
@@ -1296,7 +1296,7 @@
     <string name="prefcat_home_sub">Gezgin, çöp kutusu, PDF\'ler, renk adları</string>
     <string name="prefcat_device">Cihaz</string>
     <string name="prefcat_device_sub">Bellek, ön arabellek, yedek</string>
-    <string name="pref_search">Tercihlerde ara</string>
+    <string name="pref_search">Ayarlarda ara</string>
     <string name="pref_clear_search">Aramayı temizle</string>
     <string name="pref_no_matches">Eşleşen ayar yok</string>
     <string name="pref_search_hint">Sayfasını açmak için bir kategori adına dokun.</string>
@@ -1392,9 +1392,9 @@
     <string name="pref_reset_this_page">Bu sayfa</string>
     <string name="pref_reset_this_page_desc">Bellek ve ön arabellek.</string>
     <string name="pref_reset_everything_row">Her şey</string>
-    <string name="pref_reset_everything_desc">Her tercih varsayılanına döner. Notlar olduğu gibi kalır.</string>
+    <string name="pref_reset_everything_desc">Her ayar varsayılanına döner. Notlar olduğu gibi kalır.</string>
     <string name="pref_reset_everything">Her şeyi sıfırla</string>
-    <string name="prefcat_sync">Eşitleme</string>
+    <string name="prefcat_sync">Bulut</string>
     <string name="prefcat_sync_sub">Google Drive, indirmeler, denetimler</string>
     <string name="pref_connect">Bağlan</string>
     <string name="pref_drive_folder">Drive klasörü</string>
@@ -1405,7 +1405,7 @@
     <string name="pref_sync_download_info">Açılınca: başka cihazın Drive\'a koyduğu notlar burada görünür ve ilk açtığında iner. Kendiliğinden: eşitleme onları görür görmez iner.</string>
     <string name="pref_wifi_only_desc">Mobil veride ya da ölçülü başka bir ağdayken bekler.</string>
     <string name="pref_status">Durum</string>
-    <string name="pref_sync_page">Eşitleme sayfası</string>
+    <string name="pref_sync_page">Bulut sayfası</string>
     <plurals name="waypoints_saved">
         <item quantity="one">%1$d kayıtlı görünüm</item>
         <item quantity="other">%1$d kayıtlı görünüm</item>
@@ -1609,8 +1609,8 @@
     <string name="sticker_hint_already">Burası zaten silinmiş. Başka bir yere dokun.</string>
     <string name="sticker_hint_empty">Fotoğrafın tamamı silinmiş. Geri al veya baştan başla.</string>
     <string name="sticker_hint_preview">Önizleme: sticker böyle görünecek. Düzenlemeye dönmek için göze tekrar dokun.</string>
-    <string name="planner_title">Yeni Ajanda</string>
-    <string name="diary_title">Yeni Günlük</string>
+    <string name="planner_title">Yeni ajanda</string>
+    <string name="diary_title">Yeni günlük</string>
     <string name="planner_word">AJANDA</string>
     <string name="diary_word">GÜNLÜK</string>
     <string name="planner_name_hint">Ajanda adı</string>
@@ -1683,4 +1683,14 @@
     <string name="look_peach">Şeftali</string>
     <string name="look_lavender">Lavanta</string>
     <string name="look_teal">Deniz</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_navy">Lacivert</string>
+    <string name="look_sage">Adaçayı</string>
+    <string name="sticker_hint_subject">Arka plan kaldırıldı. Bitti\'ye bas ya da istersen düzelt.</string>
+    <string name="sticker_hint_model">Arka plan modeli hâlâ iniyor, şimdilik kenarlardan temizlendi. Bir dakika sonra yeniden dene.</string>
+    <string name="sticker_cutting">Arka plan kaldırılıyor…</string>
+    <string name="lock_state_locked">Kilitli</string>
+    <string name="lock_state_open">Kilit açık</string>
+    <string name="sync_now_button">Şimdi eşitle</string>
+    <string name="favourite">Favori</string>
 </resources>
