@@ -261,18 +261,27 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
     val scope = rememberCoroutineScope()
     var cut by remember { mutableStateOf<Cutout?>(null) }
     var failed by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var autoHint by remember { mutableStateOf<String?>(null) }
+    val subjectHint = stringResource(R.string.sticker_hint_subject)
+    val modelHint = stringResource(R.string.sticker_hint_model)
     LaunchedEffect(bytes) {
-        val c = withContext(Dispatchers.Default) {
-            decodeForCut(bytes)?.also { c ->
-                // Efnotes: a drawn sticker comes on a plain ground, cleared at once as Otomatik would.
-                if (autoCut) {
-                    c.push()
-                    if (c.auto(30f) == 0) c.hist.removeLastOrNull()
-                    c.render()
-                }
+        val c = withContext(Dispatchers.Default) { decodeForCut(bytes) }
+        if (c == null) { failed = true; return@LaunchedEffect }
+        // Efnotes: the subject is lifted out at once, as the iPhone's Photos does. Where the model
+        // can't run yet, the background is cleared from the edges instead, as Otomatik does.
+        if (autoCut) {
+            val photo = withContext(Dispatchers.Default) { Bitmap.createBitmap(c.px, c.w, c.h, Bitmap.Config.ARGB_8888) }
+            val keep = SubjectCut.keepMask(ctx, photo)
+            photo.recycle()
+            withContext(Dispatchers.Default) {
+                c.push()
+                if (keep != null) c.mask = keep else if (c.auto(30f) == 0) c.hist.removeLastOrNull()
+                c.render()
             }
+            autoHint = if (keep != null) subjectHint else modelHint
         }
-        if (c == null) failed = true else cut = c
+        cut = c
     }
     var version by remember { mutableIntStateOf(0) }
     var mode by remember { mutableStateOf(CutMode.WAND) }
@@ -289,6 +298,7 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
         CutMode.RESTORE to stringResource(R.string.sticker_hint_restore),
     )
     var hint by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(autoHint) { autoHint?.let { hint = it } }
     val autoDone = stringResource(R.string.sticker_hint_auto)
     val autoNone = stringResource(R.string.sticker_hint_auto_none)
     val already = stringResource(R.string.sticker_hint_already)
@@ -357,7 +367,10 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
                 val c = cut
                 when {
                     failed -> Text(stringResource(R.string.err_read_image), color = palette.textDim.toComposeColor())
-                    c == null -> CircularProgressIndicator(color = BLUE)
+                    c == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = BLUE)
+                        if (autoCut) Text(stringResource(R.string.sticker_cutting), color = palette.textDim.toComposeColor(), fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                    }
                     else -> {
                         val shownImage = preview
                         val ratio = if (shownImage != null) shownImage.width.toFloat() / shownImage.height else c.w.toFloat() / c.h

@@ -208,9 +208,8 @@ private fun ToolbarItemView(
             Box {
                 val pickSheet = rememberStickerSheetPicker(editor)
                 val pickMaker = rememberStickerMakerPicker(editor)
-                val pickAi = rememberAiStickerPicker(editor)
                 ToolbarIcon(XnotesIcons.sticker, stringResource(R.string.stickers), active = open, label = stringResource(R.string.toolbar_sticker)) { open = true }
-                if (open) StickersMenu(editor, pickSheet, pickMaker, pickAi) { open = false }
+                if (open) StickersMenu(editor, pickSheet, pickMaker) { open = false }
             }
         }
         ToolbarItem.SEARCH ->
@@ -587,7 +586,6 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
     var stickersOpen by remember { mutableStateOf(false) }
     val pickSheet = rememberStickerSheetPicker(editor)
     val pickMaker = rememberStickerMakerPicker(editor)
-    val pickAi = rememberAiStickerPicker(editor)
     InsertButton(
         owner = editor,
         imageRows = listOf(
@@ -599,7 +597,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
         onAudioFromFile = onInsertAudio,
         onRecord = onRecordAudio,
     ) {
-        if (stickersOpen) StickersMenu(editor, pickSheet, pickMaker, pickAi) { stickersOpen = false }
+        if (stickersOpen) StickersMenu(editor, pickSheet, pickMaker) { stickersOpen = false }
     }
 }
 
@@ -609,7 +607,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
  * [Editor.stickers]); each tile decodes its own small preview off the main thread.
  */
 @Composable
-private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Unit, onAi: () -> Unit, onDismiss: () -> Unit) {
+private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Unit, onDismiss: () -> Unit) {
     val palette = LocalPalette.current
     // Efnotes: the web app's sticker menu: lately used, then Favoriler and Benimkiler (the packs, as
     // folders), then the ways to make more. "root", "favs", "mine" or a pack's name.
@@ -636,7 +634,6 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
                 MenuLine(XnotesIcons.sticker, 0xFFF9DDE6, 0xFFC2416F, stringResource(R.string.sticker_pack_mine), more = true) { at = "mine" }
                 MenuLine(XnotesIcons.sparkles, 0xFFE8E1FA, 0xFF6A4FD8, stringResource(R.string.sticker_maker_menu)) { onDismiss(); onMaker() }
                 MenuLine(XnotesIcons.gridPlus, 0xFFDDEBFB, 0xFF2F7BD8, stringResource(R.string.sticker_sheet_menu)) { onDismiss(); onSheet() }
-                MenuLine(XnotesIcons.magicWand, 0xFFFBE3D6, 0xFFD9622B, stringResource(R.string.ai_sticker_menu)) { onDismiss(); onAi() }
                 // Efnotes: locked stickers on these pages are let go again from here.
                 if (editor.lockedInView > 0) {
                     MenuLine(XnotesIcons.unlock, 0xFFDDF3E3, 0xFF2E8B57, stringResource(R.string.unlock)) { onDismiss(); editor.unlockInView() }
@@ -867,21 +864,6 @@ private fun rememberStickerSheetPicker(editor: Editor): () -> Unit {
  * library under Benimkiler and dropped on the page where the view is.
  */
 @Composable
-private fun rememberAiStickerPicker(editor: Editor): () -> Unit {
-    // Efnotes: words in, a drawn picture out, then the sticker maker with its ground already cleared.
-    var asking by remember { mutableStateOf(false) }
-    var picture by remember { mutableStateOf<ByteArray?>(null) }
-    if (asking) AiStickerDialog(onDismiss = { asking = false }) { bytes -> asking = false; picture = bytes }
-    picture?.let { bytes ->
-        StickerMakerDialog(bytes, onDismiss = { picture = null }, autoCut = true) { png ->
-            picture = null
-            editor.addSticker(png)?.let { editor.insertSticker(it) }
-        }
-    }
-    return { asking = true }
-}
-
-@Composable
 private fun rememberStickerMakerPicker(editor: Editor): () -> Unit {
     val context = androidx.compose.ui.platform.LocalContext.current
     var photo by remember { mutableStateOf<ByteArray?>(null) }
@@ -894,7 +876,8 @@ private fun rememberStickerMakerPicker(editor: Editor): () -> Unit {
         }
     }
     photo?.let { bytes ->
-        StickerMakerDialog(bytes, onDismiss = { photo = null }) { png ->
+        // Efnotes: the subject is cut out at once, as the iPhone's Photos does; a touch-up is optional.
+        StickerMakerDialog(bytes, onDismiss = { photo = null }, autoCut = true) { png ->
             photo = null
             editor.addSticker(png)?.let { editor.insertSticker(it) }
         }

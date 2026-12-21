@@ -130,6 +130,8 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.kotlinx.coroutines.android)
+    // Efnotes: on-device subject cut-out for stickers (Google Play services).
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation(libs.pdfbox.android)
     implementation(libs.androidsvg)
     implementation(libs.latex.base)

@@ -1729,21 +1729,7 @@
     <string name="look_graphite">Graphite</string>
     <string name="look_navy">Navy</string>
     <string name="look_sage">Sage</string>
-    <string name="ai_sticker_menu">Make a sticker with AI</string>
-    <string name="ai_sticker_title">Sticker with AI</string>
-    <string name="ai_prompt_label">What should it be?</string>
-    <string name="ai_prompt_example">e.g. a sleepy cat with a coffee cup</string>
-    <string name="ai_generate">Create</string>
-    <string name="ai_working">Drawing it… this can take a few seconds.</string>
-    <string name="ai_account_id">Cloudflare account ID</string>
-    <string name="ai_api_token">Cloudflare API token</string>
-    <string name="ai_keys_hint">Kept only on this device. Get them in the Cloudflare dashboard: the account ID from Workers AI, the token from API Tokens with Workers AI permission.</string>
-    <string name="ai_save">Save</string>
-    <string name="ai_saved">Saved</string>
-    <string name="ai_quota">Today\'s free AI quota is used up. It renews each day at 00:00 UTC (03:00 in Türkiye).</string>
-    <string name="ai_unauthorized">Cloudflare did not accept the account ID or token. Check them in Preferences > Notes.</string>
-    <string name="ai_refused">The AI would not draw this. Try other words.</string>
-    <string name="ai_failed">The sticker could not be made. Check the internet connection and try again.</string>
-    <string name="ai_settings_caption">AI stickers (Cloudflare)</string>
-    <string name="ai_settings_title">Cloudflare keys</string>
+    <string name="sticker_hint_subject">Background removed. Tap Done, or touch it up first.</string>
+    <string name="sticker_hint_model">The cut-out model is still downloading, so the edges were cleared for now. Try again in a minute.</string>
+    <string name="sticker_cutting">Removing the background…</string>
 </resources>

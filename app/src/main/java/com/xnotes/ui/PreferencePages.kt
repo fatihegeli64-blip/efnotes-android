@@ -486,11 +486,6 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
             info = stringResource(R.string.pref_zoom_limits_info),
             head = { TableHead(stringResource(R.string.pref_smallest), stringResource(R.string.pref_largest)) },
         ),
-        // Efnotes: the keys AI stickers are drawn with, kept on this device only.
-        PrefGroup(
-            listOf(PrefItem(stringResource(R.string.ai_settings_title), searchable = true) { AiKeysSettingsRow() }),
-            caption = stringResource(R.string.ai_settings_caption),
-        ),
     )
 }
 
