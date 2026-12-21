@@ -11,7 +11,7 @@ import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Drive as sync's [Cloud]: everything under one "xnotes" folder at the top of My Drive, by path.
+ * Drive as sync's [Cloud]: everything under one app folder at the top of My Drive, by path.
  * Google's refusals come out as [CloudException]s; a dropped connection stays a plain IOException.
  */
 internal class DriveCloud(private val api: DriveApi, private val store: SyncStore) : Cloud {
@@ -29,7 +29,13 @@ internal class DriveCloud(private val api: DriveApi, private val store: SyncStor
     fun ensureAppFolder(check: Boolean): Boolean = drive {
         val known = store.appFolder
         if (known != null && (!check || api.get(known) != null)) return@drive false
-        val found = api.findFolder(APP_FOLDER) ?: api.createFolder(APP_FOLDER, "root", mapOf(DriveApi.PROP_ROOT to "1"))
+        // Efnotes: the folder is "Efnotes Notları". A folder an earlier build made under the old name
+        // "xnotes" is kept and synced on as it is, so nothing already on Drive goes astray. Not plain
+        // "Efnotes": the old Efnotes web app keeps its backup under that name, and with the same Google
+        // project behind both each would take the other's folder for its own.
+        val found = api.findFolder(APP_FOLDER)
+            ?: api.findFolder(LEGACY_FOLDER)?.takeIf { it.properties[DriveApi.PROP_ROOT] == "1" }
+            ?: api.createFolder(APP_FOLDER, "root", mapOf(DriveApi.PROP_ROOT to "1"))
         store.appFolder = found.id
         store.pageToken = null
         folders.clear()
@@ -178,6 +184,9 @@ internal class DriveCloud(private val api: DriveApi, private val store: SyncStor
     }
 
     companion object {
-        const val APP_FOLDER = "xnotes"
+        const val APP_FOLDER = "Efnotes Notları"
+
+        /** The name the folder had before Efnotes: one already on Drive is still used. */
+        const val LEGACY_FOLDER = "xnotes"
     }
 }

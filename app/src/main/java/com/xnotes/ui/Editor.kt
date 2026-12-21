@@ -5386,6 +5386,36 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }
 
+    /** Efnotes: scratch room for a notebook coming over from the old Efnotes app (its PDF and pictures). */
+    fun oldImportScratch() = com.xnotes.platform.oldefnotes.OldScratch(pdfDir, imageDir)
+
+    /**
+     * Efnotes: a notebook of the old Efnotes app, converted by [convert], written as a new note named
+     * after [rawName] under [parentDocId]; its URI and what came over, or null when it could not be
+     * written. IO.
+     */
+    fun createOldEfnotesNote(
+        treeUri: String,
+        parentDocId: String,
+        rawName: String,
+        convert: (com.xnotes.core.pal.TextMeasurer, (java.io.File) -> com.xnotes.core.pal.ImageSize?) -> com.xnotes.platform.oldefnotes.OldEfnotesConverter.Result,
+    ): Pair<String, com.xnotes.platform.oldefnotes.OldEfnotesConverter.Result>? {
+        val result = convert(textMeasurer) { imageCodec.probeFile(it.path) }
+        result.document.created = result.document.created ?: System.currentTimeMillis()
+        val name = uniqueDocumentName(treeUri, parentDocId, rawName.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim(), com.xnotes.core.util.DocumentKind.NOTE)
+        val uri = createNoteFile(treeUri, parentDocId, name) { codec.write(result.document, it) } ?: return null
+        return uri to result
+    }
+
+    /** Efnotes: the document id of the folder [name] under [parentDocId], made when it is not there yet; null when it cannot be. IO. */
+    fun folderFor(treeUri: String, parentDocId: String, name: String): String? {
+        browseChildren(treeUri, parentDocId).firstOrNull { it.isDir && it.name.equals(name, ignoreCase = true) }?.let {
+            return runCatching { android.provider.DocumentsContract.getDocumentId(android.net.Uri.parse(it.documentUri)) }.getOrNull()
+        }
+        val made = newFolder(treeUri, parentDocId, name) ?: return null
+        return runCatching { android.provider.DocumentsContract.getDocumentId(android.net.Uri.parse(made)) }.getOrNull()
+    }
+
     /** Scratch room for building a planner's PDF before it becomes a note. */
     fun plannerScratch(): java.io.File = java.io.File.createTempFile("planner", ".pdf", pdfDir)
 

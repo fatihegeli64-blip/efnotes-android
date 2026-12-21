@@ -425,6 +425,9 @@ private fun movingLabel(fraction: Float, count: Int, folder: Boolean): String =
 internal fun SyncBadge(b: ExplorerBody, e: BrowseEntry, modifier: Modifier = Modifier) {
     if (!b.syncing && !e.cloud || b.host.selecting()) return
     val mark = rememberSyncMark(e)
+    // Efnotes: a note that only waits for its turn shows nothing; the mark comes while it is on its
+    // way, or when something went wrong. The sync page still lists what waits, and why.
+    if (mark == Mark.WAITING || mark == Mark.BEHIND) return
     val (icon, said) = syncMarkIcon(mark) ?: return
     val palette = LocalPalette.current
     if (mark.moving) {
@@ -556,6 +559,9 @@ private fun Modifier.registered(b: ExplorerBody, e: BrowseEntry): Modifier {
 internal fun SyncMark(b: ExplorerBody, e: BrowseEntry, gap: Dp = 6.dp) {
     if (!b.syncing && !e.cloud) return
     val mark = rememberSyncMark(e)
+    // Efnotes: a note that only waits for its turn shows nothing; the mark comes while it is on its
+    // way, or when something went wrong. The sync page still lists what waits, and why.
+    if (mark == Mark.WAITING || mark == Mark.BEHIND) return
     val (icon, said) = syncMarkIcon(mark) ?: return
     val palette = LocalPalette.current
     if (mark.moving) {
