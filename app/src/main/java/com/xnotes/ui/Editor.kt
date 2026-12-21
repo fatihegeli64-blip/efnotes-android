@@ -240,6 +240,7 @@ private const val TEMPLATES_DIR = "templates"
 
 /** How long after a tap its settings change is written, clear of the 150 ms animations it starts. */
 private const val SETTINGS_SAVE_DELAY_MS = 400L
+private const val TOOLS_SAVE_DELAY_MS = 1000L
 
 /** The width of the cover a note's upload carries, for Drive to show where it cannot draw the note itself. */
 private const val SYNC_COVER_PX = 320
@@ -741,6 +742,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         private set
     /** Set when a canvas edit changed a persisted style, so the next pause writes it out. */
     private var settingsDirty = false
+    private var toolsSaveJob: kotlinx.coroutines.Job? = null
 
     var activeColorIndex by mutableStateOf(0)
         private set
@@ -1013,7 +1015,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             it.pad.frontBuffering = !settings.prefs.disableFrontBuffering
             it.pickColor(activeColorIndex)
             // A style tuned on the canvas is the same style, so it persists through this editor.
-            it.onToolStyleChanged = { settingsDirty = true }
+            it.onToolStyleChanged = {
+                settingsDirty = true
+                toolsSaveJob?.cancel()
+                toolsSaveJob = autosaveScope.launch { delay(TOOLS_SAVE_DELAY_MS); keepToolChanges() }
+            }
             it.onSwatchColorChanged = { index, color -> adoptSwatchColor(index, color) }
             it.onSwatchRecolored = { index, color ->
                 recolorSwatch(index, color)
@@ -1949,6 +1955,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     canvasTouched = false
                     settlePdfTextMenu()
+                    keepToolChanges() // a pen set up in its menu is saved once it is used
                 }
             }
             controller.onTouch(ev)
@@ -3369,8 +3376,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         canvas.pickColor(activeColorIndex)
     }
 
-    /** Snapshot live state into settings and save (call on pause/stop). */
-    fun persist() {
+    /** Take the live pens, colours and tool into [settings]; saving them is the caller's. */
+    private fun snapshotTools() {
         // A style tuned on the canvas is the same style, so whichever surface was last used wins.
         val fromCanvas = infiniteOrNull
         if (fromCanvas != null && canvasOpen) {
@@ -3395,6 +3402,21 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 renderScale = renderScale,
             )
         }
+    }
+
+    /**
+     * Efnotes: pens and colours changed since the last save are written out a moment later. Waiting for
+     * the pause lost them when the tablet's battery ran out with a note open.
+     */
+    private fun keepToolChanges() {
+        val before = settings
+        snapshotTools()
+        if (settings != before) saveSettingsSoon()
+    }
+
+    /** Snapshot live state into settings and save (call on pause/stop). */
+    fun persist() {
+        snapshotTools()
         if (noteOpen) saveViewState() // remember this folder note's view for next time
         settingsRepo.save(settings)
         // The note + session writes are heavy for a big note; run them off the main thread so pressing
@@ -11023,7 +11045,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private var trayOrNull: Tray? = null
 
     /** The top bar's tray; one for the app, held by the primary editor. */
-    val tray: Tray get() = app.let { p -> p.trayOrNull ?: Tray(com.xnotes.platform.JsonStore(java.io.File(p.filesDir, "tray.json"))).also { p.trayOrNull = it } }
+    val tray: Tray get() = app.let { p -> p.trayOrNull ?: Tray(com.xnotes.platform.JsonStore(java.io.File(p.filesDir, "tray.json"), backup = true)).also { p.trayOrNull = it } }
 
     /** The name the provider gives the file at [uri]. */
     fun displayNameOf(uri: String): String? =
