@@ -181,7 +181,7 @@ import kotlin.math.roundToInt
 enum class BackstageView { HOME, PREFERENCES, ABOUT, TRASH, SYNC }
 
 /** Whether the Home explorer is awaiting a new file/folder name. */
-private enum class CreateMode { NONE, FILE, CANVAS, FOLDER, QUICK }
+private enum class CreateMode { NONE, FILE, CANVAS, FOLDER, QUICK, PLANNER, DIARY }
 
 /** Entries copied or cut in the explorer; each remembers the folder it was listed in. */
 private data class ClipItem(val entries: List<BrowseEntry>, val isCut: Boolean)
@@ -932,21 +932,27 @@ private fun NewItemMenuItems(
     onCreateMode: (CreateMode) -> Unit,
     onImportPdf: () -> Unit,
 ) {
-    val tint = LocalPalette.current.accent.toComposeColor()
-    // Taller and larger than a plain row: this is the explorer's primary create affordance.
+    // Efnotes: the web app's create menu, each choice on a soft coloured tile.
     @Composable
-    fun item(icon: ImageVector, label: String, onPick: () -> Unit) = DropdownMenuItem(
+    fun item(icon: ImageVector, tile: Long, ink: Long, label: String, onPick: () -> Unit) = DropdownMenuItem(
         text = { Text(label, fontSize = 15.sp) },
-        leadingIcon = { Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp)) },
+        leadingIcon = {
+            Box(Modifier.size(32.dp).clip(MaterialTheme.shapes.small).background(Color(tile)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color(ink), modifier = Modifier.size(18.dp))
+            }
+        },
         onClick = { onClose(); onPick() },
         modifier = Modifier.height(50.dp),
     )
-    // Efnotes: a quick note opens at once, blank on the usual paper, no questions asked.
-    item(XnotesIcons.quickPen, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
-    item(XnotesIcons.edit, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
-    item(XnotesIcons.canvas, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
-    item(XnotesIcons.importDoc, stringResource(R.string.import_pdf)) { onImportPdf() }
-    item(XnotesIcons.newFolder, stringResource(R.string.new_folder_menu)) { onCreateMode(CreateMode.FOLDER) }
+    item(XnotesIcons.quickPen, 0xFFDDF3E8, 0xFF2E8B57, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
+    MenuDivider()
+    item(XnotesIcons.calendar, 0xFFF8DDE6, 0xFF9C2F5A, stringResource(R.string.planner_new)) { onCreateMode(CreateMode.PLANNER) }
+    item(XnotesIcons.bookOpen, 0xFFDDE7F8, 0xFF2F5A9C, stringResource(R.string.diary_new)) { onCreateMode(CreateMode.DIARY) }
+    item(XnotesIcons.edit, 0xFFFBEBCB, 0xFF9C6A1E, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
+    MenuDivider()
+    item(XnotesIcons.newFolder, 0xFFDDF3DD, 0xFF3C8A3C, stringResource(R.string.new_folder_menu)) { onCreateMode(CreateMode.FOLDER) }
+    item(XnotesIcons.importDoc, 0xFFE8E2F6, 0xFF5B47A6, stringResource(R.string.import_pdf)) { onImportPdf() }
+    item(XnotesIcons.canvas, 0xFFEDEFF3, 0xFF5A6472, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
 }
 
 /** What the explorer hands back to the activity: opening, sharing and exporting files it can't do itself. */
@@ -1610,7 +1616,8 @@ private fun ExplorerSection(
     // The chip row is the files' first row, so it scrolls away with them; under the pinned selection bar it stays empty.
     val chipRow: @Composable (Dp) -> Unit = { height ->
         Box(Modifier.fillMaxWidth().height(height).padding(top = 8.dp)) {
-            if (selection.isEmpty()) {
+            // Efnotes: a plain library, no sort and filter chips; they show only to paste what was cut or copied.
+            if (selection.isEmpty() && clipboard != null) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     FittedChipRow(Modifier.weight(1f)) { labelled ->
                         if (layout == ExplorerLayout.TIMELINE) {
@@ -1938,6 +1945,14 @@ private fun ExplorerSection(
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.in_every_folder), color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1)
                                 ExplorerIcon(XnotesIcons.close, stringResource(R.string.clear_colour_filter), palette.textDim.toComposeColor()) { colorFilter = null; selection.clear() }
+                            } else if (stack.isEmpty()) {
+                                // Efnotes: the top folder is the library, named like the web app's.
+                                Text(
+                                    stringResource(R.string.library_title), color = palette.text.toComposeColor(),
+                                    fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             } else Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     XnotesIcons.home, stringResource(R.string.top_folder),
@@ -1965,7 +1980,7 @@ private fun ExplorerSection(
                     Spacer(Modifier.width(4.dp))
                     var optionsOpen by remember { mutableStateOf(false) }
                     Box(Modifier.floatingBacking(liftNow, CircleShape, floatFill, floatEdge)) {
-                        ExplorerIcon(XnotesIcons.sliders, stringResource(R.string.view_options)) { optionsOpen = true }
+                        ExplorerIcon(XnotesIcons.filter, stringResource(R.string.view_options)) { optionsOpen = true }
                         if (optionsOpen) {
                             ViewOptionsMenu(
                                 view = view.copy(layout = layout),

@@ -331,6 +331,7 @@ object XnotesIcons {
     )
     val paste = icon("M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M9 2h6a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z")
     val more = icon(circle(12.0, 5.0, 1.0), circle(12.0, 12.0, 1.0), circle(12.0, 19.0, 1.0))
+    val moreH = icon(circle(5.0, 12.0, 1.0), circle(12.0, 12.0, 1.0), circle(19.0, 12.0, 1.0))
     val camera = icon(
         "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z",
         circle(12.0, 13.0, 3.0),
@@ -358,6 +359,7 @@ object XnotesIcons {
         "M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17",
     )
     val filter = icon("M3 6h18", "M7 12h10", "M10 18h4")
+    val calendar = icon("M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z")
     val chevronDown = icon("M6 9l6 6 6-6")
     val chevronUp = icon("M18 15l-6-6-6 6")
     val chevronRight = icon("M9 6l6 6-6 6")

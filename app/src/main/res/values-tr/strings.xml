@@ -1578,4 +1578,7 @@
     <string name="sticker_pack_delete">“%1$s” paketi silinsin mi?</string>
     <string name="sticker_pack_count">%1$d sticker</string>
     <string name="quick_note">Hızlı not</string>
+    <string name="library_title">Kütüphane</string>
+    <string name="planner_new">Ajanda</string>
+    <string name="diary_new">Günlük</string>
 </resources>

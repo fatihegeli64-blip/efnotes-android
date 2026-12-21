@@ -1621,4 +1621,7 @@
     <string name="sticker_pack_delete">Delete the pack “%1$s”?</string>
     <string name="sticker_pack_count">%1$d stickers</string>
     <string name="quick_note">Quick note</string>
+    <string name="library_title">Library</string>
+    <string name="planner_new">Planner</string>
+    <string name="diary_new">Journal</string>
 </resources>

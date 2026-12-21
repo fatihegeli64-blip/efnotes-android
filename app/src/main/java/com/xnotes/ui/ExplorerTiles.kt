@@ -459,7 +459,7 @@ private fun EntryMenuButton(b: ExplorerBody, e: BrowseEntry, tint: Color, size: 
     Box {
         Tooltip(stringResource(R.string.more)) {
             IconButton(onClick = { open = true }, modifier = Modifier.size(width = size, height = 36.dp)) {
-                Icon(XnotesIcons.more, stringResource(R.string.more_for, b.label(e)), tint = tint, modifier = Modifier.size(17.dp))
+                Icon(XnotesIcons.moreH, stringResource(R.string.more_for, b.label(e)), tint = tint, modifier = Modifier.size(17.dp))
             }
         }
         EntryMenuFor(b, e, open) { open = false }
@@ -574,7 +574,7 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     val code = b.colorOf(e)?.let { codeTint(it, palette) }
     val accent = palette.accent.toComposeColor()
     // Efnotes: a notebook on a shelf, bound on the left (tight corners, a spine shade), round on the right.
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 10.dp, bottomEnd = 10.dp)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp)
     Column(
         Modifier
             .alpha(b.dim(e))
@@ -584,39 +584,38 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
         // Only the thumbnail is outlined, so the colour code and selection show on it alone.
         Box(
             Modifier.fillMaxWidth().aspectRatio(if (b.view.thumb == ThumbShape.PAGE) 100f / 141f else 1f)
-                .shadow(if (selected) 2.dp else 5.dp, shape)
-                .clip(shape).border(if (selected) 2.dp else 1.dp, if (selected) accent else (code ?: palette.border.toComposeColor()), shape),
+                .shadow(if (selected) 2.dp else 6.dp, shape)
+                .clip(shape)
+                .then(if (selected) Modifier.border(2.dp, accent, shape) else Modifier),
         ) {
             EntryThumb(b.editor, e, b.view.thumb, Modifier.fillMaxSize())
-            Box(
-                Modifier.fillMaxHeight().fillMaxWidth(0.09f).background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        listOf(Color.Black.copy(alpha = 0.22f), Color.Black.copy(alpha = 0.06f), Color.Transparent),
-                    ),
-                ),
+            // The binding: a coloured spine down the left edge (the item's colour code, else plum).
+            if (!e.isDir) Box(
+                Modifier.fillMaxHeight().fillMaxWidth(0.045f).background(code ?: Color(0xFF7A2A4E)),
             )
             if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
             ThumbBadges(b, e)
             if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(8.dp))
         }
+        // Efnotes: just the name, centred under the cover, its ••• beside it.
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 50.dp)
-                .padding(start = 10.dp, end = 2.dp, top = 7.dp, bottom = 8.dp),
+                .heightIn(min = 48.dp)
+                .padding(top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OpenMark(b, e)
-                    Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                val meta = b.metaText(e)
-                if (meta.isNotEmpty()) {
-                    Text(meta, color = palette.textDim.toComposeColor(), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            Spacer(Modifier.width(40.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                OpenMark(b, e)
+                Text(
+                    b.label(e), color = palette.text.toComposeColor(), fontSize = 14.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
-            if (!selecting) EntryMenuButton(b, e, palette.textDim.toComposeColor())
+            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                if (!selecting) EntryMenuButton(b, e, palette.textDim.toComposeColor())
+            }
         }
     }
 }
