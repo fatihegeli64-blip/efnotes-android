@@ -37,6 +37,26 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE tanımlı değil: geçici anahtar. Yeni APK eskisinin üstüne kurulmaz."
           fi
           printf 'storeFile=%s\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' "$HOME/.android/efnotes.keystore" > keystore.properties
+      - name: Google Drive istemcisi
+        env:
+          DRIVE_ID: ${{ secrets.DRIVE_CLIENT_ID }}
+          DRIVE_SECRET: ${{ secrets.DRIVE_CLIENT_SECRET }}
+        run: |
+          # Depo ayarlarında DRIVE_CLIENT_ID ve DRIVE_CLIENT_SECRET (Google Cloud > "Masaüstü uygulaması" OAuth istemcisi)
+          # tanımlıysa derlemeye yazılır; yoksa Drive eşitlemesi kapalı kalır, uygulama yine derlenir.
+          F=app/src/main/java/com/xnotes/platform/sync/DriveConfig.kt
+          if [ -n "$DRIVE_ID" ] && [ -n "$DRIVE_SECRET" ]; then
+            python3 - "$F" <<'PY'
+          import os, sys
+          p = sys.argv[1]; s = open(p).read()
+          s = s.replace('const val CLIENT_ID = ""', 'const val CLIENT_ID = "%s"' % os.environ["DRIVE_ID"].strip())
+          s = s.replace('const val CLIENT_SECRET = ""', 'const val CLIENT_SECRET = "%s"' % os.environ["DRIVE_SECRET"].strip())
+          open(p, "w").write(s)
+          PY
+            echo "Drive istemcisi eklendi"
+          else
+            echo "::warning::DRIVE_CLIENT_ID / DRIVE_CLIENT_SECRET tanımlı değil: Drive eşitlemesi bu APK'da kapalı."
+          fi
       - name: Derle
         run: ./gradlew --no-daemon assembleRelease
       - name: APK
