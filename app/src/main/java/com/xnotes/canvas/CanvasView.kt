@@ -751,6 +751,8 @@ class CanvasView @JvmOverloads constructor(
 
     /** The soft valley down the middle of an open two-page spread. */
     private fun drawSpineShade(canvas: Canvas, st: CanvasState, row: Int, origin: Pt) {
+        // Efnotes: the spread lies flat, with no shadow down the middle.
+        if (!SPINE_SHADE) return
         val rows = st.rowRanges()
         if (row !in rows.indices || rows[row].count() < 2) return
         val r = rowOnScreen(st, row, origin) ?: return
@@ -1287,3 +1289,6 @@ class CanvasView @JvmOverloads constructor(
         private const val FRAME_COMMIT_TIMEOUT_MS = 120L
     }
 }
+
+/** Efnotes: whether an open spread darkens toward its spine; off, it lies flat. */
+private const val SPINE_SHADE = false

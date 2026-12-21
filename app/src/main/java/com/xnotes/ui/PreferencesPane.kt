@@ -108,7 +108,7 @@ internal val PrefCategory.icon: ImageVector
         PrefCategory.NEW_NOTES -> XnotesIcons.filePlus
         PrefCategory.TEXT -> XnotesIcons.textCode
         PrefCategory.HOME -> XnotesIcons.folder
-        PrefCategory.SYNC -> XnotesIcons.sync
+        PrefCategory.SYNC -> XnotesIcons.cloud
         PrefCategory.DEVICE -> XnotesIcons.tablet
     }
 

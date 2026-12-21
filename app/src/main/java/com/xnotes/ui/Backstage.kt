@@ -1,6 +1,7 @@
 package com.xnotes.ui
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -568,7 +569,7 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
         if (nav.sync != null) {
             val selected = nav.view == BackstageView.SYNC
             Command(
-                XnotesIcons.sync, stringResource(R.string.sync), selected = selected,
+                XnotesIcons.cloud, stringResource(R.string.sync), selected = selected,
                 mark = { tint -> SyncArrows(tint, stringResource(R.string.sync), nav.syncLive) },
                 trailing = { SyncCount(rail = false, selected, nav.syncLive) },
             ) {
@@ -611,7 +612,7 @@ private fun BackstageRail(modifier: Modifier, nav: SidebarNav, onExpand: () -> U
         if (nav.sync != null) {
             val selected = nav.view == BackstageView.SYNC
             val label = stringResource(R.string.sync)
-            RailItem(XnotesIcons.sync, label, selected = selected, mark = { tint ->
+            RailItem(XnotesIcons.cloud, label, selected = selected, mark = { tint ->
                 SyncArrows(tint, label, nav.syncLive)
                 // At the arrows' top end, as Material places a badge; a long count runs past the pill.
                 SyncCount(rail = true, selected, nav.syncLive, Modifier.align(Alignment.TopStart).offset(x = 31.dp, y = 2.dp))
@@ -749,10 +750,11 @@ private fun rememberSyncTally(live: () -> Boolean): SyncTally {
 @Composable
 private fun SyncArrows(tint: Color, label: String, live: () -> Boolean) {
     val turning = live() && rememberSyncTally(live).left > 0
-    val angle = if (turning) {
-        rememberInfiniteTransition(label = "syncTurn").animateFloat(0f, 360f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "syncAngle")
+    // Efnotes: the entry is Cloud, so its mark is a cloud that breathes while notes move.
+    val pulse = if (turning) {
+        rememberInfiniteTransition(label = "syncTurn").animateFloat(1f, 0.35f, infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse), label = "syncAngle")
     } else null
-    Icon(XnotesIcons.sync, label, tint = tint, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = angle?.value ?: 0f })
+    Icon(XnotesIcons.cloud, label, tint = tint, modifier = Modifier.size(20.dp).graphicsLayer { alpha = pulse?.value ?: 1f })
 }
 
 /** The Sync entry's badge: the questions waiting in red, a red ! when sync stopped, else the notes left while they move. */
@@ -2234,45 +2236,30 @@ private fun ExplorerSection(
     // A new note gets the full-screen New note; it opens once it is made.
     if (createMode == CreateMode.FILE && pendingImport == null && !editor.importing) {
         var busy by remember { mutableStateOf(false) }
-        // Efnotes: the New notebook sheet first; its All templates link opens the full screen.
-        var allTemplates by remember { mutableStateOf(false) }
-        val untitled = remember { nextUntitled(editor, editor.cachedChildren(root, currentDocId)) }
-        val makeNote: (String, Editor.NewNoteSetup) -> Unit = { n, setup ->
-            busy = true
-            scope.launch {
-                val uri = withContext(Dispatchers.IO) { editor.createNoteFile(root, currentDocId, n, setup) }
-                busy = false
-                if (uri != null) {
-                    fieldError = null
-                    onCreateMode(CreateMode.NONE)
-                    refreshKey++
-                    callsNow.value.openFile(uri)
-                } else {
-                    fieldError = context.getString(R.string.err_create_note)
+        NewNoteScreen(
+            editor = editor,
+            initialName = remember { nextUntitled(editor, editor.cachedChildren(root, currentDocId)) },
+            error = fieldError,
+            busy = busy,
+            onImportTemplate = { callsNow.value.importTemplate() },
+            onTemplateFromImage = { callsNow.value.templateFromImage(it) },
+            onCreate = { n, setup ->
+                busy = true
+                scope.launch {
+                    val uri = withContext(Dispatchers.IO) { editor.createNoteFile(root, currentDocId, n, setup) }
+                    busy = false
+                    if (uri != null) {
+                        fieldError = null
+                        onCreateMode(CreateMode.NONE)
+                        refreshKey++
+                        callsNow.value.openFile(uri)
+                    } else {
+                        fieldError = context.getString(R.string.err_create_note)
+                    }
                 }
-            }
-        }
-        if (allTemplates) {
-            NewNoteScreen(
-                editor = editor,
-                initialName = untitled,
-                error = fieldError,
-                busy = busy,
-                onImportTemplate = { callsNow.value.importTemplate() },
-                onTemplateFromImage = { callsNow.value.templateFromImage(it) },
-                onCreate = makeNote,
-                onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
-            )
-        } else {
-            NewNotebookSheet(
-                initialName = untitled,
-                error = fieldError,
-                busy = busy,
-                onCreate = makeNote,
-                onMoreTemplates = { allTemplates = true },
-                onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
-            )
-        }
+            },
+            onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
+        )
     }
     // Name entry for a new canvas, new folder, or a pending PDF import. Hidden while an import is
     // actually being written, so only the "Importing…" dialog shows.

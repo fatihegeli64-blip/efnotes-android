@@ -167,7 +167,7 @@ internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () ->
             AboutSync()
             Spacer(Modifier.weight(1f))
             if (s.connected) {
-                FilledButton(XnotesIcons.sync, stringResource(R.string.sync), enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
+                FilledButton(XnotesIcons.sync, stringResource(R.string.sync_now_button), enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
                 SyncOverflow(s.allIgnored, onIgnoreAll = { if (s.allIgnored) ignoreAll(false) else confirmIgnoreAll = true }, onDisconnect = { confirmDisconnect = true })
             }
         }
@@ -285,7 +285,7 @@ private fun NotConnected(s: SyncEngine.State, onConnect: () -> Unit, modifier: M
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Icon(XnotesIcons.sync, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(40.dp))
+            Icon(XnotesIcons.cloud, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(40.dp))
             Text(stringResource(R.string.sync_lead), color = palette.text.toComposeColor(), fontSize = 17.sp, textAlign = TextAlign.Center)
             if (s.status == SyncEngine.Status.SIGNING_IN) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

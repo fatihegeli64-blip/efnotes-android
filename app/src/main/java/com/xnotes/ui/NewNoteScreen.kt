@@ -853,6 +853,8 @@ internal fun NewNoteScreen(
                             // The line under the name shows only while it is being edited.
                             Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().height(2.dp).background(if (nameFocused) accent else Color.Transparent))
                             if (error != null) Text(error, color = palette.danger.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                            // Efnotes: what is being made, as the New planner and New diary screens say it.
+                            else Text(stringResource(R.string.new_note_menu), color = dim, fontSize = 12.sp)
                         }
                         Button(
                             onClick = { create() },
