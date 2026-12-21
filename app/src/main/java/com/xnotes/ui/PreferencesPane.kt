@@ -333,8 +333,8 @@ private fun CategoryRow(c: PrefCategory, selected: Boolean, chevron: Boolean, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Efnotes: the list's icons stay black whatever the theme colour; on a dark theme, the text colour.
-        Icon(c.icon, null, tint = if (palette.isDark) palette.text.toComposeColor() else Color(0xFF1C1C1E), modifier = Modifier.size(22.dp))
+        // Efnotes: the list's icons keep the plain icon grey whatever the theme colour.
+        Icon(c.icon, null, tint = if (palette.isDark) Color(0xFFC4C7CE) else Color(0xFF5C606A), modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(c.title), color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             // Efnotes: titles only, no grey line under them.

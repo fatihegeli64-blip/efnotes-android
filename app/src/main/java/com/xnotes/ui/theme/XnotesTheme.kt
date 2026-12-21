@@ -112,24 +112,24 @@ internal fun Palette.composeColorScheme(): ColorScheme {
 }
 
 /**
- * Efnotes: the palette with its theme colour taken out: chosen things in charcoal with white on
- * them (near-white with dark on a dark theme), icons in the text colour.
+ * Efnotes: the palette with its theme colour taken out: icons and marks in the plain icon grey,
+ * a chosen thing on a light grey fill in the text colour, neither tinted nor black.
  */
 fun Palette.neutral(): Palette {
-    val ink = if (isDark) Rgba(232, 232, 235) else Rgba(36, 37, 41)
+    val ink = if (isDark) Rgba(196, 199, 206) else Rgba(92, 96, 106)
     val onInk = if (isDark) Rgba(24, 24, 27) else Rgba(255, 255, 255)
     val m = materialColors.copy(
         primary = ink,
         onPrimary = onInk,
-        primaryContainer = if (isDark) Rgba(222, 222, 226) else ink,
-        onPrimaryContainer = onInk,
+        primaryContainer = if (isDark) Rgba(64, 66, 72) else Rgba(224, 225, 229),
+        onPrimaryContainer = text,
         inversePrimary = ink,
         surfaceTint = ink,
     )
-    return copy(accent = ink, materialColors = m)
+    return copy(accent = ink, materialColors = m, plainSelection = true)
 }
 
-/** Efnotes: [content] drawn with [neutral] colours, for the chrome round an open note. */
+/** Efnotes: [content] drawn with [neutral] colours, for the chrome round an open note and the create screens. */
 @Composable
 fun NeutralAccent(content: @Composable () -> Unit) {
     val base = LocalPalette.current

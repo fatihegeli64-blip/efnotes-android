@@ -182,6 +182,8 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
     }
 
     Dialog(onDismissRequest = { if (busy == null) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // Efnotes: full screen like New note: the system bars stay hidden when the app hides them.
+        MatchActivityWindow()
         androidx.compose.material3.Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars), color = panel.sheet) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 720.dp
