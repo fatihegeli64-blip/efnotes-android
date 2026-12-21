@@ -1110,7 +1110,7 @@
     <string name="sync_point_upload">Bir not, ondan çıkınca ve yazarken her 15 dakikada bir yüklenir. Yalnızca elle seçiliyse Eşitle\'ye dokunana kadar hiçbir şey taşınmaz.</string>
     <string name="sync_point_cloud">Yalnızca Drive\'da olan notlar soluk görünür. İndirmek için birine dokun.</string>
     <string name="sync_point_conflict">İki cihazda değişen bir notun üstüne asla yazılmaz: hangi sürümün kalacağını sen seçersin.</string>
-    <string name="sync_point_scope">Efnotes Drive\'da yalnızca kendi koyduğu dosyaları görür, xnotes adlı bir klasörde.</string>
+    <string name="sync_point_scope">Efnotes Drive\'da yalnızca kendi koyduğu dosyaları görür, Efnotes Notları adlı bir klasörde.</string>
     <string name="sync_connect_drive">Google Drive\'ı bağla</string>
     <string name="sync_connect_hint">Giriş tarayıcında açılır.</string>
     <string name="sync_no_client">Efnotes\'un bu sürümünde Google Drive bağlantısı henüz kurulmadı.</string>
@@ -1399,7 +1399,7 @@
     <string name="pref_connect">Bağlan</string>
     <string name="pref_drive_folder">Drive klasörü</string>
     <string name="pref_drive_folder_desc">Ana sayfadaki not klasörünün aynısı.</string>
-    <string name="pref_drive_folder_value">Drive\'ım içinde xnotes</string>
+    <string name="pref_drive_folder_value">Drive\'ım içinde Efnotes Notları</string>
     <string name="pref_on_this_device">Bu cihazda</string>
     <string name="pref_on_this_device_info">Ayar yedeği bunları içermez, her cihaz kendininkini tutar.</string>
     <string name="pref_sync_download_info">Açılınca: başka cihazın Drive\'a koyduğu notlar burada görünür ve ilk açtığında iner. Kendiliğinden: eşitleme onları görür görmez iner.</string>
