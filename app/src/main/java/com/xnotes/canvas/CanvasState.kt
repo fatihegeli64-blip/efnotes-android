@@ -2329,7 +2329,6 @@ class CanvasState(
         val res = z * renderScale
         val o = originFor(sx, sy, z)
         val visible = visibleFor(sx, sy, z)
-        val bg = palette.desk
         // Snapshot the visible pages and their items on the UI thread.
         val drawable = drawablePageRange()
         val draws = ArrayList<SharpPageSnap>()
@@ -2351,7 +2350,8 @@ class CanvasState(
         val seq = markupSeq
         val withFlow = !flowLifted // snapshot; a session toggle bumps sharpGen and discards this
         runAsync {
-            val base = surfaceFactory.create(vw, vh, 1.0).also { it.fill(bg) }
+            // Efnotes: clear round the pages, so the book's cover and the desk show past them at any zoom.
+            val base = surfaceFactory.create(vw, vh, 1.0).also { it.fill(TRANSPARENT) }
             val ink = surfaceFactory.create(vw, vh, 1.0).also { it.fill(TRANSPARENT) }
             renderSharpFrame(base, ink, o, z, res, draws, withFlow)
             postToMain {
