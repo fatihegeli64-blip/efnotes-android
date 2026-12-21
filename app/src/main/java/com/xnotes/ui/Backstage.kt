@@ -184,7 +184,7 @@ import kotlin.math.roundToInt
 enum class BackstageView { HOME, PREFERENCES, ABOUT, TRASH, SYNC }
 
 /** Whether the Home explorer is awaiting a new file/folder name. */
-private enum class CreateMode { NONE, FILE, CANVAS, FOLDER, QUICK, PLANNER, DIARY, OLD_EFNOTES }
+private enum class CreateMode { NONE, FILE, CANVAS, FOLDER, QUICK, PLANNER, DIARY }
 
 /** Entries copied or cut in the explorer; each remembers the folder it was listed in. */
 private data class ClipItem(val entries: List<BrowseEntry>, val isCut: Boolean)
@@ -986,7 +986,6 @@ private fun NewItemMenuItems(
     MenuDivider()
     item(XnotesIcons.newFolder, 0xFFDDF3DD, 0xFF3C8A3C, stringResource(R.string.new_folder_menu)) { onCreateMode(CreateMode.FOLDER) }
     item(XnotesIcons.importDoc, 0xFFE8E2F6, 0xFF5B47A6, stringResource(R.string.import_pdf)) { onImportPdf() }
-    item(XnotesIcons.fromDrive, 0xFFDDEFF6, 0xFF2F6F9C, stringResource(R.string.old_efnotes_import)) { onCreateMode(CreateMode.OLD_EFNOTES) }
     item(XnotesIcons.canvas, 0xFFEDEFF3, 0xFF5A6472, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
 }
 
@@ -2194,16 +2193,6 @@ private fun ExplorerSection(
                 editor.message = context.getString(R.string.err_create_note)
             }
         }
-    }
-    // Efnotes: notebooks of the old Efnotes app, from its folder on the tablet, its Drive backup or its backup files.
-    if (createMode == CreateMode.OLD_EFNOTES) {
-        OldEfnotesImportDialog(
-            editor = editor,
-            root = root,
-            parentDocId = currentDocId,
-            onDismiss = { onCreateMode(CreateMode.NONE) },
-            onImported = { refreshKey++ },
-        )
     }
     // A ready-made planner or journal: the options, then its pages are drawn into a PDF and imported.
     if (createMode == CreateMode.PLANNER || createMode == CreateMode.DIARY) {
