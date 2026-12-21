@@ -1610,4 +1610,9 @@
     <string name="pref_wifi_only_desc">Waits while on mobile data or another metered network.</string>
     <string name="pref_status">Status</string>
     <string name="pref_sync_page">Sync page</string>
+    <string name="pen_name_ballpoint">Ballpoint</string>
+    <string name="pen_name_fountain">Fountain pen</string>
+    <string name="pen_name_pencil">Pencil</string>
+    <string name="pen_name_fine">Fine liner</string>
+    <string name="pen_name_marker">Marker</string>
 </resources>

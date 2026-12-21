@@ -174,7 +174,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
 
     // Efnotes: the menu opens on the pen's colours; the rest waits behind Settings.
     var showSettings by remember { mutableStateOf(false) }
-    ToolMenu(stringResource(tool.labelRes), onDismiss, action = { SettingsChip(showSettings) { showSettings = !showSettings } }) {
+    ToolMenu(stringResource(PEN_NAMES[tool] ?: tool.labelRes), onDismiss, action = { SettingsChip(showSettings) { showSettings = !showSettings } }) {
         EfnotesInkGrid(ink, editor.hostRecentColors) { colorOverride = it; emit() }
         if (showSettings) {
         // The stroke itself: how it comes out and its width.

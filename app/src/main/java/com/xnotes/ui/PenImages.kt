@@ -30,6 +30,15 @@ internal val PEN_IMAGES: Map<Tool, PenImage> = mapOf(
     Tool.ERASER to PenImage(R.drawable.pen_eraser, 67, 238),
 )
 
+/** Efnotes' names for the pens, shown as the pen menu's title. */
+internal val PEN_NAMES: Map<Tool, Int> = mapOf(
+    Tool.PEN to R.string.pen_name_ballpoint,
+    Tool.CALLIGRAPHY to R.string.pen_name_fountain,
+    Tool.DASHED to R.string.pen_name_pencil,
+    Tool.SPEED to R.string.pen_name_fine,
+    Tool.TAPER to R.string.pen_name_marker,
+)
+
 /** Efnotes' pen colours, in its palette's order: the grid a pen's menu opens on. */
 internal val EFNOTES_INKS: List<com.xnotes.core.model.Rgba> = listOf(
     0x2B2B2E, 0x2742C4, 0xD9452F, 0x7A4A33, 0x7B3FE4, 0x3B8FD9,

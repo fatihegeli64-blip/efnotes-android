@@ -87,6 +87,11 @@ internal fun ToolMenu(
         containerColor = panelColors().sheet,
         inWindow = true,
     ) {
+        // Efnotes: tool menus open compact like the web app's, everything inside drawn at ~4/5 size.
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * EFNOTES_MENU_SCALE, d.fontScale),
+        ) {
         // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
         ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
             Column(Modifier.width(width).padding(horizontal = 10.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,8 +111,12 @@ internal fun ToolMenu(
                 content()
             }
         }
+        }
     }
 }
+
+/** How much smaller than the stock sheets Efnotes' tool menus draw. */
+internal const val EFNOTES_MENU_SCALE = 0.8f
 
 /** A card of [groups], a hairline between each; nothing when there are none. */
 @Composable

@@ -1567,4 +1567,9 @@
         <item>Cmt</item>
         <item>Paz</item>
     </string-array>
+    <string name="pen_name_ballpoint">Tükenmez kalem</string>
+    <string name="pen_name_fountain">Dolma kalem</string>
+    <string name="pen_name_pencil">Kurşun kalem</string>
+    <string name="pen_name_fine">İnce uç</string>
+    <string name="pen_name_marker">Keçeli kalem</string>
 </resources>
