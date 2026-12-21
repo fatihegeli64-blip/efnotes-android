@@ -166,7 +166,7 @@ import com.xnotes.settings.PinnedFolder
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.deskTints
+import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
@@ -279,15 +279,32 @@ private const val EFNOTES_DRAWER_ONLY = true
  * colour (plain in dark mode).
  */
 internal fun Modifier.efnotesDesk(palette: com.xnotes.ui.theme.Palette): Modifier =
-    if (palette.isDark) background(palette.desk.toComposeColor())
-    else drawBehind {
-        val t = palette.deskTints.map { it.toComposeColor() }
-        val m = maxOf(size.width, size.height)
-        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(t[0], t[1], t[2]), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width * 0.3f, size.height)))
-        drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(t[3].copy(alpha = 0.75f), t[3].copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.3f), radius = m * 0.55f))
-        drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(t[4].copy(alpha = 0.7f), t[4].copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.72f), radius = m * 0.5f))
-        drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(t[5].copy(alpha = 0.7f), t[5].copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, size.height * 0.08f), radius = m * 0.4f))
+    drawBehind { drawEfnotesDesk(palette.deskLayers()) }
+
+/** Efnotes: the desk's washes over this whole area. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEfnotesDesk(layers: List<com.xnotes.ui.theme.DeskLayer>) {
+    val m = maxOf(size.width, size.height)
+    for (l in layers) when (l) {
+        is com.xnotes.ui.theme.DeskLayer.Fill -> drawRect(l.color.toComposeColor())
+        is com.xnotes.ui.theme.DeskLayer.Linear -> drawRect(
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                *l.stops.zip(l.colors).map { (s, c) -> s to c.toComposeColor() }.toTypedArray(),
+                start = androidx.compose.ui.geometry.Offset.Zero,
+                end = androidx.compose.ui.geometry.Offset(size.width * l.toX, size.height * l.toY),
+            ),
+        )
+        is com.xnotes.ui.theme.DeskLayer.Cloud -> {
+            val c = l.color.toComposeColor()
+            drawRect(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(c.copy(alpha = l.alpha / 255f), c.copy(alpha = 0f)),
+                    center = androidx.compose.ui.geometry.Offset(size.width * l.x, size.height * l.y),
+                    radius = m * l.radius,
+                ),
+            )
+        }
     }
+}
 
 @Composable
 private fun BackstageContent(

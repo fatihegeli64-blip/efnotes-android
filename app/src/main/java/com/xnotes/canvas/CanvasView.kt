@@ -21,7 +21,8 @@ import com.xnotes.core.pal.BlendMode
 import com.xnotes.platform.AndroidRenderer
 import com.xnotes.platform.MathRendering
 import com.xnotes.ui.theme.bookCover
-import com.xnotes.ui.theme.deskTints
+import com.xnotes.ui.theme.DeskLayer
+import com.xnotes.ui.theme.deskLayers
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -457,24 +458,33 @@ class CanvasView @JvmOverloads constructor(
     // Efnotes: the desk behind the pages is a soft blue wash with light clouds, like the web app (light theme).
     private var deskW = 0
     private var deskH = 0
-    private var deskTintsUsed: List<com.xnotes.core.model.Rgba>? = null
-    private val deskPaints = Array(4) { Paint(Paint.DITHER_FLAG) }
+    private var deskLayersUsed: List<DeskLayer>? = null
+    private val deskPaints = ArrayList<Paint>()
 
+    /** Efnotes: the desk behind the book, washed in the theme colour as the desk style asks. */
     private fun drawDesk(canvas: Canvas, st: CanvasState) {
-        if (st.palette.isDark || width <= 0 || height <= 0) {
+        if (width <= 0 || height <= 0) {
             canvas.drawColor(st.palette.desk.toArgb())
             return
         }
-        val tints = st.palette.deskTints
-        if (width != deskW || height != deskH || tints != deskTintsUsed) {
-            deskW = width; deskH = height; deskTintsUsed = tints
+        val layers = st.palette.deskLayers()
+        if (width != deskW || height != deskH || layers != deskLayersUsed) {
+            deskW = width; deskH = height; deskLayersUsed = layers
             val w = width.toFloat(); val h = height.toFloat(); val m = maxOf(w, h)
-            fun c(i: Int, a: Int = 255) = tints[i].withAlpha(a).toArgb()
             val tile = android.graphics.Shader.TileMode.CLAMP
-            deskPaints[0].shader = android.graphics.LinearGradient(0f, 0f, w * 0.3f, h, intArrayOf(c(0), c(1), c(2)), floatArrayOf(0f, 0.55f, 1f), tile)
-            deskPaints[1].shader = android.graphics.RadialGradient(w * 0.18f, h * 0.3f, m * 0.55f, c(3, 0xC0), c(3, 0), tile)
-            deskPaints[2].shader = android.graphics.RadialGradient(w * 0.85f, h * 0.72f, m * 0.5f, c(4, 0xB0), c(4, 0), tile)
-            deskPaints[3].shader = android.graphics.RadialGradient(w * 0.9f, h * 0.08f, m * 0.4f, c(5, 0xB0), c(5, 0), tile)
+            deskPaints.clear()
+            for (l in layers) deskPaints += Paint(Paint.DITHER_FLAG).apply {
+                when (l) {
+                    is DeskLayer.Fill -> color = l.color.toArgb()
+                    is DeskLayer.Linear -> shader = android.graphics.LinearGradient(
+                        0f, 0f, w * l.toX, h * l.toY,
+                        l.colors.map { it.toArgb() }.toIntArray(), l.stops.toFloatArray(), tile,
+                    )
+                    is DeskLayer.Cloud -> shader = android.graphics.RadialGradient(
+                        w * l.x, h * l.y, m * l.radius, l.color.withAlpha(l.alpha).toArgb(), l.color.withAlpha(0).toArgb(), tile,
+                    )
+                }
+            }
         }
         for (p in deskPaints) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
     }

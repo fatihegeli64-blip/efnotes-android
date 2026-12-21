@@ -1703,4 +1703,27 @@
     <string name="planner_pages_n">%1$d pages</string>
     <string name="diary_days_n">%1$d days</string>
     <string name="planner_making">Preparing… %1$d%%</string>
+    <string name="look_theme_colour">Theme colour</string>
+    <string name="look_mode">Mode</string>
+    <string name="look_mode_light">Light</string>
+    <string name="look_mode_dark">Dark</string>
+    <string name="look_mode_auto">Automatic</string>
+    <string name="look_desk">Desk background</string>
+    <string name="look_desk_plain">Plain</string>
+    <string name="look_desk_glow">Glow</string>
+    <string name="look_desk_aurora">Aurora</string>
+    <string name="look_desk_night">Dark</string>
+    <string name="look_toolbar">Toolbar</string>
+    <string name="look_bar_glass">Glass</string>
+    <string name="look_bar_plain">Plain</string>
+    <string name="look_more">More</string>
+    <string name="look_indigo">Indigo</string>
+    <string name="look_ocean">Ocean</string>
+    <string name="look_emerald">Emerald</string>
+    <string name="look_rose">Rose</string>
+    <string name="look_classic">Classic</string>
+    <string name="look_plum">Plum</string>
+    <string name="look_peach">Peach</string>
+    <string name="look_lavender">Lavender</string>
+    <string name="look_teal">Teal</string>
 </resources>

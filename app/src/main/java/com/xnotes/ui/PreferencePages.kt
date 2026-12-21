@@ -265,7 +265,9 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
         else -> stringResource(R.string.glass_more_tinted)
     }
     return listOf(
-        PrefGroup(listOf(choiceItem(stringResource(R.string.pref_theme), themes, p.uiAppearance) { s.update(p.copy(uiAppearance = it)) })),
+        // Efnotes: the web app's appearance card leads; the finer Material settings follow it.
+        PrefGroup(listOf(PrefItem(stringResource(R.string.look_theme_colour), stringResource(R.string.look_desk)) { EfnotesLookCard(p, s::update, s::updateHome) })),
+        PrefGroup(listOf(choiceItem(stringResource(R.string.pref_theme), themes, p.uiAppearance) { s.update(p.copy(uiAppearance = it)) }), caption = stringResource(R.string.look_more)),
         PrefGroup(
             buildList {
                 // Below Android 12 there are no wallpaper colours, and the default accent stands in.

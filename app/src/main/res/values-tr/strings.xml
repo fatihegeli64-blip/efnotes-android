@@ -1660,4 +1660,27 @@
     <string name="planner_pages_n">%1$d sayfa</string>
     <string name="diary_days_n">%1$d gün</string>
     <string name="planner_making">Hazırlanıyor… %%%1$d</string>
+    <string name="look_theme_colour">Tema rengi</string>
+    <string name="look_mode">Mod</string>
+    <string name="look_mode_light">Açık</string>
+    <string name="look_mode_dark">Koyu</string>
+    <string name="look_mode_auto">Otomatik</string>
+    <string name="look_desk">Masa arka planı</string>
+    <string name="look_desk_plain">Düz</string>
+    <string name="look_desk_glow">Işık</string>
+    <string name="look_desk_aurora">Aurora</string>
+    <string name="look_desk_night">Koyu</string>
+    <string name="look_toolbar">Araç çubuğu</string>
+    <string name="look_bar_glass">Cam</string>
+    <string name="look_bar_plain">Düz</string>
+    <string name="look_more">Daha fazla</string>
+    <string name="look_indigo">Gece mavisi</string>
+    <string name="look_ocean">Okyanus</string>
+    <string name="look_emerald">Zümrüt</string>
+    <string name="look_rose">Gül</string>
+    <string name="look_classic">Klasik</string>
+    <string name="look_plum">Mürdüm</string>
+    <string name="look_peach">Şeftali</string>
+    <string name="look_lavender">Lavanta</string>
+    <string name="look_teal">Deniz</string>
 </resources>

@@ -20,6 +20,8 @@ data class Palette(
     val menuBg: Rgba,
     val isDark: Boolean,
     val materialColors: MaterialColors,
+    /** Efnotes: which desk is drawn behind the pages; see [Preferences.DESK_STYLES]. */
+    val deskStyle: String = "aurora",
 ) {
     fun accentAlpha(alpha: Int): Rgba = accent.withAlpha(alpha)
 
@@ -197,3 +199,45 @@ val Palette.deskTints: List<Rgba> get() = listOf(
     accent.mixTo(WHITE, 0.90), accent.mixTo(WHITE, 0.74), accent.mixTo(WHITE, 0.82),
     accent.mixTo(WHITE, 0.58), accent.mixTo(WHITE, 0.62), accent.mixTo(WHITE, 0.95),
 )
+
+/** Efnotes: one wash of the desk, in fractions of the area it covers. */
+sealed class DeskLayer {
+    data class Fill(val color: Rgba) : DeskLayer()
+    /** From the top-left corner to ([toX], [toY]) through [colors], at [stops]. */
+    data class Linear(val colors: List<Rgba>, val stops: List<Float>, val toX: Float, val toY: Float) : DeskLayer()
+    /** A soft cloud at ([x], [y]) fading out over [radius] of the longer side, from [alpha] to none. */
+    data class Cloud(val x: Float, val y: Float, val radius: Float, val color: Rgba, val alpha: Int = 255) : DeskLayer()
+}
+
+private val STAGE = Rgba(0xe2, 0xe4, 0xec)
+private val NIGHT = Rgba(0x14, 0x14, 0x1c)
+private val BLUSH = Rgba(0xfd, 0xe3, 0xea)
+
+/** Efnotes: the desk for [style], as the web app draws it: plain, a glow of light, an aurora, or a dark desk. */
+fun Palette.deskLayers(style: String = deskStyle): List<DeskLayer> {
+    val stage = if (isDark) desk else accent.mixTo(STAGE, 0.9)
+    return when (style) {
+        "plain" -> listOf(DeskLayer.Fill(stage))
+        "glow" -> listOf(
+            DeskLayer.Fill(stage),
+            DeskLayer.Cloud(0.18f, 0.22f, 0.5f, accent.mixTo(stage, if (isDark) 0.7 else 0.72)),
+            DeskLayer.Cloud(0.82f, 0.78f, 0.56f, accent.mixTo(stage, if (isDark) 0.74 else 0.78)),
+        )
+        "night" -> listOf(DeskLayer.Fill(accent.mixTo(NIGHT, 0.7)))
+        else ->
+            if (isDark) listOf(
+                DeskLayer.Fill(stage),
+                DeskLayer.Cloud(0.15f, 0.2f, 0.6f, accent.mixTo(stage, 0.7)),
+                DeskLayer.Cloud(0.85f, 0.3f, 0.55f, accent.mixTo(stage, 0.82)),
+                DeskLayer.Cloud(0.5f, 1f, 0.6f, accent.mixTo(stage, 0.78)),
+            ) else {
+                val t = deskTints
+                listOf(
+                    DeskLayer.Linear(listOf(t[0], t[1], t[2]), listOf(0f, 0.55f, 1f), 0.3f, 1f),
+                    DeskLayer.Cloud(0.18f, 0.3f, 0.55f, t[3], 0xC0),
+                    DeskLayer.Cloud(0.85f, 0.72f, 0.5f, t[4], 0xB0),
+                    DeskLayer.Cloud(0.9f, 0.08f, 0.4f, accent.mixTo(BLUSH, 0.85), 0xB0),
+                )
+            }
+    }
+}
