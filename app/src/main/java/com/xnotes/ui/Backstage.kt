@@ -343,8 +343,11 @@ private fun BackstageContent(
     var explorerFolder by remember { mutableStateOf<String?>(null) }
     var explorerColor by remember { mutableStateOf<Rgba?>(null) }
     var explorerRecent by remember { mutableStateOf(false) }
+    var explorerShelf by remember { mutableStateOf<LibraryShelf?>(null) }
     val link = remember(explorerNav) {
-        ExplorerLink(explorerNav, { explorerNav = null }) { folder, color, recent -> explorerFolder = folder; explorerColor = color; explorerRecent = recent }
+        ExplorerLink(explorerNav, { explorerNav = null }) { folder, color, recent, shelf ->
+            explorerFolder = folder; explorerColor = color; explorerRecent = recent; explorerShelf = shelf
+        }
     }
     // A tab's Show in folder lands on the folder its file is in.
     LaunchedEffect(editor.tabs.revealFolder) {
@@ -365,12 +368,13 @@ private fun BackstageContent(
     val colors = editor.colorNames.entries.sortedBy { it.value.lowercase() }.map { it.key to it.value }
     val activeColor = if (view == BackstageView.HOME) explorerColor else null
     val recentActive = view == BackstageView.HOME && explorerRecent
+    val shelfActive = if (view == BackstageView.HOME) explorerShelf else null
     val pins = if (prefs.sidebarPinned) editor.sidebarPins else emptyList()
-    val activePin = if (view != BackstageView.HOME || explorerFolder == null || activeColor != null || recentActive) -1
+    val activePin = if (view != BackstageView.HOME || explorerFolder == null || activeColor != null || recentActive || shelfActive != null) -1
     else pins.indexOfFirst { runCatching { editor.browseDocId(it.uri) }.getOrNull() == explorerFolder }
     val shownColors = if (prefs.sidebarColours) colors else emptyList()
     // With Trash off it leaves the sidebar, once whatever was already in it is restored or emptied.
-    val trashCount = if (prefs.sidebarTrash && editor.browseRoot != null && (prefs.trashDays != 0 || editor.trashCount > 0)) editor.trashCount else -1
+    val trashCount = if (editor.browseRoot != null && (prefs.trashDays != 0 || editor.trashCount > 0)) editor.trashCount else -1
     LaunchedEffect(editor.browseRoot) { editor.browseRoot?.let { r -> withContext(Dispatchers.IO) { editor.purgeExpiredTrash(r, prefs.trashDays) } } }
     // Kept while its inputs hold, so folding the sidebar never recomposes the rail or the sidebar.
     val showRecent = prefs.sidebarRecent && editor.browseRoot != null
@@ -378,10 +382,12 @@ private fun BackstageContent(
     val syncAlert by remember { com.xnotes.platform.sync.SyncEngine.state.map { it.needsYou }.distinctUntilChanged().flowOn(Dispatchers.Default) }.collectAsState(false)
     // Hidden from the sidebar, Sync still shows while something there needs the user.
     val sync = if (prefs.sidebarSync || syncAlert) syncAlert else null
-    val nav = remember(view, shownColors, activeColor, pins, activePin, trashCount, showRecent, recentActive, sync) {
+    val nav = remember(view, shownColors, activeColor, pins, activePin, trashCount, showRecent, recentActive, shelfActive, sync) {
         SidebarNav(
             view = view,
-            homeSelected = view == BackstageView.HOME && activePin < 0 && activeColor == null && !recentActive,
+            homeSelected = view == BackstageView.HOME && activePin < 0 && activeColor == null && !recentActive && shelfActive == null,
+            shelf = shelfActive,
+            onShelf = { selectView(BackstageView.HOME); explorerNav = ExplorerNav(null, shelf = it) },
             recent = if (!showRecent) null else recentActive,
             onRecent = { selectView(BackstageView.HOME); explorerNav = ExplorerNav(null, recent = true) },
             colors = shownColors,
@@ -486,20 +492,26 @@ private fun BackstageContent(
     }
 }
 
+/** Efnotes: what the drawer's own entries show in place of a folder: every favourite, or the library's folders alone. */
+private enum class LibraryShelf { FAVOURITES, FOLDERS }
+
 /** A sidebar pick for the explorer: a pinned folder, a colour to filter the whole tree by, or neither for the root. */
-private class ExplorerNav(val folderUri: String?, val color: Rgba? = null, val recent: Boolean = false)
+private class ExplorerNav(val folderUri: String?, val color: Rgba? = null, val recent: Boolean = false, val shelf: LibraryShelf? = null)
 
 /** The sidebar's line into the explorer: a pick to act on, and where the explorer reports what it shows. */
 private class ExplorerLink(
     val nav: ExplorerNav?,
     val onNavHandled: () -> Unit,
-    val onPlace: (folderDocId: String?, color: Rgba?, recent: Boolean) -> Unit,
+    val onPlace: (folderDocId: String?, color: Rgba?, recent: Boolean, shelf: LibraryShelf?) -> Unit,
 )
 
 /** What the sidebar and its rail show and do, shared so the two never drift apart. */
 private class SidebarNav(
     val view: BackstageView,
     val homeSelected: Boolean,
+    /** The drawer entry the explorer is showing, if any. */
+    val shelf: LibraryShelf?,
+    val onShelf: (LibraryShelf) -> Unit,
     /** Whether Recent is showing; null leaves Recent out of the sidebar. */
     val recent: Boolean?,
     val onRecent: () -> Unit,
@@ -544,7 +556,14 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
         Spacer(Modifier.height(4.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Command(XnotesIcons.home, stringResource(R.string.home), selected = nav.homeSelected) { nav.onHome() }
-            // Efnotes: no Recent and no Trash in the drawer.
+            // Efnotes: favourites, folders and Trash; no Recent.
+            Command(XnotesIcons.star, stringResource(R.string.favourites), selected = nav.shelf == LibraryShelf.FAVOURITES) { nav.onShelf(LibraryShelf.FAVOURITES) }
+            Command(XnotesIcons.folder, stringResource(R.string.folders), selected = nav.shelf == LibraryShelf.FOLDERS) { nav.onShelf(LibraryShelf.FOLDERS) }
+            if (nav.trashCount >= 0) {
+                Command(XnotesIcons.trash, stringResource(R.string.trash), selected = nav.view == BackstageView.TRASH, count = nav.trashCount.takeIf { it > 0 }?.toString()) {
+                    nav.onSelectView(BackstageView.TRASH)
+                }
+            }
             if (nav.colors.isNotEmpty()) {
                 SidebarLabel(stringResource(R.string.toolbar_colours))
                 nav.colors.forEach { (color, name) ->
@@ -596,6 +615,9 @@ private fun BackstageRail(modifier: Modifier, nav: SidebarNav, onExpand: () -> U
         Spacer(Modifier.height(6.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             RailItem(XnotesIcons.home, stringResource(R.string.home), selected = nav.homeSelected) { nav.onHome() }
+            RailItem(XnotesIcons.star, stringResource(R.string.favourites), selected = nav.shelf == LibraryShelf.FAVOURITES) { nav.onShelf(LibraryShelf.FAVOURITES) }
+            RailItem(XnotesIcons.folder, stringResource(R.string.folders), selected = nav.shelf == LibraryShelf.FOLDERS) { nav.onShelf(LibraryShelf.FOLDERS) }
+            if (nav.trashCount >= 0) RailItem(XnotesIcons.trash, stringResource(R.string.trash), selected = nav.view == BackstageView.TRASH) { nav.onSelectView(BackstageView.TRASH) }
             if (nav.pins.isNotEmpty()) Spacer(Modifier.height(8.dp))
             nav.pins.forEachIndexed { i, pin ->
                 key(pin.uri) {
@@ -1147,6 +1169,8 @@ private fun ExplorerSection(
     var kindFilter by remember(root) { mutableStateOf<EntryKind?>(null) }
     // Set from the sidebar: what was opened lately, from every folder, in place of the folder.
     var showRecent by remember(root) { mutableStateOf(false) }
+    // Set from the drawer: the favourites, or the top folder's folders alone, in place of the folder.
+    var shelf by remember(root) { mutableStateOf<LibraryShelf?>(null) }
     var includeSubfolders by remember(root) { mutableStateOf(true) }
     var timelineMonth by remember(root) { mutableStateOf<YearMonth?>(null) }
     var columnsPick by remember(root) { mutableStateOf<BrowseEntry?>(null) }
@@ -1157,7 +1181,13 @@ private fun ExplorerSection(
     LaunchedEffect(nav) {
         val target = nav ?: return@LaunchedEffect
         val color = target.color
-        if (target.recent) {
+        shelf = target.shelf
+        if (target.shelf != null) {
+            stack.clear()
+            opError = null
+            colorFilter = null
+            showRecent = false
+        } else if (target.recent) {
             showRecent = true
             colorFilter = null
         } else if (color != null) {
@@ -1181,8 +1211,8 @@ private fun ExplorerSection(
         query = ""
         link.onNavHandled()
     }
-    LaunchedEffect(currentDocId, colorFilter, showRecent) { link.onPlace(if (stack.isEmpty()) null else currentDocId, colorFilter, showRecent) }
-    LaunchedEffect(query) { if (query.isNotBlank()) { colorFilter = null; showRecent = false } }
+    LaunchedEffect(currentDocId, colorFilter, showRecent, shelf) { link.onPlace(if (stack.isEmpty()) null else currentDocId, colorFilter, showRecent, shelf) }
+    LaunchedEffect(query) { if (query.isNotBlank()) { colorFilter = null; showRecent = false; shelf = null } }
     // Home opens on the folder last shown when set to; until that's settled, nothing is saved over it.
     var settled by remember(root) { mutableStateOf(false) }
     LaunchedEffect(root) {
@@ -1211,13 +1241,17 @@ private fun ExplorerSection(
         showRecent = false
         selection.clear()
     }
+    BackHandler(enabled = shelf != null) {
+        shelf = null
+        selection.clear()
+    }
 
     val folderKey = editor.folderKey(root, currentDocId)
     val view = editor.viewFor(folderKey)
     val setView: (ExplorerView) -> Unit = { editor.setView(folderKey, it) }
     val setViewNow = rememberUpdatedState(setView)
     val searching = query.isNotBlank()
-    val flat = searching || colorFilter != null || showRecent
+    val flat = searching || colorFilter != null || showRecent || shelf != null
     val layout = when {
         flat && (view.layout == ExplorerLayout.COLUMNS || view.layout == ExplorerLayout.TIMELINE) -> ExplorerLayout.GRID
         compactScreen && view.layout == ExplorerLayout.COLUMNS -> ExplorerLayout.LIST
@@ -1288,11 +1322,17 @@ private fun ExplorerSection(
     val pinnedRaw by produceState(emptyList<BrowseEntry>(), root, showPinned, editor.notePins, refreshKey, editor.tabs.homeEpoch, editor.treeVersion) {
         value = if (showPinned && editor.notePins.isNotEmpty()) withContext(Dispatchers.IO) { editor.pinnedEntries(root) } else emptyList()
     }
+    // Null until read, so the page never claims to be empty before it knows.
+    val favourites by produceState<List<BrowseEntry>?>(null, root, shelf, editor.notePins, refreshKey, editor.tabs.homeEpoch, editor.treeVersion) {
+        if (shelf == LibraryShelf.FAVOURITES) value = withContext(Dispatchers.IO) { editor.pinnedEntries(root).filterNot { it.isDir } }
+    }
     val pinnedUris = remember(pinnedRaw) { pinnedRaw.mapTo(HashSet()) { it.documentUri } }
     val source: List<BrowseEntry>? = when {
         showRecent -> recents?.map { it.entry }
         colorFilter != null -> colorResults
         searching -> results
+        shelf == LibraryShelf.FAVOURITES -> favourites
+        shelf == LibraryShelf.FOLDERS -> listed?.filter { it.isDir }
         layout == ExplorerLayout.TIMELINE -> timeline?.files
         // Efnotes: favourites (pinned notes) sit first in the top folder's own grid, with no shelf of their own.
         showPinned && pinnedUris.isNotEmpty() -> listed?.let { l -> pinnedRaw.filterNot { it.isDir } + l.filterNot { it.documentUri in pinnedUris } }
@@ -1317,8 +1357,10 @@ private fun ExplorerSection(
         }
     }
     // Recent keeps the order things were opened in.
-    val arranged = remember(source, arrange, showRecent) {
-        if (showRecent) source?.filter { kindFilter == null || kindOf(it) == kindFilter } else source?.let(arrange)
+    val arranged = remember(source, arrange, showRecent, shelf) {
+        // The folders page shows them whatever the view does with folders among the notes.
+        if (shelf == LibraryShelf.FOLDERS) source?.map(withCreated)?.sortedWith(explorerComparator(view.sortKey, view.descending) { it.created })
+        else if (showRecent) source?.filter { kindFilter == null || kindOf(it) == kindFilter } else source?.let(arrange)
     }
     // Columns are how one gets around in that layout, so their folders stay whatever the placement says.
     val columnsArrange: (List<BrowseEntry>) -> List<BrowseEntry> = remember(view.sortKey, view.descending, kindFilter, metaTick) {
@@ -1330,10 +1372,11 @@ private fun ExplorerSection(
     }
     val pinned = remember(pinnedRaw, arrange, showPinned) { if (showPinned) arrange(pinnedRaw).filterNot { it.isDir } else emptyList() }
     val now = remember(arranged) { System.currentTimeMillis() }
-    val folderRow = remember(arranged, view.folders, layout) {
-        if (view.folders == FolderPlacement.TOP && layout != ExplorerLayout.TIMELINE) arranged.orEmpty().filter { it.isDir } else emptyList()
+    val folderRow = remember(arranged, view.folders, layout, shelf) {
+        if (shelf == LibraryShelf.FOLDERS) arranged.orEmpty()
+        else if (view.folders == FolderPlacement.TOP && layout != ExplorerLayout.TIMELINE) arranged.orEmpty().filter { it.isDir } else emptyList()
     }
-    val pool = remember(arranged, view.folders) { if (view.folders == FolderPlacement.MIXED) arranged.orEmpty() else arranged.orEmpty().filterNot { it.isDir } }
+    val pool = remember(arranged, view.folders, shelf) { if (shelf == LibraryShelf.FOLDERS) emptyList() else if (view.folders == FolderPlacement.MIXED) arranged.orEmpty() else arranged.orEmpty().filterNot { it.isDir } }
     val colorNames = editor.colorNames
     val groups = remember(pool, view.groupBy, view.sortKey, view.descending, colorNames, metaTick, showRecent, pinnedUris) {
         groupEntries(
@@ -1417,6 +1460,7 @@ private fun ExplorerSection(
                 stack.addAll(chain)
                 colorFilter = null
                 showRecent = false
+                shelf = null
                 query = ""
                 clearUp()
             }
@@ -1425,7 +1469,7 @@ private fun ExplorerSection(
     fun openFolder(e: BrowseEntry) {
         opError = null
         // Read afresh: the tile callbacks outlive the composition this was built in.
-        if (query.isNotBlank() || colorFilter != null || showRecent) openChain(e.documentUri) else {
+        if (query.isNotBlank() || colorFilter != null || showRecent || shelf != null) openChain(e.documentUri) else {
             stack.add(editor.browseDocId(e.documentUri) to e.name)
             columnsPick = null
         }
@@ -1624,6 +1668,8 @@ private fun ExplorerSection(
         showRecent && recents == null -> EmptyState(stringResource(R.string.loading))
         showRecent && recents!!.isEmpty() -> EmptyState(stringResource(R.string.recent_empty), EmptyArt.RECENT)
         source == null -> EmptyState(stringResource(R.string.loading))
+        shelf == LibraryShelf.FAVOURITES && source.isEmpty() -> EmptyState(stringResource(R.string.favourites_empty), EmptyArt.PAGES)
+        shelf == LibraryShelf.FOLDERS && source.isEmpty() -> EmptyState(stringResource(R.string.kind_no_folders), EmptyArt.PAGES)
         layout == ExplorerLayout.COLUMNS -> null
         pinned.isNotEmpty() -> null
         source.isEmpty() -> EmptyState(
@@ -1867,7 +1913,7 @@ private fun ExplorerSection(
                     body, recents.orEmpty(), emptyList(), layout == ExplorerLayout.GALLERY || (layout == ExplorerLayout.GRID && view.thumb == ThumbShape.PAGE),
                     editor.sidebarPins, rootName ?: stringResource(R.string.folder),
                     counts = countsLabel(words, arranged.orEmpty().count { it.isDir }, arranged.orEmpty().count { !it.isDir }),
-                    onSeeAll = { showRecent = true; selection.clear() },
+                    onSeeAll = { showRecent = true; shelf = null; selection.clear() },
                     onOpenRecent = { host.onClick(it) },
                     onOpenPin = { openChain(it.uri) },
                 )
@@ -2037,7 +2083,14 @@ private fun ExplorerSection(
                 // Efnotes: "Kütüphane" sits in the middle of the screen, not of the room the buttons leave.
                 if (stack.isEmpty() && !showRecent && colorFilter == null && !searchOpen) {
                     Text(
-                        stringResource(R.string.library_title), color = palette.text.toComposeColor(),
+                        stringResource(
+                            when (shelf) {
+                                LibraryShelf.FAVOURITES -> R.string.favourites
+                                LibraryShelf.FOLDERS -> R.string.folders
+                                null -> R.string.library_title
+                            },
+                        ),
+                        color = palette.text.toComposeColor(),
                         fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         modifier = Modifier.align(Alignment.Center),
                     )

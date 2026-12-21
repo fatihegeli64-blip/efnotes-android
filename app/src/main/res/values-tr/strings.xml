@@ -1693,4 +1693,7 @@
     <string name="lock_state_open">Kilit açık</string>
     <string name="sync_now_button">Şimdi eşitle</string>
     <string name="favourite">Favori</string>
+    <string name="favourites">Favoriler</string>
+    <string name="folders">Klasörler</string>
+    <string name="favourites_empty">Henüz favori yok. Bir defterin menüsünden Favorilere ekle\'yi seç.</string>
 </resources>

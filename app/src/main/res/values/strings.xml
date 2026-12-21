@@ -1736,4 +1736,7 @@
     <string name="lock_state_open">Unlocked</string>
     <string name="sync_now_button">Sync now</string>
     <string name="favourite">Favourite</string>
+    <string name="favourites">Favourites</string>
+    <string name="folders">Folders</string>
+    <string name="favourites_empty">No favourites yet. Pick Add to favourites in a notebook\'s menu.</string>
 </resources>
