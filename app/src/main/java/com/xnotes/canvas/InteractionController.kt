@@ -3795,6 +3795,12 @@ class InteractionController(
     }
 
     /** The zoom the page sits at untouched: the row fitted in paginated mode, the width otherwise. */
+    /** Efnotes: closer than the page's resting fit, where a drag pans instead of turning. */
+    private fun zoomedIn(): Boolean {
+        val fit = maxOf(state.fitWidthZoom(), state.fitHeightZoom())
+        return fit > 0.0 && state.zoom > fit * 1.03
+    }
+
     private fun restingZoom(): Double {
         val w = state.fitWidthZoom()
         val h = state.fitHeightZoom()
@@ -4488,7 +4494,8 @@ class InteractionController(
         val beforeX = state.scrollX
         state.scrollBy(dx, dy)
         val leftover = dx - (state.scrollX - beforeX)
-        if (leftover != 0.0) {
+        // Efnotes: zoomed in, a drag only moves round the page; it never turns it.
+        if (leftover != 0.0 && !zoomedIn()) {
             val direction = if (leftover > 0.0) 1 else -1
             val hasNeighbour = state.currentRow + direction in state.rowRanges().indices
             val previous = state.flipOffsetX
@@ -4524,7 +4531,7 @@ class InteractionController(
         // A finger that stopped before lifting has no flick left, however fast it moved earlier.
         val stopped = System.nanoTime() / 1_000_000L - lastMoveMs > PaginatedFlipPolicy.RELEASE_MOTION_MAX_AGE_MS
         val v = if (stopped) Pt.ZERO else panVel
-        val deliberate = PaginatedFlipPolicy.shouldCommitOnRelease(
+        val deliberate = !zoomedIn() && PaginatedFlipPolicy.shouldCommitOnRelease(
             pull, state.viewportW, state.devicePxPerDp, v.x, v.y, state.zoom,
         )
         when {
