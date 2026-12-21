@@ -1149,6 +1149,11 @@ class CanvasState(
         if (!verticalScroll) {
             // Paginated: jump the scroll window to the page's row and land at its top.
             currentRow = rowIndexOf(i)
+            // Efnotes: gone to a page some other way, the cover no longer opens on the one left at.
+            if (currentRow != 0) {
+                openRestore = null
+                openRow = null
+            }
             flipOffsetX = 0.0
             val t = rowTargetScroll(currentRow)
             scrollX = t.x
@@ -1436,8 +1441,19 @@ class CanvasState(
             openRestore = restored
             openRow = row
             goToPage(0)
+            // Left zoomed in, the note would show a zoomed cover that a drag pans instead of turning;
+            // the cover shows whole, and turning it brings the zoom back (see [landFlip]).
+            val fit = fitWidthZoom()
+            if (fit > 0.0 && zoom > fit) resetViewToFitWidth()
         }
     }
+
+    /**
+     * Efnotes: the view to remember for this note. While the cover of a note just opened still shows,
+     * that is the page it was left at, not the cover.
+     */
+    fun viewToKeep(): InitialView.Restore =
+        openRestore?.takeIf { openRow != null && currentRow == 0 } ?: InitialView.Restore(zoom, scrollX, scrollY)
 
     // --- page cache ---
 

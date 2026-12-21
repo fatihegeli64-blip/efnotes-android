@@ -729,14 +729,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             unlockInView()
             lockEditing = true
         } else {
-            val pages = state.document.pages
-            val present = released.filter { item -> pages.any { p -> p.items.any { it === item } } }
-            controller.relockItems(present)
-            released.clear()
-            lockEditing = false
-            countLockedInView()
-            view.requestRender()
+            closeLockEditing()
         }
+    }
+
+    /** Efnotes: lock again whatever [toggleLockEditing] let go, also before the note is left, so it is never saved unlocked. */
+    private fun closeLockEditing() {
+        if (!lockEditing) return
+        val pages = state.document.pages
+        val present = released.filter { item -> pages.any { p -> p.items.any { it === item } } }
+        released.clear()
+        lockEditing = false
+        controller.relockItems(present)
+        countLockedInView()
+        view.requestRender()
     }
     var canRedo by mutableStateOf(false)
         private set
@@ -3423,6 +3429,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Snapshot live state into settings and save (call on pause/stop). */
     fun persist() {
+        closeLockEditing()
         snapshotTools()
         if (noteOpen) saveViewState() // remember this folder note's view for next time
         settingsRepo.save(settings)
@@ -3473,9 +3480,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // store re-encodes whatever it is handed when the session file is missing, and handing it
         // the live document would put the writer back on the mutating model.
         val snapshot = state.document.snapshot()
-        val zoom = state.zoom
-        val sx = state.scrollX
-        val sy = state.scrollY
+        val kept = state.viewToKeep()
+        val zoom = kept.zoom
+        val sx = kept.scrollX
+        val sy = kept.scrollY
         val locked = zoomLocked
         val vo = noteViewOverrides
         autosaveScope.launch {
@@ -6979,7 +6987,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun saveViewState() {
         if (!state.didInitialFit || state.viewportW <= 0) return // nothing meaningful established yet
         val key = viewKey(currentUri) ?: return
-        viewStates.put(key, state.zoom, state.scrollX, state.scrollY, noteViewOverrides)
+        val v = state.viewToKeep()
+        viewStates.put(key, v.zoom, v.scrollX, v.scrollY, noteViewOverrides)
     }
 
     /** Update the theme's View-menu defaults (the menu's "Default for all notes" checkbox),
@@ -8007,8 +8016,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun replaceDocument(doc: Document) {
-        released.clear()
-        lockEditing = false
+        closeLockEditing()
         yieldPane()
         if (canvasOpen) { canvasOpen = false; canvasAutosaveUri = null }
         AudioRecording.stopFor(this) // closing the note places its recording
@@ -10933,6 +10941,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     fun newNote() {
+        closeLockEditing()
         yieldPane()
         if (canvasOpen) { canvasOpen = false; canvasAutosaveUri = null }
         AudioRecording.stopFor(this) // closing the note places its recording
@@ -11134,6 +11143,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun parkNote(): ParkedNote {
+        closeLockEditing()
         AudioPlayback.closeFor(this)
         commitText()
         flowText.endSession()
@@ -11152,8 +11162,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val recorder = recorderFor(this)
         AudioRecording.handOver(this, recorder)
         for (page in doc.pages) for (item in page.items) (item as? com.xnotes.core.model.Stroke)?.releaseGeometry()
+        val kept = state.viewToKeep()
         val parked = ParkedNote(
-            doc, history.take(), state.zoom, state.scrollX, state.scrollY, zoomLocked, noteViewOverrides,
+            doc, history.take(), kept.zoom, kept.scrollX, kept.scrollY, zoomLocked, noteViewOverrides,
             readOnly, searchQuery, autosaveUri != null, recorder,
         )
         openPdfTemp = null // the tab keeps the file now, and holds its PDF until the tabs let it go
@@ -11297,9 +11308,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             }
             else -> {
                 val doc = state.document.snapshot()
-                val zoom = state.zoom
-                val sx = state.scrollX
-                val sy = state.scrollY
+                val kept = state.viewToKeep()
+                val zoom = kept.zoom
+                val sx = kept.scrollX
+                val sy = kept.scrollY
                 val locked = zoomLocked
                 val vo = noteViewOverrides
                 ({ com.xnotes.platform.SessionStore(dir, codec, pdfDir, imageDir).save(doc, zoom, sx, sy, locked, vo, writeDocument = true) })
@@ -11396,6 +11408,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             }
             return
         }
+        closeLockEditing()
         commitText() // commit an open text box before leaving (also hides its keyboard)
         flowText.endSession() // end any live flow caret (flushes typing, hides the keyboard)
         saveViewState() // remember this folder note's view before leaving
