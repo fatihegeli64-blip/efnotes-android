@@ -697,6 +697,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var pageCount by mutableStateOf(state.document.pages.size)
         private set
     var canUndo by mutableStateOf(false)
+        private set
 
     /** Efnotes: how many locked items lie on the pages in view, for the bar's unlock button. */
     var lockedInView by mutableStateOf(0)
@@ -714,7 +715,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         countLockedInView()
         view.requestRender()
     }
-        private set
     var canRedo by mutableStateOf(false)
         private set
     /** Set when a canvas edit changed a persisted style, so the next pause writes it out. */
