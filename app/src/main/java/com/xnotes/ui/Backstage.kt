@@ -2186,7 +2186,12 @@ private fun ExplorerSection(
                         try {
                             val res = com.xnotes.planner.PlannerPdf.generate(spec.copy(name = name), f) { p -> progress = p * 0.8f }
                             progress = 0.85f
-                            editor.createPlannerNote(root, currentDocId, name, res.file, res.bookmarks)
+                            try {
+                                editor.createPlannerNote(root, currentDocId, name, res.file, res.bookmarks)
+                                    ?: editor.createPlannerNote(root, currentDocId, name, res.plain, res.bookmarks)
+                            } finally {
+                                res.plain.delete()
+                            }
                         } catch (t: Throwable) {
                             android.util.Log.w("Efnotes", "planner", t)
                             null

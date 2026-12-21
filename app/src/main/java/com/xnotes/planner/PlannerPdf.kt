@@ -54,7 +54,7 @@ object PlannerPdf {
     )
 
     /** What was made: the PDF and the bookmarks for its year, months and notes (page index, label). */
-    class Result(val file: File, val pageCount: Int, val bookmarks: List<Pair<Int, String>>)
+    class Result(val file: File, val pageCount: Int, val bookmarks: List<Pair<Int, String>>, val plain: File)
 
     private const val W = 595f
     private const val H = 842f
@@ -165,8 +165,9 @@ object PlannerPdf {
             val raw = File(out.parentFile, out.name + ".raw")
             FileOutputStream(raw).use { doc.writeTo(it) }
             doc.close()
-            PdfLinkWriter.addLinks(raw, out, H, links.groupBy { it.page }.mapValues { (_, ls) -> ls.map { it.rect to it.target } })
-            raw.delete()
+            // The same pages without links stay beside it, for when the linked file doesn't open.
+            runCatching { PdfLinkWriter.addLinks(raw, out, H, links.groupBy { it.page }.mapValues { (_, ls) -> ls.map { it.rect to it.target } }) }
+                .onFailure { raw.copyTo(out, overwrite = true) }
         } catch (e: Throwable) {
             runCatching { doc.close() }
             throw e
@@ -176,7 +177,7 @@ object PlannerPdf {
         index[P.Year]?.let { marks += it to (if (tr) "Yıl" else "Year") }
         for (ym in months(s)) index[P.Month(ym)]?.let { marks += it to monthName(ym) }
         index[P.Note(1)]?.let { marks += it to (if (tr) "Notlar" else "Notes") }
-        return Result(out, pages.size, marks)
+        return Result(out, pages.size, marks, File(out.parentFile, out.name + ".raw"))
     }
 
     private fun monthName(ym: YearMonth) = ym.month.getDisplayName(TextStyle.FULL_STANDALONE, loc).replaceFirstChar { it.titlecase(loc) }
