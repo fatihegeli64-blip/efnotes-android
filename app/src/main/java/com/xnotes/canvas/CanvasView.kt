@@ -831,7 +831,20 @@ class CanvasView @JvmOverloads constructor(
         val bmp = leafBitmap(st, leaf, leafOrigin, lr) ?: return
         // How far this face has turned from flat on its own side, 0..90°.
         val theta = Math.toRadians((if (showFront) angle else 180f - angle).toDouble())
-        drawCurledLeaf(canvas, bmp, lr, side, theta, bend = if (showFront) 1.0 else -1.0)
+        // The shadow the raised leaf casts past its free edge onto the page it is uncovering.
+        val lean = kotlin.math.sin(theta).toFloat()
+        val free = (if (side > 0) lr.left else lr.right) + side * lr.width() * kotlin.math.cos(theta).toFloat()
+        val cast = lr.width() * (0.12f + 0.3f * lean)
+        shadePaint.shader = android.graphics.LinearGradient(
+            free, 0f, free + side * cast, 0f,
+            android.graphics.Color.argb((85 * lean).toInt(), 0, 0, 0), 0, android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(minOf(free, free + side * cast), lr.top, maxOf(free, free + side * cast), lr.bottom, shadePaint)
+        shadePaint.shader = null
+        // A cover is board, not paper: it swings flat instead of bending.
+        val last = st.document.pages.lastIndex
+        val rigid = leafFront.any { it == 0 || it == last } || leafBack.any { it == 0 || it == last }
+        drawCurledLeaf(canvas, bmp, lr, side, theta, bend = if (showFront) 1.0 else -1.0, rigid = rigid)
     }
 
     private var leafBmp: android.graphics.Bitmap? = null
@@ -869,7 +882,7 @@ class CanvasView @JvmOverloads constructor(
      * [side], its free edge leading on the way up ([bend] 1) and trailing on the way down (-1), seen in
      * perspective, darker where it faces away from the light.
      */
-    private fun drawCurledLeaf(canvas: Canvas, bmp: android.graphics.Bitmap, lr: RectF, side: Float, theta: Double, bend: Double) {
+    private fun drawCurledLeaf(canvas: Canvas, bmp: android.graphics.Bitmap, lr: RectF, side: Float, theta: Double, bend: Double, rigid: Boolean = false) {
         val cols = 24
         val rowsN = 8
         val w = lr.width().toDouble()
@@ -877,7 +890,7 @@ class CanvasView @JvmOverloads constructor(
         val pivot = if (side > 0) lr.left else lr.right
         val cy = lr.centerY()
         val dist = maxOf(lr.height(), lr.width()) * 3.2
-        val curl = 0.55 * kotlin.math.sin(theta * 2.0).let { if (it < 0) 0.0 else it } + 0.25 * kotlin.math.sin(theta)
+        val curl = if (rigid) 0.0 else 0.55 * kotlin.math.sin(theta * 2.0).let { if (it < 0) 0.0 else it } + 0.25 * kotlin.math.sin(theta)
         val verts = FloatArray((cols + 1) * (rowsN + 1) * 2)
         val colors = IntArray((cols + 1) * (rowsN + 1))
         var x = 0.0
