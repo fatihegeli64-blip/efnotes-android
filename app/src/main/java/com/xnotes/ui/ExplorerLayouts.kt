@@ -115,8 +115,8 @@ internal fun GridBody(b: ExplorerBody, state: LazyGridState, columns: Int, chips
             item(key = "pinned", span = { GridItemSpan(maxLineSpan) }, contentType = "pinned") { PinnedShelf(b, whole = b.view.thumb == ThumbShape.PAGE) }
         }
         if (b.folders.isNotEmpty()) {
-            items(b.folders, key = { it.documentUri }, contentType = { "folder" }) { FolderChipTile(b, it) }
-            item(span = { GridItemSpan(maxLineSpan) }, contentType = "gap") { Spacer(Modifier.height(4.dp)) }
+            // Efnotes: folders as big folders beside the notebooks, as in the web app.
+            items(b.folders, key = { it.documentUri }, contentType = { "folder" }) { BigFolderTile(b, it) }
         }
         b.groups.forEach { g ->
             if (g.label.isNotEmpty()) {
@@ -125,7 +125,7 @@ internal fun GridBody(b: ExplorerBody, state: LazyGridState, columns: Int, chips
                 }
             }
             items(g.items, key = { it.documentUri }, contentType = { if (it.isDir) "folderCard" else "file" }) { e ->
-                if (e.isDir) FolderCardTile(b, e) else GridFileTile(b, e)
+                if (e.isDir) BigFolderTile(b, e) else GridFileTile(b, e)
             }
         }
     }
@@ -228,13 +228,8 @@ internal fun GalleryBody(b: ExplorerBody, state: LazyGridState, columns: Int, ch
             if (b.pinned.isNotEmpty()) {
                 item(key = "pinned", span = { GridItemSpan(maxLineSpan) }, contentType = "pinned") { PinnedShelf(b, whole = true) }
             }
-            if (b.folders.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, contentType = "folders") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        b.folders.forEach { GalleryFolderChip(b, it) }
-                    }
-                }
-            }
+            // Efnotes: folders stand on the shelf as big folders, the notebooks' height.
+            items(b.folders, key = { it.documentUri }, contentType = { "folder" }) { BigFolderTile(b, it, shelf) }
             b.groups.forEach { g ->
                 if (g.label.isNotEmpty()) {
                     item(key = "group:${g.key}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
@@ -242,7 +237,7 @@ internal fun GalleryBody(b: ExplorerBody, state: LazyGridState, columns: Int, ch
                     }
                 }
                 items(g.items, key = { it.documentUri }, contentType = { if (it.isDir) "folder" else "page" }) { e ->
-                    if (e.isDir) FolderCardTile(b, e) else GalleryItem(b, e, shelf)
+                    if (e.isDir) BigFolderTile(b, e, shelf) else GalleryItem(b, e, shelf)
                 }
             }
         }

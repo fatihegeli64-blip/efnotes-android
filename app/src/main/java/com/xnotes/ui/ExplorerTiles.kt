@@ -851,19 +851,7 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry, shelf: Dp) {
             OpenMark(b, e, gap = 0.dp)
             Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(3.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-            if (b.view.showKind && (kind == EntryKind.PDF || kind == EntryKind.CANVAS)) {
-                Icon(kindIcon(kind), null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(13.dp))
-            }
-            val count = when {
-                !b.view.showPages -> null
-                kind == EntryKind.CANVAS -> stringResource(R.string.kind_canvas)
-                pages > 0 -> pluralStringResource(R.plurals.pages_count, pages, pages)
-                else -> null
-            }
-            Text(listOfNotNull(count, b.metaText(e).ifEmpty { null }).joinToString(" · "), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        // Efnotes: only the name under a notebook; no page count or date.
     }
 }
 
@@ -1112,6 +1100,93 @@ internal fun ShelfTitle(title: String, action: String? = null, onAction: () -> U
         if (action != null) {
             Text(action, color = palette.accent.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClick = onAction).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+    }
+}
+
+/**
+ * Efnotes: a folder as the web app draws it, a big coloured folder (its colour code, else the theme
+ * colour) with sheets peeking out and how many items it holds, its name and ••• under it.
+ * [artHeight] sets the folder's height (the gallery's shelf); else it takes a page's shape.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, artHeight: Dp? = null) {
+    val palette = LocalPalette.current
+    val selecting = b.host.selecting()
+    val active = b.host.isSelected(e) || b.host.isDropTarget(e)
+    val base = (b.colorOf(e)?.let { codeTint(it, palette) } ?: palette.accent.toComposeColor())
+    val back = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
+    val light = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f)
+    val pulse = remember { Animatable(1f) }
+    val pulsing = b.host.isPulsing(e)
+    LaunchedEffect(pulsing) {
+        if (pulsing) {
+            pulse.animateTo(1.06f, tween(110))
+            pulse.animateTo(1f, tween(160))
+            b.host.onPulseDone(e)
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .alpha(b.dim(e))
+            .scale(pulse.value)
+            .registered(b, e)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { b.host.onClick(e) },
+                onLongClick = { b.host.onLongClick(e) },
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val art = if (artHeight != null) Modifier.height(artHeight).aspectRatio(0.8f, matchHeightConstraintsFirst = true)
+        else Modifier.fillMaxWidth().aspectRatio(if (b.view.thumb == ThumbShape.PAGE) 100f / 141f else 1f)
+        Box(art.padding(top = 14.dp, start = 6.dp, end = 6.dp, bottom = 4.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val r = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
+                // The back, its tab, the sheets inside, then the front with its glow.
+                drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.45f, h * 0.2f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+                drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r)
+                androidx.compose.ui.graphics.drawscope.rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
+                    drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.07f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+                }
+                drawRoundRect(Color(0xFFF8F4EA), topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.17f), size = androidx.compose.ui.geometry.Size(w * 0.77f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+                drawRoundRect(base.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(w * 0.02f, h * 0.36f), size = androidx.compose.ui.geometry.Size(w * 0.96f, h * 0.68f), cornerRadius = r)
+                drawRoundRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light, base), startY = h * 0.3f, endY = h),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.3f), size = androidx.compose.ui.geometry.Size(w, h * 0.7f), cornerRadius = r,
+                )
+                if (active) drawRoundRect(palette.selectionBackground.toComposeColor(), topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+            }
+            b.counts[e.documentUri]?.let { n ->
+                Text(
+                    "$n", color = Color.White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.25f)).padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
+            SyncBadge(b, e, Modifier.align(Alignment.BottomStart).padding(10.dp))
+            if (selecting) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 8.dp))
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.width(40.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                SyncMark(b, e)
+                Text(
+                    b.label(e), color = palette.text.toComposeColor(), fontSize = 14.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                if (!selecting) EntryMenuButton(b, e, palette.textDim.toComposeColor())
+            }
         }
     }
 }
