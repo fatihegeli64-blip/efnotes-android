@@ -169,6 +169,9 @@ class EditorActivity : ComponentActivity() {
     // Whether the editor has composed; the first frame, and with it the system splash, waits for it.
     private var launched = false
 
+    /** Efnotes: play the opening animation on a fresh start (not when Android rebuilds the activity). */
+    private var splashPending = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.xnotes.platform.FontCatalog.init(this)
@@ -181,6 +184,7 @@ class EditorActivity : ComponentActivity() {
         // or from Recents after the process died or the app was updated; it was handled the first time.
         val rebuilt = savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (!rebuilt) pendingImport = importUri(intent)
+        splashPending = !rebuilt
         // An editor that a destroyed activity left behind may still be saving. This activity's is
         // built once that is done; on a cold start nothing is pending and the content is set at once.
         lifecycleScope.launch {
@@ -207,6 +211,9 @@ class EditorActivity : ComponentActivity() {
             // The Classic icon launches on its glitch loader instead of holding the system splash.
             val glitch = remember { com.xnotes.platform.AppIcons.shows(context, com.xnotes.platform.AppIcon.CLASSIC) }
             if (glitch) SideEffect { launched = true }
+            // The opening animation covers the load, so the system splash need not hold for it.
+            var splash by remember { mutableStateOf(splashPending && !glitch) }
+            if (splash) SideEffect { launched = true }
             LaunchedEffect(Unit) {
                 val start = android.os.SystemClock.uptimeMillis()
                 ed.tabs.restore() // every tab back unloaded, under Home
@@ -242,6 +249,7 @@ class EditorActivity : ComponentActivity() {
                             }
                         }
                         com.xnotes.ui.EyedropperOverlay()
+                        if (splash) com.xnotes.ui.EfnotesSplash(ready) { splash = false; splashPending = false }
                     }
                 }
             }
