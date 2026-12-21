@@ -3798,9 +3798,11 @@ class InteractionController(
     /** The zoom the page sits at untouched: the row fitted in paginated mode, the width otherwise. */
     /** Efnotes: closer than the page's resting fit, where a drag pans instead of turning. */
     private fun zoomedIn(): Boolean {
-        // Efnotes: from 73% as the zoom field shows it, a drag or flick only moves round the page and
-        // never turns it, whatever zoom the page fits at.
-        return Math.round(state.zoom * 100.0) > NO_TURN_PERCENT
+        // Efnotes: zoomed in past this notebook's own Fit width, as the zoom field shows the two, a
+        // drag or flick only moves round the page and never turns it; at Fit width or below it turns.
+        val fit = state.fitWidthZoom()
+        if (fit <= 0.0) return false
+        return Math.round(state.zoom * 100.0) > Math.round(fit * 100.0)
     }
 
     private fun restingZoom(): Double {
@@ -5606,7 +5608,6 @@ class InteractionController(
         const val ADD_PAGE_PULL_GAIN = 0.85
         const val OPEN_BOOK_DELAY_MS = 650L // how long the cover shows before the book opens
         const val OPEN_BOOK_TURN_MS = 900.0 // the cover lifting onto the page it was left at
-        const val NO_TURN_PERCENT = 72L // above this shown zoom a swipe pans and never turns the page
         const val FLIP_RESIST = 0.48 // keep movement free near the edge without arming the flip too soon
         const val FLIP_MAX_FRACTION = 0.78 // maximum visual pull before the page settles
     }
