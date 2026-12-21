@@ -33,7 +33,7 @@ enum class ThumbShape(val id: String) {
     PAGE("page");
 
     companion object {
-        fun fromId(id: String?): ThumbShape = entries.firstOrNull { it.id == id } ?: TOP
+        fun fromId(id: String?): ThumbShape = entries.firstOrNull { it.id == id } ?: PAGE
     }
 }
 
@@ -56,7 +56,7 @@ enum class FolderPlacement(val id: String) {
     HIDDEN("hidden");
 
     companion object {
-        fun fromId(id: String?): FolderPlacement = entries.firstOrNull { it.id == id } ?: TOP
+        fun fromId(id: String?): FolderPlacement = entries.firstOrNull { it.id == id } ?: PAGE
     }
 }
 
@@ -64,7 +64,7 @@ enum class FolderPlacement(val id: String) {
 data class ExplorerView(
     val layout: ExplorerLayout = ExplorerLayout.GRID,
     val tileSize: TileSize = TileSize.M,
-    val thumb: ThumbShape = ThumbShape.TOP,
+    val thumb: ThumbShape = ThumbShape.PAGE,
     val showKind: Boolean = true,
     val showPages: Boolean = true,
     val showTime: Boolean = true,

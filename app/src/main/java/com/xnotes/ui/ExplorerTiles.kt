@@ -52,6 +52,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -571,7 +573,8 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     val selected = b.host.isSelected(e)
     val code = b.colorOf(e)?.let { codeTint(it, palette) }
     val accent = palette.accent.toComposeColor()
-    val shape = MaterialTheme.shapes.medium
+    // Efnotes: a notebook on a shelf, bound on the left (tight corners, a spine shade), round on the right.
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 10.dp, bottomEnd = 10.dp)
     Column(
         Modifier
             .alpha(b.dim(e))
@@ -581,9 +584,17 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
         // Only the thumbnail is outlined, so the colour code and selection show on it alone.
         Box(
             Modifier.fillMaxWidth().aspectRatio(if (b.view.thumb == ThumbShape.PAGE) 100f / 141f else 1f)
+                .shadow(if (selected) 2.dp else 5.dp, shape)
                 .clip(shape).border(if (selected) 2.dp else 1.dp, if (selected) accent else (code ?: palette.border.toComposeColor()), shape),
         ) {
             EntryThumb(b.editor, e, b.view.thumb, Modifier.fillMaxSize())
+            Box(
+                Modifier.fillMaxHeight().fillMaxWidth(0.09f).background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(Color.Black.copy(alpha = 0.22f), Color.Black.copy(alpha = 0.06f), Color.Transparent),
+                    ),
+                ),
+            )
             if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
             ThumbBadges(b, e)
             if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(8.dp))
