@@ -186,18 +186,23 @@ fun Rgba.mixTo(to: Rgba, t: Double): Rgba = Rgba(
 )
 
 private val WHITE = Rgba(255, 255, 255)
-private val BLACK = Rgba(0, 0, 0)
 
-/** Efnotes: the book's hard cover, a deep shade of the theme colour. */
-val Palette.bookCover: Rgba get() = accent.mixTo(BLACK, if (isDark) 0.25 else 0.35)
+private val GRAPHITE = Rgba(0x3a, 0x3e, 0x46)
+private val GRAPHITE_DARK = Rgba(0x26, 0x28, 0x2e)
+
+/** Efnotes: a calm light grey the desk is laid in, with only a breath of the theme colour. */
+private val PAPER_GREY = Rgba(0xea, 0xeb, 0xee)
+
+/** Efnotes: the book's hard cover, a deep graphite with a hint of the theme colour (calm, like cloth board). */
+val Palette.bookCover: Rgba get() = accent.mixTo(if (isDark) GRAPHITE_DARK else GRAPHITE, if (isDark) 0.78 else 0.8)
 
 /**
- * Efnotes: the desk wash behind the pages and the library, tinted by the theme colour: the light top,
- * the middle, the bottom, then the two clouds and the highlight.
+ * Efnotes: the desk wash behind the pages and the library, a quiet grey barely tinted by the theme
+ * colour: the light top, the middle, the bottom, then the two clouds and the highlight.
  */
 val Palette.deskTints: List<Rgba> get() = listOf(
-    accent.mixTo(WHITE, 0.90), accent.mixTo(WHITE, 0.74), accent.mixTo(WHITE, 0.82),
-    accent.mixTo(WHITE, 0.58), accent.mixTo(WHITE, 0.62), accent.mixTo(WHITE, 0.95),
+    accent.mixTo(PAPER_GREY, 0.97).mixTo(WHITE, 0.35), accent.mixTo(PAPER_GREY, 0.95), accent.mixTo(PAPER_GREY, 0.96),
+    accent.mixTo(PAPER_GREY, 0.88), accent.mixTo(PAPER_GREY, 0.9), WHITE,
 )
 
 /** Efnotes: one wash of the desk, in fractions of the area it covers. */
@@ -209,34 +214,33 @@ sealed class DeskLayer {
     data class Cloud(val x: Float, val y: Float, val radius: Float, val color: Rgba, val alpha: Int = 255) : DeskLayer()
 }
 
-private val STAGE = Rgba(0xe2, 0xe4, 0xec)
 private val NIGHT = Rgba(0x14, 0x14, 0x1c)
-private val BLUSH = Rgba(0xfd, 0xe3, 0xea)
 
 /** Efnotes: the desk for [style], as the web app draws it: plain, a glow of light, an aurora, or a dark desk. */
 fun Palette.deskLayers(style: String = deskStyle): List<DeskLayer> {
-    val stage = if (isDark) desk else accent.mixTo(STAGE, 0.9)
+    // Calm by design: the theme colour only tints the grey, it never paints the desk.
+    val stage = if (isDark) desk else accent.mixTo(PAPER_GREY, 0.95)
     return when (style) {
         "plain" -> listOf(DeskLayer.Fill(stage))
         "glow" -> listOf(
             DeskLayer.Fill(stage),
-            DeskLayer.Cloud(0.18f, 0.22f, 0.5f, accent.mixTo(stage, if (isDark) 0.7 else 0.72)),
-            DeskLayer.Cloud(0.82f, 0.78f, 0.56f, accent.mixTo(stage, if (isDark) 0.74 else 0.78)),
+            DeskLayer.Cloud(0.18f, 0.22f, 0.5f, accent.mixTo(stage, if (isDark) 0.84 else 0.86)),
+            DeskLayer.Cloud(0.82f, 0.78f, 0.56f, accent.mixTo(stage, if (isDark) 0.88 else 0.9)),
         )
-        "night" -> listOf(DeskLayer.Fill(accent.mixTo(NIGHT, 0.7)))
+        "night" -> listOf(DeskLayer.Fill(accent.mixTo(NIGHT, 0.88)))
         else ->
             if (isDark) listOf(
                 DeskLayer.Fill(stage),
-                DeskLayer.Cloud(0.15f, 0.2f, 0.6f, accent.mixTo(stage, 0.7)),
-                DeskLayer.Cloud(0.85f, 0.3f, 0.55f, accent.mixTo(stage, 0.82)),
-                DeskLayer.Cloud(0.5f, 1f, 0.6f, accent.mixTo(stage, 0.78)),
+                DeskLayer.Cloud(0.15f, 0.2f, 0.6f, accent.mixTo(stage, 0.86)),
+                DeskLayer.Cloud(0.85f, 0.3f, 0.55f, accent.mixTo(stage, 0.92)),
+                DeskLayer.Cloud(0.5f, 1f, 0.6f, accent.mixTo(stage, 0.9)),
             ) else {
                 val t = deskTints
                 listOf(
                     DeskLayer.Linear(listOf(t[0], t[1], t[2]), listOf(0f, 0.55f, 1f), 0.3f, 1f),
-                    DeskLayer.Cloud(0.18f, 0.3f, 0.55f, t[3], 0xC0),
-                    DeskLayer.Cloud(0.85f, 0.72f, 0.5f, t[4], 0xB0),
-                    DeskLayer.Cloud(0.9f, 0.08f, 0.4f, accent.mixTo(BLUSH, 0.85), 0xB0),
+                    DeskLayer.Cloud(0.18f, 0.3f, 0.55f, t[3], 0x90),
+                    DeskLayer.Cloud(0.85f, 0.72f, 0.5f, t[4], 0x80),
+                    DeskLayer.Cloud(0.9f, 0.08f, 0.4f, t[5], 0x90),
                 )
             }
     }

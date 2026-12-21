@@ -46,8 +46,9 @@ import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.toComposeColor
 
-/** Efnotes: the web app's theme colours, in its order. */
+/** Efnotes: the theme colours: three calm, professional ones first, then the web app's, in its order. */
 private val EFNOTES_THEMES = listOf(
+    R.string.look_graphite to 0x4b5563, R.string.look_navy to 0x2f4a6d, R.string.look_sage to 0x5b7b6b,
     R.string.look_indigo to 0x4f46e5, R.string.look_ocean to 0x0b7fd6, R.string.look_emerald to 0x0f9d74,
     R.string.look_rose to 0xe0457b, R.string.look_classic to 0x876b55, R.string.look_plum to 0xb0577f,
     R.string.look_peach to 0xe07b2e, R.string.look_lavender to 0x7c4dce, R.string.look_teal to 0x2f8f9d,

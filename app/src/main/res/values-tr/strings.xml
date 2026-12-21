@@ -1683,4 +1683,7 @@
     <string name="look_peach">Şeftali</string>
     <string name="look_lavender">Lavanta</string>
     <string name="look_teal">Deniz</string>
+    <string name="look_graphite">Grafit</string>
+    <string name="look_navy">Lacivert</string>
+    <string name="look_sage">Adaçayı</string>
 </resources>

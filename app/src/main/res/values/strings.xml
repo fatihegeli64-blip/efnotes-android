@@ -1726,4 +1726,7 @@
     <string name="look_peach">Peach</string>
     <string name="look_lavender">Lavender</string>
     <string name="look_teal">Teal</string>
+    <string name="look_graphite">Graphite</string>
+    <string name="look_navy">Navy</string>
+    <string name="look_sage">Sage</string>
 </resources>
