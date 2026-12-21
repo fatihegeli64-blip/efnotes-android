@@ -712,8 +712,30 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val pages = state.document.pages
         val items = state.drawablePageRange().flatMap { i -> pages.getOrNull(i)?.items?.filter { it.locked }.orEmpty() }
         for (item in items) controller.unlockItem(item)
+        released.addAll(items)
         countLockedInView()
         view.requestRender()
+    }
+
+    /** Efnotes: true while the locked items on the pages in view are let go for editing (the bar's lock is open). */
+    var lockEditing by mutableStateOf(false)
+        private set
+    private val released = ArrayList<com.xnotes.core.model.CanvasItem>()
+
+    /** Efnotes: the bar's lock: open lets the locked items in view be edited, closed locks them again. */
+    fun toggleLockEditing() {
+        if (!lockEditing) {
+            unlockInView()
+            lockEditing = true
+        } else {
+            val pages = state.document.pages
+            val present = released.filter { item -> pages.any { p -> p.items.any { it === item } } }
+            controller.relockItems(present)
+            released.clear()
+            lockEditing = false
+            countLockedInView()
+            view.requestRender()
+        }
     }
     var canRedo by mutableStateOf(false)
         private set
@@ -7956,6 +7978,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun replaceDocument(doc: Document) {
+        released.clear()
+        lockEditing = false
         yieldPane()
         if (canvasOpen) { canvasOpen = false; canvasAutosaveUri = null }
         AudioRecording.stopFor(this) // closing the note places its recording

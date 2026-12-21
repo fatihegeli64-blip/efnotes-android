@@ -211,6 +211,10 @@ private fun ToolbarItemView(
                 ToolbarIcon(XnotesIcons.sticker, stringResource(R.string.stickers), active = open, label = stringResource(R.string.toolbar_sticker)) { open = true }
                 if (open) StickersMenu(editor, pickSheet, pickMaker) { open = false }
             }
+            // Efnotes: always on the bar; closed, locked stickers stay put, open, those in view can be edited.
+            val editing = editor.lockEditing
+            val lockLabel = stringResource(if (editing) R.string.lock_state_open else R.string.lock_state_locked)
+            ToolbarIcon(if (editing) XnotesIcons.unlock else XnotesIcons.lock, lockLabel, active = editing, label = lockLabel) { editor.toggleLockEditing() }
         }
         ToolbarItem.SEARCH ->
             ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH, label = stringResource(R.string.lbl_search)) { editor.toggleSearch() }
@@ -634,10 +638,6 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
                 MenuLine(XnotesIcons.sticker, 0xFFF9DDE6, 0xFFC2416F, stringResource(R.string.sticker_pack_mine), more = true) { at = "mine" }
                 MenuLine(XnotesIcons.sparkles, 0xFFE8E1FA, 0xFF6A4FD8, stringResource(R.string.sticker_maker_menu)) { onDismiss(); onMaker() }
                 MenuLine(XnotesIcons.gridPlus, 0xFFDDEBFB, 0xFF2F7BD8, stringResource(R.string.sticker_sheet_menu)) { onDismiss(); onSheet() }
-                // Efnotes: locked stickers on these pages are let go again from here.
-                if (editor.lockedInView > 0) {
-                    MenuLine(XnotesIcons.unlock, 0xFFDDF3E3, 0xFF2E8B57, stringResource(R.string.unlock)) { onDismiss(); editor.unlockInView() }
-                }
             }
             "favs" -> {
                 MenuBackHeader(stringResource(R.string.sticker_favorites)) { at = "root" }
@@ -648,15 +648,16 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
                 if (packs.isEmpty()) {
                     Text(stringResource(R.string.no_stickers), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(16.dp))
                 } else {
-                    val rows = ((packs.size + 1) / 2).coerceAtMost(3)
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(PACK_TILE * 2 + 10.dp).height(PACK_TILE_H * rows + 10.dp * (rows - 1)),
-                    ) {
-                        items(packs, key = { it.name }) { pack ->
-                            PackTile(pack, onOpen = { at = "pack:" + pack.name }, onRemove = { if (pack.name != loose) doomed = pack })
+                    // Efnotes: two compact cards a row, as tall as their names need; the menu scrolls past three rows.
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        packs.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { pack ->
+                                    androidx.compose.runtime.key(pack.name) {
+                                        PackTile(pack, onOpen = { at = "pack:" + pack.name }, onRemove = { if (pack.name != loose) doomed = pack })
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -755,8 +756,7 @@ private fun StickerCell(editor: Editor, file: java.io.File, size: androidx.compo
     }
 }
 
-private val PACK_TILE = 118.dp
-private val PACK_TILE_H = 128.dp
+private val PACK_TILE = 112.dp
 
 /** A pack's card: up to four of its stickers, its name and how many it holds. Long press removes it. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -766,27 +766,27 @@ private fun PackTile(pack: Editor.StickerPack, onOpen: () -> Unit, onRemove: () 
     Column(
         Modifier
             .width(PACK_TILE)
-            .height(PACK_TILE_H)
             .clip(MaterialTheme.shapes.medium)
             .background(palette.panel.toComposeColor())
             .combinedClickable(onClick = onOpen, onLongClick = onRemove)
-            .padding(8.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         val shown = pack.files.take(4)
-        Column(Modifier.fillMaxWidth().height(76.dp)) {
+        Column(Modifier.fillMaxWidth().height(64.dp)) {
             for (r in 0 until 2) {
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     for (c in 0 until 2) {
                         val f = shown.getOrNull(r * 2 + c)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            if (f != null) StickerThumb(f, 36.dp)
+                            if (f != null) StickerThumb(f, 28.dp)
                         }
                     }
                 }
             }
         }
-        Text(pack.name, color = palette.text.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        Text(stringResource(R.string.sticker_pack_count, pack.files.size), color = palette.textDim.toComposeColor(), fontSize = 11.sp, maxLines = 1)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+        Text(pack.name, color = palette.text.toComposeColor(), fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(stringResource(R.string.sticker_pack_count, pack.files.size), color = palette.textDim.toComposeColor(), fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

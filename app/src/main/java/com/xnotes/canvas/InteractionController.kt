@@ -4336,6 +4336,17 @@ class InteractionController(
         onContentChanged()
     }
 
+    /** Efnotes: lock [items] again after they were let go for editing; a selection holding one is dropped. */
+    fun relockItems(items: List<CanvasItem>) {
+        val live = items.filter { !it.locked }
+        if (live.isEmpty()) return
+        if (selection.any { s -> live.any { it === s.item } }) clearSelection()
+        for (item in live) item.locked = true
+        history.push(LockItems(live, true))
+        onContentChanged()
+        requestRender()
+    }
+
     fun duplicateSelection() {
         if (selection.isEmpty()) return
         val pageIndex = selection.first().pageIndex

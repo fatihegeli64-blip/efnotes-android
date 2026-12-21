@@ -1689,4 +1689,6 @@
     <string name="sticker_hint_subject">Arka plan kaldırıldı. Bitti\'ye bas ya da istersen düzelt.</string>
     <string name="sticker_hint_model">Arka plan modeli hâlâ iniyor, şimdilik kenarlardan temizlendi. Bir dakika sonra yeniden dene.</string>
     <string name="sticker_cutting">Arka plan kaldırılıyor…</string>
+    <string name="lock_state_locked">Kilitli</string>
+    <string name="lock_state_open">Kilit açık</string>
 </resources>

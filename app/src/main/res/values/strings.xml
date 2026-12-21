@@ -1732,4 +1732,6 @@
     <string name="sticker_hint_subject">Background removed. Tap Done, or touch it up first.</string>
     <string name="sticker_hint_model">The cut-out model is still downloading, so the edges were cleared for now. Try again in a minute.</string>
     <string name="sticker_cutting">Removing the background…</string>
+    <string name="lock_state_locked">Locked</string>
+    <string name="lock_state_open">Unlocked</string>
 </resources>
