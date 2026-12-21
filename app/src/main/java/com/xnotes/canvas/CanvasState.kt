@@ -230,6 +230,9 @@ class CanvasState(
      *  rows alike — equal to [sideMargin] so spacing always matches the margin preference. */
     val pageGap: Double get() = sideMargin
 
+    /** Efnotes: the two pages of a spread meet at the spine, like a book: no gap inside a row. */
+    val spreadGap: Double get() = 0.0
+
     /** Margin (content px) above and below the content: [sideMargin] too, so a page is framed evenly. */
     val vertMargin: Double get() = sideMargin
 
@@ -811,7 +814,7 @@ class CanvasState(
         // Rects hold the pages' display footprints — rotation swaps their width/height. A row's
         // pages sit side by side, vertically centred within their row so facing pages align.
         val rows = rowRanges()
-        val rowWidths = rows.map { r -> r.sumOf { displayW(pages[it]) } + (r.last - r.first) * pageGap }
+        val rowWidths = rows.map { r -> r.sumOf { displayW(pages[it]) } + (r.last - r.first) * spreadGap }
         val rowHeights = rows.map { r -> r.maxOf { displayH(pages[it]) } }
         val rects = arrayOfNulls<Rect>(pages.size)
         if (verticalScroll) {
@@ -822,7 +825,7 @@ class CanvasState(
                 var x = sideMargin + (maxW - rowWidths[ri]) / 2.0
                 for (i in row) {
                     rects[i] = Rect(x, y + (rowHeights[ri] - displayH(pages[i])) / 2.0, displayW(pages[i]), displayH(pages[i]))
-                    x += displayW(pages[i]) + pageGap
+                    x += displayW(pages[i]) + spreadGap
                 }
                 y += rowHeights[ri] + pageGap
             }
@@ -836,7 +839,7 @@ class CanvasState(
                 var rx = x
                 for (i in row) {
                     rects[i] = Rect(rx, vertMargin + (rowHeights[ri] - displayH(pages[i])) / 2.0, displayW(pages[i]), displayH(pages[i]))
-                    rx += displayW(pages[i]) + pageGap
+                    rx += displayW(pages[i]) + spreadGap
                 }
                 x += rowWidths[ri] + pageGap
             }
@@ -1074,7 +1077,7 @@ class CanvasState(
             val rows = rowRanges()
             val row = rows[currentRow.coerceIn(0, rows.lastIndex)]
             val cx = viewportToContent(Pt(viewportW / 2.0, viewportH / 2.0)).x
-            for (i in row) if (pageRects[i].right + pageGap / 2.0 > cx) return i
+            for (i in row) if (pageRects[i].right + spreadGap / 2.0 > cx) return i
             return row.last
         }
         val centerY = viewportToContent(Pt(viewportW / 2.0, viewportH / 2.0)).y
@@ -1394,7 +1397,7 @@ class CanvasState(
         if (viewportW <= 0) return Double.MAX_VALUE
         val pages = document.pages
         val row = indexOfPage[page]?.takeIf { pages.getOrNull(it) === page }?.let { rowOf(it) }
-        var w = if (row == null) across(page) else (row.last - row.first) * pageGap
+        var w = if (row == null) across(page) else (row.last - row.first) * spreadGap
         if (row != null) for (i in row) w += across(pages[i])
         return if (w <= 0.0) Double.MAX_VALUE else viewportW * renderScale / w
     }
