@@ -41,7 +41,10 @@ enum class ToolbarItem(val id: String) {
     INSERT_SPACE("insert_space"),
 
     /** Notes only: opens the side panel to search the note. */
-    SEARCH("search");
+    SEARCH("search"),
+
+    /** Efnotes: opens the sticker library straight from the bar. */
+    STICKER("sticker");
 
     companion object {
         fun fromId(id: String?): ToolbarItem? = entries.firstOrNull { it.id == id }
@@ -146,6 +149,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.TAPE to ToolbarItem.WAND,
             ToolbarItem.INSERT_SPACE to ToolbarItem.LASSO,
             ToolbarItem.MARKUP to ToolbarItem.TEXT_BOX,
+            ToolbarItem.STICKER to ToolbarItem.IMAGE,
         )
 
         /** Later-added items that join a stored bar as a section of their own at its end. */
@@ -178,7 +182,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ),
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
-            listOf(ToolbarItem.IMAGE),
+            listOf(ToolbarItem.IMAGE, ToolbarItem.STICKER),
             listOf(ToolbarItem.COLORS),
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
             listOf(ToolbarItem.SEARCH),

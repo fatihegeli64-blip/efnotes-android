@@ -97,6 +97,7 @@ val ToolbarItem.labelRes: Int
         ToolbarItem.TAPE -> R.string.tool_tape
         ToolbarItem.INSERT_SPACE -> R.string.tool_insert_space
         ToolbarItem.SEARCH -> R.string.search
+        ToolbarItem.STICKER -> R.string.stickers
         ToolbarItem.SHAPE -> R.string.tool_shape
         ToolbarItem.RULER -> R.string.tool_ruler
         ToolbarItem.TEXT -> R.string.tool_text

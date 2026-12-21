@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.clipToBounds
@@ -193,6 +194,13 @@ private fun ToolbarItemView(
 
         ToolbarItem.UNDO -> ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
         ToolbarItem.REDO -> ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO) { editor.redo() }
+        ToolbarItem.STICKER -> {
+            var open by remember { mutableStateOf(false) }
+            Box {
+                ToolbarIcon(XnotesIcons.sticker, stringResource(R.string.stickers), active = open, label = stringResource(R.string.toolbar_sticker)) { open = true }
+                if (open) StickersMenu(editor, onAddStickers) { open = false }
+            }
+        }
         ToolbarItem.SEARCH ->
             ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH) { editor.toggleSearch() }
 
@@ -231,6 +239,7 @@ private fun ToolButton(
             hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
             shortcut = PAGED_TOOL_KEYS[tool],
             tool = tool,
+            label = if (tool == Tool.SHAPE || tool == Tool.TEXT) stringResource(tool.labelRes) else null,
         ) {
             if (armed && configurable) {
                 setConfigForTool(tool)
@@ -367,6 +376,7 @@ internal fun ToolbarIcon(
     hint: String? = null,
     shortcut: String? = null,
     tool: Tool? = null,
+    label: String? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -374,6 +384,10 @@ internal fun ToolbarIcon(
     val pen = tool?.let { PEN_IMAGES[it] }?.takeIf { !bar.vertical }
     if (pen != null) {
         PenPictureButton(pen, contentDescription, active, hint, shortcut, onClick)
+        return
+    }
+    if (label != null && !bar.vertical) {
+        LabeledToolButton(icon, contentDescription, label, active, enabled, hint, shortcut, onClick)
         return
     }
     val tint = when {
@@ -442,6 +456,45 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
                     .wrapContentHeight(Alignment.Top, unbounded = true)
                     .size(w, h),
             )
+        }
+    }
+}
+
+/**
+ * Efnotes: an insert button with its name under the icon (Sticker, Ekle, Metin, Şekil), so the
+ * things you put on a page read at a glance. Armed or open, a soft rounded tile sits behind it.
+ */
+@Composable
+private fun LabeledToolButton(icon: ImageVector, contentDescription: String, label: String, active: Boolean, enabled: Boolean, hint: String?, shortcut: String?, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val bar = LocalBar.current
+    val tint = when {
+        !enabled -> palette.disabled.toComposeColor()
+        active -> palette.selectionForeground.toComposeColor()
+        else -> palette.text.toComposeColor()
+    }
+    val tile = palette.selectionBackground.toComposeColor()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "labelPress")
+    Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
+        Box(
+            Modifier
+                .height(bar.button)
+                .widthIn(min = bar.button)
+                .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier
+                    .graphicsLayer { scaleX = press; scaleY = press }
+                    .drawBehind { if (active) drawRoundRect(tile, cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())) }
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(bar.icon * 0.82f))
+                Text(label, color = tint, fontSize = (bar.label.value - 2f).sp, maxLines = 1, lineHeight = (bar.label.value - 1f).sp)
+            }
         }
     }
 }

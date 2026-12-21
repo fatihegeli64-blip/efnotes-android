@@ -352,6 +352,7 @@
     <string name="tab_unload_body">To free memory, xnotes unloads the tabs used least recently. “%1$s” is next, and its changes are not saved to its file.</string>
     <string name="paste_image">Paste image</string>
     <string name="insert_image_ellipsis">Insert image…</string>
+    <string name="toolbar_sticker">Sticker</string>
     <string name="stickers">Stickers</string>
     <string name="add_stickers">Add stickers…</string>
     <string name="no_stickers">No stickers yet.</string>

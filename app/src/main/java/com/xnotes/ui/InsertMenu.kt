@@ -39,7 +39,7 @@ internal fun InsertButton(
     var expanded by remember { mutableStateOf(false) }
     val recording = AudioRecording.session
     Box {
-        ToolbarIcon(XnotesIcons.paperclip, stringResource(R.string.insert), active = expanded) { expanded = true }
+        ToolbarIcon(XnotesIcons.paperclip, stringResource(R.string.insert), active = expanded, label = stringResource(R.string.insert)) { expanded = true }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             MenuCaption(stringResource(R.string.insert_group_image))
             for (row in imageRows) InsertMenuRow(row.icon, row.label, row.more) { expanded = false; row.onPick() }
