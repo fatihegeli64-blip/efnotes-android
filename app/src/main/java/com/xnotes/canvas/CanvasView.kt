@@ -459,6 +459,19 @@ class CanvasView @JvmOverloads constructor(
         st.roomView?.let { v -> if (!v.live && st.roomSettled(v.page)) st.roomView = null }
         val room = st.roomView
 
+        // Efnotes: a paginated turn between two rows is drawn as a leaf turning on the book's spine.
+        val turnRow = if (room == null && !st.verticalScroll && st.flipOffsetX != 0.0) st.linkedNeighbourRow() else null
+        if (turnRow != null) {
+            drawBookTurn(canvas, st, turnRow)
+            drawScrollbar(canvas, st)
+            st.prefetchAndPrune()
+            return
+        }
+        if (!st.verticalScroll) {
+            drawBookCover(canvas, st, st.currentRow, st.origin())
+            st.linkedNeighbourRow()?.let { drawBookCover(canvas, st, it, st.origin() + st.linkedNeighbourOffset(it)) }
+        }
+
         val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE }
         val origin = st.origin()
         r.save()
@@ -613,6 +626,8 @@ class CanvasView @JvmOverloads constructor(
             }
         }
 
+        if (!st.verticalScroll) drawSpineShade(canvas, st, st.currentRow, origin)
+
         drawOverlay?.invoke(r, canvas)
 
         // Elastic "pull past the end to add a page" affordance, on top of everything (viewport space).
@@ -638,6 +653,182 @@ class CanvasView @JvmOverloads constructor(
      * One page as its caches hold it: paper, the background bands, what goes live under the ink, then
      * the ink bands. Bands missing where the page shows in [visible] (content space) are asked for.
      */
+    // ---- Efnotes book: the cover behind a paginated row, the spine's shade, and the page turn ----
+
+    private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0F3D68.toInt() }
+    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val turnCamera = android.graphics.Camera()
+    private val turnMatrix = android.graphics.Matrix()
+
+    /** A row's pages on screen (viewport px), with the row's content-space origin at [origin]. */
+    private fun rowOnScreen(st: CanvasState, row: Int, origin: Pt): RectF? {
+        val rows = st.rowRanges()
+        if (row !in rows.indices) return null
+        val b = st.rowBounds(rows[row])
+        return RectF(
+            (origin.x + b.left * st.zoom).toFloat(), (origin.y + b.top * st.zoom).toFloat(),
+            (origin.x + b.right * st.zoom).toFloat(), (origin.y + b.bottom * st.zoom).toFloat(),
+        )
+    }
+
+    /** The hard cover behind a row: dark blue, round cornered, showing a little past the pages. */
+    private fun drawBookCover(canvas: Canvas, st: CanvasState, row: Int, origin: Pt) {
+        val r = rowOnScreen(st, row, origin) ?: return
+        val dp = st.devicePxPerDp.toFloat()
+        val padX = 6f * dp
+        val padY = 9f * dp
+        canvas.drawRoundRect(r.left - padX, r.top - padY, r.right + padX, r.bottom + padY, 10f * dp, 10f * dp, coverPaint)
+    }
+
+    /** Where a row's leaves fold: between its two pages, or [forward] the single page's left edge (else its right). */
+    private fun spineX(st: CanvasState, row: Int, origin: Pt, forward: Boolean): Float? {
+        val rows = st.rowRanges()
+        if (row !in rows.indices) return null
+        val range = rows[row]
+        if (range.count() >= 2) {
+            val a = st.pageRects.getOrNull(range.first) ?: return null
+            val b = st.pageRects.getOrNull(range.first + 1) ?: return null
+            return (origin.x + (a.right + b.left) / 2.0 * st.zoom).toFloat()
+        }
+        val pr = st.pageRects.getOrNull(range.first) ?: return null
+        return (origin.x + (if (forward) pr.left else pr.right) * st.zoom).toFloat()
+    }
+
+    /** The soft valley down the middle of an open two-page spread. */
+    private fun drawSpineShade(canvas: Canvas, st: CanvasState, row: Int, origin: Pt) {
+        val rows = st.rowRanges()
+        if (row !in rows.indices || rows[row].count() < 2) return
+        val r = rowOnScreen(st, row, origin) ?: return
+        val x = spineX(st, row, origin, true) ?: return
+        val w = 22f * st.devicePxPerDp.toFloat()
+        for (side in intArrayOf(-1, 1)) {
+            val far = x + side * w
+            shadePaint.shader = android.graphics.LinearGradient(x, 0f, far, 0f, 0x26000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(minOf(x, far), r.top, maxOf(x, far), r.bottom, shadePaint)
+        }
+        shadePaint.shader = null
+    }
+
+    /** The pages of [row] lying on one side of [spine] (screen x), with the row drawn at [origin]. */
+    private fun pagesBeside(st: CanvasState, row: Int, origin: Pt, spine: Float, right: Boolean): List<Int> {
+        val rows = st.rowRanges()
+        if (row !in rows.indices) return emptyList()
+        return rows[row].filter { i ->
+            val pr = st.pageRects.getOrNull(i) ?: return@filter false
+            val cx = origin.x + pr.centerX * st.zoom
+            if (right) cx > spine else cx < spine
+        }
+    }
+
+    private fun drawPagesAt(canvas: Canvas, st: CanvasState, pages: List<Int>, origin: Pt) {
+        if (pages.isEmpty()) return
+        val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE }
+        r.save()
+        r.translate(origin.x, origin.y)
+        r.scale(st.zoom, st.zoom)
+        for (i in pages) {
+            val pr = st.pageRects.getOrNull(i) ?: continue
+            drawPage(r, st, st.document.pages[i], pr, pr)
+        }
+        r.restore()
+    }
+
+    /**
+     * The turn: the row being left and the one arriving both rest where they lie in the book, and the
+     * leaf between them turns about the spine with perspective. Before halfway its front (the page
+     * being turned) shows, after it its back (the arriving page on the other side). How far it has
+     * turned follows the drag and the settle animation ([CanvasState.flipOffsetX] over the travel).
+     */
+    private fun drawBookTurn(canvas: Canvas, st: CanvasState, toRow: Int) {
+        val sign = if (st.flipOffsetX > 0.0) 1.0 else -1.0
+        val forward = sign > 0
+        val travel = st.linkedPageTravel(toRow).coerceAtLeast(1.0)
+        val p = (kotlin.math.abs(st.flipOffsetX) / travel).coerceIn(0.0, 1.0).toFloat()
+        val fromOrigin = st.origin() + Pt(st.flipOffsetX, 0.0)
+        val toOrigin = st.origin() + st.linkedNeighbourOffset(toRow) + Pt(st.flipOffsetX - travel * sign, 0.0)
+        val from = st.currentRow
+
+        drawBookCover(canvas, st, from, fromOrigin)
+        val spine = spineX(st, from, fromOrigin, forward) ?: return
+        // What lies still: the near side of the row being left, the far side of the arriving one.
+        val stillFrom = pagesBeside(st, from, fromOrigin, spine, right = !forward)
+        val stillTo = pagesBeside(st, toRow, toOrigin, spine, right = forward)
+        val leafFront = pagesBeside(st, from, fromOrigin, spine, right = forward)
+        val leafBack = pagesBeside(st, toRow, toOrigin, spine, right = !forward)
+        drawPagesAt(canvas, st, stillFrom, fromOrigin)
+        drawPagesAt(canvas, st, stillTo, toOrigin)
+        drawSpineShade(canvas, st, from, fromOrigin)
+
+        val dp = st.devicePxPerDp.toFloat()
+        val bounds = rowOnScreen(st, from, fromOrigin) ?: return
+        val cy = bounds.centerY()
+        val angle = p * 180f
+        // Front up to 90°, then the back; the same rotation carries on so the leaf never jumps.
+        val showFront = angle < 90f
+        val rot = (if (showFront) angle else angle - 180f) * (if (forward) -1f else 1f)
+        val lift = kotlin.math.sin(Math.toRadians(angle.toDouble())).toFloat()
+
+        // The leaf's shadow over the page it uncovers, deepest while it stands up.
+        val reach = (1f - kotlin.math.abs(kotlin.math.cos(Math.toRadians(angle.toDouble())).toFloat())) * 60f * dp + 8f * dp
+        val dir = if (showFront == forward) 1f else -1f
+        shadePaint.shader = android.graphics.LinearGradient(
+            spine, 0f, spine + dir * reach, 0f,
+            android.graphics.Color.argb((70 * lift).toInt(), 0, 0, 0), 0, android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(minOf(spine, spine + dir * reach), bounds.top, maxOf(spine, spine + dir * reach), bounds.bottom, shadePaint)
+        shadePaint.shader = null
+
+        turnCamera.save()
+        turnCamera.setLocation(0f, 0f, -(maxOf(st.viewportW, st.viewportH) / 72f) * 1.6f)
+        turnCamera.rotateY(rot)
+        turnCamera.getMatrix(turnMatrix)
+        turnCamera.restore()
+        turnMatrix.preTranslate(-spine, -cy)
+        turnMatrix.postTranslate(spine, cy)
+
+        canvas.save()
+        canvas.concat(turnMatrix)
+        val leaf = if (showFront) leafFront else leafBack
+        val leafOrigin = if (showFront) fromOrigin else toOrigin
+        if (leaf.isEmpty()) {
+            // Nothing printed on this side of the leaf (a single page's back): plain paper.
+            val w = bounds.width()
+            val l = if (showFront == forward) spine else spine - w
+            shadePaint.color = st.palette.paper.toArgb()
+            canvas.drawRect(l, bounds.top, l + w, bounds.bottom, shadePaint)
+            shadePaint.color = android.graphics.Color.BLACK
+        } else {
+            drawPagesAt(canvas, st, leaf, leafOrigin)
+        }
+        // Light falls off as the leaf rises: shade it, darkest toward the spine.
+        leafRect(st, leaf, leafOrigin)?.let { lr ->
+            val nearX = if (kotlin.math.abs(lr.left - spine) < kotlin.math.abs(lr.right - spine)) lr.left else lr.right
+            val farX = if (nearX == lr.left) lr.right else lr.left
+            shadePaint.shader = android.graphics.LinearGradient(
+                nearX, 0f, farX, 0f,
+                android.graphics.Color.argb((90 * lift).toInt(), 0, 0, 0),
+                android.graphics.Color.argb((25 * lift).toInt(), 0, 0, 0),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(lr, shadePaint)
+            shadePaint.shader = null
+        }
+        canvas.restore()
+    }
+
+    private fun leafRect(st: CanvasState, pages: List<Int>, origin: Pt): RectF? {
+        var acc: RectF? = null
+        for (i in pages) {
+            val pr = st.pageRects.getOrNull(i) ?: continue
+            val r = RectF(
+                (origin.x + pr.left * st.zoom).toFloat(), (origin.y + pr.top * st.zoom).toFloat(),
+                (origin.x + pr.right * st.zoom).toFloat(), (origin.y + pr.bottom * st.zoom).toFloat(),
+            )
+            acc = acc?.apply { union(r) } ?: r
+        }
+        return acc
+    }
+
     private fun drawPage(r: AndroidRenderer, st: CanvasState, page: Page, pr: Rect, visible: Rect) {
         st.fillPaper(r, page, pr)
         val seen = st.displayRectToPage(page, visible.translate(-pr.left, -pr.top))
