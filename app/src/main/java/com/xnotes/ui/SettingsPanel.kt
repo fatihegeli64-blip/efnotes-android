@@ -66,6 +66,9 @@ import com.xnotes.ui.theme.toComposeColor
 /** Wide enough for four template tiles and a peek of the fifth. */
 internal val PANEL_WIDTH = 380.dp
 
+/** Efnotes: how much smaller than its own design the gear's panel is drawn. */
+private const val PANEL_SCALE = 0.86f
+
 private const val PAGE_MS = 220
 
 /**
@@ -106,9 +109,15 @@ internal fun SettingsButton(open: Boolean, onOpen: (Boolean) -> Unit, pinned: Bo
             inWindow = true,
             pinned = pinned,
         ) {
-            // Sized text keeps material's 24sp line otherwise, which the panel's fixed rows and tiles clip.
-            ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
-                Column(Modifier.width(PANEL_WIDTH).padding(horizontal = 12.dp, vertical = 4.dp), content = content)
+            // Efnotes: the whole panel drawn a size smaller, so it covers less of the page.
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * PANEL_SCALE, d.fontScale),
+            ) {
+                // Sized text keeps material's 24sp line otherwise, which the panel's fixed rows and tiles clip.
+                ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+                    Column(Modifier.width(PANEL_WIDTH).padding(horizontal = 12.dp, vertical = 4.dp), content = content)
+                }
             }
         }
     }

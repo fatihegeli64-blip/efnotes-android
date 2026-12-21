@@ -818,7 +818,9 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry, shelf: Dp) {
     val selected = b.host.isSelected(e)
     val kind = b.kind(e)
     val img = rememberThumb(b.editor, e, whole = true)
-    val ratio = pageRatio(img, if (kind == EntryKind.CANVAS) CANVAS_RATIO else A4_RATIO)
+    // Efnotes: a canvas stands upright like the notebooks beside it, its drawing cropped to that shape.
+    val canvas = kind == EntryKind.CANVAS
+    val ratio = if (canvas) A4_RATIO else pageRatio(img, A4_RATIO)
     val code = b.colorOf(e)?.let { codeTint(it, palette) }
     val edge = if (selected) palette.accent.toComposeColor() else (code ?: palette.paperBorder.toComposeColor())
     val pages = b.pages(e)
@@ -836,7 +838,7 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry, shelf: Dp) {
             Box(Modifier.size(pageW + 8.dp, pageH + 8.dp)) {
                 val sheet = RoundedCornerShape(3.dp)
                 Box(Modifier.offset(0.dp, 8.dp).size(pageW, pageH).clip(sheet).border(if (selected) 2.dp else 1.dp, edge, sheet)) {
-                    ThumbImage(img, whole = true, Modifier.fillMaxSize())
+                    ThumbImage(img, whole = !canvas, Modifier.fillMaxSize())
                     if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
                     if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp))
                     ExportRing(e, Modifier.align(Alignment.TopEnd).padding(6.dp))
@@ -1055,11 +1057,12 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         if (whole) {
             // Every card keeps an upright page's height, so the names line up whatever shape stands on it.
             val img = rememberThumb(b.editor, e, whole = true)
-            val (pageW, pageH) = pageFit(pageRatio(img, if (b.kind(e) == EntryKind.CANVAS) CANVAS_RATIO else A4_RATIO), width, width / A4_RATIO)
+            val canvas = b.kind(e) == EntryKind.CANVAS // Efnotes: upright like the notebooks
+            val (pageW, pageH) = pageFit(if (canvas) A4_RATIO else pageRatio(img, A4_RATIO), width, width / A4_RATIO)
             val sheet = RoundedCornerShape(3.dp)
             Box(Modifier.size(width, width / A4_RATIO), contentAlignment = Alignment.BottomStart) {
                 Box(Modifier.size(pageW, pageH).clip(sheet).border(if (selected) 2.dp else 1.dp, if (selected) palette.accent.toComposeColor() else (code ?: palette.paperBorder.toComposeColor()), sheet)) {
-                    ThumbImage(img, whole = true, Modifier.fillMaxSize())
+                    ThumbImage(img, whole = !canvas, Modifier.fillMaxSize())
                     if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
                     ThumbBadges(b, e, 6.dp)
                     if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp))

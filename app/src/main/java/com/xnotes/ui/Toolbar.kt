@@ -209,11 +209,7 @@ private fun ToolbarItemView(
                 val pickSheet = rememberStickerSheetPicker(editor)
                 val pickMaker = rememberStickerMakerPicker(editor)
                 ToolbarIcon(XnotesIcons.sticker, stringResource(R.string.stickers), active = open, label = stringResource(R.string.toolbar_sticker)) { open = true }
-                if (open) StickersMenu(editor, onAddStickers, pickSheet, pickMaker) { open = false }
-            }
-            // Efnotes: locked stickers on these pages can be let go again from the bar.
-            if (editor.lockedInView > 0) {
-                ToolbarIcon(XnotesIcons.unlock, stringResource(R.string.unlock), label = stringResource(R.string.unlock)) { editor.unlockInView() }
+                if (open) StickersMenu(editor, pickSheet, pickMaker) { open = false }
             }
         }
         ToolbarItem.SEARCH ->
@@ -601,7 +597,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
         onAudioFromFile = onInsertAudio,
         onRecord = onRecordAudio,
     ) {
-        if (stickersOpen) StickersMenu(editor, onAddStickers, pickSheet, pickMaker) { stickersOpen = false }
+        if (stickersOpen) StickersMenu(editor, pickSheet, pickMaker) { stickersOpen = false }
     }
 }
 
@@ -611,7 +607,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
  * [Editor.stickers]); each tile decodes its own small preview off the main thread.
  */
 @Composable
-private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () -> Unit, onMaker: () -> Unit, onDismiss: () -> Unit) {
+private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Unit, onDismiss: () -> Unit) {
     val palette = LocalPalette.current
     // Efnotes: the web app's sticker menu: lately used, then Favoriler and Benimkiler (the packs, as
     // folders), then the ways to make more. "root", "favs", "mine" or a pack's name.
@@ -623,14 +619,14 @@ private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () 
     var at by remember { mutableStateOf("root") }
     var doomed by remember { mutableStateOf<Editor.StickerPack?>(null) }
     val insert: (java.io.File) -> Unit = { editor.insertSticker(it); onDismiss() }
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.width(340.dp)) {
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.width(280.dp)) {
         when (at) {
             "root" -> {
                 val recent = editor.stickerRecents.take(5)
                 if (recent.isNotEmpty()) {
                     Text(stringResource(R.string.sticker_recent), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 8.dp))
                     Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        recent.forEach { f -> StickerCell(editor, f, 56.dp, onInsert = { insert(f) }) }
+                        recent.forEach { f -> StickerCell(editor, f, 44.dp, onInsert = { insert(f) }) }
                     }
                     Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(1.dp).background(palette.border.toComposeColor()))
                 }
@@ -638,7 +634,10 @@ private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () 
                 MenuLine(XnotesIcons.sticker, 0xFFF9DDE6, 0xFFC2416F, stringResource(R.string.sticker_pack_mine), more = true) { at = "mine" }
                 MenuLine(XnotesIcons.sparkles, 0xFFE8E1FA, 0xFF6A4FD8, stringResource(R.string.sticker_maker_menu)) { onDismiss(); onMaker() }
                 MenuLine(XnotesIcons.gridPlus, 0xFFDDEBFB, 0xFF2F7BD8, stringResource(R.string.sticker_sheet_menu)) { onDismiss(); onSheet() }
-                MenuLine(XnotesIcons.plus, 0xFFDDF3E3, 0xFF2E8B57, stringResource(R.string.add_stickers)) { onDismiss(); onAddStickers() }
+                // Efnotes: locked stickers on these pages are let go again from here.
+                if (editor.lockedInView > 0) {
+                    MenuLine(XnotesIcons.unlock, 0xFFDDF3E3, 0xFF2E8B57, stringResource(R.string.unlock)) { onDismiss(); editor.unlockInView() }
+                }
             }
             "favs" -> {
                 MenuBackHeader(stringResource(R.string.sticker_favorites)) { at = "root" }
@@ -685,13 +684,13 @@ private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () 
 private fun MenuLine(icon: androidx.compose.ui.graphics.vector.ImageVector, tile: Long, tint: Long, label: String, more: Boolean = false, onClick: () -> Unit) {
     val palette = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().height(58.dp).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        Modifier.fillMaxWidth().height(46.dp).clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(tile)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color(tint), modifier = Modifier.size(20.dp))
+        Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color(tile)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color(tint), modifier = Modifier.size(17.dp))
         }
-        Text(label, color = palette.text.toComposeColor(), fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 14.dp))
+        Text(label, color = palette.text.toComposeColor(), fontSize = 14.5.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 12.dp))
         if (more) Icon(XnotesIcons.chevronRight, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
     }
 }
@@ -721,9 +720,9 @@ private fun StickerGrid(editor: Editor, files: List<java.io.File>, empty: String
         columns = GridCells.Fixed(4),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(72.dp * 4 + 6.dp * 3).height(72.dp * rows + 6.dp * (rows - 1)),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(58.dp * 4 + 6.dp * 3).height(58.dp * rows + 6.dp * (rows - 1)),
     ) {
-        items(files, key = { it.path }) { f -> StickerCell(editor, f, 72.dp, onInsert = { onInsert(f) }) }
+        items(files, key = { it.path }) { f -> StickerCell(editor, f, 58.dp, onInsert = { onInsert(f) }) }
     }
     Text(stringResource(R.string.stickers_hint), color = palette.textDim.toComposeColor(), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
 }
@@ -756,8 +755,8 @@ private fun StickerCell(editor: Editor, file: java.io.File, size: androidx.compo
     }
 }
 
-private val PACK_TILE = 140.dp
-private val PACK_TILE_H = 150.dp
+private val PACK_TILE = 118.dp
+private val PACK_TILE_H = 128.dp
 
 /** A pack's card: up to four of its stickers, its name and how many it holds. Long press removes it. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -774,13 +773,13 @@ private fun PackTile(pack: Editor.StickerPack, onOpen: () -> Unit, onRemove: () 
             .padding(8.dp),
     ) {
         val shown = pack.files.take(4)
-        Column(Modifier.fillMaxWidth().height(96.dp)) {
+        Column(Modifier.fillMaxWidth().height(76.dp)) {
             for (r in 0 until 2) {
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     for (c in 0 until 2) {
                         val f = shown.getOrNull(r * 2 + c)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            if (f != null) StickerThumb(f, 46.dp)
+                            if (f != null) StickerThumb(f, 36.dp)
                         }
                     }
                 }
