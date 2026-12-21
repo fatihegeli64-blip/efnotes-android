@@ -1581,6 +1581,8 @@
     <string name="library_title">Kütüphane</string>
     <string name="planner_new">Ajanda</string>
     <string name="diary_new">Günlük</string>
+    <string name="show_toolbar">Araç çubuğunu göster</string>
+    <string name="fold_toolbar">Araç çubuğunu katla</string>
     <string name="sticker_loose">Yaptıklarım</string>
     <string name="sticker_recent">Son kullanılanlar</string>
     <string name="sticker_favorites">Favoriler</string>

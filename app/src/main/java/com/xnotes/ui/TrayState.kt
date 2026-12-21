@@ -34,6 +34,9 @@ class Tray internal constructor(private val store: JsonStore) {
 
     /** The toolbar is put away; the bar keeps the way back. */
     var toolbarHidden by mutableStateOf(false)
+
+    /** Efnotes: the bar folded away with its ^ button, a small ⌄ pill left to bring it back. Not kept across launches. */
+    var barCollapsed by mutableStateOf(false)
         private set
 
     var showBattery by mutableStateOf(true)

@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -126,6 +128,7 @@ internal fun ColumnScope.ToolbarAround(
     islands: @Composable BoxScope.() -> Unit = {},
     seat: SplitSeat? = null,
     hidden: Boolean = false,
+    collapsedPill: (@Composable () -> Unit)? = null,
     content: @Composable (floatingBar: @Composable BoxScope.() -> Unit) -> Unit,
 ) {
     val look = LocalToolbarLook.current
@@ -221,7 +224,26 @@ internal fun ColumnScope.ToolbarAround(
                 }
             }
             if (own) ToolbarLandingMark(move, look.size) { move.strip }
+            // Efnotes: folded away, the bar leaves a small ⌄ pill at the top to unfold it.
+            if (own && collapsedPill != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 10.dp).zIndex(3f)) { collapsedPill() }
         }
+    }
+}
+
+/** Efnotes: the pill a folded bar leaves behind; a tap unfolds the bar. */
+@Composable
+internal fun CollapsedBarPill(onExpand: () -> Unit) {
+    val palette = LocalPalette.current
+    Box(
+        Modifier
+            .shadow(8.dp, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+            .background(palette.surface.toComposeColor().copy(alpha = 0.96f))
+            .clickable(onClick = onExpand)
+            .padding(horizontal = 26.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(com.xnotes.ui.icons.XnotesIcons.chevronDown, androidx.compose.ui.res.stringResource(com.xnotes.R.string.show_toolbar), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
     }
 }
 
