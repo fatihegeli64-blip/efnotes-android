@@ -458,7 +458,41 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun refreshStickers() {
         stickers = listStickers()
         stickerPacks = listPacks()
-        sibling?.let { it.stickers = it.listStickers(); it.stickerPacks = it.listPacks() }
+        stickerFavorites = readStickerList(FAVORITES)
+        stickerRecents = readStickerList(RECENTS)
+        sibling?.let { it.stickers = it.listStickers(); it.stickerPacks = it.listPacks(); it.stickerFavorites = stickerFavorites; it.stickerRecents = stickerRecents }
+    }
+
+    // Efnotes: the favourite and the lately used stickers, as paths inside the library, kept beside it.
+    private val stickerMetaDir = java.io.File(appContext.filesDir, "stamps-meta").apply { mkdirs() }
+    private val FAVORITES = "favorites.txt"
+    private val RECENTS = "recent.txt"
+
+    var stickerFavorites: List<java.io.File> by mutableStateOf(readStickerList(FAVORITES))
+        private set
+    var stickerRecents: List<java.io.File> by mutableStateOf(readStickerList(RECENTS))
+        private set
+
+    private fun readStickerList(name: String): List<java.io.File> = runCatching {
+        java.io.File(stickerMetaDir, name).takeIf { it.isFile }?.readLines()
+            ?.map { java.io.File(stickerDir, it) }?.filter { it.isFile }.orEmpty()
+    }.getOrDefault(emptyList())
+
+    private fun writeStickerList(name: String, files: List<java.io.File>) {
+        runCatching { java.io.File(stickerMetaDir, name).writeText(files.joinToString("\n") { it.relativeTo(stickerDir).path }) }
+    }
+
+    fun isFavoriteSticker(file: java.io.File): Boolean = stickerFavorites.any { it.path == file.path }
+
+    fun toggleFavoriteSticker(file: java.io.File) {
+        val now = if (isFavoriteSticker(file)) stickerFavorites.filter { it.path != file.path } else listOf(file) + stickerFavorites
+        writeStickerList(FAVORITES, now)
+        refreshStickers()
+    }
+
+    private fun noteStickerUsed(file: java.io.File) {
+        writeStickerList(RECENTS, (listOf(file) + stickerRecents.filter { it.path != file.path }).take(10))
+        refreshStickers()
     }
 
     /** A name for a new pack: "Paket 1", "Paket 2", … the first one free. */
@@ -2920,6 +2954,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             refreshStickers()
             return
         }
+        noteStickerUsed(file)
         // Efnotes: dropped in the middle of what is on screen (the zoomed spot), sticker sized, picked so it can be turned.
         val seen = state.visibleContentRect()
         insertImageAt(bytes, com.xnotes.core.geometry.Pt(seen.centerX, seen.centerY), 0.3, true)

@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -609,89 +611,61 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
 @Composable
 private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () -> Unit, onMaker: () -> Unit, onDismiss: () -> Unit) {
     val palette = LocalPalette.current
-    // Efnotes: the library as packs, like the web app — a card per pack, opened to its stickers.
-    val mine = stringResource(R.string.sticker_pack_mine)
+    // Efnotes: the web app's sticker menu: lately used, then Favoriler and Benimkiler (the packs, as
+    // folders), then the ways to make more. "root", "favs", "mine" or a pack's name.
+    val loose = stringResource(R.string.sticker_loose)
     val packs = buildList {
-        if (editor.stickers.isNotEmpty()) add(Editor.StickerPack(mine, java.io.File(""), editor.stickers))
         addAll(editor.stickerPacks)
+        if (editor.stickers.isNotEmpty()) add(Editor.StickerPack(loose, java.io.File(""), editor.stickers))
     }
-    var openName by remember { mutableStateOf<String?>(null) }
+    var at by remember { mutableStateOf("root") }
     var doomed by remember { mutableStateOf<Editor.StickerPack?>(null) }
-    val open = packs.firstOrNull { it.name == openName }
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
-        if (open == null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sticker_maker_menu)) },
-                leadingIcon = { Icon(XnotesIcons.magicWand, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                onClick = { onDismiss(); onMaker() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.add_stickers)) },
-                leadingIcon = { Icon(XnotesIcons.plus, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                onClick = { onDismiss(); onAddStickers() },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sticker_sheet_menu)) },
-                leadingIcon = { Icon(XnotesIcons.sticker, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                onClick = { onDismiss(); onSheet() },
-            )
-            if (packs.isEmpty()) {
-                Text(
-                    stringResource(R.string.no_stickers),
-                    color = palette.textDim.toComposeColor(),
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                )
-            } else {
-                // Fixed size: the menu measures by intrinsics, which a lazy grid cannot answer.
-                val rows = ((packs.size + 1) / 2).coerceAtMost(3)
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                        .width(PACK_TILE * 2 + 8.dp)
-                        .height(PACK_TILE_H * rows + 8.dp * (rows - 1)),
-                ) {
-                    items(packs, key = { it.name }) { pack ->
-                        PackTile(pack, onOpen = { openName = pack.name }, onRemove = { if (pack.name != mine) doomed = pack })
+    val insert: (java.io.File) -> Unit = { editor.insertSticker(it); onDismiss() }
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.width(340.dp)) {
+        when (at) {
+            "root" -> {
+                val recent = editor.stickerRecents.take(5)
+                if (recent.isNotEmpty()) {
+                    Text(stringResource(R.string.sticker_recent), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 8.dp))
+                    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        recent.forEach { f -> StickerCell(editor, f, 56.dp, onInsert = { insert(f) }) }
+                    }
+                    Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(1.dp).background(palette.border.toComposeColor()))
+                }
+                MenuLine(XnotesIcons.star, 0xFFF6E7C8, 0xFFB7811B, stringResource(R.string.sticker_favorites), more = true) { at = "favs" }
+                MenuLine(XnotesIcons.sticker, 0xFFF9DDE6, 0xFFC2416F, stringResource(R.string.sticker_pack_mine), more = true) { at = "mine" }
+                MenuLine(XnotesIcons.sparkles, 0xFFE8E1FA, 0xFF6A4FD8, stringResource(R.string.sticker_maker_menu)) { onDismiss(); onMaker() }
+                MenuLine(XnotesIcons.gridPlus, 0xFFDDEBFB, 0xFF2F7BD8, stringResource(R.string.sticker_sheet_menu)) { onDismiss(); onSheet() }
+                MenuLine(XnotesIcons.plus, 0xFFDDF3E3, 0xFF2E8B57, stringResource(R.string.add_stickers)) { onDismiss(); onAddStickers() }
+            }
+            "favs" -> {
+                MenuBackHeader(stringResource(R.string.sticker_favorites)) { at = "root" }
+                StickerGrid(editor, editor.stickerFavorites, stringResource(R.string.sticker_favorites_empty), insert)
+            }
+            "mine" -> {
+                MenuBackHeader(stringResource(R.string.sticker_pack_mine)) { at = "root" }
+                if (packs.isEmpty()) {
+                    Text(stringResource(R.string.no_stickers), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+                } else {
+                    val rows = ((packs.size + 1) / 2).coerceAtMost(3)
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(PACK_TILE * 2 + 10.dp).height(PACK_TILE_H * rows + 10.dp * (rows - 1)),
+                    ) {
+                        items(packs, key = { it.name }) { pack ->
+                            PackTile(pack, onOpen = { at = "pack:" + pack.name }, onRemove = { if (pack.name != loose) doomed = pack })
+                        }
                     }
                 }
             }
-        } else {
-            Row(
-                Modifier.padding(horizontal = 6.dp).height(40.dp).clickable { openName = null },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(XnotesIcons.chevronLeft, contentDescription = stringResource(R.string.back), modifier = Modifier.size(20.dp).padding(end = 4.dp))
-                Text(open.name, color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            else -> {
+                val name = at.removePrefix("pack:")
+                val pack = packs.firstOrNull { it.name == name }
+                MenuBackHeader(name) { at = "mine" }
+                StickerGrid(editor, pack?.files.orEmpty(), stringResource(R.string.no_stickers), insert)
             }
-            val rows = ((open.files.size + 2) / 3).coerceAtMost(4)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .width(88.dp * 3 + 6.dp * 2)
-                    .height(88.dp * rows + 6.dp * (rows - 1)),
-            ) {
-                items(open.files, key = { it.path }) { file ->
-                    StickerTile(
-                        file = file,
-                        size = 88.dp,
-                        onInsert = { editor.insertSticker(file); onDismiss() },
-                        onRemove = { editor.removeSticker(file) },
-                    )
-                }
-            }
-            Text(
-                stringResource(R.string.stickers_hint),
-                color = palette.textDim.toComposeColor(),
-                fontSize = 11.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
         }
     }
     doomed?.let { pack ->
@@ -701,6 +675,82 @@ private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () 
             confirmButton = { TextButton(onClick = { editor.removeStickerPack(pack); doomed = null }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { doomed = null }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** A row of the sticker menu: a soft coloured tile with its icon, the label, and › when it opens a list. */
+@Composable
+private fun MenuLine(icon: androidx.compose.ui.graphics.vector.ImageVector, tile: Long, tint: Long, label: String, more: Boolean = false, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().height(58.dp).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(tile)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color(tint), modifier = Modifier.size(20.dp))
+        }
+        Text(label, color = palette.text.toComposeColor(), fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 14.dp))
+        if (more) Icon(XnotesIcons.chevronRight, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun MenuBackHeader(title: String, onBack: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(palette.panel.toComposeColor()).clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) { Icon(XnotesIcons.chevronLeft, stringResource(R.string.back), tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp)) }
+        Text(title, color = palette.text.toComposeColor(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp), maxLines = 1)
+    }
+}
+
+/** Stickers four across; a tap drops one on the page, a long press offers Favoriler and Sil. */
+@Composable
+private fun StickerGrid(editor: Editor, files: List<java.io.File>, empty: String, onInsert: (java.io.File) -> Unit) {
+    val palette = LocalPalette.current
+    if (files.isEmpty()) {
+        Text(empty, color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+        return
+    }
+    val rows = ((files.size + 3) / 4).coerceAtMost(4)
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(4),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(72.dp * 4 + 6.dp * 3).height(72.dp * rows + 6.dp * (rows - 1)),
+    ) {
+        items(files, key = { it.path }) { f -> StickerCell(editor, f, 72.dp, onInsert = { onInsert(f) }) }
+    }
+    Text(stringResource(R.string.stickers_hint), color = palette.textDim.toComposeColor(), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StickerCell(editor: Editor, file: java.io.File, size: androidx.compose.ui.unit.Dp, onInsert: () -> Unit) {
+    val palette = LocalPalette.current
+    var menu by remember { mutableStateOf(false) }
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(palette.panel.toComposeColor())
+            .combinedClickable(onClick = onInsert, onLongClick = { menu = true }),
+        contentAlignment = Alignment.Center,
+    ) {
+        StickerThumb(file, size - 10.dp)
+        if (editor.isFavoriteSticker(file)) Icon(XnotesIcons.star, null, tint = Color(0xFFE0A21B), modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp))
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            val fav = editor.isFavoriteSticker(file)
+            DropdownMenuItem(
+                text = { Text(stringResource(if (fav) R.string.sticker_unfavorite else R.string.sticker_favorite)) },
+                leadingIcon = { Icon(XnotesIcons.star, null, modifier = Modifier.size(18.dp)) },
+                onClick = { menu = false; editor.toggleFavoriteSticker(file) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.delete)) },
+                leadingIcon = { Icon(XnotesIcons.trash, null, modifier = Modifier.size(18.dp)) },
+                onClick = { menu = false; editor.removeSticker(file) },
+            )
+        }
     }
 }
 

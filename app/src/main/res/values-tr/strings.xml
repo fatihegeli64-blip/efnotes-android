@@ -1581,6 +1581,12 @@
     <string name="library_title">Kütüphane</string>
     <string name="planner_new">Ajanda</string>
     <string name="diary_new">Günlük</string>
+    <string name="sticker_loose">Yaptıklarım</string>
+    <string name="sticker_recent">Son kullanılanlar</string>
+    <string name="sticker_favorites">Favoriler</string>
+    <string name="sticker_favorites_empty">Bir stickera basılı tut ve Favorilere ekle\'yi seç.</string>
+    <string name="sticker_favorite">Favorilere ekle</string>
+    <string name="sticker_unfavorite">Favorilerden çıkar</string>
     <string name="sticker_maker_menu">Fotoğraftan sticker yap</string>
     <string name="sticker_maker_title">Sticker yap</string>
     <string name="sticker_maker_done">Bitti</string>

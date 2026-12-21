@@ -1624,6 +1624,12 @@
     <string name="library_title">Library</string>
     <string name="planner_new">Planner</string>
     <string name="diary_new">Journal</string>
+    <string name="sticker_loose">Made by me</string>
+    <string name="sticker_recent">Recently used</string>
+    <string name="sticker_favorites">Favourites</string>
+    <string name="sticker_favorites_empty">Long-press a sticker and choose Add to favourites.</string>
+    <string name="sticker_favorite">Add to favourites</string>
+    <string name="sticker_unfavorite">Remove from favourites</string>
     <string name="sticker_maker_menu">Make a sticker from a photo</string>
     <string name="sticker_maker_title">Make a sticker</string>
     <string name="sticker_maker_done">Done</string>
