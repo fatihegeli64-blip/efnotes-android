@@ -85,14 +85,15 @@ import com.xnotes.ui.theme.toComposeColor
 
 /** The categories down the Preferences list, in its order. */
 internal enum class PrefCategory(@StringRes val title: Int, @StringRes val subtitle: Int) {
+    // Efnotes: the everyday pages first; Advanced (DEVICE) last, holding what is rarely changed.
     APPEARANCE(R.string.prefcat_appearance, R.string.prefcat_appearance_sub),
-    TOOLBAR(R.string.prefcat_toolbar, R.string.prefcat_toolbar_sub),
-    PEN(R.string.prefcat_pen, R.string.prefcat_pen_sub),
-    TOUCH(R.string.prefcat_touch, R.string.prefcat_touch_sub),
+    HOME(R.string.prefcat_home, R.string.prefcat_home_sub),
     NOTES(R.string.prefcat_notes, R.string.prefcat_notes_sub),
     NEW_NOTES(R.string.prefcat_new_notes, R.string.prefcat_new_notes_sub),
+    PEN(R.string.prefcat_pen, R.string.prefcat_pen_sub),
+    TOUCH(R.string.prefcat_touch, R.string.prefcat_touch_sub),
+    TOOLBAR(R.string.prefcat_toolbar, R.string.prefcat_toolbar_sub),
     TEXT(R.string.prefcat_text, R.string.prefcat_text_sub),
-    HOME(R.string.prefcat_home, R.string.prefcat_home_sub),
     SYNC(R.string.prefcat_sync, R.string.prefcat_sync_sub),
     DEVICE(R.string.prefcat_device, R.string.prefcat_device_sub),
 }

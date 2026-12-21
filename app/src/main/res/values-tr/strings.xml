@@ -447,7 +447,7 @@
     <string name="theme_dark">Koyu</string>
     <string name="theme_light">Açık</string>
     <string name="theme_oled">OLED</string>
-    <string name="pref_start_fullscreen">Tam ekran başlat</string>
+    <string name="pref_start_fullscreen">Defterler tam ekran açılsın</string>
     <string name="pref_open_in_tabs">Dosyaları sekmelerde aç</string>
     <string name="pref_scroll_momentum">Fırlatınca kaymaya devam et</string>
     <string name="pref_zoom_lock_pan">Yakınlaştırma kilitliyken kaydırma</string>
@@ -1279,23 +1279,23 @@
     <string name="sync_log_ignored">yok sayıldı, her cihazda tutuluyor</string>
     <string name="sync_mark_behind">Drive\'da daha yeni</string>
     <string name="prefcat_appearance">Görünüm</string>
-    <string name="prefcat_appearance_sub">Tema, renkler, köşeler, cam</string>
+    <string name="prefcat_appearance_sub">Tema rengi, masa, köşeler</string>
     <string name="prefcat_toolbar">Araç çubuğu</string>
-    <string name="prefcat_toolbar_sub">Görünüm ve her çubuktaki araçlar</string>
+    <string name="prefcat_toolbar_sub">Konum, boyut ve çubukta hangi araçlar dursun</string>
     <string name="prefcat_pen">Kalem</string>
-    <string name="prefcat_pen_sub">Yan düğmeler, çift dokunma, şekiller</string>
-    <string name="prefcat_touch">Dokunma ve tuşlar</string>
-    <string name="prefcat_touch_sub">Parmak, dokunmalar, kaydırma, ses tuşları</string>
-    <string name="prefcat_notes">Notlar</string>
-    <string name="prefcat_notes_sub">Tam ekran, sekmeler, sayfa aralıkları, yakınlaştırma</string>
-    <string name="prefcat_new_notes">Yeni notlar</string>
-    <string name="prefcat_new_notes_sub">Ad, sayfa boyutu, sayfa rengi</string>
-    <string name="prefcat_text">Metin ve kod</string>
-    <string name="prefcat_text_sub">Markdown, eğik çizgi menüsü, yazı tipleri, kod</string>
-    <string name="prefcat_home">Ana sayfa ve dosyalar</string>
-    <string name="prefcat_home_sub">Gezgin, çöp kutusu, PDF\'ler, renk adları</string>
-    <string name="prefcat_device">Cihaz</string>
-    <string name="prefcat_device_sub">Bellek, ön arabellek, yedek</string>
+    <string name="prefcat_pen_sub">Kalem tuşları, çift dokunma, şekil düzeltme</string>
+    <string name="prefcat_touch">Parmak ve hareketler</string>
+    <string name="prefcat_touch_sub">Parmakla çizme, çok parmakla dokunma, ses tuşları</string>
+    <string name="prefcat_notes">Defter açıkken</string>
+    <string name="prefcat_notes_sub">Tam ekran, sekmeler, ekran açık kalsın, sayfa kenarları</string>
+    <string name="prefcat_new_notes">Yeni defterler</string>
+    <string name="prefcat_new_notes_sub">Varsayılan ad, sayfa boyutu ve sayfa rengi</string>
+    <string name="prefcat_text">Metin</string>
+    <string name="prefcat_text_sub">Markdown kısayolları, / menüsü, yazı tipleri</string>
+    <string name="prefcat_home">Kütüphane ve dosyalar</string>
+    <string name="prefcat_home_sub">Açılış ekranı, dosya listesi, çöp kutusu, PDF içe aktarma</string>
+    <string name="prefcat_device">Gelişmiş</string>
+    <string name="prefcat_device_sub">Yakınlaştırma sınırları, kod, bellek, yedek ve sıfırlama</string>
     <string name="pref_search">Tercihlerde ara</string>
     <string name="pref_clear_search">Aramayı temizle</string>
     <string name="pref_no_matches">Eşleşen ayar yok</string>
@@ -1383,7 +1383,7 @@
     <string name="pref_mb">%1$d MB</string>
     <string name="pref_automatic_is">Bu cihazda otomatik %1$d MB.</string>
     <string name="pref_drawing">Çizim</string>
-    <string name="pref_front_buffering">Ön arabellek</string>
+    <string name="pref_front_buffering">Hızlı mürekkep (ön arabellek)</string>
     <string name="pref_front_buffering_desc">Mürekkep çizdiğin anda ekrana ulaşır.</string>
     <string name="pref_export_settings">Ayarları dışa aktar</string>
     <string name="pref_export_settings_desc">Kalemler, araç çubukları, renkler, tema ve hareketler tek dosyada.</string>
@@ -1395,7 +1395,7 @@
     <string name="pref_reset_everything_desc">Her tercih varsayılanına döner. Notlar olduğu gibi kalır.</string>
     <string name="pref_reset_everything">Her şeyi sıfırla</string>
     <string name="prefcat_sync">Eşitleme</string>
-    <string name="prefcat_sync_sub">Google Drive, indirmeler, denetimler</string>
+    <string name="prefcat_sync_sub">Google Drive hesabı, ne zaman ve nasıl eşitlensin</string>
     <string name="pref_connect">Bağlan</string>
     <string name="pref_drive_folder">Drive klasörü</string>
     <string name="pref_drive_folder_desc">Ana sayfadaki not klasörünün aynısı.</string>
@@ -1753,4 +1753,10 @@
         <item quantity="one">%d sayfa</item>
         <item quantity="other">%d sayfa</item>
     </plurals>
+    <string name="pref_memory_caption">Bellek</string>
+    <string name="pref_open_in_tabs_desc">Birden çok defter üstte sekme olarak açık kalır.</string>
+    <string name="pref_hide_page_borders_desc">Sayfaların çevresindeki ince çizgi görünmez.</string>
+    <string name="pref_scroll_momentum_desc">Parmağını kaldırınca sayfa bir süre kaymaya devam eder.</string>
+    <string name="pref_volume_keys_desc">Ses açma ve kısma tuşlarıyla ileri ve geri sayfa.</string>
+    <string name="pref_start_fullscreen_desc">Defter açılınca durum çubuğu gizlenir.</string>
 </resources>
