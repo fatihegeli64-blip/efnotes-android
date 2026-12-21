@@ -1910,6 +1910,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     init {
         com.xnotes.platform.MathRendering.addListener(mathLanded)
+        // Efnotes: a notebook opened past its cover shows the cover, then turns to the page it was left at.
+        state.onOpenBook = { row -> controller.openBookTo(row) }
         if (pane == Pane.PRIMARY) reloadTemplateLibrary()
         view.input = { ev ->
             // Any fresh canvas touch quietly retires the flow action bar and still does its job.
@@ -7102,6 +7104,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         installViewOverrides(saved?.overrides ?: com.xnotes.canvas.NoteViewOverrides())
         state.pendingInitialView =
             if (saved != null) InitialView.Restore(saved.zoom, saved.scrollX, saved.scrollY) else InitialView.FitWidth
+        state.openWithCover = true
         state.didInitialFit = false
         if (state.viewportW > 0) state.establishInitialView()
     }
@@ -11273,6 +11276,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             replaceDocument(doc)
             installViewOverrides(snap.viewOverrides)
             state.pendingInitialView = if (snap.zoom > 0.0) InitialView.Restore(snap.zoom, snap.scrollX, snap.scrollY) else InitialView.FitWidth
+            state.openWithCover = true
             state.didInitialFit = false
             if (state.viewportW > 0) state.establishInitialView()
             zoomLocked = snap.zoomLocked
