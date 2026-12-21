@@ -5342,7 +5342,33 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** What the New note screen chose: the page size in mm, every page's style, and the cover's when there is one. */
-    class NewNoteSetup(val widthMm: Double, val heightMm: Double, val style: PageStyle, val cover: PageStyle?)
+    class NewNoteSetup(
+        val widthMm: Double,
+        val heightMm: Double,
+        val style: PageStyle,
+        val cover: PageStyle?,
+        /** Efnotes: how many pages the note starts with, the cover not counted. */
+        val pageCount: Int = Document.DEFAULT_NEW_PAGES,
+        /** Efnotes: paints the cover's picture into a canvas of the given pixel size; it lies locked on the cover page. */
+        val coverArt: ((android.graphics.Canvas, Int, Int) -> Unit)? = null,
+    )
+
+    /** Efnotes: the cover's picture painted at the page's size, as a locked image filling the page; null if it cannot be made. */
+    private fun coverPicture(paint: (android.graphics.Canvas, Int, Int) -> Unit, w: Double, h: Double): ImageItem? {
+        val bw = w.toInt().coerceAtLeast(1)
+        val bh = h.toInt().coerceAtLeast(1)
+        val bmp = runCatching { android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
+        return try {
+            paint(android.graphics.Canvas(bmp), bw, bh)
+            val file = java.io.File.createTempFile("cover", ".png", imageDir)
+            file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            ImageItem(ImageData(file, bw, bh), Rect(0.0, 0.0, w, h)).also { it.locked = true }
+        } catch (_: Exception) {
+            null
+        } finally {
+            bmp.recycle()
+        }
+    }
 
     /** Creates a `.xnote` under [parentDocId] as [setup] describes, a cover first when it has one; returns its URI, or null. IO. */
     fun createNoteFile(treeUri: String, parentDocId: String, rawName: String, setup: NewNoteSetup): String? {
@@ -5350,7 +5376,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val dpi = PageSize.DEFAULT_DPI
         val w = PageSize.mmToPx(setup.widthMm, dpi)
         val h = PageSize.mmToPx(setup.heightMm, dpi)
-        val doc = Document.blankPixels(Document.DEFAULT_NEW_PAGES, w, h, dpi).also { it.created = System.currentTimeMillis() }
+        val doc = Document.blankPixels(setup.pageCount.coerceIn(1, MAX_NEW_PAGES), w, h, dpi).also { it.created = System.currentTimeMillis() }
         doc.style = setup.style
         TemplateLibrary.embed(doc, setup.style.template, imageDir)
         (settings.newNoteFlow ?: factoryFlow).applyTo(doc.flow)
@@ -5358,6 +5384,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             // The cover's design runs to the paper's edge, whatever margins the pages get later.
             val cover = Page(w, h, style = style, margins = PageMargins(0.0, 0.0, 0.0, 0.0)).also { it.cover = true }
             TemplateLibrary.embed(doc, style.template, imageDir)
+            setup.coverArt?.let { paint -> coverPicture(paint, w, h)?.let { cover.items.add(it) } }
             doc.pages.add(0, cover)
         }
         return createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) }
@@ -11516,3 +11543,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }
 }
+
+/** Efnotes: the most pages a new note may start with. */
+internal const val MAX_NEW_PAGES = 500

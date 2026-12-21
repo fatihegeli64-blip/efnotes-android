@@ -260,7 +260,7 @@ private const val SIDEBAR_ANIM_MS = 150
 private val SIDEBAR_WIDTH = 264.dp
 private val RAIL_WIDTH = 80.dp
 private val PANE_GUTTER = 16.dp
-private val DRAWER_WIDTH = 296.dp
+private val DRAWER_WIDTH = 228.dp
 
 /** The sidebar's sheet floats this far off the screen's edges, as the floating toolbar does. */
 private val SHEET_MARGIN = 8.dp
@@ -2234,30 +2234,45 @@ private fun ExplorerSection(
     // A new note gets the full-screen New note; it opens once it is made.
     if (createMode == CreateMode.FILE && pendingImport == null && !editor.importing) {
         var busy by remember { mutableStateOf(false) }
-        NewNoteScreen(
-            editor = editor,
-            initialName = remember { nextUntitled(editor, editor.cachedChildren(root, currentDocId)) },
-            error = fieldError,
-            busy = busy,
-            onImportTemplate = { callsNow.value.importTemplate() },
-            onTemplateFromImage = { callsNow.value.templateFromImage(it) },
-            onCreate = { n, setup ->
-                busy = true
-                scope.launch {
-                    val uri = withContext(Dispatchers.IO) { editor.createNoteFile(root, currentDocId, n, setup) }
-                    busy = false
-                    if (uri != null) {
-                        fieldError = null
-                        onCreateMode(CreateMode.NONE)
-                        refreshKey++
-                        callsNow.value.openFile(uri)
-                    } else {
-                        fieldError = context.getString(R.string.err_create_note)
-                    }
+        // Efnotes: the New notebook sheet first; its All templates link opens the full screen.
+        var allTemplates by remember { mutableStateOf(false) }
+        val untitled = remember { nextUntitled(editor, editor.cachedChildren(root, currentDocId)) }
+        val makeNote: (String, Editor.NewNoteSetup) -> Unit = { n, setup ->
+            busy = true
+            scope.launch {
+                val uri = withContext(Dispatchers.IO) { editor.createNoteFile(root, currentDocId, n, setup) }
+                busy = false
+                if (uri != null) {
+                    fieldError = null
+                    onCreateMode(CreateMode.NONE)
+                    refreshKey++
+                    callsNow.value.openFile(uri)
+                } else {
+                    fieldError = context.getString(R.string.err_create_note)
                 }
-            },
-            onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
-        )
+            }
+        }
+        if (allTemplates) {
+            NewNoteScreen(
+                editor = editor,
+                initialName = untitled,
+                error = fieldError,
+                busy = busy,
+                onImportTemplate = { callsNow.value.importTemplate() },
+                onTemplateFromImage = { callsNow.value.templateFromImage(it) },
+                onCreate = makeNote,
+                onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
+            )
+        } else {
+            NewNotebookSheet(
+                initialName = untitled,
+                error = fieldError,
+                busy = busy,
+                onCreate = makeNote,
+                onMoreTemplates = { allTemplates = true },
+                onClose = { fieldError = null; onCreateMode(CreateMode.NONE) },
+            )
+        }
     }
     // Name entry for a new canvas, new folder, or a pending PDF import. Hidden while an import is
     // actually being written, so only the "Importing…" dialog shows.

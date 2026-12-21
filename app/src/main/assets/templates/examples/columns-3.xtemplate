@@ -1,0 +1,77 @@
+{
+  "xtemplate": 1,
+  "id": "efnotes.columns-3",
+  "name": "Three columns",
+  "description": "Ruled lines in 3 columns with a thin divider between them.",
+  "license": "MIT",
+  "tags": [
+    "lines",
+    "columns"
+  ],
+  "params": {
+    "spacing": {
+      "type": "length",
+      "default": "8mm",
+      "min": "4mm",
+      "max": "14mm",
+      "label": "Line spacing",
+      "role": "spacing"
+    }
+  },
+  "strokeWidth": "0.254mm",
+  "items": [
+    {
+      "type": "group",
+      "inset": [
+        "14mm",
+        "8mm",
+        "10mm",
+        "8mm"
+      ],
+      "children": [
+        {
+          "type": "repeat",
+          "axis": "x",
+          "count": 3,
+          "children": [
+            {
+              "type": "group",
+              "inset": [
+                "0",
+                "3mm"
+              ],
+              "children": [
+                {
+                  "type": "repeat",
+                  "axis": "y",
+                  "period": "spacing",
+                  "children": [
+                    {
+                      "type": "hline",
+                      "y": "100%"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "stroke": "accent",
+          "strokeWidth": "0.3mm",
+          "children": [
+            {
+              "type": "vline",
+              "x": "W / 3"
+            },
+            {
+              "type": "vline",
+              "x": "W * 2 / 3"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
