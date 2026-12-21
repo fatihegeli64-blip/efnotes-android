@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Efnotes: the Cloudflare keys for AI stickers stay on this device; everything else backs up as before. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="efnotes_ai.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="efnotes_ai.xml" />
+    </device-transfer>
+</data-extraction-rules>

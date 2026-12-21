@@ -1686,4 +1686,21 @@
     <string name="look_graphite">Grafit</string>
     <string name="look_navy">Lacivert</string>
     <string name="look_sage">Adaçayı</string>
+    <string name="ai_sticker_menu">Yapay zekâyla sticker yap</string>
+    <string name="ai_sticker_title">Yapay zekâyla sticker</string>
+    <string name="ai_prompt_label">Ne olsun?</string>
+    <string name="ai_prompt_example">ör. kahve fincanlı uykulu bir kedi</string>
+    <string name="ai_generate">Oluştur</string>
+    <string name="ai_working">Çiziliyor… birkaç saniye sürebilir.</string>
+    <string name="ai_account_id">Cloudflare hesap kimliği (Account ID)</string>
+    <string name="ai_api_token">Cloudflare API anahtarı (token)</string>
+    <string name="ai_keys_hint">Yalnızca bu cihazda saklanır. Cloudflare panelinden alınır: hesap kimliği Workers AI sayfasında, anahtar API Tokens bölümünden Workers AI izniyle.</string>
+    <string name="ai_save">Kaydet</string>
+    <string name="ai_saved">Kaydedildi</string>
+    <string name="ai_quota">Bugünkü ücretsiz yapay zekâ hakkı doldu. Her gün 03:00\'te (UTC 00:00) yenilenir.</string>
+    <string name="ai_unauthorized">Cloudflare hesap kimliğini ya da anahtarı kabul etmedi. Tercihler > Notlar\'dan kontrol et.</string>
+    <string name="ai_refused">Yapay zekâ bunu çizmedi. Başka sözcüklerle dene.</string>
+    <string name="ai_failed">Sticker oluşturulamadı. İnternet bağlantısını kontrol edip yeniden dene.</string>
+    <string name="ai_settings_caption">Yapay zekâ sticker (Cloudflare)</string>
+    <string name="ai_settings_title">Cloudflare bilgileri</string>
 </resources>

@@ -256,13 +256,22 @@ private fun decodeForCut(bytes: ByteArray): Cutout? = runCatching {
  * Geri getir paint it away or back; Kenar sets the white border, the shadow button a soft shadow.
  */
 @Composable
-internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, onSave: (ByteArray) -> Unit) {
+internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut: Boolean = false, onSave: (ByteArray) -> Unit) {
     val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
     var cut by remember { mutableStateOf<Cutout?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(bytes) {
-        val c = withContext(Dispatchers.Default) { decodeForCut(bytes) }
+        val c = withContext(Dispatchers.Default) {
+            decodeForCut(bytes)?.also { c ->
+                // Efnotes: a drawn sticker comes on a plain ground, cleared at once as Otomatik would.
+                if (autoCut) {
+                    c.push()
+                    if (c.auto(30f) == 0) c.hist.removeLastOrNull()
+                    c.render()
+                }
+            }
+        }
         if (c == null) failed = true else cut = c
     }
     var version by remember { mutableIntStateOf(0) }
