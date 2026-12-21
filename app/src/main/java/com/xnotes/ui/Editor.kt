@@ -750,6 +750,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private var settingsDirty = false
     private var toolsSaveJob: kotlinx.coroutines.Job? = null
 
+    /** Efnotes: the touch under way only closed the side panel; the rest of it is left out. */
+    private var closingPanel = false
+
+
     var activeColorIndex by mutableStateOf(0)
         private set
     /** The swatches of the appearance in use; the other appearance's wait in [otherSwatches]. */
@@ -9193,9 +9197,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             else -> controller.escape()
         }
     }
-
-    /** Efnotes: the touch under way only closed the side panel; the rest of it is left out. */
-    private var closingPanel = false
 
     fun toggleSidebar() {
         if (!sidebarVisible) sidePanelTab = SidePanelTab.PAGES

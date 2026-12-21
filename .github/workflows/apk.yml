@@ -69,3 +69,7 @@ jobs:
           name: Efnotes-defter-apk
           path: out/Efnotes-defter.apk
           retention-days: 30
+      # APK yüklendikten sonra çalışır; başarısız test APK'yı engellemez, burada uyarı olarak görünür.
+      - name: Testler
+        continue-on-error: true
+        run: ./gradlew --no-daemon --continue testReleaseUnitTest

@@ -52,4 +52,35 @@ class InitialViewTest {
         st.setView(1.7, 0.0, 50.0)
         assertEquals(1.7, st.zoom, 1e-9)
     }
+
+    /** A book of spreads behind a cover, just opened where [zoom] times the fit left it. */
+    private fun openedBook(zoom: Double): Pair<CanvasState, InitialView.Restore> {
+        val st = state(pages = 7)
+        st.viewingMode = ViewingMode.COVER
+        st.verticalScroll = false
+        st.relayout()
+        st.goToPage(3)
+        st.zoom = st.fitWidthZoom() * zoom
+        st.goToPage(3)
+        val left = InitialView.Restore(st.zoom, st.scrollX, st.scrollY)
+        st.pendingInitialView = left
+        st.openWithCover = true
+        st.establishInitialView()
+        return st to left
+    }
+
+    @Test fun leavingFromTheCoverKeepsThePageLeftAt() {
+        val (st, left) = openedBook(zoom = 1.0)
+        assertEquals(0, st.currentRow)
+        assertEquals(left.scrollX, st.viewToKeep().scrollX, 1e-9)
+        st.goToPage(5) // gone elsewhere: from here on it is that page
+        assertEquals(st.scrollX, st.viewToKeep().scrollX, 1e-9)
+    }
+
+    @Test fun aNoteLeftZoomedInOpensOnAWholeCover() {
+        val (st, left) = openedBook(zoom = 2.0)
+        assertEquals(0, st.currentRow)
+        assertEquals(st.fitWidthZoom(), st.zoom, 1e-9)
+        assertEquals(left.zoom, st.viewToKeep().zoom, 1e-9)
+    }
 }
