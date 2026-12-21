@@ -841,11 +841,12 @@ class CanvasState(
             val spreads = viewingMode != ViewingMode.SINGLE && rows.any { it.count() >= 2 }
             for ((ri, row) in rows.withIndex()) {
                 var rx = x
-                // Efnotes: a lone page among spreads keeps to its half of the open book, the front
-                // cover right of the spine and a last page left of it, so a turn folds on the spine.
+                // Efnotes: a lone page among spreads (the closed cover, a last page) keeps a two-page
+                // slot, so the zoom and the book's place match the spreads, but sits in its middle, as a
+                // closed book lies on the desk. The turn slides the book over to fold on the spine.
                 val lone = spreads && row.count() == 1
                 val half = if (lone) displayW(pages[row.first]) else 0.0
-                if (lone && ri == 0) rx += half
+                if (lone) rx += half / 2.0
                 for (i in row) {
                     rects[i] = Rect(rx, vertMargin + (rowHeights[ri] - displayH(pages[i])) / 2.0, displayW(pages[i]), displayH(pages[i]))
                     rx += displayW(pages[i]) + spreadGap
