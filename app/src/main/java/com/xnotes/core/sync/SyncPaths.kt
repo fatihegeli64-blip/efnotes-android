@@ -127,7 +127,7 @@ object SyncPaths {
 
     /** A file name split before its known extension, so numbering never lands inside ".xnote". */
     private fun split(name: String): Pair<String, String> {
-        DocumentKind.ofName(name)?.let { kind -> return name.dropLast(kind.suffix.length) to name.takeLast(kind.suffix.length) }
+        DocumentKind.suffixOf(name)?.let { sfx -> return name.dropLast(sfx.length) to name.takeLast(sfx.length) }
         val dot = name.lastIndexOf('.')
         return if (dot > 0) name.substring(0, dot) to name.substring(dot) else name to ""
     }

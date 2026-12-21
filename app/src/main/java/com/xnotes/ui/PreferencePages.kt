@@ -577,7 +577,7 @@ private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
                             }
                         }
                         Text(
-                            stringResource(R.string.pref_next_note_named, "${e.newNoteStem(emptySet())}.xnote"),
+                            stringResource(R.string.pref_next_note_named, "${e.newNoteStem(emptySet())}${com.xnotes.core.util.DocumentKind.NOTE.suffix}"),
                             color = palette.textDim.toComposeColor(),
                             fontSize = 12.5.sp,
                         )
