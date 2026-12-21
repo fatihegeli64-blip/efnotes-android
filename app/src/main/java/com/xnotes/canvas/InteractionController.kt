@@ -4538,7 +4538,8 @@ class InteractionController(
         // transition. A near-complete pull settles almost immediately; a shorter flick
         // uses a longer but still brisk ease-out.
         val remainingFraction = abs(to - from) / maxOf(abs(to), state.viewportW * 0.5)
-        pageFlipDurationMs = (75.0 + remainingFraction * 125.0).coerceIn(80.0, 205.0)
+        // Efnotes: 3B yaprak dönüşü gözle görülsün diye daha uzun
+        pageFlipDurationMs = (200.0 + remainingFraction * 260.0).coerceIn(220.0, 460.0)
         pageFlipAnimating = true
         state.pageFlipAnimating = true
         choreographer.postFrameCallback(pageFlipFrame)
