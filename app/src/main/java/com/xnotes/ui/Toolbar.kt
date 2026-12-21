@@ -207,6 +207,10 @@ private fun ToolbarItemView(
                 ToolbarIcon(XnotesIcons.sticker, stringResource(R.string.stickers), active = open, label = stringResource(R.string.toolbar_sticker)) { open = true }
                 if (open) StickersMenu(editor, onAddStickers, pickSheet, pickMaker) { open = false }
             }
+            // Efnotes: locked stickers on these pages can be let go again from the bar.
+            if (editor.lockedInView > 0) {
+                ToolbarIcon(XnotesIcons.unlock, stringResource(R.string.unlock), label = stringResource(R.string.unlock)) { editor.unlockInView() }
+            }
         }
         ToolbarItem.SEARCH ->
             ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH, label = stringResource(R.string.lbl_search)) { editor.toggleSearch() }

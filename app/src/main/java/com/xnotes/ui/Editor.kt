@@ -663,6 +663,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var pageCount by mutableStateOf(state.document.pages.size)
         private set
     var canUndo by mutableStateOf(false)
+
+    /** Efnotes: how many locked items lie on the pages in view, for the bar's unlock button. */
+    var lockedInView by mutableStateOf(0)
+
+    private fun countLockedInView() {
+        val pages = state.document.pages
+        lockedInView = runCatching { state.drawablePageRange().sumOf { i -> pages.getOrNull(i)?.items?.count { it.locked } ?: 0 } }.getOrDefault(0)
+    }
+
+    /** Efnotes: release every locked item on the pages in view, so stickers pinned earlier can be edited again. */
+    fun unlockInView() {
+        val pages = state.document.pages
+        val items = state.drawablePageRange().flatMap { i -> pages.getOrNull(i)?.items?.filter { it.locked }.orEmpty() }
+        for (item in items) controller.unlockItem(item)
+        countLockedInView()
+        view.requestRender()
+    }
         private set
     var canRedo by mutableStateOf(false)
         private set
@@ -3420,6 +3437,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun refreshView() {
+        countLockedInView()
         if (editingTable != null || tableMenu != null) tableChromeTick++
         followNotePeek()
         if (!canvasTouched) settlePdfTextMenu()
@@ -3717,6 +3735,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         dirty = state.document.dirty
         title = state.document.title
         contentVersion++
+        countLockedInView()
         AudioPlayback.closeIfGone(this)
         refreshView()
         refreshSearch()
