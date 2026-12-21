@@ -468,8 +468,8 @@ class CanvasView @JvmOverloads constructor(
             return
         }
         if (!st.verticalScroll) {
-            drawBookCover(canvas, st, st.currentRow, st.origin())
-            st.linkedNeighbourRow()?.let { drawBookCover(canvas, st, it, st.origin() + st.linkedNeighbourOffset(it)) }
+            // The cover stays put while a row is pulled at the note's ends: drawn where the row rests.
+            drawBookCover(canvas, st, st.currentRow, st.origin() + Pt(st.flipOffsetX, 0.0))
         }
 
         val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE }
@@ -673,11 +673,24 @@ class CanvasView @JvmOverloads constructor(
 
     /** The hard cover behind a row: dark blue, round cornered, showing a little past the pages. */
     private fun drawBookCover(canvas: Canvas, st: CanvasState, row: Int, origin: Pt) {
-        val r = rowOnScreen(st, row, origin) ?: return
+        val r = bookOnScreen(st, row, origin) ?: return
         val dp = st.devicePxPerDp.toFloat()
         val padX = 6f * dp
         val padY = 9f * dp
         canvas.drawRoundRect(r.left - padX, r.top - padY, r.right + padX, r.bottom + padY, 10f * dp, 10f * dp, coverPaint)
+    }
+
+    /** The open book around a row: always two pages wide (a lone page sits on one half), so the
+     *  cover keeps its size and place from row to row and through a turn. */
+    private fun bookOnScreen(st: CanvasState, row: Int, origin: Pt): RectF? {
+        val r = rowOnScreen(st, row, origin) ?: return null
+        val rows = st.rowRanges()
+        if (rows[row].count() >= 2) return r
+        // A spread's width, from any two-page row; failing that, twice this page.
+        val pair = rows.firstOrNull { it.count() >= 2 }
+        val w = pair?.let { pr -> rowOnScreen(st, rows.indexOf(pr), origin)?.width() } ?: (r.width() * 2f)
+        val cx = r.centerX()
+        return RectF(cx - w / 2f, r.top, cx + w / 2f, r.bottom)
     }
 
     /** Where a row's leaves fold: between its two pages, or [forward] the single page's left edge (else its right). */
@@ -778,41 +791,106 @@ class CanvasView @JvmOverloads constructor(
         canvas.drawRect(minOf(spine, spine + dir * reach), bounds.top, maxOf(spine, spine + dir * reach), bounds.bottom, shadePaint)
         shadePaint.shader = null
 
-        turnCamera.save()
-        turnCamera.setLocation(0f, 0f, -(maxOf(st.viewportW, st.viewportH) / 72f) * 1.6f)
-        turnCamera.rotateY(rot)
-        turnCamera.getMatrix(turnMatrix)
-        turnCamera.restore()
-        turnMatrix.preTranslate(-spine, -cy)
-        turnMatrix.postTranslate(spine, cy)
-
-        canvas.save()
-        canvas.concat(turnMatrix)
         val leaf = if (showFront) leafFront else leafBack
         val leafOrigin = if (showFront) fromOrigin else toOrigin
-        if (leaf.isEmpty()) {
-            // Nothing printed on this side of the leaf (a single page's back): plain paper.
-            val w = bounds.width()
-            val l = if (showFront == forward) spine else spine - w
-            shadePaint.color = st.palette.paper.toArgb()
-            canvas.drawRect(l, bounds.top, l + w, bounds.bottom, shadePaint)
-            shadePaint.color = android.graphics.Color.BLACK
-        } else {
-            drawPagesAt(canvas, st, leaf, leafOrigin)
+        // The side the leaf lies on at rest: the front where it starts, the back where it lands.
+        val side = if (showFront == forward) 1f else -1f
+        val pageW = (leafRect(st, leafFront, fromOrigin) ?: leafRect(st, leafBack, toOrigin))?.width() ?: (bounds.width() / 2f)
+        val lr = leafRect(st, leaf, leafOrigin)
+            ?: if (side > 0) RectF(spine, bounds.top, spine + pageW, bounds.bottom) else RectF(spine - pageW, bounds.top, spine, bounds.bottom)
+        val bmp = leafBitmap(st, leaf, leafOrigin, lr) ?: return
+        // How far this face has turned from flat on its own side, 0..90°.
+        val theta = Math.toRadians((if (showFront) angle else 180f - angle).toDouble())
+        drawCurledLeaf(canvas, bmp, lr, side, theta, bend = if (showFront) 1.0 else -1.0)
+    }
+
+    private var leafBmp: android.graphics.Bitmap? = null
+    private var leafKey: String? = null
+    private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /**
+     * The face of a turning leaf drawn once into a bitmap, reused frame to frame while the same pages
+     * turn at the same zoom: the mesh then only moves pixels. Plain paper when nothing is printed there.
+     */
+    private fun leafBitmap(st: CanvasState, pages: List<Int>, origin: Pt, lr: RectF): android.graphics.Bitmap? {
+        if (lr.width() < 2f || lr.height() < 2f) return null
+        val k = minOf(1f, 1800f / maxOf(lr.width(), lr.height()))
+        val bw = (lr.width() * k).toInt().coerceAtLeast(1)
+        val bh = (lr.height() * k).toInt().coerceAtLeast(1)
+        val key = "$pages|${st.zoom}|${bw}x$bh|${st.document.pages.getOrNull(pages.firstOrNull() ?: -1)?.hashCode()}"
+        var b = leafBmp
+        if (b != null && key == leafKey && !b.isRecycled) return b
+        if (b == null || b.width != bw || b.height != bh || b.isRecycled) {
+            b?.recycle()
+            b = runCatching { android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
+            leafBmp = b
         }
-        // Light falls off as the leaf rises: shade it, darkest toward the spine.
-        leafRect(st, leaf, leafOrigin)?.let { lr ->
-            val nearX = if (kotlin.math.abs(lr.left - spine) < kotlin.math.abs(lr.right - spine)) lr.left else lr.right
-            val farX = if (nearX == lr.left) lr.right else lr.left
-            shadePaint.shader = android.graphics.LinearGradient(
-                nearX, 0f, farX, 0f,
-                android.graphics.Color.argb((90 * lift).toInt(), 0, 0, 0),
-                android.graphics.Color.argb((25 * lift).toInt(), 0, 0, 0),
-                android.graphics.Shader.TileMode.CLAMP,
-            )
-            canvas.drawRect(lr, shadePaint)
-            shadePaint.shader = null
+        val c = Canvas(b)
+        c.drawColor(st.palette.paper.toArgb())
+        c.scale(k, k)
+        c.translate(-lr.left, -lr.top)
+        if (runCatching { drawPagesAt(c, st, pages, origin) }.isFailure) return null
+        leafKey = key
+        return b
+    }
+
+    /**
+     * A leaf bent like paper as it turns about the spine: it rises at [theta] from flat on its own
+     * [side], its free edge leading on the way up ([bend] 1) and trailing on the way down (-1), seen in
+     * perspective, darker where it faces away from the light.
+     */
+    private fun drawCurledLeaf(canvas: Canvas, bmp: android.graphics.Bitmap, lr: RectF, side: Float, theta: Double, bend: Double) {
+        val cols = 24
+        val rowsN = 8
+        val w = lr.width().toDouble()
+        val h = lr.height()
+        val pivot = if (side > 0) lr.left else lr.right
+        val cy = lr.centerY()
+        val dist = maxOf(lr.height(), lr.width()) * 3.2
+        val curl = 0.55 * kotlin.math.sin(theta * 2.0).let { if (it < 0) 0.0 else it } + 0.25 * kotlin.math.sin(theta)
+        val verts = FloatArray((cols + 1) * (rowsN + 1) * 2)
+        val colors = IntArray((cols + 1) * (rowsN + 1))
+        var x = 0.0
+        var z = 0.0
+        val du = w / cols
+        val xs = DoubleArray(cols + 1)
+        val zs = DoubleArray(cols + 1)
+        val shade = DoubleArray(cols + 1)
+        for (i in 0..cols) {
+            xs[i] = x; zs[i] = z
+            val t = i.toDouble() / cols
+            val phi = (theta + bend * curl * t * t).coerceIn(0.0, Math.PI)
+            shade[i] = 0.62 + 0.38 * kotlin.math.abs(kotlin.math.cos(phi))
+            x += kotlin.math.cos(phi) * du
+            z += kotlin.math.sin(phi) * du
         }
+        for (j in 0..rowsN) {
+            val y0 = lr.top + h * j / rowsN
+            for (i in 0..cols) {
+                val s = dist / (dist - zs[i])
+                val idx = j * (cols + 1) + i
+                verts[idx * 2] = (pivot + side * xs[i] * s).toFloat()
+                verts[idx * 2 + 1] = (cy + (y0 - cy) * s).toFloat()
+                val l = (shade[i] * 255).toInt().coerceIn(0, 255)
+                colors[idx] = android.graphics.Color.argb(255, l, l, l)
+            }
+        }
+        // The bitmap runs from the spine outward: mirror it when the leaf lies left of the spine.
+        canvas.save()
+        if (side < 0) {
+            // Mesh texture coords follow the bitmap; flip the vertex order per row instead.
+            for (j in 0..rowsN) {
+                var a = j * (cols + 1)
+                var b = a + cols
+                while (a < b) {
+                    val ax = verts[a * 2]; val ay = verts[a * 2 + 1]; val ac = colors[a]
+                    verts[a * 2] = verts[b * 2]; verts[a * 2 + 1] = verts[b * 2 + 1]; colors[a] = colors[b]
+                    verts[b * 2] = ax; verts[b * 2 + 1] = ay; colors[b] = ac
+                    a++; b--
+                }
+            }
+        }
+        canvas.drawBitmapMesh(bmp, cols, rowsN, verts, 0, colors, 0, meshPaint)
         canvas.restore()
     }
 
