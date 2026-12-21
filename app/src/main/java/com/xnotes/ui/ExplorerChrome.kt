@@ -387,6 +387,7 @@ internal fun ViewOptionsMenu(
     onReset: () -> Unit,
     onEveryFolder: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    extras: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>> = emptyList(),
 ) {
     val layout = view.layout
     ToolMenu(
@@ -521,6 +522,8 @@ internal fun ViewOptionsMenu(
             }
         })
         MenuCard(listOf<MenuGroup> { MenuSwitch(stringResource(R.string.view_every_folder), everyFolder, onChange = onEveryFolder) })
+        // Efnotes: what the old ⋮ menu held besides creating, which the + button does.
+        if (extras.isNotEmpty()) MenuCard(extras.map { (label, icon, action) -> { MenuAction(label, icon) { onDismiss(); action() } } })
     }
 }
 

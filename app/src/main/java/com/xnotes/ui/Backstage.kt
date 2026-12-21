@@ -166,6 +166,7 @@ import com.xnotes.settings.PinnedFolder
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.deskTints
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
@@ -271,6 +272,23 @@ private val ROW_INSET = 8.dp
  * screens show either the full sidebar or its rail, remembered across launches; phones slide the
  * sidebar over the explorer from a hamburger.
  */
+private const val EFNOTES_DRAWER_ONLY = true
+
+/**
+ * Efnotes: the library's backdrop, the same soft wash as behind a note's pages, tinted by the theme
+ * colour (plain in dark mode).
+ */
+internal fun Modifier.efnotesDesk(palette: com.xnotes.ui.theme.Palette): Modifier =
+    if (palette.isDark) background(palette.desk.toComposeColor())
+    else drawBehind {
+        val t = palette.deskTints.map { it.toComposeColor() }
+        val m = maxOf(size.width, size.height)
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(t[0], t[1], t[2]), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width * 0.3f, size.height)))
+        drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(t[3].copy(alpha = 0.75f), t[3].copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.3f), radius = m * 0.55f))
+        drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(t[4].copy(alpha = 0.7f), t[4].copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.72f), radius = m * 0.5f))
+        drawRect(androidx.compose.ui.graphics.Brush.radialGradient(listOf(t[5].copy(alpha = 0.7f), t[5].copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, size.height * 0.08f), radius = m * 0.4f))
+    }
+
 @Composable
 private fun BackstageContent(
     editor: Editor,
@@ -372,7 +390,7 @@ private fun BackstageContent(
     // explorer's own (more-nested) handler before this one ever sees the press.
     BackHandler {
         when {
-            compact && drawerOpen -> dismissDrawer()
+            drawerOpen -> dismissDrawer()
             // Preferences, About, Trash and Sync are sub-pages of Home: back lands on Home rather than leaving the app.
             view != BackstageView.HOME -> selectView(BackstageView.HOME)
             createMode != CreateMode.NONE -> createMode = CreateMode.NONE
@@ -380,8 +398,9 @@ private fun BackstageContent(
         }
     }
 
-    if (compact) {
-        Box(Modifier.fillMaxSize().background(palette.desk.toComposeColor())) {
+    // Efnotes: no sidebar strip on any screen; the ☰ button opens the menu over the library, as on a phone.
+    if (compact || EFNOTES_DRAWER_ONLY) {
+        Box(Modifier.fillMaxSize().efnotesDesk(palette)) {
             BackstageMain(
                 Modifier.fillMaxSize(), editor, view, compact, drawerOpen, { animateClose = true; drawerOpen = true }, { selectView(BackstageView.HOME) },
                 calls, createMode, { createMode = it }, onImportCodeTheme, onImportFont, onBackup, link, { selectView(BackstageView.PREFERENCES) }, { selectView(BackstageView.SYNC) },
@@ -1991,28 +2010,13 @@ private fun ExplorerSection(
                                 onReset = { editor.setView(folderKey, null) },
                                 onEveryFolder = { every -> editor.applyHomePreferences(editor.preferences.copy(perFolderViews = !every)) },
                                 onDismiss = { optionsOpen = false },
+                                extras = listOfNotNull(
+                                    clipboard?.let { clip -> Triple(pluralStringResource(R.plurals.paste_items_here, clip.entries.size, clip.entries.size), XnotesIcons.paste) { paste(clip) } },
+                                    Triple(stringResource(R.string.select_all), XnotesIcons.selectAll) { selection.clear(); selection.addAll(arranged.orEmpty().filterNot { it.cloud }) },
+                                    Triple(stringResource(R.string.change_folder), XnotesIcons.folder) { if (syncConnected) confirmFolder = { calls.pickRoot() } else calls.pickRoot() },
+                                    Triple(stringResource(R.string.forget_folder), XnotesIcons.close) { if (syncConnected) confirmFolder = { editor.clearBrowseRoot() } else editor.clearBrowseRoot() },
+                                ),
                             )
-                        }
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    var moreOpen by remember { mutableStateOf(false) }
-                    Box(Modifier.floatingBacking(liftNow, CircleShape, floatFill, floatEdge)) {
-                        ExplorerIcon(XnotesIcons.more, stringResource(R.string.more)) { moreOpen = true }
-                        DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                            NewItemMenuItems({ moreOpen = false }, onCreateMode, calls.importPdf)
-                            MenuDivider()
-                            clipboard?.let { clip ->
-                                MenuItem(pluralStringResource(R.plurals.paste_items_here, clip.entries.size, clip.entries.size), XnotesIcons.paste, onClick = { moreOpen = false; paste(clip) })
-                            }
-                            MenuItem(stringResource(R.string.select_all), XnotesIcons.selectAll, onClick = { moreOpen = false; selection.clear(); selection.addAll(arranged.orEmpty().filterNot { it.cloud }) })
-                            MenuItem(stringResource(R.string.change_folder), XnotesIcons.folder, onClick = {
-                                moreOpen = false
-                                if (syncConnected) confirmFolder = { calls.pickRoot() } else calls.pickRoot()
-                            })
-                            MenuItem(stringResource(R.string.forget_folder), XnotesIcons.close, onClick = {
-                                moreOpen = false
-                                if (syncConnected) confirmFolder = { editor.clearBrowseRoot() } else editor.clearBrowseRoot()
-                            })
                         }
                     }
                 }
