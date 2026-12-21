@@ -5287,6 +5287,29 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Imports the PDF at [pdfFile] into a new `.xnote` under [parentDocId] (named after [rawName]);
      *  returns its URI, or null. The PDF is streamed straight into the bundle, never held in RAM.
      *  [version] is as for [noteToMake], which throws for the user to be asked. IO. */
+    /** Efnotes: a ready-made planner or journal [pdfFile] made into a note, its months bookmarked. */
+    fun createPlannerNote(treeUri: String, parentDocId: String, rawName: String, pdfFile: java.io.File, bookmarks: List<Pair<Int, String>>): String? {
+        val source = com.xnotes.platform.PdfSource.open(pdfFile)
+        lastImportError = source.openError
+        if (source.pageCount == 0) {
+            source.close()
+            return null
+        }
+        return try {
+            val doc = com.xnotes.platform.PdfImporter.import(source, state.document.dpi)
+            stampNewNoteDefaults(doc)
+            doc.created = System.currentTimeMillis()
+            for ((page, label) in bookmarks) if (page in doc.pages.indices) doc.bookmarks.add(com.xnotes.core.model.Bookmark(page, label))
+            val name = uniqueDocumentName(treeUri, parentDocId, rawName, com.xnotes.core.util.DocumentKind.NOTE)
+            createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) { false } }
+        } finally {
+            source.close()
+        }
+    }
+
+    /** Scratch room for building a planner's PDF before it becomes a note. */
+    fun plannerScratch(): java.io.File = java.io.File.createTempFile("planner", ".pdf", pdfDir)
+
     fun createPdfNoteFile(treeUri: String, parentDocId: String, rawName: String, pdfFile: java.io.File, version: PdfVersion? = null): String? {
         val source = com.xnotes.platform.PdfSource.open(pdfFile)
         lastImportError = source.openError

@@ -2168,6 +2168,44 @@ private fun ExplorerSection(
             }
         }
     }
+    // A ready-made planner or journal: the options, then its pages are drawn into a PDF and imported.
+    if (createMode == CreateMode.PLANNER || createMode == CreateMode.DIARY) {
+        val kind = if (createMode == CreateMode.PLANNER) com.xnotes.planner.PlannerPdf.Kind.PLANNER else com.xnotes.planner.PlannerPdf.Kind.DIARY
+        var progress by remember { mutableStateOf<Float?>(null) }
+        PlannerDialog(
+            kind = kind,
+            busy = progress,
+            onDismiss = { onCreateMode(CreateMode.NONE) },
+            onCreate = { spec ->
+                progress = 0f
+                scope.launch {
+                    val fallback = context.getString(if (kind == com.xnotes.planner.PlannerPdf.Kind.PLANNER) R.string.planner_new else R.string.diary_new) + " " + spec.year
+                    val name = spec.name.trim().ifEmpty { fallback }
+                    val uri = withContext(Dispatchers.IO) {
+                        val f = editor.plannerScratch()
+                        try {
+                            val res = com.xnotes.planner.PlannerPdf.generate(spec.copy(name = name), f) { p -> progress = p * 0.8f }
+                            progress = 0.85f
+                            editor.createPlannerNote(root, currentDocId, name, res.file, res.bookmarks)
+                        } catch (t: Throwable) {
+                            android.util.Log.w("Efnotes", "planner", t)
+                            null
+                        } finally {
+                            f.delete()
+                        }
+                    }
+                    progress = null
+                    onCreateMode(CreateMode.NONE)
+                    if (uri != null) {
+                        refreshKey++
+                        callsNow.value.openFile(uri)
+                    } else {
+                        editor.message = context.getString(R.string.err_create_note)
+                    }
+                }
+            },
+        )
+    }
     // A new note gets the full-screen New note; it opens once it is made.
     if (createMode == CreateMode.FILE && pendingImport == null && !editor.importing) {
         var busy by remember { mutableStateOf(false) }
