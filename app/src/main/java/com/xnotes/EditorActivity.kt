@@ -576,7 +576,8 @@ private fun EditorScreen(
         }
     }
 
-    val insertImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    // Efnotes: a picture comes from the photos (the gallery), not the file browser.
+    val insertImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val pending = pendingInsert; pendingInsert = null
         if (uri != null && pending != null) {
             runCatching {
@@ -1203,7 +1204,7 @@ private fun EditorScreen(
                 },
                 onInsertImage = { pane, at ->
                     pendingInsert = PendingInsert(pane, at)
-                    insertImageLauncher.launch(arrayOf("image/*"))
+                    insertImageLauncher.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
                 onInsertCanvasImage = { pane, at ->
                     pendingCanvasInsert = PendingInsert(pane, at)
