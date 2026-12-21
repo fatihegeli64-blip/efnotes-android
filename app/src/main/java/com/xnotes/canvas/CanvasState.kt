@@ -280,6 +280,9 @@ class CanvasState(
         flipTargetRow?.let { t ->
             if (t in rowRanges().indices && (t > currentRow) == (flipOffsetX > 0.0) && t != currentRow) return t
         }
+        // Efnotes: turning the cover of a book just opened reveals the page it was left at.
+        val resume = openRow
+        if (resume != null && currentRow == 0 && flipOffsetX > 0.0 && resume in rowRanges().indices) return resume
         val target = currentRow + if (flipOffsetX > 0.0) 1 else -1
         return target.takeIf { it in rowRanges().indices }
     }
@@ -1426,13 +1429,13 @@ class CanvasState(
         }
         pendingInitialView = null
         didInitialFit = true
-        // Efnotes: a notebook opens on its cover, then turns to the page it was left at.
+        // Efnotes: a notebook opens on its cover and stays there; turning the cover goes straight
+        // to the page it was left at (see [linkedNeighbourRow]).
         val row = currentRow
-        if (withCover && restored != null && !verticalScroll && row > 0 && onOpenBook != null) {
+        if (withCover && restored != null && !verticalScroll && row > 0) {
             openRestore = restored
             openRow = row
             goToPage(0)
-            onOpenBook?.invoke(row)
         }
     }
 
