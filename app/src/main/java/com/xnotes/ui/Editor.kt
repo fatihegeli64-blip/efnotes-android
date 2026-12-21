@@ -1941,7 +1941,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // Efnotes: a notebook opened past its cover shows the cover, then turns to the page it was left at.
         state.onOpenBook = { row -> controller.openBookTo(row) }
         if (pane == Pane.PRIMARY) reloadTemplateLibrary()
-        view.input = { ev ->
+        view.input = input@{ ev ->
+            // Efnotes: a touch on the page puts the side panel away and does nothing else, so it leaves
+            // no stray ink. Search stays, since its hits are looked at on the page.
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                closingPanel = sidebarVisible && sidePanelTab != SidePanelTab.SEARCH
+                if (closingPanel) sidebarVisible = false
+            }
+            if (closingPanel) return@input true
             // Any fresh canvas touch quietly retires the flow action bar and still does its job.
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -9178,6 +9185,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             else -> controller.escape()
         }
     }
+
+    /** Efnotes: the touch under way only closed the side panel; the rest of it is left out. */
+    private var closingPanel = false
 
     fun toggleSidebar() {
         if (!sidebarVisible) sidePanelTab = SidePanelTab.PAGES
