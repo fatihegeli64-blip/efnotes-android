@@ -439,13 +439,52 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var stickers: List<java.io.File> by mutableStateOf(listStickers())
         private set
 
-    private fun listStickers(): List<java.io.File> = stickerDir.listFiles()?.sortedBy { it.name }.orEmpty()
+    private fun listStickers(): List<java.io.File> = stickerDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name }.orEmpty()
+
+    /** Efnotes: a sticker pack is a folder in the library; its stickers are the files inside. */
+    class StickerPack(val name: String, val dir: java.io.File, val files: List<java.io.File>)
+
+    /** The packs, newest first. */
+    var stickerPacks: List<StickerPack> by mutableStateOf(listPacks())
+        private set
+
+    private fun listPacks(): List<StickerPack> = stickerDir.listFiles()?.filter { it.isDirectory }
+        ?.map { d -> StickerPack(d.name, d, d.listFiles()?.filter { it.isFile }?.sortedBy { it.name }.orEmpty()) }
+        ?.filter { it.files.isNotEmpty() }
+        ?.sortedByDescending { it.dir.lastModified() }.orEmpty()
 
     /** Re-read the library into both panes: they browse one shared directory, so a sticker added
      *  or removed on one toolbar has to show up on the other. */
     private fun refreshStickers() {
         stickers = listStickers()
-        sibling?.let { it.stickers = it.listStickers() }
+        stickerPacks = listPacks()
+        sibling?.let { it.stickers = it.listStickers(); it.stickerPacks = it.listPacks() }
+    }
+
+    /** A name for a new pack: "Paket 1", "Paket 2", … the first one free. */
+    fun nextPackName(): String {
+        val base = appContext.getString(R.string.sticker_pack_default)
+        var n = 1
+        while (java.io.File(stickerDir, "$base $n").exists()) n++
+        return "$base $n"
+    }
+
+    /** Save [images] together as one pack named [name] (made unique on disk). */
+    fun addStickerPack(name: String, images: List<ByteArray>) {
+        val clean = name.trim().replace(Regex("[/\\\\:*?\"<>|]"), " ").ifBlank { nextPackName() }
+        var dir = java.io.File(stickerDir, clean)
+        var n = 2
+        while (dir.exists()) dir = java.io.File(stickerDir, "$clean ($n)").also { n++ }
+        if (!dir.mkdirs()) { message = appContext.getString(R.string.err_read_image); return }
+        images.forEachIndexed { i, bytes ->
+            runCatching { java.io.File(dir, "s-${System.currentTimeMillis()}-${"%03d".format(i)}.png").writeBytes(bytes) }
+        }
+        refreshStickers()
+    }
+
+    fun removeStickerPack(pack: StickerPack) {
+        pack.dir.deleteRecursively()
+        refreshStickers()
     }
 
     /** The temp PDF file backing the currently open document, tracked so it's deleted when the note
@@ -2717,7 +2756,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun insertImage(bytes: ByteArray) = insertImageAt(bytes, null)
 
     /** Insert an image, centred on [atContent] (or on the current page when null). */
-    fun insertImageAt(bytes: ByteArray, atContent: com.xnotes.core.geometry.Pt?) {
+    fun insertImageAt(bytes: ByteArray, atContent: com.xnotes.core.geometry.Pt?) = insertImageAt(bytes, atContent, 0.6, false)
+
+    /** Efnotes: [maxFraction] of the page (and of the zoomed view) at most; [select] leaves it picked, rotate grip showing. */
+    fun insertImageAt(bytes: ByteArray, atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean) {
         val file = runCatching {
             java.io.File.createTempFile("img", null, imageDir).apply { writeBytes(bytes) }
         }.getOrNull()
@@ -2734,8 +2776,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // A photo stands the way its camera's EXIF data says, turned in place rather than re-encoded.
         val turn = com.xnotes.platform.ImageDecoder.exifTurn(file.path)
         val (iw, ih) = if (turn % 180 != 0) size.height to size.width else size.width to size.height
-        val maxW = page.width * 0.6
-        val maxH = page.height * 0.6
+        val seen = state.visibleContentRect()
+        val maxW = minOf(page.width * maxFraction, if (select) seen.w * 0.45 else Double.MAX_VALUE)
+        val maxH = minOf(page.height * maxFraction, if (select) seen.h * 0.45 else Double.MAX_VALUE)
         val scale = minOf(1.0, maxW / iw, maxH / ih)
         val w = iw * scale
         val h = ih * scale
@@ -2756,6 +2799,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         history.push(AddItem(page, item))
         state.document.dirty = true
         refreshContent()
+        if (select) controller.selectPlaced(index, listOf(item))
         view.requestRender()
     }
 
@@ -2846,6 +2890,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     fun removeSticker(file: java.io.File) {
         file.delete()
+        file.parentFile?.takeIf { it != stickerDir && it.listFiles().isNullOrEmpty() }?.delete()
         refreshStickers()
     }
 
@@ -2857,7 +2902,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             refreshStickers()
             return
         }
-        insertImage(bytes)
+        // Efnotes: dropped in the middle of what is on screen (the zoomed spot), sticker sized, picked so it can be turned.
+        val seen = state.visibleContentRect()
+        insertImageAt(bytes, com.xnotes.core.geometry.Pt(seen.centerX, seen.centerY), 0.3, true)
     }
 
     fun pasteImage() = pasteClipboardImage(null)

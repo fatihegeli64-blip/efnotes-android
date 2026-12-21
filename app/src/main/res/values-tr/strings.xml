@@ -1572,4 +1572,9 @@
     <string name="pen_name_pencil">Kurşun kalem</string>
     <string name="pen_name_fine">İnce uç</string>
     <string name="pen_name_marker">Keçeli kalem</string>
+    <string name="sticker_pack_default">Paket</string>
+    <string name="sticker_pack_mine">Benimkiler</string>
+    <string name="sticker_pack_name">Paket adı</string>
+    <string name="sticker_pack_delete">“%1$s” paketi silinsin mi?</string>
+    <string name="sticker_pack_count">%1$d sticker</string>
 </resources>

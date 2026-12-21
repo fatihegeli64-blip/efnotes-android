@@ -655,11 +655,11 @@ private fun EditorScreen(
     }
 
     // Images picked for the sticker library (multi-select), stored on disk by the editor.
-    val addStickersLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach { uri ->
-            runCatching { resolver.openInputStream(uri)?.use { s -> editor.addSticker(s.readBytes()) } }
-                .onFailure { editor.message = context.getString(R.string.err_read_image) }
-        }
+    // Efnotes: stickers come from the photos, and the ones picked together are kept as one pack.
+    val addStickersLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(60)) { uris ->
+        val images = uris.mapNotNull { uri -> runCatching { resolver.openInputStream(uri)?.use { s -> s.readBytes() } }.getOrNull() }
+        if (images.size < uris.size) editor.message = context.getString(R.string.err_read_image)
+        if (images.isNotEmpty()) editor.addStickerPack(editor.nextPackName(), images)
     }
 
     // A user Helix code theme (.toml), parsed + stored by the editor.
@@ -1215,7 +1215,7 @@ private fun EditorScreen(
                         .onFailure { editor.message = context.getString(R.string.err_share_image) }
                 },
                 onOpenFile = { _, uri -> openTreeFile(uri) },
-                onAddStickers = { addStickersLauncher.launch(arrayOf("image/*")) },
+                onAddStickers = { addStickersLauncher.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onInsertAudio = { pane ->
                     pendingAudioPane = pane
                     attachAudioLauncher.launch(arrayOf("audio/*", "application/ogg"))

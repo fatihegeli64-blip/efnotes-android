@@ -213,8 +213,9 @@ private class Found(val bmp: Bitmap) { var on by mutableStateOf(true) }
  * stickers that touch, and Save, which hands the chosen ones to [onSave] as PNG bytes.
  */
 @Composable
-internal fun StickerSheetDialog(bytes: ByteArray, onDismiss: () -> Unit, onSave: (List<ByteArray>) -> Unit) {
+internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss: () -> Unit, onSave: (String, List<ByteArray>) -> Unit) {
     val palette = LocalPalette.current
+    var packName by remember { mutableStateOf(defaultName) }
     val accent = palette.accent.toComposeColor()
     var tol by remember { mutableStateOf(3f) }
     var busy by remember { mutableStateOf(true) }
@@ -255,11 +256,18 @@ internal fun StickerSheetDialog(bytes: ByteArray, onDismiss: () -> Unit, onSave:
                     enabled = chosen > 0 && !busy,
                     onClick = {
                         val picked = items.filter { it.on }.map { StickerSheet.png(it.bmp) }
-                        onSave(picked)
+                        onSave(packName, picked)
                     },
                 ) { Text(if (chosen > 0) stringResource(R.string.sticker_sheet_save_n, chosen) else stringResource(R.string.save)) }
             }
             Column(Modifier.fillMaxWidth().background(palette.panel.toComposeColor()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = packName,
+                    onValueChange = { packName = it.take(40) },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.sticker_pack_name)) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.sticker_sheet_separation), color = palette.textDim.toComposeColor(), fontSize = 13.sp)
                     Spacer(Modifier.size(12.dp))

@@ -1615,4 +1615,9 @@
     <string name="pen_name_pencil">Pencil</string>
     <string name="pen_name_fine">Fine liner</string>
     <string name="pen_name_marker">Marker</string>
+    <string name="sticker_pack_default">Pack</string>
+    <string name="sticker_pack_mine">Mine</string>
+    <string name="sticker_pack_name">Pack name</string>
+    <string name="sticker_pack_delete">Delete the pack “%1$s”?</string>
+    <string name="sticker_pack_count">%1$d stickers</string>
 </resources>

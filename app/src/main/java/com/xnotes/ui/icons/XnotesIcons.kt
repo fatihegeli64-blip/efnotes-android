@@ -360,6 +360,7 @@ object XnotesIcons {
     val chevronDown = icon("M6 9l6 6 6-6")
     val chevronUp = icon("M18 15l-6-6-6 6")
     val chevronRight = icon("M9 6l6 6-6 6")
+    val chevronLeft = icon("M15 6l-6 6 6 6")
     val clock = icon(circle(12.0, 12.0, 10.0), "M12 6v6l4 2")
     // The tray's items: Lucide "hourglass", "timer" and "panel-top-close", a tomato, and "sliders-horizontal".
     val hourglass = icon(
