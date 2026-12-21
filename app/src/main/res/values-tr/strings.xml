@@ -359,6 +359,15 @@
     <string name="lbl_redo">İleri</string>
     <string name="lbl_search">Ara</string>
     <string name="lbl_close">Kapat</string>
+    <string name="sticker_sheet_menu">Sticker sayfasından paket</string>
+    <string name="sticker_sheet_title">Sticker paketi</string>
+    <string name="sticker_sheet_separation">Ayırma</string>
+    <string name="sticker_sheet_searching">Stickerlar aranıyor…</string>
+    <string name="sticker_sheet_none">Sticker bulunamadı. Ayırma ayarını değiştirip dene.</string>
+    <string name="sticker_sheet_found">%1$d sticker bulundu · %2$d seçili</string>
+    <string name="sticker_sheet_save_n">Kaydet (%1$d)</string>
+    <string name="sticker_sheet_select_all">Tümünü seç</string>
+    <string name="sticker_sheet_clear_all">Tümünü kaldır</string>
     <string name="toolbar_sticker">Sticker</string>
     <string name="stickers">Stickerlar</string>
     <string name="add_stickers">Sticker ekle…</string>

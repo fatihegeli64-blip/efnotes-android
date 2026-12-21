@@ -369,6 +369,15 @@
     <string name="lbl_redo">Redo</string>
     <string name="lbl_search">Search</string>
     <string name="lbl_close">Close</string>
+    <string name="sticker_sheet_menu">Sticker pack from a sheet</string>
+    <string name="sticker_sheet_title">Sticker pack</string>
+    <string name="sticker_sheet_separation">Separation</string>
+    <string name="sticker_sheet_searching">Looking for stickers…</string>
+    <string name="sticker_sheet_none">No stickers found. Try another separation.</string>
+    <string name="sticker_sheet_found">%1$d stickers found · %2$d selected</string>
+    <string name="sticker_sheet_save_n">Save (%1$d)</string>
+    <string name="sticker_sheet_select_all">Select all</string>
+    <string name="sticker_sheet_clear_all">Clear all</string>
     <string name="toolbar_sticker">Sticker</string>
     <string name="stickers">Stickers</string>
     <string name="add_stickers">Add stickers…</string>

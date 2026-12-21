@@ -197,8 +197,9 @@ private fun ToolbarItemView(
         ToolbarItem.STICKER -> {
             var open by remember { mutableStateOf(false) }
             Box {
+                val pickSheet = rememberStickerSheetPicker(editor)
                 ToolbarIcon(XnotesIcons.sticker, stringResource(R.string.stickers), active = open, label = stringResource(R.string.toolbar_sticker)) { open = true }
-                if (open) StickersMenu(editor, onAddStickers) { open = false }
+                if (open) StickersMenu(editor, onAddStickers, pickSheet) { open = false }
             }
         }
         ToolbarItem.SEARCH ->
@@ -572,6 +573,7 @@ internal fun Rule() {
 @Composable
 private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhoto: () -> Unit, onAddStickers: () -> Unit, onInsertAudio: () -> Unit, onRecordAudio: () -> Unit) {
     var stickersOpen by remember { mutableStateOf(false) }
+    val pickSheet = rememberStickerSheetPicker(editor)
     InsertButton(
         owner = editor,
         imageRows = listOf(
@@ -583,7 +585,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
         onAudioFromFile = onInsertAudio,
         onRecord = onRecordAudio,
     ) {
-        if (stickersOpen) StickersMenu(editor, onAddStickers) { stickersOpen = false }
+        if (stickersOpen) StickersMenu(editor, onAddStickers, pickSheet) { stickersOpen = false }
     }
 }
 
@@ -593,13 +595,19 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
  * [Editor.stickers]); each tile decodes its own small preview off the main thread.
  */
 @Composable
-private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onDismiss: () -> Unit) {
+private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () -> Unit, onDismiss: () -> Unit) {
     val palette = LocalPalette.current
     DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.add_stickers)) },
             leadingIcon = { Icon(XnotesIcons.plus, contentDescription = null, modifier = Modifier.size(18.dp)) },
             onClick = onAddStickers,
+        )
+        // Efnotes: one picture of many stickers, split into single ones.
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.sticker_sheet_menu)) },
+            leadingIcon = { Icon(XnotesIcons.sticker, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            onClick = { onDismiss(); onSheet() },
         )
         if (editor.stickers.isEmpty()) {
             Text(
@@ -669,3 +677,28 @@ private fun StickerTile(file: java.io.File, onInsert: () -> Unit, onRemove: () -
 }
 
 
+
+/**
+ * Efnotes: picks a sticker-sheet picture and opens [StickerSheetDialog] on it; what is saved goes
+ * into the sticker library. Held by the toolbar button, not the menu, so the result outlives the menu.
+ */
+@Composable
+private fun rememberStickerSheetPicker(editor: Editor): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var sheet by remember { mutableStateOf<ByteArray?>(null) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            sheet = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            if (sheet == null) editor.message = context.getString(R.string.err_read_image)
+        }
+    }
+    sheet?.let { bytes ->
+        StickerSheetDialog(bytes, onDismiss = { sheet = null }) { picked ->
+            picked.forEach { editor.addSticker(it) }
+            sheet = null
+        }
+    }
+    return { launcher.launch(arrayOf("image/*")) }
+}
