@@ -483,6 +483,17 @@ object SyncEngine {
             "<body><div><h2>${esc(title)}</h2><p>${esc(body)}</p><a href=\"$link\">${esc(back)}</a></div></body></html>"
     }
 
+    // --- Efnotes: what the import of old notebooks borrows from sync ---
+
+    /** A Drive access token when sync is signed in, for reading the old app's backup; null otherwise. IO. */
+    internal fun importToken(): String? = if (connected) runCatching { token() }.getOrNull() else null
+
+    /** The page the browser shows once Google has answered a sign-in, as sync shows it. */
+    internal fun importSignInPage(ok: Boolean): String = signInPage(ok)
+
+    /** Whether the app is on screen. */
+    internal val onScreen: Boolean get() = foreground
+
     // --- the app's comings and goings ---
 
     /** xnotes is on screen: a check now and timed ones after it, or with checks set to manual a look at the folder alone. */
