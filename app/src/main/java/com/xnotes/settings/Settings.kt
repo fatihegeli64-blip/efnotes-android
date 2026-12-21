@@ -137,6 +137,7 @@ data class Settings(
             .put("toolbar_color_count", toolbarColorCount)
             .put("toolbar_layout", toolbarLayoutJson(toolbarLayout))
             .put("efnotes_layout", EFNOTES_LAYOUT)
+            .put("efnotes_view", EFNOTES_VIEW)
             .put("canvas_toolbar_layout", toolbarLayoutJson(canvasToolbarLayout))
             .put("canvas_minimap", canvasMinimap)
             .put("active_color", activeColor)
@@ -181,7 +182,13 @@ data class Settings(
             val shape = toolsObj?.optJSONObject("shape")?.let { shapeConfig(it) } ?: ShapeConfig()
 
             val (darkColors, lightColors) = toolbarColors(o)
-            val (viewLight, viewDark) = viewDefaults(o)
+            val (viewLight, viewDark) = viewDefaults(o).let { (l, d) ->
+                // Efnotes: ilk sürümler yanlışlıkla dikey kaydırmayı kaydetti; bir kerelik iki sayfa + sayfa çevirmeye döndür
+                if (o.optInt("efnotes_view", 0) < EFNOTES_VIEW) {
+                    l.copy(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false) to
+                        d.copy(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false)
+                } else l to d
+            }
 
             return Settings(
                 viewDefaultsLight = viewLight,
@@ -268,6 +275,8 @@ data class Settings(
                 o.optJSONObject("view_defaults_light")?.let { com.xnotes.platform.ViewSettingsJson.read(it, light) } ?: light,
                 o.optJSONObject("view_defaults_dark")?.let { com.xnotes.platform.ViewSettingsJson.read(it, dark) } ?: dark,
             )
+            // Efnotes: hiç kayıtlı görünüm ayarı yoksa (yeni kurulum) fabrika ayarı geçerli: iki sayfa, sayfa çevirme
+            if (!o.has("view_defaults") && o.optJSONObject("prefs") == null) return light to dark
             val old = o.optJSONObject("view_defaults")?.let { com.xnotes.platform.ViewSettingsJson.read(it) }
                 ?: legacyViewDefaults(o.optJSONObject("prefs"))
             return if (old.filtersOn) old to old else light.withLayoutOf(old) to dark.withLayoutOf(old)
@@ -552,6 +561,7 @@ data class Settings(
 
         /** Which Efnotes toolbar change a stored bar has had. */
         private const val EFNOTES_LAYOUT = 1
+        private const val EFNOTES_VIEW = 1
 
         private fun toolbarLayoutJson(layout: ToolbarLayout): JSONObject {
             val secArr = JSONArray()
