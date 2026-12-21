@@ -90,6 +90,10 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
         return copy(sections = list)
     }
 
+    /** The same bar with [item] hidden wherever it sits (Efnotes keeps colours in the pen menu). */
+    fun hiding(item: ToolbarItem): ToolbarLayout =
+        copy(sections = sections.map { sec -> sec.copy(entries = sec.entries.map { if (it.item == item) it.copy(visible = false) else it }) })
+
     fun toggleVisible(sectionIndex: Int, entryIndex: Int): ToolbarLayout {
         val sec = sections.getOrNull(sectionIndex) ?: return this
         val e = sec.entries.getOrNull(entryIndex) ?: return this
@@ -186,7 +190,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             listOf(ToolbarItem.COLORS),
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
             listOf(ToolbarItem.SEARCH),
-        )
+        ).hiding(ToolbarItem.COLORS)
 
         /** Mirrors the hardcoded canvas bar (see InfiniteToolbar.kt). */
         val CANVAS_DEFAULT: ToolbarLayout = of(

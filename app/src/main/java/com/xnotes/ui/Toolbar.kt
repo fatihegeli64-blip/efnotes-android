@@ -169,9 +169,9 @@ private fun ToolbarItemView(
     onTakePhoto: () -> Unit,
 ) {
     when (item) {
-        ToolbarItem.HOME -> ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home)) { onOpenBackstage() }
+        ToolbarItem.HOME -> ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home), label = stringResource(R.string.lbl_home)) { onOpenBackstage() }
         ToolbarItem.SIDEBAR ->
-            ToolbarIcon(XnotesIcons.sidebar, stringResource(R.string.side_panel), active = editor.sidebarVisible, shortcut = Keys.SIDEBAR) { editor.toggleSidebar() }
+            ToolbarIcon(XnotesIcons.sidebar, stringResource(R.string.side_panel), active = editor.sidebarVisible, shortcut = Keys.SIDEBAR, label = stringResource(R.string.lbl_sidebar)) { editor.toggleSidebar() }
 
         ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
         ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER, ToolbarItem.PAN,
@@ -186,14 +186,14 @@ private fun ToolbarItemView(
             if (editor.hasPdf) ToolButton(editor, Tool.MARKUP, toolIcons[Tool.MARKUP], configForTool, setConfigForTool)
 
         ToolbarItem.WAND ->
-            ToolbarIcon(XnotesIcons.magicWand, stringResource(R.string.tool_wand), active = editor.wandEnabled) { editor.toggleWand() }
+            ToolbarIcon(XnotesIcons.magicWand, stringResource(R.string.tool_wand), active = editor.wandEnabled, label = stringResource(R.string.lbl_wand)) { editor.toggleWand() }
         ToolbarItem.RULER ->
-            ToolbarIcon(XnotesIcons.ruler, stringResource(R.string.tool_ruler), active = editor.rulerVisible) { editor.toggleRuler() }
+            ToolbarIcon(XnotesIcons.ruler, stringResource(R.string.tool_ruler), active = editor.rulerVisible, label = stringResource(R.string.lbl_ruler)) { editor.toggleRuler() }
 
         ToolbarItem.IMAGE -> NoteInsertMenu(editor, onInsertImage, onTakePhoto, onAddStickers, onInsertAudio, onRecordAudio)
 
-        ToolbarItem.UNDO -> ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
-        ToolbarItem.REDO -> ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO) { editor.redo() }
+        ToolbarItem.UNDO -> ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO, label = stringResource(R.string.lbl_undo)) { editor.undo() }
+        ToolbarItem.REDO -> ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO, label = stringResource(R.string.lbl_redo)) { editor.redo() }
         ToolbarItem.STICKER -> {
             var open by remember { mutableStateOf(false) }
             Box {
@@ -202,7 +202,7 @@ private fun ToolbarItemView(
             }
         }
         ToolbarItem.SEARCH ->
-            ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH) { editor.toggleSearch() }
+            ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH, label = stringResource(R.string.lbl_search)) { editor.toggleSearch() }
 
         ToolbarItem.COLORS -> editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
             Box {
@@ -239,7 +239,6 @@ private fun ToolButton(
             hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
             shortcut = PAGED_TOOL_KEYS[tool],
             tool = tool,
-            label = if (tool == Tool.SHAPE || tool == Tool.TEXT) stringResource(tool.labelRes) else null,
         ) {
             if (armed && configurable) {
                 setConfigForTool(tool)
@@ -386,8 +385,9 @@ internal fun ToolbarIcon(
         PenPictureButton(pen, contentDescription, active, hint, shortcut, onClick)
         return
     }
-    if (label != null && !bar.vertical) {
-        LabeledToolButton(icon, contentDescription, label, active, enabled, hint, shortcut, onClick)
+    val shown = label ?: tool?.let { TOOL_SHORT_LABEL[it] }?.let { stringResource(it) }
+    if (shown != null && !bar.vertical) {
+        LabeledToolButton(icon, contentDescription, shown, active, enabled, hint, shortcut, onClick)
         return
     }
     val tint = when {
@@ -423,8 +423,8 @@ internal fun ToolbarIcon(
 }
 
 /**
- * Efnotes pen: the picture stands in the bar tip up, its back hidden below the bar's edge; the
- * armed pen rises so more of it shows. Each pen takes only its own width, so the gaps are even.
+ * Efnotes pen: the picture hangs in the bar tip down, its back hidden above the bar's edge; the
+ * armed pen slides down so more of it shows. Each pen takes only its own width, so the gaps are even.
  */
 @Composable
 private fun PenPictureButton(pen: PenImage, contentDescription: String, active: Boolean, hint: String?, shortcut: String?, onClick: () -> Unit) {
@@ -434,7 +434,7 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
     val h = bar.button * 1.7f
     val w = h * (pen.w.toFloat() / pen.h)
     val lift by androidx.compose.animation.core.animateDpAsState(
-        if (active) 1.dp else bar.button * 0.3f,
+        if (active) 0.dp else -bar.button * 0.3f,
         spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
         label = "penLift",
     )
@@ -445,7 +445,7 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
                 .height(bar.button)
                 .clipToBounds()
                 .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.TopCenter,
+            contentAlignment = Alignment.BottomCenter,
         ) {
             Image(
                 androidx.compose.ui.res.painterResource(pen.res),
@@ -453,8 +453,10 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier
                     .offset(y = lift + if (pressed) 3.dp else 0.dp)
-                    .wrapContentHeight(Alignment.Top, unbounded = true)
-                    .size(w, h),
+                    .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                    .size(w, h)
+                    // The pictures are drawn tip up; Efnotes hangs its pens tip down from the bar.
+                    .graphicsLayer { rotationZ = 180f },
             )
         }
     }
@@ -506,7 +508,7 @@ internal val LocalClosePaneLabel = androidx.compose.runtime.staticCompositionLoc
 @Composable
 internal fun ClosePaneButton(onClose: () -> Unit) {
     Rule()
-    ToolbarIcon(XnotesIcons.close, stringResource(LocalClosePaneLabel.current), onClick = onClose)
+    ToolbarIcon(XnotesIcons.close, stringResource(LocalClosePaneLabel.current), label = stringResource(R.string.lbl_close), onClick = onClose)
 }
 
 /** The air after the pinned end of a bar, matching the scrolling strip's own. */

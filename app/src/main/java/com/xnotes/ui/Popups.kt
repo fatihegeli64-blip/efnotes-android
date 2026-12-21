@@ -172,22 +172,15 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
     val hasGlow = tool.isStroke && tool != Tool.HIGHLIGHTER && tool != Tool.DASHED
     val range = ToolConversions.widthRange(tool)
 
-    ToolMenu(stringResource(tool.labelRes), onDismiss) {
-        // The stroke itself: how it comes out, its colour and its width.
+    // Efnotes: the menu opens on the pen's colours; the rest waits behind Settings.
+    var showSettings by remember { mutableStateOf(false) }
+    ToolMenu(stringResource(tool.labelRes), onDismiss, action = { SettingsChip(showSettings) { showSettings = !showSettings } }) {
+        EfnotesInkGrid(ink, editor.hostRecentColors) { colorOverride = it; emit() }
+        if (showSettings) {
+        // The stroke itself: how it comes out and its width.
         MenuCard(buildList<MenuGroup> {
             add {
                 StrokePreview(tool, current().copy(rgba = ink), editor, Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp))
-                // "Default" follows the toolbar's active ink colour; a colour picked here pins the tool to it.
-                MenuRow(stringResource(R.string.caption_colour)) {
-                    ColorOrNone(
-                        stringResource(R.string.default_choice),
-                        colorOverride,
-                        suggested = active ?: LocalPalette.current.text,
-                        onChange = { colorOverride = it; emit() },
-                    ) { d, p ->
-                        ColorPickerPopup(initial = colorOverride ?: active, recents = editor.hostRecentColors, onDismiss = d, onPick = p)
-                    }
-                }
             }
             add {
                 WidthSlider(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(range)) { width = it.toFloat(); emit() }
@@ -239,6 +232,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
             // SCALE off: ink keeps a constant on-screen thickness whatever zoom you draw at.
             add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
         })
+        }
     }
 }
 
