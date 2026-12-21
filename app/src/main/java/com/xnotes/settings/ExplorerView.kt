@@ -56,7 +56,7 @@ enum class FolderPlacement(val id: String) {
     HIDDEN("hidden");
 
     companion object {
-        fun fromId(id: String?): FolderPlacement = entries.firstOrNull { it.id == id } ?: PAGE
+        fun fromId(id: String?): FolderPlacement = entries.firstOrNull { it.id == id } ?: TOP
     }
 }
 
