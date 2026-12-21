@@ -712,9 +712,9 @@
     <string name="merging_notes">Notlar birleştiriliyor…</string>
     <string name="merged_into">%1$s içinde birleştirildi</string>
     <string name="err_merge_notes">Notlar birleştirilemedi.</string>
-    <string name="pin_to_top">En üste sabitle</string>
-    <string name="unpin_from_top">En üstten kaldır</string>
-    <string name="err_pin_note">Not sabitlenemedi.</string>
+    <string name="pin_to_top">Favorilere ekle</string>
+    <string name="unpin_from_top">Favorilerden çıkar</string>
+    <string name="err_pin_note">Favorilere eklenemedi.</string>
     <string name="pref_backup">Yedek</string>
     <string name="pref_backup_help">Kalemlerin ve araçların, araç çubukları, renkler, tema, hareketler ve kalem düğmeleri, yeni not, tuval ve tablo varsayılanları, gezgin görünümleri, içe aktarılan yazı tipleri ve kod teması: başka cihaza taşımak için tek dosyada. Not klasörü, sabitlenenler, son açılanlar ve bu cihazın performans ayarları dahil değil.</string>
     <string name="import_settings_title">Ayarlar içe aktarılsın mı?</string>
@@ -1698,4 +1698,5 @@
     <string name="pref_volume_keys_desc">Ses açma ve kısma tuşlarıyla ileri ve geri sayfa.</string>
     <string name="pref_start_fullscreen_desc">Defter açılınca durum çubuğu gizlenir.</string>
     <string name="sync_now_button">Şimdi eşitle</string>
+    <string name="favourite">Favori</string>
 </resources>

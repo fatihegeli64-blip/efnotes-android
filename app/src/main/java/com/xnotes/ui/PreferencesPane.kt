@@ -326,7 +326,7 @@ private fun CategoryRow(c: PrefCategory, selected: Boolean, chevron: Boolean, on
     Row(
         Modifier
             .fillMaxWidth()
-            .height(if (chevron) 60.dp else 58.dp)
+            .height(if (chevron) 54.dp else 52.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(if (selected) panelColors().raised else Color.Transparent)
             .selectable(selected, role = Role.Tab, onClick = onClick)
@@ -338,7 +338,7 @@ private fun CategoryRow(c: PrefCategory, selected: Boolean, chevron: Boolean, on
         Icon(c.icon, null, tint = if (palette.isDark) palette.text.toComposeColor() else Color(0xFF1C1C1E), modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(c.title), color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(stringResource(c.subtitle), color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Efnotes: titles only, no grey line under them.
         }
         if (chevron) Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
     }

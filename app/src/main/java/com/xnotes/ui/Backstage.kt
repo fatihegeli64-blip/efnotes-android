@@ -1294,8 +1294,8 @@ private fun ExplorerSection(
         colorFilter != null -> colorResults
         searching -> results
         layout == ExplorerLayout.TIMELINE -> timeline?.files
-        // A pinned note living in the top folder shows under Pinned only.
-        showPinned && pinnedUris.isNotEmpty() -> listed?.filterNot { it.documentUri in pinnedUris }
+        // Efnotes: favourites (pinned notes) sit first in the top folder's own grid, with no shelf of their own.
+        showPinned && pinnedUris.isNotEmpty() -> listed?.let { l -> pinnedRaw.filterNot { it.isDir } + l.filterNot { it.documentUri in pinnedUris } }
         else -> listed
     }
     // Page counts, PDF flags and the created times files record fill in behind the listing, a few files at a time.
@@ -1335,12 +1335,15 @@ private fun ExplorerSection(
     }
     val pool = remember(arranged, view.folders) { if (view.folders == FolderPlacement.MIXED) arranged.orEmpty() else arranged.orEmpty().filterNot { it.isDir } }
     val colorNames = editor.colorNames
-    val groups = remember(pool, view.groupBy, view.sortKey, view.descending, colorNames, metaTick, showRecent) {
+    val groups = remember(pool, view.groupBy, view.sortKey, view.descending, colorNames, metaTick, showRecent, pinnedUris) {
         groupEntries(
             words,
             pool, if (showRecent) GroupBy.NONE else view.groupBy, view.sortKey, view.descending, kindOf, { colorNames[it] }, now, ZoneId.systemDefault(),
             WeekFields.of(java.util.Locale.getDefault()).firstDayOfWeek,
-        )
+        ).let { gs ->
+            // Efnotes: favourites first within each group, the rest in the order chosen.
+            if (pinnedUris.isEmpty()) gs else gs.map { g -> EntryGroup(g.key, g.label, g.items.sortedBy { if (it.documentUri in pinnedUris) 0 else 1 }, g.color) }
+        }
     }
     val metas = remember(arranged, metaTick) { arranged.orEmpty().filter { !it.isDir }.associate { it.documentUri to editor.cachedMeta(it) } }
     val counts by produceState(emptyMap<String, Int>(), root, arranged, prefs.showFolderCounts) {
@@ -1562,7 +1565,8 @@ private fun ExplorerSection(
         folders = folderRow,
         groups = groups,
         // Home's shelves, when they're up, take the pinned notes in among their own.
-        pinned = if (shelves) emptyList() else pinned,
+        // Efnotes: no Pinned shelf; favourites lead the grid itself.
+        pinned = emptyList(),
         restLabel = restLabel,
         pinnedWhere = { e -> e.parentDocId.takeIf { it != rootDocId }?.removePrefix("$rootDocId/")?.replace("/", " / ") },
         metas = metas,
@@ -1860,7 +1864,7 @@ private fun ExplorerSection(
         ) {
             val shelfBlock: (@Composable () -> Unit)? = if (!shelves) null else ({
                 HomeShelves(
-                    body, recents.orEmpty(), pinned, layout == ExplorerLayout.GALLERY || (layout == ExplorerLayout.GRID && view.thumb == ThumbShape.PAGE),
+                    body, recents.orEmpty(), emptyList(), layout == ExplorerLayout.GALLERY || (layout == ExplorerLayout.GRID && view.thumb == ThumbShape.PAGE),
                     editor.sidebarPins, rootName ?: stringResource(R.string.folder),
                     counts = countsLabel(words, arranged.orEmpty().count { it.isDir }, arranged.orEmpty().count { !it.isDir }),
                     onSeeAll = { showRecent = true; selection.clear() },
@@ -2083,7 +2087,7 @@ private fun ExplorerSection(
                                     } else {
                                         if (editor.isNotePinned(one.documentUri)) R.string.unpin_from_top else R.string.pin_to_top
                                     }
-                                    MenuItem(stringResource(pinLabel), XnotesIcons.pin, onClick = {
+                                    MenuItem(stringResource(pinLabel), if (one.isDir) XnotesIcons.pin else XnotesIcons.star, onClick = {
                                         moreOpen = false
                                         selection.clear()
                                         if (one.isDir) host.menu.togglePin(one) else host.menu.toggleNotePin(one)
@@ -2592,7 +2596,7 @@ internal fun EntryMenu(
                 MenuItem(if (pinned) stringResource(R.string.unpin_from_sidebar) else stringResource(R.string.pin_to_sidebar), XnotesIcons.pin, onClick = { onDismiss(); onTogglePin() })
             }
             if (onToggleNotePin != null) {
-                MenuItem(if (notePinned) stringResource(R.string.unpin_from_top) else stringResource(R.string.pin_to_top), XnotesIcons.pin, onClick = { onDismiss(); onToggleNotePin() })
+                MenuItem(if (notePinned) stringResource(R.string.unpin_from_top) else stringResource(R.string.pin_to_top), XnotesIcons.star, onClick = { onDismiss(); onToggleNotePin() })
             }
             syncRows?.invoke(onDismiss)
             MenuItem(deleteLabel, XnotesIcons.trash, danger = true, onClick = { onDismiss(); onDelete?.invoke() })

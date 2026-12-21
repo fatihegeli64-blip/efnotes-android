@@ -110,3 +110,31 @@ internal fun Palette.composeColorScheme(): ColorScheme {
         onTertiaryFixedVariant = m.onTertiaryFixedVariant.toComposeColor(),
     )
 }
+
+/**
+ * Efnotes: the palette with its theme colour taken out: chosen things in charcoal with white on
+ * them (near-white with dark on a dark theme), icons in the text colour.
+ */
+fun Palette.neutral(): Palette {
+    val ink = if (isDark) Rgba(232, 232, 235) else Rgba(36, 37, 41)
+    val onInk = if (isDark) Rgba(24, 24, 27) else Rgba(255, 255, 255)
+    val m = materialColors.copy(
+        primary = ink,
+        onPrimary = onInk,
+        primaryContainer = if (isDark) Rgba(222, 222, 226) else ink,
+        onPrimaryContainer = onInk,
+        inversePrimary = ink,
+        surfaceTint = ink,
+    )
+    return copy(accent = ink, materialColors = m)
+}
+
+/** Efnotes: [content] drawn with [neutral] colours, for the chrome round an open note. */
+@Composable
+fun NeutralAccent(content: @Composable () -> Unit) {
+    val base = LocalPalette.current
+    val palette = remember(base) { base.neutral() }
+    CompositionLocalProvider(LocalPalette provides palette) {
+        MaterialTheme(colorScheme = palette.composeColorScheme(), shapes = MaterialTheme.shapes, typography = MaterialTheme.typography, content = content)
+    }
+}
