@@ -203,8 +203,9 @@ private fun ToolbarItemView(
             var open by remember { mutableStateOf(false) }
             Box {
                 val pickSheet = rememberStickerSheetPicker(editor)
+                val pickMaker = rememberStickerMakerPicker(editor)
                 ToolbarIcon(XnotesIcons.sticker, stringResource(R.string.stickers), active = open, label = stringResource(R.string.toolbar_sticker)) { open = true }
-                if (open) StickersMenu(editor, onAddStickers, pickSheet) { open = false }
+                if (open) StickersMenu(editor, onAddStickers, pickSheet, pickMaker) { open = false }
             }
         }
         ToolbarItem.SEARCH ->
@@ -580,6 +581,7 @@ internal fun Rule() {
 private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhoto: () -> Unit, onAddStickers: () -> Unit, onInsertAudio: () -> Unit, onRecordAudio: () -> Unit) {
     var stickersOpen by remember { mutableStateOf(false) }
     val pickSheet = rememberStickerSheetPicker(editor)
+    val pickMaker = rememberStickerMakerPicker(editor)
     InsertButton(
         owner = editor,
         imageRows = listOf(
@@ -591,7 +593,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
         onAudioFromFile = onInsertAudio,
         onRecord = onRecordAudio,
     ) {
-        if (stickersOpen) StickersMenu(editor, onAddStickers, pickSheet) { stickersOpen = false }
+        if (stickersOpen) StickersMenu(editor, onAddStickers, pickSheet, pickMaker) { stickersOpen = false }
     }
 }
 
@@ -601,7 +603,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhot
  * [Editor.stickers]); each tile decodes its own small preview off the main thread.
  */
 @Composable
-private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () -> Unit, onDismiss: () -> Unit) {
+private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () -> Unit, onMaker: () -> Unit, onDismiss: () -> Unit) {
     val palette = LocalPalette.current
     // Efnotes: the library as packs, like the web app — a card per pack, opened to its stickers.
     val mine = stringResource(R.string.sticker_pack_mine)
@@ -614,6 +616,11 @@ private fun StickersMenu(editor: Editor, onAddStickers: () -> Unit, onSheet: () 
     val open = packs.firstOrNull { it.name == openName }
     DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
         if (open == null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.sticker_maker_menu)) },
+                leadingIcon = { Icon(XnotesIcons.magicWand, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = { onDismiss(); onMaker() },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.add_stickers)) },
                 leadingIcon = { Icon(XnotesIcons.plus, contentDescription = null, modifier = Modifier.size(18.dp)) },
@@ -790,6 +797,33 @@ private fun rememberStickerSheetPicker(editor: Editor): () -> Unit {
         StickerSheetDialog(bytes, name, onDismiss = { sheet = null }) { packName, picked ->
             editor.addStickerPack(packName, picked)
             sheet = null
+        }
+    }
+    return {
+        launcher.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+}
+
+/**
+ * Efnotes "Fotoğraftan sticker yap": a photo is picked, cut out in [StickerMakerDialog], saved to the
+ * library under Benimkiler and dropped on the page where the view is.
+ */
+@Composable
+private fun rememberStickerMakerPicker(editor: Editor): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var photo by remember { mutableStateOf<ByteArray?>(null) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            photo = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            if (photo == null) editor.message = context.getString(R.string.err_read_image)
+        }
+    }
+    photo?.let { bytes ->
+        StickerMakerDialog(bytes, onDismiss = { photo = null }) { png ->
+            photo = null
+            editor.addSticker(png)?.let { editor.insertSticker(it) }
         }
     }
     return {

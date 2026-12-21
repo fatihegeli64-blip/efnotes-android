@@ -2874,7 +2874,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** Save an encoded image into the on-disk sticker library (validated by a probe decode). */
-    fun addSticker(bytes: ByteArray) {
+    fun addSticker(bytes: ByteArray): java.io.File? {
         val file = runCatching {
             java.io.File.createTempFile("stamp-${System.currentTimeMillis()}-", null, stickerDir)
                 .apply { writeBytes(bytes) }
@@ -2883,9 +2883,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (file == null || size == null || size.width <= 0 || size.height <= 0) {
             file?.delete()
             message = appContext.getString(R.string.err_read_image)
-            return
+            return null
         }
         refreshStickers()
+        return file
     }
 
     fun removeSticker(file: java.io.File) {
