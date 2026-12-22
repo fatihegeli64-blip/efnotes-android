@@ -75,4 +75,22 @@ class LeafCurlTest {
             for (line in listOf(c.front, c.back, c.rim, c.edge)) for (v in line) assertTrue(v.isFinite())
         }
     }
+
+    @Test fun theBendShadesTheLeafInTheAirAndNotAtRest() {
+        for (side in listOf(1, -1)) {
+            for (p in listOf(0.0, 1.0)) assertEquals("at $p", 0f, at(p, side = side).lift, 0f)
+            for (p in listOf(0.1, 0.25, 0.5, 0.75, 0.9)) assertEquals("at $p", 1f, at(p, side = side).lift, 0f)
+        }
+        val darkest = { p: Double -> at(p).let { c -> (c.frontShade + c.backShade).minOf { it and 0xFF } } }
+        assertTrue(darkest(0.5) < 175)
+        // The last frames before it lies: no line left down the spine to vanish.
+        assertTrue(darkest(0.995) > 245)
+        assertEquals(255, darkest(1.0))
+    }
+
+    @Test fun aLandingLeafsShadeGoesGradually() {
+        val left = (0..50).map { at(0.95 + it / 1000.0).lift }
+        left.zipWithNext { a, b -> assertTrue("$a then $b", b <= a && a - b < 0.08f) }
+        assertTrue(left[45] < 0.05f)
+    }
 }

@@ -976,16 +976,18 @@ class CanvasView @JvmOverloads constructor(
         val dp = st.devicePxPerDp.toFloat()
         val grip = if (st.flipGripY.isNaN()) DEFAULT_GRIP else ((st.flipGripY - lr.top) / lr.height()).coerceIn(0.0, 1.0)
         curl.shape(lr.left, lr.top, lr.right, lr.bottom, side, p, grip)
+        // Its shadows go as it lands, rather than stay to its last frame.
+        val shadow = alpha * curl.lift
         val dark = if (st.palette.isDark) 1.5f else 1f
 
         // The page coming into sight lies in the bend's shade, deepest right under it.
         curl.rimStrip(under = curl.height * 0.3f, reach = curl.height * 1.15f + 2f * dp, out = rimCast)
-        cast(canvas, over, rimCast, LeafCurl.RIM, 0.40f * dark * alpha)
+        cast(canvas, over, rimCast, LeafCurl.RIM, 0.40f * dark * shadow)
         meshPaint.alpha = (alpha * 255).toInt()
         canvas.drawBitmapMesh(front, LeafCurl.COLS, LeafCurl.ROWS, curl.front, 0, curl.frontShade, 0, meshPaint)
         // The part gone over casts on what it hangs above.
         curl.edgeStrip(under = 1f, reach = curl.height * 0.6f + 3f * dp, out = edgeCast)
-        cast(canvas, over, edgeCast, LeafCurl.EDGE_POINTS - 1, 0.32f * dark * alpha)
+        cast(canvas, over, edgeCast, LeafCurl.EDGE_POINTS - 1, 0.32f * dark * shadow)
         canvas.drawBitmapMesh(back, LeafCurl.COLS, LeafCurl.ROWS, curl.back, 0, curl.backShade, 0, meshPaint)
 
         // The sheet's own edge, so white paper stands off white paper.
@@ -995,7 +997,7 @@ class CanvasView @JvmOverloads constructor(
             val y = curl.edge[k * 2 + 1]
             if (k == 0) leafEdge.moveTo(x, y) else leafEdge.lineTo(x, y)
         }
-        strokeLeafEdge(canvas, st, alpha)
+        strokeLeafEdge(canvas, st, shadow)
     }
 
     private fun strokeLeafEdge(canvas: Canvas, st: CanvasState, alpha: Float) {
@@ -1061,7 +1063,8 @@ class CanvasView @JvmOverloads constructor(
             if (k == 0) leafEdge.moveTo(x, y) else leafEdge.lineTo(x, y)
         }
         leafEdge.close()
-        strokeLeafEdge(canvas, st, 1f)
+        // Its outline too goes as the board comes to lie.
+        strokeLeafEdge(canvas, st, smoothStep((sin / 0.2).toFloat()))
     }
 
     private fun leafRect(st: CanvasState, pages: List<Int>, origin: Pt): RectF? {

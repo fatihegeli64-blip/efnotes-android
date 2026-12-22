@@ -36,6 +36,12 @@ internal class LeafCurl {
     /** How high the back lies over the book. */
     var height = 0f; private set
 
+    /**
+     * How far the bend stands off the book, 0 lying flat to 1 clear of it. Its shading and shadows go
+     * by this: kept whole to the end, they would close up into a dark line and vanish with the turn.
+     */
+    var lift = 0f; private set
+
     private var w = 0.0
     private var h = 0.0
     private var spine = 0.0
@@ -81,6 +87,7 @@ internal class LeafCurl {
         // Wound this far, the free edge lies at w(1 - 2p) from the spine: it keeps up with the finger.
         wound = t * w / nu + PI * radius / 2.0
         height = (2.0 * radius).toFloat()
+        lift = (2.0 * radius / (w * LANDING)).coerceIn(0.0, 1.0).let { it * it * (3.0 - 2.0 * it) }.toFloat()
 
         for (j in 0..ROWS) {
             val v = h * j / ROWS
@@ -199,14 +206,14 @@ internal class LeafCurl {
     }
 
     /** The face darkens as it rises into the bend. */
-    private fun faceLight(angle: Double): Double = 1.0 - 0.34 * sin(angle.coerceAtMost(PI / 2)).pow(2.0)
+    private fun faceLight(angle: Double): Double = 1.0 - 0.34 * lift * sin(angle.coerceAtMost(PI / 2)).pow(2.0)
 
     /** The back comes out of the bend dark, catches the light over its crest and lies a touch dimmer until it lands. */
     private fun backLight(angle: Double, t: Double): Double {
         val k = ((angle - PI / 2) / (PI / 2)).coerceIn(0.0, 1.0)
         val rise = sin(k * PI / 2).pow(0.8)
         val settled = 1.0 - 0.05 * (1.0 - t) * k * k
-        return (0.62 + 0.38 * rise) * settled
+        return (1.0 - 0.38 * lift * (1.0 - rise)) * settled
     }
 
     private fun grey(light: Double): Int {
@@ -230,6 +237,9 @@ internal class LeafCurl {
 
         /** The roller's radius at its widest, as a share of the leaf's width. */
         const val RADIUS = 0.15
+
+        /** A bend lower than this share of the leaf's width is coming to lie, or has only begun to rise. */
+        const val LANDING = 0.05
 
         /** How far the roller leans (radians) when a leaf is taken by its very corner. */
         const val LEAN = 0.3
