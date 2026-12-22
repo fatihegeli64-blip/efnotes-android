@@ -1909,26 +1909,4 @@
     <string name="sticker_pack">Pack</string>
     <string name="sticker_separation_desc">Raise it when touching stickers stay joined</string>
     <string name="sticker_sheet_chosen">%1$d of %2$d chosen</string>
-    <string name="limits_off">Limits off</string>
-    <string name="limits_on">Limits on</string>
-    <string name="fit_page_short">Fit page</string>
-    <string name="caption_viewing_mode">Viewing mode</string>
-    <string name="sticker_sheet_found">%1$d stickers found · %2$d selected</string>
-    <string name="theme_system">System</string>
-    <string name="theme_dark">Dark</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_oled">OLED</string>
-    <string name="show_debug_menu">Show debug menu</string>
-    <string name="pref_next_note_named">The next note is named %1$s</string>
-    <string name="import_as_ask">Ask each time</string>
-    <string name="pref_reset_page">Reset this page</string>
-    <string name="pref_experimental">Experimental.</string>
-    <string name="pref_reset_toolbar">Reset this toolbar</string>
-    <string name="pref_pen">Pen</string>
-    <string name="pref_custom_size">Width and height</string>
-    <string name="pref_drive_folder_value">Efnotes Notları, in My Drive</string>
-    <string name="look_toolbar">Toolbar</string>
-    <string name="look_bar_glass">Glass</string>
-    <string name="look_bar_plain">Plain</string>
-    <string name="look_more">More</string>
 </resources>

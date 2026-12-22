@@ -1866,26 +1866,4 @@
     <string name="sticker_pack">Paket</string>
     <string name="sticker_separation_desc">Yapışık duran stickerlar ayrılmıyorsa artır</string>
     <string name="sticker_sheet_chosen">%1$d / %2$d seçili</string>
-    <string name="limits_off">Sınırlar kapalı</string>
-    <string name="limits_on">Sınırlar açık</string>
-    <string name="fit_page_short">Sayfaya sığdır</string>
-    <string name="caption_viewing_mode">Görünüm modu</string>
-    <string name="sticker_sheet_found">%1$d sticker bulundu · %2$d seçili</string>
-    <string name="theme_system">Sistem</string>
-    <string name="theme_dark">Koyu</string>
-    <string name="theme_light">Açık</string>
-    <string name="theme_oled">OLED</string>
-    <string name="show_debug_menu">Hata ayıklama menüsünü göster</string>
-    <string name="pref_next_note_named">Sonraki defterin adı %1$s olacak</string>
-    <string name="import_as_ask">Her seferinde sor</string>
-    <string name="pref_reset_page">Bu sayfayı sıfırla</string>
-    <string name="pref_experimental">Deneysel.</string>
-    <string name="pref_reset_toolbar">Bu araç çubuğunu sıfırla</string>
-    <string name="pref_pen">Kalem</string>
-    <string name="pref_custom_size">Genişlik ve yükseklik</string>
-    <string name="pref_drive_folder_value">Drive\'ım içinde Efnotes Notları</string>
-    <string name="look_toolbar">Araç çubuğu</string>
-    <string name="look_bar_glass">Cam</string>
-    <string name="look_bar_plain">Düz</string>
-    <string name="look_more">Daha fazla</string>
 </resources>
