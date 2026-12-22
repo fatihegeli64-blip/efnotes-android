@@ -647,7 +647,10 @@ class CanvasView @JvmOverloads constructor(
             }
         }
 
-        if (!st.verticalScroll) drawSpineShade(canvas, st, st.currentRow, origin)
+        if (!st.verticalScroll) {
+            drawSpineShade(canvas, st, drawable, origin)
+            neighbour?.let { (row, offset) -> drawSpineShade(canvas, st, st.rowRanges()[row], origin + offset) }
+        }
 
         drawOverlay?.invoke(r, canvas)
 
@@ -677,7 +680,7 @@ class CanvasView @JvmOverloads constructor(
     // ---- Efnotes book: the cover behind a paginated row, the spine's shade, and the page turn ----
 
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0F3D68.toInt() }
-    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadePaint = Paint(Paint.DITHER_FLAG)
 
     /** A row's pages on screen (viewport px), with the row's content-space origin at [origin]. */
     private fun rowOnScreen(st: CanvasState, row: Int, origin: Pt): RectF? {
@@ -729,22 +732,38 @@ class CanvasView @JvmOverloads constructor(
         return (origin.x + (if (forward) pr.left else pr.right) * st.zoom).toFloat()
     }
 
-    /** The soft valley down the middle of an open two-page spread. */
-    private fun drawSpineShade(canvas: Canvas, st: CanvasState, row: Int, origin: Pt) {
-        // Efnotes: the spread lies flat, with no shadow down the middle.
-        if (!SPINE_SHADE) return
-        val rows = st.rowRanges()
-        if (row !in rows.indices || rows[row].count() < 2) return
-        val r = rowOnScreen(st, row, origin) ?: return
-        val x = spineX(st, row, origin, true) ?: return
-        val w = 22f * st.devicePxPerDp.toFloat()
-        for (side in intArrayOf(-1, 1)) {
-            val far = x + side * w
-            shadePaint.shader = android.graphics.LinearGradient(x, 0f, far, 0f, 0x26000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(minOf(x, far), r.top, maxOf(x, far), r.bottom, shadePaint)
+    /** The soft valley down the middle of an open spread: [pages], with their row at [origin], darken toward the spine. */
+    private fun drawSpineShade(canvas: Canvas, st: CanvasState, pages: Iterable<Int>, origin: Pt) {
+        for (i in pages) {
+            val edge = SpineShade.edge(st.rowOf(i), i)
+            if (edge == 0) continue
+            val pr = st.pageRects.getOrNull(i) ?: continue
+            val page = st.document.pages.getOrNull(i) ?: continue
+            val left = (origin.x + pr.left * st.zoom).toFloat()
+            val right = (origin.x + pr.right * st.zoom).toFloat()
+            val spine = if (edge > 0) right else left
+            val out = -edge * (right - left) * SpineShade.REACH.toFloat()
+            shadeAt.setScale(out, 1f)
+            shadeAt.postTranslate(spine, 0f)
+            val ramp = if (st.paperColor(page).luminance() < 0.4) shadeOnDark else shadeOnLight
+            ramp.setLocalMatrix(shadeAt)
+            shadePaint.shader = ramp
+            canvas.drawRect(
+                minOf(spine, spine + out), (origin.y + pr.top * st.zoom).toFloat(),
+                maxOf(spine, spine + out), (origin.y + pr.bottom * st.zoom).toFloat(), shadePaint,
+            )
         }
         shadePaint.shader = null
     }
+
+    // The shade over a unit of width; the matrix lays it out from the spine.
+    private val shadeAt = android.graphics.Matrix()
+    private val shadeOnLight by lazy { spineRamp(dark = false) }
+    private val shadeOnDark by lazy { spineRamp(dark = true) }
+
+    private fun spineRamp(dark: Boolean) = android.graphics.LinearGradient(
+        0f, 0f, 1f, 0f, SpineShade.colors(dark), SpineShade.STOPS, android.graphics.Shader.TileMode.CLAMP,
+    )
 
     /** The pages of [row] lying on one side of [spine] (screen x), with the row drawn at [origin]. */
     private fun pagesBeside(st: CanvasState, row: Int, origin: Pt, spine: Float, right: Boolean): List<Int> {
@@ -774,6 +793,7 @@ class CanvasView @JvmOverloads constructor(
             borderPaint.color = st.palette.paperBorder.toArgb()
             for (i in pages) st.pageRects.getOrNull(i)?.let { drawPageBorder(canvas, it, st.zoom, origin) }
         }
+        drawSpineShade(canvas, st, pages, origin)
     }
 
     /**
@@ -836,7 +856,6 @@ class CanvasView @JvmOverloads constructor(
 
         drawPagesAt(canvas, st, stillFrom, fromOrigin)
         drawPagesAt(canvas, st, stillTo, toOrigin)
-        drawSpineShade(canvas, st, from, fromOrigin)
 
         if (stiff) {
             val showFront = angle < Math.PI / 2
@@ -976,7 +995,7 @@ class CanvasView @JvmOverloads constructor(
         val dp = st.devicePxPerDp.toFloat()
         val grip = if (st.flipGripY.isNaN()) DEFAULT_GRIP else ((st.flipGripY - lr.top) / lr.height()).coerceIn(0.0, 1.0)
         curl.shape(lr.left, lr.top, lr.right, lr.bottom, side, p, grip)
-        // Its shadows go as it lands, rather than stay to its last frame.
+        // Its shadows go as it lands, into the spine's own shade, rather than stay to its last frame.
         val shadow = alpha * curl.lift
         val dark = if (st.palette.isDark) 1.5f else 1f
 
@@ -1415,9 +1434,6 @@ class CanvasView @JvmOverloads constructor(
         private const val FRAME_COMMIT_TIMEOUT_MS = 120L
     }
 }
-
-/** Efnotes: whether an open spread darkens toward its spine; off, it lies flat. */
-private const val SPINE_SHADE = false
 
 /** Efnotes: a turning leaf's bitmap is at most this long (px). */
 private const val LEAF_MAX_PX = 1800f
