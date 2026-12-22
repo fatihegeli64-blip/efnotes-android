@@ -24,9 +24,10 @@ class SettingsTest {
         assertEquals(1.0, s.renderScale, 1e-9)
         assertFalse(s.sidebarVisible)
         assertEquals(PageSize.A4, s.prefs.defaultPageSize)
-        assertEquals("system", s.prefs.uiAppearance)
-        assertEquals(com.xnotes.canvas.ViewSettings(keepImages = true), s.viewDefaultsLight)
-        assertEquals(com.xnotes.canvas.ViewSettings(invert = 95, keepImages = true), s.viewDefaultsDark)
+        assertEquals("light", s.prefs.uiAppearance)
+        // A new install opens as a book: two pages side by side, turned rather than scrolled.
+        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false, keepImages = true), s.viewDefaultsLight)
+        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false, invert = 95, keepImages = true), s.viewDefaultsDark)
     }
 
     @Test fun scrollMomentumIsOnUntilTurnedOff() {
@@ -66,15 +67,23 @@ class SettingsTest {
     @Test fun unfilteredSingleViewDefaultsTakeTheFactoryFiltersPerTheme() {
         val old = JSONObject().put("view_defaults", JSONObject().put("mode", "double").put("scrollbar", true))
         val s = Settings.fromJson(old)
-        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, scrollbar = true, keepImages = true), s.viewDefaultsLight)
-        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, scrollbar = true, invert = 95, keepImages = true), s.viewDefaultsDark)
+        // Settings from before the book layout are moved to it once; the rest of their layout stays.
+        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false, scrollbar = true, keepImages = true), s.viewDefaultsLight)
+        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false, scrollbar = true, invert = 95, keepImages = true), s.viewDefaultsDark)
+    }
+
+    @Test fun aLayoutChosenAfterTheMoveToTheBookIsKept() {
+        val chosen = com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.SINGLE, verticalScroll = true, keepImages = true)
+        val back = Settings.fromJson(Settings(viewDefaultsLight = chosen, viewDefaultsDark = chosen).toJson())
+        assertEquals(chosen, back.viewDefaultsLight)
+        assertEquals(chosen, back.viewDefaultsDark)
     }
 
     @Test fun filteredSingleViewDefaultsStayInBothThemes() {
         val old = JSONObject().put("view_defaults", JSONObject().put("sepia", 30))
         val s = Settings.fromJson(old)
-        assertEquals(com.xnotes.canvas.ViewSettings(sepia = 30), s.viewDefaultsLight)
-        assertEquals(com.xnotes.canvas.ViewSettings(sepia = 30), s.viewDefaultsDark)
+        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false, sepia = 30), s.viewDefaultsLight)
+        assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false, sepia = 30), s.viewDefaultsDark)
         val back = Settings.fromJson(s.toJson())
         assertEquals(s.viewDefaultsLight, back.viewDefaultsLight)
         assertEquals(s.viewDefaultsDark, back.viewDefaultsDark)
@@ -503,11 +512,12 @@ class SettingsTest {
         }
     }
 
-    @Test fun materialDefaultsUseSystemWithBubblegumReady() {
+    @Test fun materialDefaultsUseSystemWithIndigoReady() {
+        assertEquals(MaterialColourMode.CUSTOM, Preferences().materialMode)
         val defaults = Preferences.fromJson(JSONObject())
         assertEquals(MaterialColourMode.SYSTEM, defaults.materialMode)
-        assertEquals(Rgba(255, 107, 154), defaults.materialAccent)
-        assertEquals(Rgba(122, 92, 255), defaults.materialSurface)
+        assertEquals(Rgba(79, 70, 229), defaults.materialAccent)
+        assertEquals(Rgba(79, 70, 229), defaults.materialSurface)
         val keys = listOf("material_mode", "material_seed", "material_single_seed", "material_dual_seed", "material_surface_seed", "material_surface_auto")
         for (key in keys) assertFalse(key, defaults.toJson().has(key))
     }
@@ -656,16 +666,20 @@ class SettingsTest {
         assertEquals(ToolbarLook(), Preferences.fromJson(junk).toolbarLook)
         assertFalse(Preferences().toJson().has("toolbar_size"))
         assertFalse(Preferences().toJson().has("toolbar_position"))
-        assertFalse(Preferences().toJson().has("toolbar_floating"))
+        // Always written, so a bar docked on purpose stays docked.
+        assertTrue(ToolbarLook().floating)
+        assertTrue(Preferences().toJson().getBoolean("toolbar_floating"))
     }
 
-    @Test fun liquidGlassIsOffByDefaultAndRoundTrips() {
-        assertFalse(Preferences().liquidGlass)
+    @Test fun liquidGlassIsOnByDefaultAndRoundTrips() {
+        assertTrue(Preferences().liquidGlass)
+        assertTrue(Preferences.fromJson(JSONObject()).liquidGlass)
         assertEquals(Preferences.GLASS_DEFAULT, Preferences().glassIntensity)
-        assertFalse(Preferences().toJson().has("liquid_glass"))
+        // Always written, so glass switched off stays off.
+        assertTrue(Preferences().toJson().getBoolean("liquid_glass"))
         assertFalse(Preferences().toJson().has("glass_intensity"))
-        for (intensity in listOf(0, 37, 50, 100)) {
-            val p = Preferences(liquidGlass = true, glassIntensity = intensity)
+        for (glass in listOf(false, true)) for (intensity in listOf(0, 37, 50, 100)) {
+            val p = Preferences(liquidGlass = glass, glassIntensity = intensity)
             assertEquals(p, Preferences.fromJson(p.toJson()))
         }
         assertEquals(100, Preferences.fromJson(JSONObject().put("glass_intensity", 250)).glassIntensity)

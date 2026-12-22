@@ -43,8 +43,8 @@ class PaginatedLayoutTest {
 
     @Test fun doubleSpreadsFlipAsOneUnit() {
         val st = state(4, ViewingMode.DOUBLE)
-        // Within a spread and between spreads alike, pages sit one page-gap apart.
-        assertEquals(st.pageRects[0].right + st.pageGap, st.pageRects[1].left, 1e-9)
+        // The pages of a spread meet at the spine, like a book's; spreads sit one page-gap apart.
+        assertEquals(st.pageRects[0].right, st.pageRects[1].left, 1e-9)
         assertEquals(st.pageRects[1].right + st.pageGap, st.pageRects[2].left, 1e-9)
     }
 

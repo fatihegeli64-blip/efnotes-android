@@ -14,7 +14,7 @@ class ToolbarLayoutTest {
 
     @Test fun defaultMirrorsToolbarGrouping() {
         val d = ToolbarLayout.DEFAULT
-        assertEquals(9, d.sections.size)
+        assertEquals(10, d.sections.size)
         assertEquals(listOf(ToolbarItem.HOME), d.sections[0].entries.map { it.item })
         assertEquals(
             listOf(
@@ -23,16 +23,18 @@ class ToolbarLayoutTest {
             ),
             d.sections[2].entries.map { it.item },
         )
+        assertEquals(listOf(ToolbarItem.STICKER), d.sections[3].entries.map { it.item })
         assertEquals(
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
-            d.sections[3].entries.map { it.item },
+            d.sections[4].entries.map { it.item },
         )
         assertEquals(
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
-            d.sections[4].entries.map { it.item },
+            d.sections[5].entries.map { it.item },
         )
-        assertEquals(listOf(ToolbarItem.UNDO, ToolbarItem.REDO), d.sections[7].entries.map { it.item })
-        assertEquals(listOf(ToolbarItem.SEARCH), d.sections[8].entries.map { it.item })
+        assertEquals(listOf(ToolbarItem.IMAGE), d.sections[6].entries.map { it.item })
+        assertEquals(listOf(ToolbarItem.UNDO, ToolbarItem.REDO), d.sections[8].entries.map { it.item })
+        assertEquals(listOf(ToolbarItem.SEARCH), d.sections[9].entries.map { it.item })
     }
 
     @Test fun defaultContainsEveryItemOnce() {
