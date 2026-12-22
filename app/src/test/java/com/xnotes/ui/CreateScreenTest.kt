@@ -24,6 +24,20 @@ class CreateScreenTest {
     }
 
     @Test
+    fun everyBundledSettingHasTheAppsOwnWord() {
+        val labels = bundled.flatMap { t -> t.params.map { it.label } }.distinct()
+        assertTrue("found ${labels.size}", labels.size >= 32)
+        assertEquals(emptyList<String?>(), labels.filter { paramWord(it) == null })
+        assertNull(paramWord("My own setting"))
+    }
+
+    @Test
+    fun everyBundledDescriptionHasTheAppsOwnWords() {
+        for (t in bundled) assertEquals(t.id, t.description != null, knownTemplateAbout(t.id) != null)
+        assertNull(knownTemplateAbout("mine"))
+    }
+
+    @Test
     fun templatesStandInTheAppsOrderAndStrangersLast() {
         val order = bundled.filter { it.kind == TemplateKind.PAGE }.sortedBy { templatePlace(it) }.map { it.name }
         assertEquals(listOf("Lines", "Dots", "Grid", "Checklist", "Cornell notes"), order.take(5))

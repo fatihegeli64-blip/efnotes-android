@@ -573,7 +573,7 @@ internal fun NewNoteScreen(
                 Text(faceTitle, color = text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                 if (changed) PanelChip(stringResource(R.string.reset)) { if (face == Face.PAGES) style = start else coverStyle = start }
             }
-            val about = if (face == Face.PAGES) pageT?.description else coverT?.takeIf { hasCover }?.description
+            val about = (if (face == Face.PAGES) pageT else coverT?.takeIf { hasCover })?.let { templateAbout(it) }
             if (!about.isNullOrBlank()) {
                 Text(about, color = dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }

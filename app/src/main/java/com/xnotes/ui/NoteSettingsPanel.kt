@@ -651,9 +651,9 @@ private fun CustomizePage(editor: Editor, s: StylesState, onBack: () -> Unit) {
     val dpi = editor.documentDpi
     fun apply(next: PageStyle) = s.apply(editor, next)
 
-    PanelHeader(t.name, onBack, onReset = { apply(style.withSettings(TemplateSettings())) })
+    PanelHeader(templateName(t), onBack, onReset = { apply(style.withSettings(TemplateSettings())) })
     Text(
-        listOfNotNull(stringResource(if (s.tab == 0) R.string.all_pages else R.string.current_page), t.description).joinToString(" · "),
+        listOfNotNull(stringResource(if (s.tab == 0) R.string.all_pages else R.string.current_page), templateAbout(t)).joinToString(" · "),
         color = palette.textDim.toComposeColor(),
         fontSize = 12.sp,
         modifier = Modifier.padding(horizontal = 4.dp),

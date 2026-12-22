@@ -295,7 +295,7 @@ internal fun TemplateCards(
             if (p.type != com.xnotes.core.template.ParamType.COLOR) continue
             add {
                 val suggested = lower?.colors?.get(p.name) ?: p.defaultColor ?: look.ink.copy(a = 255)
-                ColourRow(p.label ?: p.name.replaceFirstChar { it.uppercase() }, style.colors?.get(p.name), suggested, store, SwatchRole.TEMPLATE) { c ->
+                ColourRow(paramName(p), style.colors?.get(p.name), suggested, store, SwatchRole.TEMPLATE) { c ->
                     val rest = style.colors?.minus(p.name)
                     apply(style.copy(colors = if (c == null) rest?.takeIf { it.isNotEmpty() } else (rest ?: emptyMap()) + (p.name to c)))
                 }
@@ -320,7 +320,7 @@ private fun templateValueGroups(
             val hi = ((sp.max ?: (sp.default * 4)) * k).toFloat().coerceAtLeast(lo + 1f)
             val spacing = style.spacing ?: lower?.spacing ?: (sp.default * k)
             ParamSlider(
-                sp.label ?: stringResource(R.string.caption_spacing), "%.1f mm".format(spacing / k), spacing.toFloat(), lo..hi,
+                if (sp.label != null) paramName(sp) else stringResource(R.string.caption_spacing), "%.1f mm".format(spacing / k), spacing.toFloat(), lo..hi,
                 own = style.spacing != null, onReset = { apply(style.copy(spacing = null)) },
             ) { apply(style.copy(spacing = it.toDouble())) }
         }
@@ -339,7 +339,7 @@ private fun templateValueGroups(
             }
             val integer = p.type == com.xnotes.core.template.ParamType.INTEGER
             ParamSlider(
-                p.label ?: p.name.replaceFirstChar { it.uppercase() }, shown, value.toFloat(), lo.toFloat()..hi.toFloat(),
+                paramName(p), shown, value.toFloat(), lo.toFloat()..hi.toFloat(),
                 own = own != null,
                 steps = if (integer) ((hi - lo).roundToInt() - 1).coerceIn(0, 200) else 0,
                 onReset = { apply(style.copy(params = style.params?.minus(p.name)?.takeIf { it.isNotEmpty() })) },

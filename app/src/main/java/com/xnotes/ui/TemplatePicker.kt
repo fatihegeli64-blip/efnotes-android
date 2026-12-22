@@ -242,7 +242,7 @@ internal fun TemplatePreview(
     val h = width * (pageMm.second / pageMm.first).coerceIn(0.5, 2.0).toFloat()
     Box(Modifier.size(width, h).border(1.dp, LocalPalette.current.border.toComposeColor(), RoundedCornerShape(3.dp)).padding(1.dp)) {
         val bmp = rememberTemplateThumb(t, TemplateThumbs.spec(key, pageMm, ink, accent, paper, values, thumbPx(width)), keep = false)
-        if (bmp != null) Image(bmp, contentDescription = t.name, Modifier.size(width, h))
+        if (bmp != null) Image(bmp, contentDescription = templateName(t), Modifier.size(width, h))
     }
 }
 
