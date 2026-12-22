@@ -242,20 +242,3 @@ internal fun PickMark(on: Boolean, size: Dp = 20.dp) {
         contentAlignment = Alignment.Center,
     ) { if (on) Icon(XnotesIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(size * 0.65f)) }
 }
-
-/** A tool over its name, one of a row of equal tiles; the one in hand is filled. */
-@Composable
-internal fun ToolChoice(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val ink = (if (!enabled) palette.disabled else if (selected) palette.selectionForeground else palette.text).toComposeColor()
-    Column(
-        modifier.height(60.dp).clip(MaterialTheme.shapes.medium)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().well)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-    ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
-        Text(label, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}

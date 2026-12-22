@@ -7,26 +7,35 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -38,16 +47,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -56,9 +74,6 @@ import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -67,6 +82,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val WORK = 1400
 
@@ -225,7 +243,12 @@ private class Cutout(val w: Int, val h: Int, val px: IntArray) {
     }
 }
 
-private enum class CutMode { WAND, LASSO, ERASE, RESTORE }
+private enum class CutMode(val icon: ImageVector, val label: Int) {
+    WAND(XnotesIcons.magicWand, R.string.sticker_tool_wand),
+    LASSO(XnotesIcons.lasso, R.string.sticker_tool_lasso),
+    ERASE(XnotesIcons.eraser, R.string.sticker_tool_erase),
+    RESTORE(XnotesIcons.brush, R.string.sticker_tool_restore),
+}
 
 private fun decodeForCut(bytes: ByteArray): Cutout? = runCatching {
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -243,7 +266,7 @@ private fun decodeForCut(bytes: ByteArray): Cutout? = runCatching {
 /**
  * Efnotes "Sticker yap": a photo is cut out into a sticker, as in the web app. Otomatik clears the
  * background from the edges, the wand clears a run of colour, the lasso keeps what it loops, Sil and
- * Geri getir paint it away or back; Kenar sets the white border, the shadow button a soft shadow.
+ * Geri getir paint it away or back; Kenar sets the white border, Gölge a soft shadow.
  */
 @Composable
 internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut: Boolean = false, onSave: (ByteArray) -> Unit) {
@@ -298,20 +321,151 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
     val lassoPts = remember { mutableStateListOf<Offset>() }
     fun pick(m: CutMode) { mode = m; preview = null; hint = null }
     fun changed() { cut?.render(); version++ }
+    fun togglePreview() {
+        val c = cut ?: return
+        if (preview != null) { preview = null; hint = null; return }
+        busy = true
+        scope.launch {
+            val b = withContext(Dispatchers.Default) { c.build(outline, shadow) }
+            busy = false
+            if (b == null) hint = empty else { preview = b.asImageBitmap(); hint = previewHint }
+        }
+    }
+    val table = @Composable { modifier: Modifier ->
+        val shape = MaterialTheme.shapes.large
+        Column(modifier.clip(shape).checkerboard().border(1.dp, palette.border.toComposeColor(), shape), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The hint and the buttons keep their own room, so none of them covers the photo.
+            Box(Modifier.heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                if (cut != null) TablePill {
+                    Icon(if (preview != null) XnotesIcons.eye else mode.icon, null, tint = accent, modifier = Modifier.size(18.dp))
+                    Text(hint?.takeIf { preview != null || it != previewHint } ?: hints.getValue(mode), color = palette.text.toComposeColor(), fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                val c = cut
+                when {
+                    failed -> Text(stringResource(R.string.err_read_image), color = palette.textDim.toComposeColor())
+                    c == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = accent)
+                        if (autoCut) Text(stringResource(R.string.sticker_cutting), color = palette.textDim.toComposeColor(), fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                    }
+                    else -> {
+                        val shownImage = preview
+                        val ratio = if (shownImage != null) shownImage.width.toFloat() / shownImage.height else c.w.toFloat() / c.h
+                        Canvas(
+                            Modifier.aspectRatio(ratio).fillMaxSize()
+                                .pointerInput(c, mode, shownImage != null) {
+                                    if (shownImage != null) return@pointerInput
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown()
+                                        down.consume()
+                                        fun img(o: Offset) = Offset(o.x / size.width * c.w, o.y / size.height * c.h)
+                                        val radius = brush / 100f * max(c.w, c.h) / 2f
+                                        val start = down.position
+                                        var last = img(start)
+                                        var moved = false
+                                        val pts = arrayListOf(last)
+                                        if (mode == CutMode.ERASE || mode == CutMode.RESTORE) {
+                                            c.push(); c.dab(last.x, last.y, radius, mode == CutMode.RESTORE); changed()
+                                        }
+                                        if (mode == CutMode.LASSO) { lassoPts.clear(); lassoPts.add(start) }
+                                        while (true) {
+                                            val ev = awaitPointerEvent()
+                                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!ch.pressed) break
+                                            ch.consume()
+                                            if ((ch.position - start).getDistance() > 6.dp.toPx()) moved = true
+                                            val p = img(ch.position)
+                                            when (mode) {
+                                                CutMode.LASSO -> { pts.add(p); lassoPts.add(ch.position) }
+                                                CutMode.ERASE, CutMode.RESTORE -> {
+                                                    val d = hypot(p.x - last.x, p.y - last.y)
+                                                    val steps = max(1, ceil(d / max(1f, radius / 3f)).toInt())
+                                                    for (i in 1..steps) c.dab(last.x + (p.x - last.x) * i / steps, last.y + (p.y - last.y) * i / steps, radius, mode == CutMode.RESTORE)
+                                                    changed()
+                                                }
+                                                CutMode.WAND -> {}
+                                            }
+                                            last = p
+                                        }
+                                        lassoPts.clear()
+                                        if (mode == CutMode.WAND && !moved) {
+                                            c.push()
+                                            if (c.wand(last.x, last.y, tol) == 0) { c.hist.removeLastOrNull(); hint = already } else { hint = null; changed() }
+                                        } else if (mode == CutMode.LASSO && pts.size > 5) {
+                                            c.push(); c.lasso(pts); changed()
+                                        }
+                                    }
+                                },
+                        ) {
+                            if (shownImage != null) {
+                                drawImage(shownImage, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                            } else {
+                                version // redraw when the mask changes
+                                drawImage(c.image, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                                if (lassoPts.size > 1) {
+                                    val path = Path().apply { lassoPts.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
+                                    drawPath(path, Color.White, style = Stroke(5f))
+                                    drawPath(path, accent, style = Stroke(2.5f))
+                                }
+                            }
+                        }
+                    }
+                }
+                if (busy && cut != null) CircularProgressIndicator(color = accent)
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val c = cut
+                if (c != null) {
+                    // A changed mask bumps the version, and with it what there is to undo.
+                    val undoable = version >= 0 && c.hist.isNotEmpty()
+                    TablePill(padding = 0.dp) {
+                        PillButton(XnotesIcons.undo, stringResource(R.string.undo), enabled = undoable && !busy) {
+                            c.hist.removeLastOrNull()?.let { c.mask = it; preview = null; hint = null; changed() }
+                        }
+                        Box(Modifier.width(1.dp).height(40.dp).background(palette.border.toComposeColor()))
+                        PillButton(XnotesIcons.rotateLeft, stringResource(R.string.sticker_restart), enabled = !busy) { c.push(); c.mask.fill(-1); preview = null; hint = null; changed() }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TablePill(padding = 0.dp, filled = preview != null) { PillButton(XnotesIcons.eye, stringResource(R.string.sticker_preview), enabled = !busy, ink = if (preview != null) palette.onAccent.toComposeColor() else accent) { togglePreview() } }
+                }
+            }
+        }
+    }
+    val tools = @Composable {
+        PrefCaption(stringResource(R.string.sticker_part_background), top = 12.dp)
+        PanelCard(padding = PaddingValues(top = 12.dp, bottom = 6.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AutoTile(Modifier.weight(0.92f)) {
+                    val c = cut ?: return@AutoTile
+                    preview = null
+                    c.push()
+                    val n = c.auto(tol)
+                    if (n == 0) c.hist.removeLastOrNull() else changed()
+                    hint = if (n > 0) autoDone else autoNone
+                }
+                Box(Modifier.weight(4f)) {
+                    PanelSegmented(CutMode.entries.size, mode.ordinal, { pick(CutMode.entries[it]) }, height = 54.dp) { i, on ->
+                        val m = CutMode.entries[i]
+                        ToolFace(m.icon, stringResource(m.label), (if (on) palette.selectionForeground else palette.text).toComposeColor())
+                    }
+                }
+            }
+            // The lasso has nothing of its own to set, so the sensitivity Otomatik also goes by stays.
+            if (mode == CutMode.ERASE || mode == CutMode.RESTORE) LabelSlider(stringResource(R.string.sticker_brush), brush, 1f..14f) { brush = it }
+            else LabelSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f) { tol = it }
+        }
+        PrefCaption(stringResource(R.string.sticker_part_look), top = 12.dp)
+        PanelCard(padding = PaddingValues(0.dp)) {
+            LabelSlider(stringResource(R.string.sticker_outline), outline, 0f..12f) { outline = it; preview = null }
+            CardDivider()
+            PanelSwitch(stringResource(R.string.sticker_shadow), shadow, note = stringResource(R.string.sticker_shadow_desc)) { shadow = it; preview = null }
+        }
+    }
 
     TaskScreen(
         stringResource(R.string.sticker_maker_title), onDismiss = { if (!busy) onDismiss() }, closeEnabled = !busy,
         actions = {
-            RoundButton(XnotesIcons.eye, stringResource(R.string.preview), 40.dp, enabled = cut != null && !busy, selected = preview != null) {
-                val c = cut ?: return@RoundButton
-                if (preview != null) { preview = null; hint = null; return@RoundButton }
-                busy = true
-                scope.launch {
-                    val b = withContext(Dispatchers.Default) { c.build(outline, shadow) }
-                    busy = false
-                    if (b == null) hint = empty else { preview = b.asImageBitmap(); hint = previewHint }
-                }
-            }
             BarButton(stringResource(R.string.sticker_maker_done), XnotesIcons.check, enabled = cut != null && !busy) {
                 val c = cut ?: return@BarButton
                 busy = true
@@ -327,143 +481,89 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
             }
         },
     ) { gutter ->
-        // The picture over a checkerboard.
-        Box(Modifier.weight(1f).fillMaxWidth().background(palette.desk.toComposeColor()).padding(16.dp), contentAlignment = Alignment.Center) {
-            val c = cut
-            when {
-                failed -> Text(stringResource(R.string.err_read_image), color = palette.textDim.toComposeColor())
-                c == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = accent)
-                    if (autoCut) Text(stringResource(R.string.sticker_cutting), color = palette.textDim.toComposeColor(), fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            if (maxWidth > maxHeight && maxWidth >= 700.dp) {
+                Row(Modifier.fillMaxSize().padding(start = gutter, end = gutter, top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    table(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { tools() }
                 }
-                else -> {
-                    val shownImage = preview
-                    val ratio = if (shownImage != null) shownImage.width.toFloat() / shownImage.height else c.w.toFloat() / c.h
-                    Canvas(
-                        Modifier.aspectRatio(ratio).fillMaxSize()
-                            .pointerInput(c, mode, shownImage != null) {
-                                if (shownImage != null) return@pointerInput
-                                awaitEachGesture {
-                                    val down = awaitFirstDown()
-                                    down.consume()
-                                    fun img(o: Offset) = Offset(o.x / size.width * c.w, o.y / size.height * c.h)
-                                    val radius = brush / 100f * max(c.w, c.h) / 2f
-                                    val start = down.position
-                                    var last = img(start)
-                                    var moved = false
-                                    val pts = arrayListOf(last)
-                                    if (mode == CutMode.ERASE || mode == CutMode.RESTORE) {
-                                        c.push(); c.dab(last.x, last.y, radius, mode == CutMode.RESTORE); changed()
-                                    }
-                                    if (mode == CutMode.LASSO) { lassoPts.clear(); lassoPts.add(start) }
-                                    while (true) {
-                                        val ev = awaitPointerEvent()
-                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                        if (!ch.pressed) break
-                                        ch.consume()
-                                        if ((ch.position - start).getDistance() > 6.dp.toPx()) moved = true
-                                        val p = img(ch.position)
-                                        when (mode) {
-                                            CutMode.LASSO -> { pts.add(p); lassoPts.add(ch.position) }
-                                            CutMode.ERASE, CutMode.RESTORE -> {
-                                                val d = hypot(p.x - last.x, p.y - last.y)
-                                                val steps = max(1, ceil(d / max(1f, radius / 3f)).toInt())
-                                                for (i in 1..steps) c.dab(last.x + (p.x - last.x) * i / steps, last.y + (p.y - last.y) * i / steps, radius, mode == CutMode.RESTORE)
-                                                changed()
-                                            }
-                                            CutMode.WAND -> {}
-                                        }
-                                        last = p
-                                    }
-                                    lassoPts.clear()
-                                    if (mode == CutMode.WAND && !moved) {
-                                        c.push()
-                                        if (c.wand(last.x, last.y, tol) == 0) { c.hist.removeLastOrNull(); hint = already } else { hint = null; changed() }
-                                    } else if (mode == CutMode.LASSO && pts.size > 5) {
-                                        c.push(); c.lasso(pts); changed()
-                                    }
-                                }
-                            },
-                    ) {
-                        checkerboard(size)
-                        if (shownImage != null) {
-                            drawImage(shownImage, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
-                        } else {
-                            version // redraw when the mask changes
-                            drawImage(c.image, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
-                            if (lassoPts.size > 1) {
-                                val path = Path().apply { lassoPts.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
-                                drawPath(path, Color.White, style = Stroke(5f))
-                                drawPath(path, accent, style = Stroke(2.5f))
-                            }
-                        }
-                    }
-                }
-            }
-            if (busy && cut != null) CircularProgressIndicator(color = accent)
-        }
-        // The tools, no wider than a hand reaches across on a tablet.
-        PanelCard(
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 720.dp).padding(start = gutter, end = gutter, bottom = 16.dp),
-            PaddingValues(12.dp),
-        ) {
-            CompositionLocalProvider(LocalOnDesk provides false) {
-                Text(
-                    hint ?: hints.getValue(mode), color = palette.textDim.toComposeColor(), fontSize = 13.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToolChoice(XnotesIcons.sparkles, stringResource(R.string.sticker_tool_auto), selected = false, modifier = Modifier.weight(1f)) {
-                        val c = cut ?: return@ToolChoice
-                        preview = null
-                        c.push()
-                        val n = c.auto(tol)
-                        if (n == 0) c.hist.removeLastOrNull() else changed()
-                        hint = if (n > 0) autoDone else autoNone
-                    }
-                    ToolChoice(XnotesIcons.magicWand, stringResource(R.string.sticker_tool_wand), mode == CutMode.WAND, Modifier.weight(1f)) { pick(CutMode.WAND) }
-                    ToolChoice(XnotesIcons.lasso, stringResource(R.string.sticker_tool_lasso), mode == CutMode.LASSO, Modifier.weight(1f)) { pick(CutMode.LASSO) }
-                    ToolChoice(XnotesIcons.eraser, stringResource(R.string.sticker_tool_erase), mode == CutMode.ERASE, Modifier.weight(1f)) { pick(CutMode.ERASE) }
-                    ToolChoice(XnotesIcons.restore, stringResource(R.string.sticker_tool_restore), mode == CutMode.RESTORE, Modifier.weight(1f)) { pick(CutMode.RESTORE) }
-                }
-                when (mode) {
-                    CutMode.WAND -> MenuSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f, step = 0f) { tol = it }
-                    CutMode.ERASE, CutMode.RESTORE -> MenuSlider(stringResource(R.string.sticker_brush), brush, 1f..14f, step = 0f) { brush = it }
-                    CutMode.LASSO -> Spacer(Modifier.height(12.dp))
-                }
-                CardDivider(0.dp)
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RoundButton(XnotesIcons.undo, stringResource(R.string.undo), 40.dp, enabled = (cut?.hist?.isNotEmpty() ?: false) || version < 0) {
-                        val c = cut ?: return@RoundButton
-                        c.hist.removeLastOrNull()?.let { c.mask = it; preview = null; changed() }
-                    }
-                    RoundButton(XnotesIcons.rotateLeft, stringResource(R.string.reset), 40.dp) {
-                        val c = cut ?: return@RoundButton
-                        c.push(); c.mask.fill(-1); preview = null; changed()
-                    }
-                    Box(Modifier.weight(1f)) {
-                        MenuSlider(stringResource(R.string.sticker_outline), outline, 0f..12f, step = 0f) { outline = it; preview = null }
-                    }
-                    PanelChip(stringResource(R.string.sticker_shadow), selected = shadow, icon = XnotesIcons.layers) { shadow = !shadow; preview = null }
+            } else {
+                Column(Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize().padding(horizontal = gutter).padding(top = 8.dp)) {
+                    table(Modifier.weight(1f).fillMaxWidth())
+                    // On a short screen the tools give way first, and scroll.
+                    Column(Modifier.heightIn(max = this@BoxWithConstraints.maxHeight * 0.55f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { tools() }
                 }
             }
         }
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.checkerboard(s: Size) {
-    val cell = 14.dp.toPx()
-    drawRect(Color.White)
-    val tint = Color(0xFFE3E6F0)
-    var y = 0f
-    var row = 0
-    while (y < s.height) {
-        var x = if (row % 2 == 0) 0f else cell
-        while (x < s.width) {
-            drawRect(tint, topLeft = Offset(x, y), size = Size(min(cell, s.width - x), min(cell, s.height - y)))
-            x += cell * 2
+/** A white plate over the photo's table, for a hint or a button or two; in the accent while [filled]. */
+@Composable
+private fun TablePill(padding: Dp = 14.dp, filled: Boolean = false, content: @Composable RowScope.() -> Unit) {
+    val palette = LocalPalette.current
+    val shape = if (padding > 0.dp) RoundedCornerShape(20.dp) else MaterialTheme.shapes.medium
+    Row(
+        Modifier.shadow(2.dp, shape).background(if (filled) palette.accent.toComposeColor() else palette.menuBg.toComposeColor(), shape)
+            .border(1.dp, if (filled) Color.Transparent else palette.border.toComposeColor(), shape).clip(shape).heightIn(min = 40.dp).padding(horizontal = padding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (padding > 0.dp) 10.dp else 0.dp),
+        content = content,
+    )
+}
+
+/** One button of a [TablePill]. */
+@Composable
+private fun PillButton(icon: ImageVector, label: String, enabled: Boolean, ink: Color = LocalPalette.current.text.toComposeColor(), onClick: () -> Unit) {
+    val tint = if (enabled) ink else LocalPalette.current.disabled.toComposeColor()
+    Row(
+        Modifier.height(40.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** Otomatik: a job done at once rather than a tool in hand, so it stands apart from them, tinted. */
+@Composable
+private fun AutoTile(modifier: Modifier, onClick: () -> Unit) {
+    val accent = LocalPalette.current.accent.toComposeColor()
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier.height(60.dp).clip(shape).background(softAccent()).border(1.dp, accent.copy(alpha = 0.35f), shape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) { ToolFace(XnotesIcons.sparkles, stringResource(R.string.sticker_tool_auto), accent) }
+}
+
+/** A tool's icon over its name. */
+@Composable
+private fun ToolFace(icon: ImageVector, label: String, ink: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
+        Text(label, color = ink, fontSize = 12.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The checks that stand for nothing being there, tiled so a repaint costs one fill. */
+@Composable
+private fun Modifier.checkerboard(): Modifier {
+    val dark = LocalPalette.current.isDark
+    val base = if (dark) Color(0xFF34343B) else Color.White
+    val tint = if (dark) Color(0xFF3F3F47) else Color(0xFFEEF0F7)
+    return drawWithCache {
+        val cell = 14.dp.toPx().roundToInt().coerceAtLeast(1)
+        val tile = ImageBitmap(cell * 2, cell * 2)
+        val paint = androidx.compose.ui.graphics.Paint()
+        androidx.compose.ui.graphics.Canvas(tile).apply {
+            val c = cell.toFloat()
+            paint.color = base
+            drawRect(0f, 0f, 2 * c, 2 * c, paint)
+            paint.color = tint
+            drawRect(c, 0f, 2 * c, c, paint)
+            drawRect(0f, c, c, 2 * c, paint)
         }
-        y += cell
-        row++
+        val brush = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
+        onDrawBehind { drawRect(brush) }
     }
 }
