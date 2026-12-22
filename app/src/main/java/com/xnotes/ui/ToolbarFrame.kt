@@ -69,6 +69,7 @@ import com.xnotes.settings.ToolbarPosition
 import com.xnotes.settings.ToolbarSize
 import com.xnotes.ui.glass.GlassSides
 import com.xnotes.ui.glass.glass
+import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
 
@@ -83,11 +84,30 @@ internal data class BarMetrics(
     val swatch: Dp,
     val rule: Dp,
     val label: TextUnit,
-    val vertical: Boolean = false,
+    val edge: ToolbarPosition = ToolbarPosition.TOP,
 ) {
+    val vertical: Boolean get() = edge.vertical
+
     /** Across the bar: one button with a little air either side. */
-    // Efnotes: taller across, so the pens hang long and the names under the icons have room.
-    val thickness: Dp get() = if (vertical) button + 8.dp else button + 20.dp
+    // Efnotes: taller across, so the pens lie long and the names under the icons have room, on every edge alike.
+    val thickness: Dp get() = button + 20.dp
+}
+
+/** The edge across from this one, which a bar on this edge faces. */
+internal val ToolbarPosition.opposite: ToolbarPosition
+    get() = when (this) {
+        ToolbarPosition.TOP -> ToolbarPosition.BOTTOM
+        ToolbarPosition.BOTTOM -> ToolbarPosition.TOP
+        ToolbarPosition.LEFT -> ToolbarPosition.RIGHT
+        ToolbarPosition.RIGHT -> ToolbarPosition.LEFT
+    }
+
+/** The arrow pointing at an edge: a bar folds away toward its own, and unfolds toward the opposite one. */
+internal fun chevronTo(edge: ToolbarPosition): androidx.compose.ui.graphics.vector.ImageVector = when (edge) {
+    ToolbarPosition.TOP -> XnotesIcons.chevronUp
+    ToolbarPosition.BOTTOM -> XnotesIcons.chevronDown
+    ToolbarPosition.LEFT -> XnotesIcons.chevronLeft
+    ToolbarPosition.RIGHT -> XnotesIcons.chevronRight
 }
 
 internal fun barMetrics(size: ToolbarSize): BarMetrics = when (size) {
@@ -103,6 +123,10 @@ internal val LocalMenuOffset = compositionLocalOf { DpOffset.Zero }
 
 /** How far a floating bar sits in from the canvas edge. */
 private val FLOAT_MARGIN = 8.dp
+
+/** How far the pill of a folded bar sits in from its edge, and what it and its air take there. */
+private val PILL_MARGIN = 10.dp
+private val PILL_DEPTH = PILL_MARGIN + 36.dp
 
 /** What a floating bar covers of the canvas, for overlays that must stay out from under it. */
 internal val LocalToolbarCover = compositionLocalOf { PaddingValues(0.dp) }
@@ -167,6 +191,8 @@ internal fun ColumnScope.ToolbarAround(
     val (barUp, leaving) = barLeaving(gone, position)
     // Overlays keep clear of the islands along the top as they do of a floating bar.
     val readingCover = PaddingValues(top = ISLAND_MARGIN + barMetrics(look.size).thickness)
+    // Overlays keep clear of a folded bar's pill as well, but for the top, where it hangs in the middle, over nothing.
+    val pillClear = if (collapsedPill != null && under && position != ToolbarPosition.TOP) PILL_DEPTH else 0.dp
     // Overlays keep clear of the strip too where it lies over the canvas.
     val stripCover = with(LocalDensity.current) { stripPx.toFloat().toDp() }
     SideEffect {
@@ -194,7 +220,7 @@ internal fun ColumnScope.ToolbarAround(
                     }
                     islands()
                 }
-                CompositionLocalProvider(LocalToolbarCover provides if (reading) readingCover else edgeCover(position, if (under && !hidden) thickness else 0.dp, stripCover)) {
+                CompositionLocalProvider(LocalToolbarCover provides if (reading) readingCover else edgeCover(position, if (under && !hidden) thickness else pillClear, stripCover)) {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f).fillMaxWidth()) { body(docked) }
                         // Under a band on any other edge, the strip takes its own row along the bottom.
@@ -209,7 +235,7 @@ internal fun ColumnScope.ToolbarAround(
                     ToolbarPosition.LEFT -> PaddingValues.Absolute(left = clear)
                     ToolbarPosition.RIGHT -> PaddingValues.Absolute(right = clear)
                 }
-                CompositionLocalProvider(LocalToolbarCover provides if (reading) readingCover else edgeCover(position, clear, stripCover)) {
+                CompositionLocalProvider(LocalToolbarCover provides if (reading) readingCover else edgeCover(position, if (under && !hidden) clear else pillClear, stripCover)) {
                     Box(Modifier.fillMaxSize()) {
                         body {
                             if (own && barUp) Box(Modifier.align(edgeOf(position)).padding(FLOAT_MARGIN).then(leaving)) {
@@ -224,8 +250,11 @@ internal fun ColumnScope.ToolbarAround(
                 }
             }
             if (own) ToolbarLandingMark(move, look.size) { move.strip }
-            // Efnotes: folded away, the bar leaves a small ⌄ pill at the top to unfold it.
-            if (own && collapsedPill != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 10.dp).zIndex(3f)) { collapsedPill() }
+            // Efnotes: folded away, the bar leaves a small pill on its edge to unfold it, over a strip along the bottom.
+            if (own && collapsedPill != null) {
+                val lift = if (position == ToolbarPosition.BOTTOM) stripCover else 0.dp
+                Box(Modifier.align(edgeOf(position)).padding(bottom = lift).padding(PILL_MARGIN).zIndex(3f)) { collapsedPill() }
+            }
         }
     }
 }
@@ -234,14 +263,15 @@ internal fun ColumnScope.ToolbarAround(
 @Composable
 internal fun CollapsedBarPill(onExpand: () -> Unit) {
     val palette = LocalPalette.current
+    val edge = LocalToolbarLook.current.position
     Box(
         Modifier
             .barPill()
             .clickable(onClick = onExpand)
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .then(if (edge.vertical) Modifier.padding(horizontal = 8.dp, vertical = 24.dp) else Modifier.padding(horizontal = 24.dp, vertical = 8.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.material3.Icon(com.xnotes.ui.icons.XnotesIcons.chevronDown, androidx.compose.ui.res.stringResource(com.xnotes.R.string.show_toolbar), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
+        androidx.compose.material3.Icon(chevronTo(edge.opposite), androidx.compose.ui.res.stringResource(com.xnotes.R.string.show_toolbar), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -258,6 +288,7 @@ internal fun SplitToolbar(
     reading: Boolean,
     onPlace: (ToolbarPosition, floating: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    collapsedPill: (@Composable () -> Unit)? = null,
 ) {
     val look = LocalToolbarLook.current
     val move = split.move
@@ -276,6 +307,8 @@ internal fun SplitToolbar(
                 }
             }
             ToolbarLandingMark(move, look.size) { split.stripBeside(it) }
+            // Efnotes: the shared bar folds to the same pill a single pane's does.
+            if (collapsedPill != null) Box(Modifier.align(edgeOf(position)).padding(PILL_MARGIN)) { collapsedPill() }
         }
     }
 }
@@ -523,15 +556,10 @@ internal fun ToolbarFrame(
     content: @Composable () -> Unit,
 ) {
     val look = LocalToolbarLook.current
-    val bar = barMetrics(look.size).copy(vertical = look.position.vertical)
+    val bar = barMetrics(look.size).copy(edge = look.position)
     val palette = LocalPalette.current
     // Docked, the strip fills its edge; floating, a pill only as long as its tools, up to that edge.
-    val inner = when (look.position) {
-        ToolbarPosition.TOP -> ToolbarPosition.BOTTOM
-        ToolbarPosition.BOTTOM -> ToolbarPosition.TOP
-        ToolbarPosition.LEFT -> ToolbarPosition.RIGHT
-        ToolbarPosition.RIGHT -> ToolbarPosition.LEFT
-    }
+    val inner = look.position.opposite
     val glassy = com.xnotes.ui.glass.glassHere()
     val surface = when {
         look.floating -> Modifier.barPill()
@@ -545,7 +573,7 @@ internal fun ToolbarFrame(
     }
     // Material places a menu below its anchor; shifting it one bar across and one button up puts it
     // beside the rail, and on a right rail material mirrors it to the left side on its own.
-    val menuOffset = if (bar.vertical) DpOffset(bar.thickness, -bar.button) else DpOffset.Zero
+    val menuOffset = if (bar.vertical) DpOffset(bar.thickness + 4.dp, -bar.button) else DpOffset.Zero
     val tipSide = when (look.position) {
         ToolbarPosition.TOP -> TipSide.BELOW
         ToolbarPosition.BOTTOM -> TipSide.ABOVE

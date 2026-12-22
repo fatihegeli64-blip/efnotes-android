@@ -1706,6 +1706,7 @@ private fun SplitHost(editor: Editor, actions: PaneActions) {
                 reading = reading || com.xnotes.ui.toolbarAway(editor),
                 onPlace = editor::placeToolbar,
                 modifier = Modifier.padding(top = FOCUS_LINE),
+                collapsedPill = if (editor.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill { editor.tray.barCollapsed = false } }) else null,
             )
             com.xnotes.ui.glass.GlassMenuLayer(sharedMenus)
         }

@@ -27,11 +27,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -64,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -71,6 +71,7 @@ import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.platform.ImageDecoder
+import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -153,8 +154,8 @@ fun Toolbar(
         }
         if (editor.toolbarLayout.visibleSections.isNotEmpty()) Separator()
         NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate, label = stringResource(R.string.toolbar_settings_chip))
-        // Efnotes: fold the bar away into a small pill at the top, like the web app's ^ button.
-        ToolbarIcon(XnotesIcons.chevronUp, stringResource(R.string.fold_toolbar), label = stringResource(R.string.lbl_fold)) { editor.tray.barCollapsed = true }
+        // Efnotes: fold the bar away into a small pill on its edge, like the web app's ^ button.
+        ToolbarIcon(chevronTo(LocalBar.current.edge), stringResource(R.string.fold_toolbar), label = stringResource(R.string.lbl_fold)) { editor.tray.barCollapsed = true }
     }
 }
 
@@ -219,7 +220,7 @@ private fun ToolbarItemView(
             ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH, label = stringResource(R.string.lbl_search)) { editor.toggleSearch() }
 
         ToolbarItem.COLORS -> editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
-            Box {
+            Box(Modifier.acrossRail(), contentAlignment = Alignment.Center) {
                 Swatch(
                     color = color.toComposeColor(),
                     active = i == editor.activeColorIndex,
@@ -394,13 +395,13 @@ internal fun ToolbarIcon(
 ) {
     val palette = LocalPalette.current
     val bar = LocalBar.current
-    val pen = tool?.let { PEN_IMAGES[it] }?.takeIf { !bar.vertical }
+    val pen = tool?.let { PEN_IMAGES[it] }
     if (pen != null) {
         PenPictureButton(pen, contentDescription, active, hint, shortcut, onClick)
         return
     }
     val shown = label ?: tool?.let { TOOL_SHORT_LABEL[it] }?.let { stringResource(it) }
-    if (shown != null && !bar.vertical) {
+    if (shown != null) {
         LabeledToolButton(icon, contentDescription, shown, active, enabled, hint, shortcut, onClick)
         return
     }
@@ -436,50 +437,70 @@ internal fun ToolbarIcon(
     }
 }
 
+/** How far a pen, drawn tip up, turns so its tip points at the page from a bar on [edge]. */
+internal fun penTurn(edge: ToolbarPosition): Float = when (edge) {
+    ToolbarPosition.TOP -> 180f
+    ToolbarPosition.BOTTOM -> 0f
+    ToolbarPosition.LEFT -> 90f
+    ToolbarPosition.RIGHT -> -90f
+}
+
 /**
- * Efnotes pen: the picture hangs in the bar tip down, its back hidden above the bar's edge; the
- * armed pen slides down so more of it shows. Each pen takes only its own width, so the gaps are even.
+ * Efnotes pen: the picture lies across the bar with its tip toward the page, its back hidden past
+ * the bar's own edge; the armed pen slides out so more of it shows. Each pen takes only its own
+ * width, so the gaps are even.
  */
 @Composable
 private fun PenPictureButton(pen: PenImage, contentDescription: String, active: Boolean, hint: String?, shortcut: String?, onClick: () -> Unit) {
     val bar = LocalBar.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    // Efnotes: pens hang long like the web app's, more of the barrel showing below the bar's top edge.
+    // Efnotes: pens lie long like the web app's, more of the barrel showing past the bar's edge.
     val h = bar.button * 1.9f
     val w = h * (pen.w.toFloat() / pen.h)
-    val lift by androidx.compose.animation.core.animateDpAsState(
-        if (active) 0.dp else -bar.button * 0.2f,
+    // How far the tip stays short of the page's side of the bar.
+    val back by androidx.compose.animation.core.animateDpAsState(
+        if (active) 0.5.dp else 0.5.dp + bar.button * 0.2f,
         spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
         label = "penLift",
     )
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
             Modifier
-                .width(w + 6.dp)
-                .height(bar.button * 1.45f)
+                .then(if (bar.vertical) Modifier.size(bar.thickness, w + 6.dp) else Modifier.size(w + 6.dp, bar.thickness))
                 .clipToBounds()
                 .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = Alignment.Center,
         ) {
             Image(
                 androidx.compose.ui.res.painterResource(pen.res),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.FillBounds,
+                // Longer than the bar is across, it sits centred over it, then slides along its own length.
                 modifier = Modifier
-                    .offset(y = lift + if (pressed) 3.dp else 0.dp)
-                    .wrapContentHeight(Alignment.Bottom, unbounded = true)
-                    .size(w, h)
-                    // The pictures are drawn tip up; Efnotes hangs its pens tip down from the bar.
-                    .graphicsLayer { rotationZ = 180f },
+                    .requiredSize(w, h)
+                    .graphicsLayer {
+                        rotationZ = penTurn(bar.edge)
+                        val out = ((bar.thickness - h) / 2 - back + if (pressed) 3.dp else 0.dp).toPx()
+                        when (bar.edge) {
+                            ToolbarPosition.TOP -> translationY = out
+                            ToolbarPosition.BOTTOM -> translationY = -out
+                            ToolbarPosition.LEFT -> translationX = out
+                            ToolbarPosition.RIGHT -> translationX = -out
+                        }
+                    },
             )
         }
     }
 }
 
+/** On a side rail names keep to this much of a larger system font, so the longest still fits across it. */
+private const val RAIL_FONT_SCALE = 1.1f
+
 /**
- * Efnotes: an insert button with its name under the icon (Sticker, Ekle, Metin, Şekil), so the
- * things you put on a page read at a glance. Armed or open, a soft rounded tile sits behind it.
+ * Efnotes: a button with its name under the icon (Sticker, Ekle, Metin, Şekil), so the things you
+ * put on a page read at a glance. Armed or open, a soft rounded tile sits behind it: as wide as the
+ * name along the top or bottom, and all alike down a side rail.
  */
 @Composable
 private fun LabeledToolButton(icon: ImageVector, contentDescription: String, label: String, active: Boolean, enabled: Boolean, hint: String?, shortcut: String?, onClick: () -> Unit) {
@@ -494,23 +515,34 @@ private fun LabeledToolButton(icon: ImageVector, contentDescription: String, lab
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "labelPress")
+    val fontScale = LocalDensity.current.fontScale
+    val fit = if (bar.vertical && fontScale > RAIL_FONT_SCALE) RAIL_FONT_SCALE / fontScale else 1f
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
             Modifier
-                .height(bar.button)
-                .widthIn(min = bar.button)
+                // A rail has less length to spend than a bar has, so its buttons sit a little closer.
+                .then(if (bar.vertical) Modifier.size(bar.thickness - 6.dp, bar.button - 2.dp) else Modifier.height(bar.button).widthIn(min = bar.button))
                 .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 Modifier
+                    .then(if (bar.vertical) Modifier.fillMaxWidth() else Modifier)
                     .graphicsLayer { scaleX = press; scaleY = press }
                     .drawBehind { if (active) drawRoundRect(tile, cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())) }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = if (bar.vertical) 1.dp else 6.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(bar.icon * 0.82f))
-                Text(label, color = tint, fontSize = (bar.label.value - 2f).sp, maxLines = 1, lineHeight = (bar.label.value - 1f).sp)
+                Text(
+                    label,
+                    color = tint,
+                    fontSize = ((bar.label.value - 2f) * fit).sp,
+                    lineHeight = ((bar.label.value - 1f) * fit).sp,
+                    letterSpacing = if (bar.vertical) 0.sp else TextUnit.Unspecified,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -530,6 +562,13 @@ internal fun ClosePaneButton(onClose: () -> Unit) {
 @Composable
 internal fun BarEndGap() {
     androidx.compose.foundation.layout.Spacer(if (LocalBar.current.vertical) Modifier.height(4.dp) else Modifier.width(4.dp))
+}
+
+/** The whole width of a side rail, so the menu of a mark smaller than a button opens beside the rail all the same. */
+@Composable
+internal fun Modifier.acrossRail(): Modifier {
+    val bar = LocalBar.current
+    return if (bar.vertical) width(bar.thickness) else this
 }
 
 /** A toolbar ink swatch; given a [drag] host and its [ink], it can also be pulled off the bar onto the page to fill. */
