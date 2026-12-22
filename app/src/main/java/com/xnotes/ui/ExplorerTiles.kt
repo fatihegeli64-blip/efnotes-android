@@ -194,13 +194,8 @@ internal class ExplorerBody(
         else -> CoverKind.BOOK
     }
 
-    /** Efnotes: the icon before [e]'s name: a PDF brought in and a canvas have one, notebooks don't. */
-    fun nameIcon(e: BrowseEntry): ImageVector? = when {
-        e.isDir || !view.showKind -> null
-        kind(e) == EntryKind.CANVAS || kind(e) == EntryKind.PDF -> kindIcon(kind(e))
-        meta(e)?.imported == true -> XnotesIcons.pdf
-        else -> null
-    }
+    /** Efnotes: the icon before [e]'s name: only a canvas has one. Under a cover, a PDF's too, stands the name alone. */
+    fun nameIcon(e: BrowseEntry): ImageVector? = if (view.showKind && kind(e) == EntryKind.CANVAS) kindIcon(EntryKind.CANVAS) else null
 
     fun whenText(e: BrowseEntry, withTime: Boolean = view.showTime): String =
         formatWhen(words, if (view.sortKey == ExplorerSortKey.CREATED) e.created else e.modified, now, dateStyle, withTime, clock24, zone)
@@ -621,7 +616,7 @@ internal fun OpenMark(b: ExplorerBody, e: BrowseEntry, gap: Dp = 7.dp) {
     )
 }
 
-/** The small icon before a file's name that tells a PDF or a canvas from the notebooks. */
+/** The small icon before a file's name that tells a canvas from the notebooks. */
 @Composable
 private fun NameIcon(b: ExplorerBody, e: BrowseEntry) {
     val icon = b.nameIcon(e) ?: return
