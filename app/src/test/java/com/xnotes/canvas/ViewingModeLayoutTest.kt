@@ -53,6 +53,37 @@ class ViewingModeLayoutTest {
         assertTrue(st.pageRects[1].top > st.pageRects[0].bottom)
     }
 
+    /** A note of [pages] whose first page is its cover, as a new notebook has it. */
+    private fun covered(pages: Int, mode: ViewingMode): CanvasState = state(pages, mode).apply {
+        document.pages[0].cover = true
+        relayout()
+    }
+
+    @Test fun aNotebooksOwnCoverStandsAloneInDouble() {
+        val st = covered(6, ViewingMode.DOUBLE)
+        assertEquals(listOf(0..0, 1..2, 3..4, 5..5), st.rowRanges())
+        for (row in st.rowRanges()) for (i in row) assertEquals(row, st.rowOf(i))
+        assertTrue(st.pageRects[1].top > st.pageRects[0].bottom)
+        assertEquals(st.pageRects[1].top, st.pageRects[2].top, 1e-6)
+        assertEquals(st.pageRects[1].right, st.pageRects[2].left, 1e-6)
+        assertEquals(1, st.nextPageIndex(0))
+        assertEquals(3, st.nextPageIndex(2))
+        assertEquals(0, st.prevPageIndex(1))
+        // The same pages in the same places as Cover lays them.
+        assertEquals(covered(6, ViewingMode.COVER).pageRects, st.pageRects)
+    }
+
+    @Test fun aCoverTakenAwayPairsTheFirstPageAgain() {
+        val st = covered(5, ViewingMode.DOUBLE)
+        st.document.pages.removeAt(0)
+        st.relayout()
+        assertEquals(listOf(0..1, 2..3), st.rowRanges())
+    }
+
+    @Test fun aCoverChangesNothingInSingle() {
+        assertEquals(listOf(0..0, 1..1, 2..2), covered(3, ViewingMode.SINGLE).rowRanges())
+    }
+
     @Test fun rowOfMatchesRowRanges() {
         for (mode in ViewingMode.entries) {
             val st = state(7, mode)

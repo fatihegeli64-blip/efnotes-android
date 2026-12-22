@@ -709,7 +709,8 @@ private fun PageContextMenu(
             else -> {
                 // The cover is only ever the first page, so only it offers these.
                 if (isCover) {
-                    MenuItem(stringResource(R.string.change_cover), XnotesIcons.palette, onClick = { onDismiss(); onPickCover() })
+                    // A planner's cover is a page of its PDF, which no cover design can take the place of.
+                    if (!isPdf) MenuItem(stringResource(R.string.change_cover), XnotesIcons.palette, onClick = { onDismiss(); onPickCover() })
                     MenuItem(stringResource(R.string.remove_cover), XnotesIcons.trash, danger = true, onClick = { editor.removeCover(); onDismiss() })
                     MenuDivider()
                 } else if (index == 0) {

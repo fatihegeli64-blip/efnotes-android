@@ -5424,8 +5424,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Imports the PDF at [pdfFile] into a new `.xnote` under [parentDocId] (named after [rawName]);
      *  returns its URI, or null. The PDF is streamed straight into the bundle, never held in RAM.
      *  [version] is as for [noteToMake], which throws for the user to be asked. IO. */
-    /** Efnotes: a ready-made planner or journal [pdfFile] made into a note, its months bookmarked. */
-    fun createPlannerNote(treeUri: String, parentDocId: String, rawName: String, pdfFile: java.io.File, bookmarks: List<Pair<Int, String>>): String? {
+    /** Efnotes: a ready-made planner or journal [pdfFile] made into a note, its months bookmarked and, with [cover], its first page the note's cover. */
+    fun createPlannerNote(treeUri: String, parentDocId: String, rawName: String, pdfFile: java.io.File, bookmarks: List<Pair<Int, String>>, cover: Boolean): String? {
         val source = com.xnotes.platform.PdfSource.open(pdfFile)
         lastImportError = source.openError
         if (source.pageCount == 0) {
@@ -5436,6 +5436,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val doc = com.xnotes.platform.PdfImporter.import(source, state.document.dpi)
             stampNewNoteDefaults(doc)
             doc.created = System.currentTimeMillis()
+            if (cover) doc.pages.firstOrNull()?.cover = true
             for ((page, label) in bookmarks) if (page in doc.pages.indices) doc.bookmarks.add(com.xnotes.core.model.Bookmark(page, label))
             val name = uniqueDocumentName(treeUri, parentDocId, rawName, com.xnotes.core.util.DocumentKind.NOTE)
             createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) { false } }

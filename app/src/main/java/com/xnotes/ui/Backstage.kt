@@ -2241,8 +2241,8 @@ private fun ExplorerSection(
                             val res = com.xnotes.planner.PlannerPdf.generate(spec.copy(name = name), f) { p -> progress = p * 0.8f }
                             progress = 0.85f
                             try {
-                                editor.createPlannerNote(root, currentDocId, name, res.file, res.bookmarks)
-                                    ?: editor.createPlannerNote(root, currentDocId, name, res.plain, res.bookmarks)
+                                editor.createPlannerNote(root, currentDocId, name, res.file, res.bookmarks, spec.coverPage)
+                                    ?: editor.createPlannerNote(root, currentDocId, name, res.plain, res.bookmarks, spec.coverPage)
                             } finally {
                                 res.plain.delete()
                             }

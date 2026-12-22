@@ -258,6 +258,10 @@ class CanvasState(
     /** How pages group into layout rows (Single / Double / Cover); see [rowRanges]. */
     var viewingMode: ViewingMode = ViewingMode.SINGLE
 
+    /** Efnotes: how the pages really pair up: a notebook's own cover never shares its row, so Double pairs what is behind it. */
+    private val spreadMode: ViewingMode
+        get() = if (viewingMode == ViewingMode.DOUBLE && document.pages.firstOrNull()?.cover == true) ViewingMode.COVER else viewingMode
+
     /**
      * True = continuous vertical scrolling (rows stack top-down). False = paginated: rows
      * lay out as a horizontal strip, the scroll window is clamped to [currentRow]'s span,
@@ -799,12 +803,13 @@ class CanvasState(
     /**
      * Pages grouped into layout rows by [viewingMode], as consecutive page-index ranges:
      * Single = one page per row, Double = pairs (1-2, 3-4, …), Cover = the first page
-     * alone, then pairs (2-3, 4-5, …) so facing pages line up like a book.
+     * alone, then pairs (2-3, 4-5, …) so facing pages line up like a book. Efnotes: a notebook
+     * with a cover of its own is laid out as Cover in Double as well, see [spreadMode].
      */
     fun rowRanges(): List<IntRange> {
         val n = document.pages.size
         if (n == 0) return emptyList()
-        return when (viewingMode) {
+        return when (spreadMode) {
             ViewingMode.SINGLE -> (0 until n).map { it..it }
             ViewingMode.DOUBLE -> (0 until n step 2).map { it..min(it + 1, n - 1) }
             ViewingMode.COVER -> buildList {
@@ -822,7 +827,7 @@ class CanvasState(
     fun rowOf(pageIndex: Int): IntRange {
         val last = document.pages.lastIndex
         val i = pageIndex.coerceIn(0, last)
-        return when (viewingMode) {
+        return when (spreadMode) {
             ViewingMode.SINGLE -> i..i
             ViewingMode.DOUBLE -> (i - i % 2).let { it..min(it + 1, last) }
             ViewingMode.COVER ->
@@ -979,7 +984,7 @@ class CanvasState(
     private fun onSpine(ox: Double, z: Double): Double {
         if (verticalScroll || zoomingInProgress) return ox
         // The row's first page, worked out rather than looked up: this runs for every point of a stroke.
-        val first = when (viewingMode) {
+        val first = when (spreadMode) {
             ViewingMode.SINGLE -> return ox
             ViewingMode.DOUBLE -> currentRow * 2
             ViewingMode.COVER -> if (currentRow == 0) return ox else currentRow * 2 - 1
