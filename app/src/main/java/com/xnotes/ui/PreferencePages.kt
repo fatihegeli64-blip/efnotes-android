@@ -169,6 +169,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 keepScreenOn = d.keepScreenOn,
                 sideMargin = d.sideMargin,
                 hidePageBorders = d.hidePageBorders,
+                pageColor = d.pageColor,
                 minZoomEnabled = d.minZoomEnabled,
                 minZoomPercent = d.minZoomPercent,
                 maxZoomEnabled = d.maxZoomEnabled,
@@ -184,7 +185,6 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 defaultPageOrientation = d.defaultPageOrientation,
                 customPageWidthMm = d.customPageWidthMm,
                 customPageHeightMm = d.customPageHeightMm,
-                pageColor = d.pageColor,
             ),
         )
         PrefCategory.TEXT -> {
@@ -671,6 +671,15 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
     val marginText = stringResource(R.string.pref_px, p.sideMargin.toInt())
     fun setMargin(v: Float) = s.update(p.copy(sideMargin = Math.round(v).toDouble()))
     val borders = switchItem(stringResource(R.string.pref_hide_page_borders), p.hidePageBorders, stringResource(R.string.pref_hide_page_borders_desc)) { s.update(p.copy(hidePageBorders = it)) }
+    // Efnotes: it colours every notebook without a colour of its own, the old ones too, so it stands here and not under New notebooks.
+    val colour = stringResource(R.string.pref_page_colour)
+    val colourDesc = stringResource(R.string.pref_page_colour_desc)
+    val paper = PrefItem(colour, colourDesc) {
+        PrefRow {
+            PrefLabel(colour, colourDesc, modifier = Modifier.weight(1f))
+            Box(Modifier.width(if (LocalPrefNarrow.current) 200.dp else 270.dp)) { PageColourSegments(p.pageColor, e.swatches(SwatchRole.PAPER).first()) { s.update(p.copy(pageColor = it)) } }
+        }
+    }
     return listOf(
         PrefGroup(
             listOf(
@@ -683,7 +692,7 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
             caption = stringResource(R.string.pref_when_opened),
         ),
         PrefGroup(
-            listOf(sliderItem(margin, marginText, p.sideMargin.toFloat(), 0f..64f, info = marginInfo, onChange = ::setMargin), borders),
+            listOf(sliderItem(margin, marginText, p.sideMargin.toFloat(), 0f..64f, info = marginInfo, onChange = ::setMargin), borders, paper),
             caption = stringResource(R.string.pref_pages),
             // The page shows the margin on an open book as it is dragged.
             body = {
@@ -708,6 +717,8 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
                     picture(Modifier.width(196.dp).fillMaxHeight())
                     settings(Modifier.weight(1f))
                 }
+                CardDivider()
+                paper.row()
             },
         ),
         PrefGroup(
@@ -756,8 +767,6 @@ private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
     val filename = stringResource(R.string.pref_filename)
     val size = stringResource(R.string.pref_page_size)
     val turn = stringResource(R.string.pref_orientation)
-    val colour = stringResource(R.string.pref_page_colour)
-    val colourDesc = stringResource(R.string.pref_page_colour_desc)
     val landscape = p.defaultPageOrientation == Orientation.LANDSCAPE
     val custom = p.defaultPageSize == PageSize.CUSTOM
     val turns = listOf(
@@ -800,12 +809,6 @@ private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
                         SegmentLabel(turns[i].second, on) { ink -> Icon(XnotesIcons.sheet, null, tint = ink, modifier = Modifier.size(16.dp).rotate(if (i == 1) 90f else 0f)) }
                     }
                 }
-            }
-        })
-        add(PrefItem(colour, colourDesc) {
-            PrefRow {
-                PrefLabel(colour, colourDesc, modifier = Modifier.weight(1f))
-                Box(Modifier.width(if (LocalPrefNarrow.current) 200.dp else 270.dp)) { PageColourSegments(p.pageColor, e.swatches(SwatchRole.PAPER).first()) { s.update(p.copy(pageColor = it)) } }
             }
         })
     }
