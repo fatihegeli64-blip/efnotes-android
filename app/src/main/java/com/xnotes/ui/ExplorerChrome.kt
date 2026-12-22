@@ -458,9 +458,9 @@ internal fun ViewOptionsMenu(
             }
             if (layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.TIMELINE) {
                 add {
-                    // The Timeline's cards carry only the kind and the colour code.
+                    // The Timeline's cards carry only the kind and the colour code; under a cover the kind is not told.
                     val full = layout != ExplorerLayout.TIMELINE
-                    val shown = if (full) listOf(view.showKind, view.showPages, view.showTime, view.showSize, view.showColour) else listOf(view.showKind, view.showColour)
+                    val shown = if (full) listOf(view.showPages, view.showTime, view.showSize, view.showColour) else listOf(view.showKind, view.showColour)
                     ViewPicker(stringResource(R.string.opt_show_on_tiles), stringResource(R.string.shown_of, shown.count { it }, shown.size), listWidth = 200.dp) {
                         @Composable
                         fun mark(label: String, on: Boolean, flip: () -> ExplorerView) = DropdownMenuItem(
@@ -468,8 +468,9 @@ internal fun ViewOptionsMenu(
                             onClick = { onChange(flip()) },
                             leadingIcon = { RowCheck(on) },
                         )
-                        mark(stringResource(R.string.group_kind), view.showKind) { view.copy(showKind = !view.showKind) }
-                        if (full) {
+                        if (!full) {
+                            mark(stringResource(R.string.group_kind), view.showKind) { view.copy(showKind = !view.showKind) }
+                        } else {
                             mark(stringResource(R.string.show_page_count), view.showPages) { view.copy(showPages = !view.showPages) }
                             mark(stringResource(R.string.show_time), view.showTime) { view.copy(showTime = !view.showTime) }
                             mark(stringResource(R.string.sort_size), view.showSize) { view.copy(showSize = !view.showSize) }

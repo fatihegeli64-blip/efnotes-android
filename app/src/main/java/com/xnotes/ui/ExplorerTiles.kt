@@ -194,9 +194,6 @@ internal class ExplorerBody(
         else -> CoverKind.BOOK
     }
 
-    /** Efnotes: the icon before [e]'s name: only a canvas has one. Under a cover, a PDF's too, stands the name alone. */
-    fun nameIcon(e: BrowseEntry): ImageVector? = if (view.showKind && kind(e) == EntryKind.CANVAS) kindIcon(EntryKind.CANVAS) else null
-
     fun whenText(e: BrowseEntry, withTime: Boolean = view.showTime): String =
         formatWhen(words, if (view.sortKey == ExplorerSortKey.CREATED) e.created else e.modified, now, dateStyle, withTime, clock24, zone)
 
@@ -616,13 +613,6 @@ internal fun OpenMark(b: ExplorerBody, e: BrowseEntry, gap: Dp = 7.dp) {
     )
 }
 
-/** The small icon before a file's name that tells a canvas from the notebooks. */
-@Composable
-private fun NameIcon(b: ExplorerBody, e: BrowseEntry) {
-    val icon = b.nameIcon(e) ?: return
-    Icon(icon, null, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.padding(end = 6.dp).size(16.dp))
-}
-
 /** A file in the grid: the outlined thumbnail with its badges, and under it, outside the outline, the name, date and ⋮. */
 @Composable
 internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
@@ -664,7 +654,6 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
             Spacer(Modifier.width(40.dp))
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 OpenMark(b, e)
-                NameIcon(b, e)
                 Text(
                     b.label(e), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -892,7 +881,6 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry) {
         ) {
             if (code != null) Box(Modifier.padding(end = 7.dp).size(8.dp).clip(CircleShape).background(code))
             OpenMark(b, e)
-            NameIcon(b, e)
             Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -1115,7 +1103,6 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OpenMark(b, e)
-            if (whole) NameIcon(b, e)
             Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val meta = b.metaText(e)
