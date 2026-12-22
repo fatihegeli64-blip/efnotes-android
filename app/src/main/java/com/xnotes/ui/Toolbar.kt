@@ -586,22 +586,17 @@ internal fun Rule() {
 
 @Composable
 private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhoto: () -> Unit, onAddStickers: () -> Unit, onInsertAudio: () -> Unit, onRecordAudio: () -> Unit) {
-    var stickersOpen by remember { mutableStateOf(false) }
-    val pickSheet = rememberStickerSheetPicker(editor)
-    val pickMaker = rememberStickerMakerPicker(editor)
+    // Efnotes: no stickers here, they have their own button on the bar.
     InsertButton(
         owner = editor,
         imageRows = listOf(
             InsertRow(XnotesIcons.image, stringResource(R.string.insert_image_ellipsis)) { onInsertImage() },
             InsertRow(XnotesIcons.camera, stringResource(R.string.take_photo)) { onTakePhoto() },
             InsertRow(XnotesIcons.paste, stringResource(R.string.paste_image)) { editor.pasteImage() },
-            InsertRow(XnotesIcons.sticker, stringResource(R.string.stickers), more = true) { stickersOpen = true },
         ),
         onAudioFromFile = onInsertAudio,
         onRecord = onRecordAudio,
-    ) {
-        if (stickersOpen) StickersMenu(editor, pickSheet, pickMaker) { stickersOpen = false }
-    }
+    )
 }
 
 /**

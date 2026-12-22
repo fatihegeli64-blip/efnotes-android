@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -88,6 +89,25 @@ internal fun EfnotesSplash(ready: Boolean, onDone: () -> Unit) {
         }
     }
 }
+
+/** Efnotes: the logo as it stands, [height] tall: the letters in the text's colour and the gradient feather. */
+@Composable
+internal fun EfnotesLogo(height: Dp, modifier: Modifier = Modifier) {
+    val ink = LocalPalette.current.text.toComposeColor()
+    val letters = remember { PathParser().parsePathString(LETTERS).toPath().apply { fillType = PathFillType.EvenOdd } }
+    val feather = remember { PathParser().parsePathString(FEATHER).toPath().apply { fillType = PathFillType.EvenOdd } }
+    val featherBrush = remember { Brush.linearGradient(*FEATHER_STOPS, start = GRAD_START, end = GRAD_END) }
+    Canvas(modifier.size(height * (LOGO.width / LOGO.height), height)) {
+        val f = size.height / LOGO.height
+        withTransform({ scale(f, f, pivot = Offset.Zero); translate(-LOGO.left, -LOGO.top) }) {
+            drawPath(letters, ink)
+            drawPath(feather, featherBrush)
+        }
+    }
+}
+
+/** The logo's own bounds, in the units its paths are drawn in. */
+private val LOGO = Rect(74.75f, 80.5f, 809f, 743f)
 
 private const val MIN_MS = 1500f
 private val GROW = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)

@@ -538,6 +538,16 @@ private class SidebarNav(
     val onUnpin: (PinnedFolder) -> Unit,
 )
 
+/** Efnotes: the app's logo and name, heading the library. */
+@Composable
+private fun EfnotesTitle(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        EfnotesLogo(26.dp)
+        Spacer(Modifier.width(9.dp))
+        ScreenTitle("Efnotes")
+    }
+}
+
 /** The full sidebar, drawn on the surface its caller gives it: a floating sheet on wide screens, a slide-over drawer on phones. */
 @Composable
 private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: () -> Unit) {
@@ -547,7 +557,7 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 2.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Text(stringResource(R.string.library_title), color = palette.text.toComposeColor(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Tooltip(stringResource(R.string.collapse_sidebar)) {
                 IconButton(onClick = onCollapse) {
@@ -1083,7 +1093,7 @@ private fun ExplorerSection(
                         }
                     }
                     Spacer(Modifier.width(4.dp))
-                    Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+                    EfnotesTitle()
                 }
             }
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2047,18 +2057,14 @@ private fun ExplorerSection(
                         }
                     }
                 }
-                // Efnotes: "Kütüphane" sits in the middle of the screen, not of the room the buttons leave.
+                // Efnotes: the name sits in the middle of the screen, not of the room the buttons leave.
                 if (stack.isEmpty() && !showRecent && colorFilter == null && !searchOpen) {
-                    ScreenTitle(
-                        stringResource(
-                            when (shelf) {
-                                LibraryShelf.FAVOURITES -> R.string.favourites
-                                LibraryShelf.FOLDERS -> R.string.folders
-                                null -> R.string.library_title
-                            },
-                        ),
-                        Modifier.align(Alignment.Center),
-                    )
+                    val middle = Modifier.align(Alignment.Center)
+                    when (shelf) {
+                        LibraryShelf.FAVOURITES -> ScreenTitle(stringResource(R.string.favourites), middle)
+                        LibraryShelf.FOLDERS -> ScreenTitle(stringResource(R.string.folders), middle)
+                        null -> EfnotesTitle(middle)
+                    }
                 }
             }
             // While items are picked, the selection bar stays pinned where the chip row starts.
