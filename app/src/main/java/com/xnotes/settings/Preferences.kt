@@ -322,7 +322,7 @@ data class Preferences(
                 defaultTemplate = template,
                 defaultPageSize = PageSize.fromName(o.optString("default_page_size", "A4")),
                 newNoteNameTemplate = o.optString("new_note_name_template", NameTemplate.DEFAULT)
-                    .ifBlank { NameTemplate.DEFAULT },
+                    .let { if (it.isBlank() || it == NameTemplate.OLD_DEFAULT) NameTemplate.DEFAULT else it },
                 defaultPageOrientation = Orientation.fromName(o.optString("default_page_orientation", "portrait")),
                 customPageWidthMm = o.optDouble("custom_page_width_mm", 210.0)
                     .coerceIn(PageSize.CUSTOM_MIN_MM, PageSize.CUSTOM_MAX_MM),

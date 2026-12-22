@@ -30,8 +30,8 @@ class NameTemplateTest {
 
     @Test
     fun `the sequence placeholder survives expansion`() {
-        assertEquals("untitled_#", expand(NameTemplate.DEFAULT))
-        assertEquals("untitled_3", NameTemplate.withSequence(expand(NameTemplate.DEFAULT), 3))
+        assertEquals("Defter #", expand(NameTemplate.DEFAULT))
+        assertEquals("Defter 3", NameTemplate.withSequence(expand(NameTemplate.DEFAULT), 3))
         assertTrue(NameTemplate.hasSequence("note_#"))
         assertFalse(NameTemplate.hasSequence("note_YYYY"))
     }

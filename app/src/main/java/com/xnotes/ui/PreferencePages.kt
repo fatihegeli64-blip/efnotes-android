@@ -492,7 +492,7 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
 // New notes
 
 /** One-tap filename templates offered beside the typed one. */
-private val NAME_PRESETS = listOf(NameTemplate.DEFAULT, "note_YYYY-MM-DD", "note_YYYY-MM-DD_HH-mm")
+private val NAME_PRESETS = listOf(NameTemplate.DEFAULT, "Defter YYYY-MM-DD", "Defter YYYY-MM-DD HH-mm")
 
 @Composable
 private fun newNotesGroups(s: PrefsState): List<PrefGroup> {

@@ -30,6 +30,15 @@ class SettingsTest {
         assertEquals(com.xnotes.canvas.ViewSettings(mode = com.xnotes.canvas.ViewingMode.DOUBLE, verticalScroll = false, invert = 95, keepImages = true), s.viewDefaultsDark)
     }
 
+    /** New notes are named in the app's language now; a name of one's own is left alone. */
+    @Test fun theOldNameForNewNotesGivesWayToEfnotes() {
+        fun loaded(name: String) =
+            Settings.fromJson(Settings(prefs = Preferences(newNoteNameTemplate = name)).toJson()).prefs.newNoteNameTemplate
+        assertEquals("Defter #", loaded("untitled_#"))
+        assertEquals("Defter #", loaded(""))
+        assertEquals("Ders YYYY-MM-DD", loaded("Ders YYYY-MM-DD"))
+    }
+
     @Test fun scrollMomentumIsOnUntilTurnedOff() {
         assertTrue(Settings.fromJson(JSONObject()).prefs.scrollMomentum)
         val off = Settings(prefs = Preferences(scrollMomentum = false))

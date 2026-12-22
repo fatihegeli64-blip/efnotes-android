@@ -10,7 +10,10 @@ package com.xnotes.core.util
  */
 object NameTemplate {
 
-    const val DEFAULT = "untitled_#"
+    const val DEFAULT = "Defter #"
+
+    /** The default before Efnotes had its own; preferences that still hold it take [DEFAULT]. */
+    const val OLD_DEFAULT = "untitled_#"
 
     /** The sequence placeholder: replaced by the number that makes the name unique. */
     const val SEQUENCE = "#"
