@@ -46,9 +46,11 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -150,90 +152,92 @@ private fun NotePanel(
 @Composable
 private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, go: (NotePage) -> Unit, close: () -> Unit) {
     val vs = editor.viewSettings
-    PageCard(editor)
-    PanelGap()
-    PanelCard {
-        val prefs = editor.preferences
-        PanelCaption(stringResource(R.string.title_zoom)) {
-            LimitsLink(prefs.minZoomEnabled || prefs.maxZoomEnabled) { go(NotePage.LIMITS) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    PanelHeader(stringResource(R.string.note_settings))
+    PanelCard(padding = PaddingValues(14.dp)) {
+        PageRow(editor)
+        Spacer(Modifier.height(12.dp))
+        PagePosition(editor.pageIndex, editor.pageCount)
+        Spacer(Modifier.height(14.dp))
+        CardDivider(0.dp)
+        Spacer(Modifier.height(14.dp))
+        PanelRow(stringResource(R.string.title_zoom)) {
             ZoomStepper(editor.zoomPercent, enabled = !editor.zoomLocked, onOut = editor::zoomOut, onIn = editor::zoomIn, modifier = Modifier.weight(1f))
             ZoomLockButton(editor.zoomLocked) { editor.toggleZoomLock() }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FitTile(stringResource(R.string.fit_page_short), XnotesIcons.fitPage, Modifier.weight(1f)) { editor.fitPage() }
-            FitTile(stringResource(R.string.fit_width_short), XnotesIcons.fitWidth, Modifier.weight(1f), shortcut = Keys.FIT_ALL) { editor.fitWidth() }
-            FitTile(stringResource(R.string.fit_height_short), XnotesIcons.fitHeight, Modifier.weight(1f)) { editor.fitHeight() }
+        Spacer(Modifier.height(10.dp))
+        PanelRow(stringResource(R.string.zoom_fit)) {
+            FitTile(stringResource(R.string.fit_page_tile), XnotesIcons.fitPage, Modifier.weight(1f)) { editor.fitPage() }
+            FitTile(stringResource(R.string.fit_width_tile), XnotesIcons.fitWidth, Modifier.weight(1f), shortcut = Keys.FIT_ALL) { editor.fitWidth() }
+            FitTile(stringResource(R.string.fit_height_tile), XnotesIcons.fitHeight, Modifier.weight(1f)) { editor.fitHeight() }
         }
+        Spacer(Modifier.height(6.dp))
+        val prefs = editor.preferences
+        LimitsLink(prefs.minZoomEnabled || prefs.maxZoomEnabled) { go(NotePage.LIMITS) }
     }
     PanelGap()
-    // Four tiles share the row with Hide tabs, so they take compact insides to keep their names whole.
-    val tabs = editor.tabs
-    val four = tabTileShown(tabs)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuickTile(XnotesIcons.fullscreen, stringResource(R.string.toolbar_fullscreen), fullscreenState(fullscreen), fullscreen, Modifier.weight(1f), compact = four) { onToggleFullscreen() }
-        if (four) HideTabsTile(tabs, Modifier.weight(1f), compact = true)
+    PanelCard(padding = PaddingValues(vertical = 2.dp)) {
+        FullscreenSwitch(fullscreen, onToggleFullscreen)
+        CardDivider(14.dp)
+        if (tabTileShown(editor.tabs)) {
+            HideTabsSwitch(editor.tabs)
+            CardDivider(14.dp)
+        }
         // Turning it either way shuts the panel, so the page is in view as the bar or the islands come.
         val reading = editor.readOnly
-        QuickTile(
-            XnotesIcons.bookOpen,
-            stringResource(R.string.read_only),
-            stringResource(if (reading) R.string.on else R.string.off),
-            reading,
-            Modifier.weight(1f),
-            enabled = reading || editor.canReadOnly,
-            compact = four,
-        ) {
+        PanelSwitch(stringResource(R.string.read_only), reading, enabled = reading || editor.canReadOnly, icon = XnotesIcons.bookOpen) {
             close()
             editor.toggleReadOnly()
         }
-        val speed = stringResource(R.string.speed_mm_s, tenths(editor.autoScrollSpeed))
-        QuickTile(
-            XnotesIcons.autoscroll,
-            stringResource(R.string.caption_autoscroll),
-            if (editor.autoScrollOn) speed else stringResource(R.string.off),
-            editor.autoScrollOn,
-            Modifier.weight(1f),
-            enabled = vs.verticalScroll,
-            compact = four,
-        ) { editor.setAutoScroll(!editor.autoScrollOn) }
+        CardDivider(14.dp)
+        AutoscrollSwitch(editor, vs)
     }
     PanelGap()
-    PanelCard(padding = PaddingValues(0.dp)) {
-        // Styles and Margins change the pages, which a read-only note leaves as they are.
-        if (!editor.readOnly) {
-            NavRow(stringResource(R.string.title_styles), stylesSubtitle(editor), onClick = { go(NotePage.STYLES) }) { StylesPreview(editor) }
-            CardDivider(60.dp)
-            NavRow(stringResource(R.string.title_margins), marginsSubtitle(editor), onClick = { go(NotePage.MARGINS) }) { MarginsPreview(editor) }
-            CardDivider(60.dp)
-        }
+    val view: @Composable () -> Unit = { SpreadPicture(if (vs.mode == ViewingMode.DOUBLE) 2 else 1, vs.mode == ViewingMode.COVER, on = true) }
+    // Styles and Margins change the pages, which a read-only note leaves as they are.
+    if (editor.readOnly) PanelCard(padding = PaddingValues(0.dp)) {
         NavRow(stringResource(R.string.title_view), viewSubtitle(editor), onClick = { go(NotePage.VIEW) }) { ViewPreview(vs.mode) }
+    } else PanelCard(padding = PaddingValues(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PageTile(stringResource(R.string.tile_style), stylesSubtitle(editor), Modifier.weight(1f), { go(NotePage.STYLES) }) { StylesPreview(editor, 44.dp) }
+            PageTile(stringResource(R.string.tile_margins), marginsSubtitle(editor), Modifier.weight(1f), { go(NotePage.MARGINS) }) { MarginsPreview(editor) }
+            PageTile(stringResource(R.string.title_view), viewSubtitle(editor), Modifier.weight(1f), { go(NotePage.VIEW) }, view)
+        }
     }
 }
 
-/** What the Full screen tile says under its name: its key where there is a keyboard, else whether it is on. */
+/** Autoscroll's row, the same on the front page and on View: what it waits for while it cannot run, how fast it goes while it does. */
 @Composable
-internal fun fullscreenState(on: Boolean): String =
-    if (keyboardAttached()) Keys.FULLSCREEN else stringResource(if (on) R.string.on else R.string.off)
+private fun AutoscrollSwitch(editor: Editor, vs: ViewSettings) = PanelSwitch(
+    stringResource(R.string.caption_autoscroll),
+    editor.autoScrollOn,
+    enabled = vs.verticalScroll,
+    icon = XnotesIcons.autoscroll,
+    note = when {
+        !vs.verticalScroll -> stringResource(R.string.autoscroll_needs_vertical)
+        editor.autoScrollOn -> stringResource(R.string.speed_mm_s, tenths(editor.autoScrollSpeed))
+        else -> null
+    },
+) { editor.setAutoScroll(it) }
 
-/** "Limits off ›" at the zoom caption's end. */
+/** "Zoom limit   Off ›", the foot of the zoom's card. */
 @Composable
-internal fun LimitsLink(on: Boolean, onClick: () -> Unit) {
-    val accent = LocalPalette.current.accent.toComposeColor()
+private fun LimitsLink(on: Boolean, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val accent = palette.accent.toComposeColor()
     Row(
-        Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = onClick).padding(start = 8.dp, end = 2.dp),
+        Modifier.fillMaxWidth().height(36.dp).clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(if (on) R.string.limits_on else R.string.limits_off), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Icon(XnotesIcons.next, null, tint = accent, modifier = Modifier.size(14.dp))
+        Text(stringResource(R.string.zoom_limit), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(stringResource(if (on) R.string.on else R.string.off), color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(4.dp))
+        Icon(XnotesIcons.next, null, tint = accent, modifier = Modifier.size(16.dp))
     }
 }
 
-/** Prev and next round a "3 of 12" that turns into a field when tapped, over where the page sits in the note. */
+/** Prev and next at the ends of a "3 / 12" that turns into a field when tapped. */
 @Composable
-private fun PageCard(editor: Editor) {
+private fun PageRow(editor: Editor) {
     val palette = LocalPalette.current
     var editing by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
@@ -241,25 +245,29 @@ private fun PageCard(editor: Editor) {
         text.toIntOrNull()?.let { editor.goToPage((it - 1).coerceIn(0, (editor.pageCount - 1).coerceAtLeast(0))) }
         editing = false
     }
-    PanelCard {
-        val keys = keyboardAttached()
-        PanelCaption(stringResource(if (editing) R.string.title_go_to_page else R.string.caption_page)) {
-            if (keys) CaptionHint("${Keys.PREV_PAGE} · ${Keys.NEXT_PAGE}")
+    @Composable
+    fun arrow(icon: ImageVector, label: String, shortcut: String, onClick: () -> Unit) = Tooltip(label, shortcut = shortcut) {
+        Box(Modifier.width(46.dp).fillMaxHeight().clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, label, tint = palette.text.toComposeColor(), modifier = Modifier.size(18.dp))
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RoundButton(XnotesIcons.prev, stringResource(R.string.previous_page)) { editor.prevPage() }
-            val shape = MaterialTheme.shapes.small
+    }
+    PanelRow(stringResource(if (editing) R.string.title_go_to_page else R.string.caption_page)) {
+        val shape = MaterialTheme.shapes.small
+        Row(
+            Modifier
+                .weight(1f)
+                .height(44.dp)
+                .clip(shape)
+                .background(panelColors().well)
+                .border(if (editing) 2.dp else 1.dp, (if (editing) palette.accent else palette.border).toComposeColor(), shape),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!editing) arrow(XnotesIcons.prev, stringResource(R.string.previous_page), Keys.PREV_PAGE) { editor.prevPage() }
             Row(
-                Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(shape)
-                    .background(panelColors().well)
-                    .border(if (editing) 2.dp else 1.dp, (if (editing) palette.accent else palette.border).toComposeColor(), shape)
-                    .clickable(enabled = !editing, role = Role.Button) {
-                        text = "${editor.pageIndex + 1}"
-                        editing = true
-                    },
+                Modifier.weight(1f).fillMaxHeight().clickable(enabled = !editing, role = Role.Button) {
+                    text = "${editor.pageIndex + 1}"
+                    editing = true
+                },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -267,38 +275,32 @@ private fun PageCard(editor: Editor) {
                     NativeField(
                         value = text,
                         onText = { text = it },
-                        modifier = Modifier.width(64.dp),
+                        modifier = Modifier.width(56.dp),
                         numeric = true,
                         maxLen = 5,
                         endAlign = true,
                         autoFocus = true,
-                        textSp = 20f,
+                        textSp = 16f,
                         onDone = ::jump,
                     )
                 } else {
-                    Text("${editor.pageIndex + 1}", color = palette.text.toComposeColor(), fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                    Text("${editor.pageIndex + 1}", color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                Spacer(Modifier.width(7.dp))
-                Text(stringResource(R.string.page_of_count, editor.pageCount), color = palette.textDim.toComposeColor(), fontSize = 15.sp)
+                Text(" / ${editor.pageCount}", color = palette.textDim.toComposeColor(), fontSize = 15.sp, maxLines = 1)
             }
-            if (editing) {
-                Box(
-                    Modifier
-                        .height(44.dp)
-                        .clip(CircleShape)
-                        .background(palette.accent.toComposeColor())
-                        .clickable(role = Role.Button, onClick = ::jump)
-                        .padding(horizontal = 20.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(R.string.go), color = palette.onAccent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                }
-            } else {
-                RoundButton(XnotesIcons.next, stringResource(R.string.next_page)) { editor.nextPage() }
-            }
+            if (!editing) arrow(XnotesIcons.next, stringResource(R.string.next_page), Keys.NEXT_PAGE) { editor.nextPage() }
         }
-        Spacer(Modifier.height(12.dp))
-        PagePosition(editor.pageIndex, editor.pageCount)
+        if (editing) Box(
+            Modifier
+                .height(44.dp)
+                .clip(shape)
+                .background(palette.accent.toComposeColor())
+                .clickable(role = Role.Button, onClick = ::jump)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.go), color = palette.onAccent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
@@ -311,7 +313,7 @@ private fun PagePosition(index: Int, count: Int) {
     val on = palette.accent.toComposeColor()
     val past = on.copy(alpha = 0.4f)
     val rest = palette.border.toComposeColor()
-    Canvas(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(4.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
         val h = size.height
         val r = CornerRadius(h / 2)
         if (count <= 0) return@Canvas
@@ -353,17 +355,17 @@ private fun currentPageLook(editor: Editor): PageLook {
 }
 
 @Composable
-private fun StylesPreview(editor: Editor) {
+private fun StylesPreview(editor: Editor, width: Dp) {
     val look = currentPageLook(editor)
     val t = look.template
     if (t != null) {
         val d = look.drawing
-        TemplatePreview(t, look.key, editor.currentPageMm, d.look.ink, d.look.accent, d.look.paper, d.values, 30.dp)
+        TemplatePreview(t, look.key, editor.currentPageMm, d.look.ink, d.look.accent, d.look.paper, d.values, width)
     } else {
         val (w, h) = editor.currentPageMm
         Box(
             Modifier
-                .size(30.dp, 30.dp * (h / w).coerceIn(0.5, 1.4).toFloat())
+                .size(width, width * (h / w).coerceIn(0.5, 1.4).toFloat())
                 .clip(RoundedCornerShape(3.dp))
                 .background(look.drawing.look.paper.toComposeColor())
                 .border(1.dp, previewEdge(), RoundedCornerShape(3.dp)),
@@ -415,7 +417,7 @@ private fun MarginsPreview(editor: Editor) {
     val (w, h) = editor.currentPageMm
     val f = effectiveMargins(editor)
     val ink = MarginInk(paper, color, previewEdge(), palette.textDim.toComposeColor().copy(alpha = 0.25f), palette.accent.toComposeColor())
-    Canvas(Modifier.size(32.dp, 42.dp)) { marginPage(Rect(Offset.Zero, size), (h / w).toFloat(), f, ink, null, 1.dp.toPx(), rules = 6) }
+    Canvas(Modifier.size(46.dp, 60.dp)) { marginPage(Rect(Offset.Zero, size), (h / w).toFloat(), f, ink, null, 1.dp.toPx(), rules = 6) }
 }
 
 @Composable
@@ -864,24 +866,29 @@ private fun ViewPage(editor: Editor, s: ViewState, onBack: () -> Unit, onFilters
     fun set(f: (ViewOverrides) -> ViewOverrides) = s.apply(editor, f(editor.viewOverrides))
 
     PanelHeader(stringResource(R.string.title_view), onBack, onReset = { s.apply(editor, ViewOverrides()) })
-    PanelCaption(stringResource(R.string.caption_viewing_mode))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (m in ViewingMode.entries) {
-            ModeCard(m, stringResource(modeLabel(m)), vs.mode == m, Modifier.weight(1f)) { set { it.copy(mode = m) } }
+    PanelCard(padding = PaddingValues(14.dp)) {
+        CardLabel(stringResource(R.string.page_layout))
+        val modes = ViewingMode.entries
+        TileGrid(modes.size, modes.size) { i, m ->
+            val mode = modes[i]
+            val on = vs.mode == mode
+            PictureTile(stringResource(modeLabel(mode)), on, m, onClick = { set { it.copy(mode = mode) } }) {
+                SpreadPicture(if (mode == ViewingMode.DOUBLE) 2 else 1, mode == ViewingMode.COVER, on)
+            }
         }
     }
-    Spacer(Modifier.height(16.dp))
+    PanelGap()
     PanelCard(padding = PaddingValues(vertical = 2.dp)) {
-        PanelSwitch(stringResource(R.string.caption_vertical_scrolling), vs.verticalScroll) { on -> set { it.copy(verticalScroll = on) } }
-        CardDivider()
-        PanelSwitch(stringResource(R.string.caption_free_movement), vs.freeMovement) { on -> set { it.copy(freeMovement = on) } }
-        CardDivider()
-        PanelSwitch(stringResource(R.string.caption_scrollbar), vs.scrollbar) { on -> set { it.copy(scrollbar = on) } }
-        CardDivider()
+        PanelSwitch(stringResource(R.string.caption_vertical_scrolling), vs.verticalScroll, icon = XnotesIcons.pagesDown, note = stringResource(R.string.vertical_scrolling_desc)) { on -> set { it.copy(verticalScroll = on) } }
+        CardDivider(14.dp)
+        PanelSwitch(stringResource(R.string.caption_free_movement), vs.freeMovement, icon = XnotesIcons.pan, note = stringResource(R.string.free_movement_desc)) { on -> set { it.copy(freeMovement = on) } }
+        CardDivider(14.dp)
+        PanelSwitch(stringResource(R.string.caption_scrollbar), vs.scrollbar, icon = XnotesIcons.scrollbar, note = stringResource(R.string.scrollbar_desc)) { on -> set { it.copy(scrollbar = on) } }
+        CardDivider(14.dp)
         // Autoscroll lives outside the View settings, so it never stirs the "Default for all notes" row.
-        PanelSwitch(stringResource(R.string.caption_autoscroll), editor.autoScrollOn, enabled = vs.verticalScroll) { editor.setAutoScroll(it) }
+        AutoscrollSwitch(editor, vs)
         if (editor.autoScrollOn) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
                 val speed = editor.autoScrollSpeed
                 PanelSlider(
                     stringResource(R.string.caption_autoscroll_speed),
@@ -892,15 +899,19 @@ private fun ViewPage(editor: Editor, s: ViewState, onBack: () -> Unit, onFilters
             }
         }
     }
-    Spacer(Modifier.height(16.dp))
-    PanelCaption(stringResource(R.string.rotate))
-    PanelSegmented(ViewSettings.ROTATIONS.map { "$it°" }, ViewSettings.ROTATIONS.indexOf(vs.rotation).coerceAtLeast(0), { i ->
-        set { it.copy(rotation = ViewSettings.ROTATIONS[i]) }
-    })
-    Spacer(Modifier.height(16.dp))
+    PanelGap()
+    PanelCard(padding = PaddingValues(14.dp)) {
+        CardLabel(stringResource(R.string.rotate))
+        val turns = ViewSettings.ROTATIONS
+        TileGrid(turns.size, turns.size) { i, m ->
+            val on = vs.rotation == turns[i]
+            PictureTile("${turns[i]}°", on, m, badge = false, onClick = { set { it.copy(rotation = turns[i]) } }) { TurnedPage(turns[i], on) }
+        }
+    }
+    PanelGap()
     PanelCard(padding = PaddingValues(0.dp)) {
         NavRow(stringResource(R.string.caption_pdf_filters), filtersSummary(vs), onClick = onFilters) {
-            Icon(XnotesIcons.contrast, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(22.dp))
+            Icon(XnotesIcons.contrast, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
         }
     }
     if (s.showDefaultRow && editor.viewOverrides != ViewOverrides()) {
@@ -922,52 +933,6 @@ private fun filtersSummary(vs: ViewSettings): String {
         if (vs.screen != PdfColorFilter.SCREEN_OFF) add(stringResource(R.string.filter_screen))
     }
     return if (parts.isEmpty()) stringResource(R.string.off) else parts.joinToString(" · ")
-}
-
-/** A viewing mode drawn as its pages, filled while chosen. */
-@Composable
-private fun ModeCard(mode: ViewingMode, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val fill = if (selected) palette.selectionForeground.toComposeColor() else panelColors().raised
-    val line = (if (selected) palette.selectionForeground else palette.textDim).toComposeColor()
-    Column(
-        modifier
-            .height(92.dp)
-            .clip(shape)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().card)
-            .border(1.5.dp, if (selected) palette.accent.toComposeColor() else Color.Transparent, shape)
-            .clickable(role = Role.RadioButton, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Canvas(Modifier.size(56.dp, 36.dp)) {
-            val u = size.width / 56f
-            val r = CornerRadius(2 * u)
-            fun page(x: Float, filled: Boolean) {
-                if (filled) drawRoundRect(fill, Offset(x * u, 2 * u), Size(18 * u, 32 * u), r)
-                drawRoundRect(
-                    line,
-                    Offset(x * u, 2 * u),
-                    Size(18 * u, 32 * u),
-                    r,
-                    style = Stroke(1.4f * u, pathEffect = if (filled) null else PathEffect.dashPathEffect(floatArrayOf(2.5f * u, 2.5f * u))),
-                )
-            }
-            when (mode) {
-                ViewingMode.SINGLE -> page(19f, true)
-                ViewingMode.DOUBLE -> { page(9f, true); page(29f, true) }
-                ViewingMode.COVER -> { page(9f, false); page(29f, true) }
-            }
-        }
-        Spacer(Modifier.height(9.dp))
-        Text(
-            label,
-            color = (if (selected) palette.selectionForeground else palette.text).toComposeColor(),
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-        )
-    }
 }
 
 @Composable

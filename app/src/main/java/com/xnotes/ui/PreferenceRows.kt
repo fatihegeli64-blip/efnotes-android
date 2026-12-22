@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,23 +81,38 @@ internal val LocalPrefNarrow = compositionLocalOf { false }
 @Composable
 internal fun prefFieldWidth(): Dp = if (LocalPrefNarrow.current) 140.dp else 172.dp
 
-/** One setting: what search matches it by, and the [row] that sets it. */
+/**
+ * One setting: what search matches it by, and the [row] that sets it. [words] are the names of its
+ * choices, which search finds it by too, and [inset] where the hairline over the row starts.
+ */
 internal class PrefItem(
     val title: String,
     val desc: String? = null,
     val searchable: Boolean = true,
+    val words: String? = null,
+    val inset: Dp = 16.dp,
     val row: @Composable () -> Unit,
 ) {
     fun matches(query: String): Boolean =
-        searchable && (title.contains(query, ignoreCase = true) || desc?.contains(query, ignoreCase = true) == true)
+        searchable && listOf(title, desc, words).any { it?.contains(query, ignoreCase = true) == true }
 }
 
-/** A card of [items] under an optional [caption]; [head] is a table's column headings. */
+/** Where a row's hairline starts: under its words, past the icon that leads them. */
+private fun insetOf(icon: ImageVector?): Dp = if (icon != null) ICON_ROW_INSET else 16.dp
+
+/**
+ * A card of [items] under an optional [caption], [hint] at the caption's end; [head] is a table's column
+ * headings. A page with more to show than rows draws the group as [body], on a card unless [bare], and
+ * search still finds each setting among the [items].
+ */
 internal class PrefGroup(
     val items: List<PrefItem>,
     val caption: String? = null,
     val info: String? = null,
+    val hint: String? = null,
     val head: (@Composable () -> Unit)? = null,
+    val bare: Boolean = false,
+    val body: (@Composable () -> Unit)? = null,
 )
 
 /** [groups] down a page: a caption over each card that has one. */
@@ -105,9 +121,13 @@ internal fun PrefGroups(groups: List<PrefGroup>) {
     var first = true
     for (g in groups) {
         if (g.items.isEmpty()) continue
-        if (g.caption != null) PrefCaption(g.caption, g.info)
-        else if (!first) Spacer(Modifier.height(16.dp))
-        PrefCard(g.items, g.head)
+        if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { !LocalPrefNarrow.current }, top = if (first) 6.dp else 20.dp)
+        else Spacer(Modifier.height(if (first) 6.dp else 16.dp))
+        when {
+            g.body == null -> PrefCard(g.items, g.head)
+            g.bare -> g.body.invoke()
+            else -> PanelCard(padding = PaddingValues(0.dp)) { g.body.invoke() }
+        }
         first = false
     }
 }
@@ -119,18 +139,18 @@ internal fun PrefCard(items: List<PrefItem>, head: (@Composable () -> Unit)? = n
     PanelCard(padding = PaddingValues(0.dp)) {
         head?.invoke()
         items.forEachIndexed { i, item ->
-            if (i > 0 || head != null) CardDivider()
+            if (i > 0 || head != null) CardDivider(item.inset)
             item.row()
         }
     }
 }
 
-/** The accent heading over a card; a link when [onClick] is given. */
+/** The accent heading over a card, quiet words about it at its end; a link when [onClick] is given. */
 @Composable
-internal fun PrefCaption(text: String, info: String? = null, onClick: (() -> Unit)? = null) {
+internal fun PrefCaption(text: String, info: String? = null, hint: String? = null, top: Dp = 20.dp, onClick: (() -> Unit)? = null) {
     val palette = LocalPalette.current
     Row(
-        Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = top, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -143,18 +163,40 @@ internal fun PrefCaption(text: String, info: String? = null, onClick: (() -> Uni
                 .clickable(role = Role.Button, onClick = onClick),
         )
         if (info != null) InfoButton(text, info)
+        if (hint != null) {
+            Spacer(Modifier.weight(1f))
+            Text(hint, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+        }
     }
 }
 
-/** A page's title, with Back before it when the page was opened from another. */
+/**
+ * A page's title, and at its end the chip that puts back what the page holds ([onReset]). A page opened
+ * over another wears the header every screen has, Back at its start; one beside the list stands level
+ * with the search field there.
+ */
 @Composable
-internal fun PrefPageTitle(title: String, onBack: (() -> Unit)? = null, info: String? = null) {
-    val palette = LocalPalette.current
-    // In line with the rows of the cards under it, and level with the search field beside it.
-    Row(Modifier.fillMaxWidth().height(48.dp).padding(start = if (onBack != null) 0.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) HeaderButton(XnotesIcons.prev, stringResource(R.string.back), onClick = onBack)
-        Text(title, color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun PrefPageTitle(title: String, onBack: (() -> Unit)? = null, info: String? = null, onReset: (() -> Unit)? = null) {
+    if (onBack != null) {
+        ScreenHeader(
+            title,
+            // Out to the cards' edge, which the round button's own room would hold it in from.
+            leading = { Box(Modifier.offset(x = if (LocalOnDesk.current) (-4).dp else 0.dp)) { HeaderButton(XnotesIcons.prev, stringResource(R.string.back), onClick = onBack) } },
+            beside = info?.let { { InfoButton(title, it) } },
+            trailing = onReset?.let { { ResetChip(title, onReset = it) } },
+        )
+        return
+    }
+    Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title, color = LocalPalette.current.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         if (info != null) InfoButton(title, info)
+        if (onReset != null) {
+            Spacer(Modifier.weight(1f))
+            ResetChip(title, onReset = onReset)
+        }
     }
 }
 
@@ -194,23 +236,29 @@ internal fun PrefLabel(title: String, desc: String? = null, info: String? = null
     }
 }
 
-/** The frame of a row: its label at the start and its control at the end. */
+/** The frame of a row: its [icon], its label, and its control at the end. */
 @Composable
 internal fun PrefRow(
     onClick: (() -> Unit)? = null,
     role: Role? = null,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (icon != null) 66.dp else 56.dp)
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = role, onClick = onClick) else Modifier)
             .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+    ) {
+        if (icon != null) {
+            IconTile(icon, enabled = enabled)
+            Spacer(Modifier.width(14.dp))
+        }
+        content()
+    }
 }
 
 /**
@@ -316,17 +364,19 @@ internal fun PrefTextInput(
     }
 }
 
-/** A field for one of [options]. */
+/** A field for one of [options], led by the [icon] of the one chosen. */
 @Composable
 internal fun <T> ChoiceField(
     options: List<Pair<T, String>>,
     selected: T,
     modifier: Modifier = Modifier.width(prefFieldWidth()),
     enabled: Boolean = true,
+    icon: ImageVector? = null,
     onSelect: (T) -> Unit,
 ) {
     val value = options.firstOrNull { it.first == selected }?.second ?: ""
-    PrefField(value, modifier, enabled) { close ->
+    val leading: (@Composable () -> Unit)? = icon?.let { { Icon(it, null, tint = LocalPalette.current.accent.toComposeColor(), modifier = Modifier.size(16.dp)) } }
+    PrefField(value, modifier, enabled, leading = leading) { close ->
         options.forEach { (option, label) ->
             ChoiceMenuItem(option == selected, onClick = { close(); if (option != selected) onSelect(option) }) { fg -> Text(label, color = fg) }
         }
@@ -345,33 +395,86 @@ internal fun ChecksField(options: List<Pair<String, Boolean>>, onToggle: (Int) -
     }
 }
 
-/** A switch row. */
+/** A switch row; a [picture] of what it does stands before the switch. */
 internal fun switchItem(
     title: String,
     checked: Boolean,
     desc: String? = null,
     info: String? = null,
+    icon: ImageVector? = null,
+    picture: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
-) = PrefItem(title, desc) {
-    PrefRow(onClick = { onChange(!checked) }, role = Role.Switch, enabled = enabled) {
+) = PrefItem(title, desc, inset = insetOf(icon)) {
+    PrefRow(onClick = { onChange(!checked) }, role = Role.Switch, enabled = enabled, icon = icon) {
         PrefLabel(title, desc, info, enabled, Modifier.weight(1f))
+        if (picture != null) {
+            picture()
+            Spacer(Modifier.width(14.dp))
+        }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 
-/** A row choosing one of [options] on a value field. */
+/** A row choosing one of [options] on a value field, [lead] before what it holds. */
 internal fun <T> choiceItem(
     title: String,
     options: List<Pair<T, String>>,
     selected: T,
     desc: String? = null,
     info: String? = null,
+    icon: ImageVector? = null,
+    lead: ImageVector? = null,
     onSelect: (T) -> Unit,
-) = PrefItem(title, desc) {
-    PrefRow {
+) = PrefItem(title, desc, words = options.joinToString(" ") { it.second }, inset = insetOf(icon)) {
+    PrefRow(icon = icon) {
         PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
-        ChoiceField(options, selected, onSelect = onSelect)
+        ChoiceField(options, selected, icon = lead, onSelect = onSelect)
+    }
+}
+
+/** A row choosing one of a few [options] on segments [width] across; a narrow page puts them under the label. */
+internal fun <T> segmentItem(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    desc: String? = null,
+    info: String? = null,
+    icon: ImageVector? = null,
+    width: Dp = 240.dp,
+    onSelect: (T) -> Unit,
+) = PrefItem(title, desc, words = options.joinToString(" ") { it.second }, inset = insetOf(icon)) {
+    @Composable
+    fun segments() = PanelSegmented(options.map { it.second }, options.indexOfFirst { it.first == selected }, { onSelect(options[it].first) })
+    if (LocalPrefNarrow.current) BlockRow(title, desc, info, icon) { segments() }
+    else PrefRow(icon = icon) {
+        PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
+        Box(Modifier.width(width)) { segments() }
+    }
+}
+
+/** A row whose control needs the card's width, set under its label; one [beside] it goes under only on a narrow page. */
+internal fun blockItem(
+    title: String,
+    desc: String? = null,
+    info: String? = null,
+    icon: ImageVector? = null,
+    words: String? = null,
+    beside: Boolean = false,
+    control: @Composable () -> Unit,
+) = PrefItem(title, desc, words = words, inset = insetOf(icon)) {
+    if (beside && !LocalPrefNarrow.current) PrefRow(icon = icon) {
+        PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
+        control()
+    } else BlockRow(title, desc, info, icon, control)
+}
+
+@Composable
+private fun BlockRow(title: String, desc: String?, info: String?, icon: ImageVector?, control: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        PrefRow(icon = icon) { PrefLabel(title, desc, info, modifier = Modifier.weight(1f)) }
+        // Under the label's words, unless the page is too narrow to give up the room.
+        Box(Modifier.fillMaxWidth().padding(start = if (icon != null && !LocalPrefNarrow.current) ICON_ROW_INSET else 16.dp, end = 14.dp, bottom = 14.dp)) { control() }
     }
 }
 
@@ -381,9 +484,10 @@ internal fun checksItem(
     options: List<Pair<String, Boolean>>,
     desc: String? = null,
     info: String? = null,
+    icon: ImageVector? = null,
     onToggle: (Int) -> Unit,
-) = PrefItem(title, desc) {
-    PrefRow {
+) = PrefItem(title, desc, words = options.joinToString(" ") { it.first }, inset = insetOf(icon)) {
+    PrefRow(icon = icon) {
         PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
         ChecksField(options, onToggle)
     }
@@ -394,9 +498,10 @@ internal fun controlItem(
     title: String,
     desc: String? = null,
     info: String? = null,
+    icon: ImageVector? = null,
     control: @Composable RowScope.() -> Unit,
-) = PrefItem(title, desc) {
-    PrefRow {
+) = PrefItem(title, desc, inset = insetOf(icon)) {
+    PrefRow(icon = icon) {
         PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
         control()
     }
@@ -429,9 +534,10 @@ internal fun TableHead(first: String, second: String) {
 internal fun pairItem(
     title: String,
     desc: String? = null,
+    words: String? = null,
     first: @Composable () -> Unit,
     second: @Composable () -> Unit,
-) = PrefItem(title, desc) {
+) = PrefItem(title, desc, words = words) {
     @Composable
     fun fields() = Row(verticalAlignment = Alignment.CenterVertically) {
         first()
@@ -463,9 +569,11 @@ internal fun sliderItem(
     steps: Int = 0,
     desc: String? = null,
     info: String? = null,
+    icon: ImageVector? = null,
+    label: Dp = 180.dp,
     onChangeFinished: (() -> Unit)? = null,
     onChange: (Float) -> Unit,
-) = PrefItem(title, desc) {
+) = PrefItem(title, desc, inset = insetOf(icon)) {
     val palette = LocalPalette.current
     @Composable
     fun track(modifier: Modifier) = Slider(
@@ -482,14 +590,18 @@ internal fun sliderItem(
     if (LocalPrefNarrow.current) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    IconTile(icon)
+                    Spacer(Modifier.width(14.dp))
+                }
                 PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
                 shown()
             }
             track(Modifier.fillMaxWidth())
         }
     } else {
-        PrefRow {
-            PrefLabel(title, desc, info, modifier = Modifier.width(180.dp))
+        PrefRow(icon = icon) {
+            PrefLabel(title, desc, info, modifier = Modifier.width(label))
             track(Modifier.weight(1f))
             Box(Modifier.width(88.dp), contentAlignment = Alignment.CenterEnd) { shown() }
         }
@@ -503,7 +615,7 @@ internal fun navItem(
     icon: ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
-) = PrefItem(title, desc) { PrefNavRow(title, desc, icon, trailing, onClick) }
+) = PrefItem(title, desc, inset = insetOf(icon)) { PrefNavRow(title, desc, icon, trailing, onClick) }
 
 @Composable
 internal fun PrefNavRow(title: String, desc: String?, icon: ImageVector?, trailing: (@Composable () -> Unit)?, onClick: () -> Unit) {
@@ -511,13 +623,13 @@ internal fun PrefNavRow(title: String, desc: String?, icon: ImageVector?, traili
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 66.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (icon != null) Icon(icon, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(22.dp))
+        if (icon != null) IconTile(icon)
         PrefLabel(title, desc, modifier = Modifier.weight(1f))
         trailing?.invoke()
         Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
@@ -530,10 +642,4 @@ internal fun PrefTextButton(label: String, modifier: Modifier = Modifier, color:
     RowButton(modifier, onClick = onClick) { ink ->
         Text(label, color = color ?: ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
-}
-
-/** "Reset this page", under a page's last card. */
-@Composable
-internal fun PrefResetPage(label: String = stringResource(R.string.pref_reset_page), onClick: () -> Unit) {
-    PrefTextButton(label, Modifier.padding(start = 16.dp, top = 20.dp), onClick = onClick)
 }

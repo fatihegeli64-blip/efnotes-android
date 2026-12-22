@@ -100,11 +100,12 @@ internal fun ToolbarArrangePage(editor: Editor, canvas: Boolean, onBack: () -> U
         Column(
             Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }.verticalScroll(scroll),
         ) {
-            Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(bottom = 48.dp)) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(bottom = 48.dp)) {
                 PrefPageTitle(
                     stringResource(if (canvas) R.string.pref_canvas_toolbar else R.string.pref_note_toolbar),
                     onBack,
                     stringResource(R.string.pref_arrange_info),
+                    onReset = { apply(if (canvas) ToolbarLayout.CANVAS_DEFAULT else ToolbarLayout.DEFAULT) },
                 )
                 PanelCard(padding = PaddingValues(0.dp)) {
                     layout.sections.forEachIndexed { sec, section ->
@@ -176,7 +177,6 @@ internal fun ToolbarArrangePage(editor: Editor, canvas: Boolean, onBack: () -> U
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 )
-                PrefResetPage(stringResource(R.string.pref_reset_toolbar)) { apply(if (canvas) ToolbarLayout.CANVAS_DEFAULT else ToolbarLayout.DEFAULT) }
             }
         }
         val gx = (dragFinger.x - dragGrab.x - pageTopLeft.x).toInt()

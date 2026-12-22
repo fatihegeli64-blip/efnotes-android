@@ -2052,10 +2052,10 @@ private fun ExplorerSection(
                                 onEveryFolder = { every -> editor.applyHomePreferences(editor.preferences.copy(perFolderViews = !every)) },
                                 onDismiss = { optionsOpen = false },
                                 extras = listOfNotNull(
-                                    clipboard?.let { clip -> Triple(pluralStringResource(R.plurals.paste_items_here, clip.entries.size, clip.entries.size), XnotesIcons.paste) { paste(clip) } },
-                                    Triple(stringResource(R.string.select_all), XnotesIcons.selectAll) { selection.clear(); selection.addAll(arranged.orEmpty().filterNot { it.cloud }) },
-                                    Triple(stringResource(R.string.change_folder), XnotesIcons.folder) { if (syncConnected) confirmFolder = { calls.pickRoot() } else calls.pickRoot() },
-                                    Triple(stringResource(R.string.forget_folder), XnotesIcons.close) { if (syncConnected) confirmFolder = { editor.clearBrowseRoot() } else editor.clearBrowseRoot() },
+                                    clipboard?.let { clip -> ViewExtra(pluralStringResource(R.plurals.paste_items_here, clip.entries.size, clip.entries.size), XnotesIcons.paste) { paste(clip) } },
+                                    ViewExtra(stringResource(R.string.select_all), XnotesIcons.selectAll) { selection.clear(); selection.addAll(arranged.orEmpty().filterNot { it.cloud }) },
+                                    ViewExtra(stringResource(R.string.change_folder), XnotesIcons.folder) { if (syncConnected) confirmFolder = { calls.pickRoot() } else calls.pickRoot() },
+                                    ViewExtra(stringResource(R.string.forget_folder), XnotesIcons.close, danger = true) { if (syncConnected) confirmFolder = { editor.clearBrowseRoot() } else editor.clearBrowseRoot() },
                                 ),
                             )
                         }

@@ -37,9 +37,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -158,9 +158,9 @@ internal fun ColorPickerPopup(
     }
     fun commit(c: Rgba) { applyLive(c); onPick(c) }
 
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss, shape = MaterialTheme.shapes.large, containerColor = panelColors().sheet) {
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss, shape = MaterialTheme.shapes.large, containerColor = menuSheet()) {
         // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
-        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+        CompositionLocalProvider(LocalOnGreySheet provides true, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
             Column(Modifier.width(DIALOG_WIDTH).padding(horizontal = 10.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) {

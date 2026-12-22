@@ -77,9 +77,9 @@ internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, o
 
 @Composable
 private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs?, go: (CanvasPage) -> Unit) {
-    PanelCard {
-        PanelCaption(stringResource(R.string.title_zoom))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    PanelHeader(stringResource(R.string.canvas_settings))
+    PanelCard(padding = PaddingValues(14.dp)) {
+        PanelRow(stringResource(R.string.title_zoom)) {
             ZoomStepper(
                 editor.zoomPercent,
                 enabled = !editor.zoomLocked,
@@ -89,42 +89,42 @@ private fun CanvasHome(editor: InfiniteEditor, fullscreen: Boolean, onToggleFull
             )
             ZoomLockButton(editor.zoomLocked) { editor.toggleZoomLock() }
         }
-        Spacer(Modifier.height(8.dp))
-        FitTile(stringResource(R.string.fit_all), XnotesIcons.fitAll, Modifier.fillMaxWidth(), enabled = !editor.zoomLocked, shortcut = Keys.FIT_ALL) { editor.zoomToFit() }
-    }
-    PanelGap()
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuickTile(XnotesIcons.fullscreen, stringResource(R.string.toolbar_fullscreen), fullscreenState(fullscreen), fullscreen, Modifier.weight(1f)) { onToggleFullscreen() }
-        QuickTile(
-            XnotesIcons.map,
-            stringResource(R.string.toolbar_minimap),
-            stringResource(if (editor.minimapVisible) R.string.on else R.string.off),
-            editor.minimapVisible,
-            Modifier.weight(1f),
-        ) { editor.toggleMinimap() }
-        if (tabs != null && tabTileShown(tabs)) HideTabsTile(tabs, Modifier.weight(1f))
-    }
-    PanelGap()
-    PanelCard(padding = PaddingValues(0.dp)) {
-        val bg = editor.document.background
-        NavRow(stringResource(R.string.title_styles), stringResource(patternLabel(bg.pattern)), onClick = { go(CanvasPage.STYLES) }) {
-            val paper = (bg.paperColor?.toComposeColor() ?: LocalPalette.current.paper.toComposeColor())
-            val ink = bg.patternColor.toComposeColor()
-            val edge = LocalPalette.current.border.toComposeColor()
-            Canvas(Modifier.size(32.dp, 42.dp)) {
-                drawRoundRect(paper, cornerRadius = CornerRadius(3.dp.toPx()))
-                pattern(bg.pattern, ink, 6.dp.toPx())
-                drawRoundRect(edge, cornerRadius = CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-            }
+        Spacer(Modifier.height(10.dp))
+        PanelRow(stringResource(R.string.zoom_fit)) {
+            FitTile(stringResource(R.string.fit_all), XnotesIcons.fitAll, Modifier.weight(1f), enabled = !editor.zoomLocked, shortcut = Keys.FIT_ALL) { editor.zoomToFit() }
         }
-        CardDivider(60.dp)
+    }
+    PanelGap()
+    PanelCard(padding = PaddingValues(vertical = 2.dp)) {
+        FullscreenSwitch(fullscreen, onToggleFullscreen)
+        CardDivider(14.dp)
+        PanelSwitch(stringResource(R.string.toolbar_minimap), editor.minimapVisible, icon = XnotesIcons.map) { editor.toggleMinimap() }
+        if (tabs != null && tabTileShown(tabs)) {
+            CardDivider(14.dp)
+            HideTabsSwitch(tabs)
+        }
+    }
+    PanelGap()
+    PanelCard(padding = PaddingValues(12.dp)) {
+        val bg = editor.document.background
         val count = editor.waypoints.size
-        NavRow(
-            stringResource(R.string.title_waypoints),
-            if (count == 0) stringResource(R.string.none) else pluralStringResource(R.plurals.waypoints_saved, count, count),
-            onClick = { go(CanvasPage.WAYPOINTS) },
-        ) {
-            Icon(XnotesIcons.bookmark, null, tint = LocalPalette.current.accent.toComposeColor(), modifier = Modifier.size(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PageTile(stringResource(R.string.tile_style), stringResource(patternLabel(bg.pattern)), Modifier.weight(1f), { go(CanvasPage.STYLES) }) {
+                val paper = (bg.paperColor?.toComposeColor() ?: LocalPalette.current.paper.toComposeColor())
+                val ink = bg.patternColor.toComposeColor()
+                val edge = LocalPalette.current.border.toComposeColor()
+                Canvas(Modifier.size(46.dp, 60.dp)) {
+                    drawRoundRect(paper, cornerRadius = CornerRadius(4.dp.toPx()))
+                    pattern(bg.pattern, ink, 8.dp.toPx())
+                    drawRoundRect(edge, cornerRadius = CornerRadius(4.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                }
+            }
+            PageTile(
+                stringResource(R.string.title_waypoints),
+                if (count == 0) stringResource(R.string.none) else pluralStringResource(R.plurals.waypoints_saved, count, count),
+                Modifier.weight(1f),
+                { go(CanvasPage.WAYPOINTS) },
+            ) { Icon(XnotesIcons.bookmark, null, tint = LocalPalette.current.accent.toComposeColor(), modifier = Modifier.size(28.dp)) }
         }
     }
 }

@@ -191,7 +191,7 @@ internal fun CreatePage(
                     Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
                         ScreenHeader(
                             title,
-                            leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.close_new_note), Modifier.background(cardFill(), CircleShape), onClose) },
+                            leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.close_new_note), onClick = onClose) },
                             trailing = { action() },
                         )
                     }
@@ -330,7 +330,7 @@ internal fun FieldLabel(text: String, top: Dp = 0.dp) {
  * already there selects all of it, so typing replaces it.
  */
 @Composable
-internal fun NameField(value: TextFieldValue, hint: String, error: String? = null, onChange: (TextFieldValue) -> Unit) {
+internal fun NameField(value: TextFieldValue, hint: String, error: String? = null, label: String = stringResource(R.string.create_name), onChange: (TextFieldValue) -> Unit) {
     val palette = LocalPalette.current
     val focus = LocalFocusManager.current
     val shape = MaterialTheme.shapes.medium
@@ -339,7 +339,7 @@ internal fun NameField(value: TextFieldValue, hint: String, error: String? = nul
     var selectedOnce by remember { mutableStateOf(false) }
     var keepAllUntil by remember { mutableStateOf(0L) }
     var focused by remember { mutableStateOf(false) }
-    FieldLabel(stringResource(R.string.create_name))
+    FieldLabel(label)
     BasicTextField(
         value = value,
         onValueChange = { v ->
@@ -512,7 +512,7 @@ internal fun SectionTools(name: String?, tools: @Composable RowScope.() -> Unit)
         if (name != null) {
             Text(
                 name, color = LocalPalette.current.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, modifier = Modifier.padding(start = 16.dp),
+                maxLines = 1, modifier = Modifier.padding(start = 8.dp),
             )
             Spacer(Modifier.weight(1f))
         }

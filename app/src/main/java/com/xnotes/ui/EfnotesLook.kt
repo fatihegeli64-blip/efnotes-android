@@ -35,6 +35,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -56,129 +62,80 @@ private val EFNOTES_THEMES = listOf(
 ).map { (name, v) -> name to Rgba((v shr 16) and 255, (v shr 8) and 255, v and 255) }
 
 /**
- * Efnotes: the appearance card as the web app has it: a preview of the desk, the bar and the book,
- * the theme colour, light / dark / automatic, the desk, and the bar's look.
+ * Efnotes: the head of the appearance page: the desk, the bar and an open book as they will look, over
+ * the theme colours.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun EfnotesLookCard(p: Preferences, update: (Preferences) -> Unit, updateHome: (Preferences) -> Unit) {
+internal fun EfnotesLookCard(p: Preferences, update: (Preferences) -> Unit) {
     val palette = LocalPalette.current
-    val ink = palette.text.toComposeColor()
-    val dim = palette.textDim.toComposeColor()
-    val accent = palette.accent.toComposeColor()
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // The preview: the desk as picked, a bar, and the book in the theme colour.
-        val look = palette.copy(deskStyle = p.deskStyle)
-        Box(
-            Modifier.fillMaxWidth().height(112.dp).clip(MaterialTheme.shapes.medium)
-                .drawBehind { drawEfnotesDesk(look.deskLayers()) },
-        ) {
+    val look = palette.copy(deskStyle = p.deskStyle)
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(158.dp).drawBehind { drawEfnotesDesk(look.deskLayers()) }) {
+            val ink = palette.text.toComposeColor().copy(alpha = 0.8f)
             Row(
-                Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 11.dp).fillMaxWidth().height(26.dp)
-                    .shadow(4.dp, RoundedCornerShape(13.dp))
-                    .background(if (palette.isDark) Color(0xE6222430) else Color(0xDBFFFFFF), RoundedCornerShape(13.dp))
-                    .padding(horizontal = 12.dp),
+                Modifier.align(Alignment.TopCenter).padding(start = 20.dp, end = 20.dp, top = 15.dp).fillMaxWidth().height(36.dp)
+                    .shadow(5.dp, RoundedCornerShape(18.dp))
+                    .background(if (palette.isDark) Color(0xF0222430) else Color(0xF2FFFFFF), RoundedCornerShape(18.dp))
+                    .padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(15.dp),
             ) {
-                val dash = if (palette.isDark) Color(0xFFC9CCD9) else Color(0xFF9AA0B2)
-                repeat(4) { Box(Modifier.size(12.dp, 4.dp).background(dash, RoundedCornerShape(2.dp))) }
+                for (icon in listOf(XnotesIcons.pan, XnotesIcons.lasso, XnotesIcons.eraser, XnotesIcons.sticker)) Icon(icon, null, tint = ink, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(12.dp, 4.dp).background(dash, RoundedCornerShape(2.dp)))
+                Box(Modifier.size(30.dp, 24.dp).background(palette.accent.toComposeColor(), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                    Icon(XnotesIcons.settings, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(15.dp))
+                }
             }
             Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 46.dp).size(118.dp, 58.dp)
-                    .shadow(8.dp, RoundedCornerShape(6.dp))
-                    .background(palette.bookCover.toComposeColor(), RoundedCornerShape(6.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.align(Alignment.TopCenter).padding(top = 64.dp).size(196.dp, 84.dp)
+                    .shadow(8.dp, RoundedCornerShape(7.dp))
+                    .background(palette.bookCover.toComposeColor(), RoundedCornerShape(7.dp))
+                    .padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                repeat(2) {
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color(0xFFFBF6EA)).drawBehind {
-                            var y = 7.dp.toPx()
-                            while (y < size.height) {
-                                drawRect(Color(0xFFE4DDCC), topLeft = androidx.compose.ui.geometry.Offset(0f, y), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
-                                y += 7.dp.toPx()
-                            }
-                        },
-                    )
-                }
+                repeat(2) { Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFBF6EA), RoundedCornerShape(3.dp)).ruled(9.dp, Color(0xFFE4DDCC))) }
             }
         }
-
-        // Theme colour.
-        LookLabel(stringResource(R.string.look_theme_colour))
-        var picking by remember { mutableStateOf(false) }
-        val custom = p.materialMode == MaterialColourMode.SYSTEM || EFNOTES_THEMES.none { it.second == p.materialAccent }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((_, c) in EFNOTES_THEMES) {
-                val on = p.materialMode == MaterialColourMode.CUSTOM && p.materialAccent == c
-                ThemeDot(on, accent, c.toComposeColor()) {
-                    update(p.copy(materialMode = MaterialColourMode.CUSTOM, materialAccent = c, materialSurface = null))
-                }
-            }
-            Box {
-                ThemeDot(custom, accent, null) { picking = true }
-                if (picking) ColorPickerPopup(p.materialAccent, emptyList(), { picking = false }) {
-                    update(p.copy(materialMode = MaterialColourMode.CUSTOM, materialAccent = it, materialSurface = null))
-                }
-            }
-        }
-
-        // Light, dark or following the system.
-        LookLabel(stringResource(R.string.look_mode))
-        LookSegments(
-            listOf("light" to stringResource(R.string.look_mode_light), "dark" to stringResource(R.string.look_mode_dark), "system" to stringResource(R.string.look_mode_auto)),
-            if (p.uiAppearance == "oled") "dark" else p.uiAppearance,
-        ) { update(p.copy(uiAppearance = it)) }
-
-        // The desk.
-        LookLabel(stringResource(R.string.look_desk))
-        val deskNames = listOf(R.string.look_desk_plain, R.string.look_desk_glow, R.string.look_desk_aurora, R.string.look_desk_night)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Preferences.DESK_STYLES.forEachIndexed { i, k ->
-                val on = p.deskStyle == k
-                Column(
-                    Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable { update(p.copy(deskStyle = k)) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth().height(46.dp)
-                            .then(if (on) Modifier.border(2.dp, accent, MaterialTheme.shapes.medium).padding(4.dp) else Modifier.padding(4.dp))
-                            .clip(MaterialTheme.shapes.small)
-                            .drawBehind { drawEfnotesDesk(palette.deskLayers(k)) },
-                    )
-                    Text(stringResource(deskNames[i]), color = if (on) ink else dim, fontSize = 12.sp)
-                }
-            }
-        }
-
-        // The bar: glass where the system can blur behind it, plain otherwise.
-        if (Build.VERSION.SDK_INT >= 31) {
-            LookLabel(stringResource(R.string.look_toolbar))
-            LookSegments(
-                listOf("glass" to stringResource(R.string.look_bar_glass), "plain" to stringResource(R.string.look_bar_plain)),
-                if (p.liquidGlass) "glass" else "plain",
-            ) { updateHome(p.copy(liquidGlass = it == "glass")) }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+            val named = EFNOTES_THEMES.firstOrNull { p.materialMode == MaterialColourMode.CUSTOM && it.second == p.materialAccent }
+            CardLabel(stringResource(R.string.look_theme_colour), end = stringResource(if (named != null) named.first else R.string.look_custom))
+            ThemeColours(p, update)
         }
     }
 }
 
+/** The theme colours to pick from, and a wheel for one of your own; on one line where they fit. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LookLabel(text: String) {
-    Text(text, color = LocalPalette.current.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+internal fun ThemeColours(p: Preferences, update: (Preferences) -> Unit) {
+    val accent = LocalPalette.current.accent.toComposeColor()
+    val custom = p.materialMode == MaterialColourMode.SYSTEM || EFNOTES_THEMES.none { it.second == p.materialAccent }
+    var picking by remember { mutableStateOf(false) }
+    fun pick(c: Rgba) = update(p.copy(materialMode = MaterialColourMode.CUSTOM, materialAccent = c, materialSurface = null))
+    @Composable
+    fun dots() {
+        for ((name, c) in EFNOTES_THEMES) ThemeDot(p.materialMode == MaterialColourMode.CUSTOM && p.materialAccent == c, accent, c.toComposeColor(), stringResource(name)) { pick(c) }
+        Box {
+            ThemeDot(custom, accent, null, stringResource(R.string.material_custom_colour)) { picking = true }
+            if (picking) ColorPickerPopup(p.materialAccent, emptyList(), { picking = false }) { pick(it) }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A full line spreads to both edges; a broken one keeps its dots together.
+        if (maxWidth >= 44.dp * (EFNOTES_THEMES.size + 1)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { dots() }
+        else FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { dots() }
+    }
 }
 
-/** A round theme colour, ringed in the accent while chosen; with no [fill] it is the custom colour's +. */
+/** A round theme colour called [name], ringed in the accent and ticked while chosen; with no [fill] it is the custom colour's +. */
 @Composable
-internal fun ThemeDot(on: Boolean, ring: Color, fill: Color?, onClick: () -> Unit) {
+internal fun ThemeDot(on: Boolean, ring: Color, fill: Color?, name: String? = null, onClick: () -> Unit) {
     val dim = LocalPalette.current.textDim.toComposeColor()
     Box(
         Modifier.size(38.dp).clip(CircleShape)
             .then(if (on) Modifier.border(2.dp, ring, CircleShape) else Modifier)
-            .clickable(onClick = onClick)
+            .then(if (name != null) Modifier.semantics { contentDescription = name } else Modifier)
+            .selectable(on, role = Role.RadioButton, onClick = onClick)
             .padding(4.dp).clip(CircleShape)
             .then(
                 if (fill != null) Modifier.background(fill)
@@ -186,16 +143,12 @@ internal fun ThemeDot(on: Boolean, ring: Color, fill: Color?, onClick: () -> Uni
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (fill == null) {
+        if (fill != null) {
+            if (on) Icon(XnotesIcons.check, null, tint = if (fill.luminance() > 0.6f) Color(0xFF2B2830) else Color.White, modifier = Modifier.size(17.dp))
+        } else {
             Box(Modifier.size(18.dp).background(Color.White.copy(alpha = 0.9f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(XnotesIcons.plus, null, tint = dim, modifier = Modifier.size(13.dp))
             }
         }
     }
-}
-
-/** [PanelSegmented] over a value rather than its place in the row. */
-@Composable
-private fun <T> LookSegments(options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
-    PanelSegmented(options.map { it.second }, options.indexOfFirst { it.first == selected }, { onPick(options[it].first) })
 }

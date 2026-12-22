@@ -485,6 +485,19 @@ object XnotesIcons {
         "M18 11v-1a2 2 0 0 0-4 0", "M14 10V9a2 2 0 0 0-4 0v1", "M10 9.5V4a2 2 0 0 0-4 0v10",
         "M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
     )
+    /** Lines of moving air: a page that glides on after the finger lifts. */
+    val glide = icon("M3 8h11a3 3 0 1 0-3-3", "M3 12h16a3 3 0 1 1-3 3", "M3 16h7a2.5 2.5 0 1 1-2.5 2.5")
+    val volume = icon("M11 5 6 9H2v6h4l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9 9 0 0 1 0 13")
+    /** A pen above the glass it does not touch. */
+    val penHover = icon("M14 4l6 6L10 20H4v-6Z", "M4 23h16")
+    /** A plain upright page; turned a quarter it lies on its side. */
+    val sheet = icon(roundRect(5.5, 3.0, 13.0, 18.0, 1.5))
+    /** Two pages one under the other. */
+    val pagesDown = icon(roundRect(6.0, 3.0, 12.0, 7.0, 1.0), roundRect(6.0, 14.0, 12.0, 7.0, 1.0))
+    /** A page with a scroll bar down its side. */
+    val scrollbar = icon(roundRect(4.0, 4.0, 11.0, 16.0, 1.5), "M20 5v9")
+    /** A round brush, painting back what was erased. */
+    val brush = icon("M18.4 2.6 11 10a1.5 1.5 0 0 0 0 2.1l.9.9a1.5 1.5 0 0 0 2.1 0l7.4-7.4a2.1 2.1 0 0 0-3-3Z", "M9 12.5c-2.8 0-4 1.9-4 3.9 0 1.4-1 2.1-2.5 2.3C3.9 20.300 6 21 7.800 21c2.900 0 4.700-1.900 4.700-4.500 0-.4 0-.8-.1-1.200")
     val filePlus = icon("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z", "M14 2v6h6", "M12 12v6", "M9 15h6")
     /** A letter A beside the angle brackets of code. */
     val textCode = icon("M3 19 8 5l5 14", "M5 14h6", "M17 9l-2.5 3 2.5 3", "M20 9l2.5 3-2.5 3")

@@ -85,9 +85,14 @@ internal fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** The button before a header's title: the menu, Back or Close. [backing] draws under its circle. */
+/** The button before a header's title: the menu, Back or Close. On the desk it stands on a white circle unless [backing] draws another. */
 @Composable
-internal fun HeaderButton(icon: ImageVector, label: String, backing: Modifier = Modifier, onClick: () -> Unit) {
+internal fun HeaderButton(
+    icon: ImageVector,
+    label: String,
+    backing: Modifier = if (LocalOnDesk.current) Modifier.background(cardFill(), CircleShape) else Modifier,
+    onClick: () -> Unit,
+) {
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
         Tooltip(label) {
             Box(
@@ -194,7 +199,7 @@ internal fun TaskScreen(
                         Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
                             ScreenHeader(
                                 title,
-                                leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.cancel), Modifier.background(cardFill(), CircleShape)) { if (closeEnabled) onDismiss() } },
+                                leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.cancel)) { if (closeEnabled) onDismiss() } },
                                 trailing = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = actions) },
                             )
                         }
@@ -229,13 +234,13 @@ internal fun percentText(n: Int): String = stringResource(R.string.pref_percent,
 
 /** The round mark at a card's corner: ticked in the accent while the card is chosen. */
 @Composable
-internal fun PickMark(on: Boolean) {
+internal fun PickMark(on: Boolean, size: Dp = 20.dp) {
     val palette = LocalPalette.current
     Box(
-        Modifier.size(20.dp).clip(CircleShape)
+        Modifier.size(size).clip(CircleShape)
             .then(if (on) Modifier.background(palette.accent.toComposeColor()) else Modifier.border(1.5.dp, palette.textDim.toComposeColor().copy(alpha = 0.55f), CircleShape)),
         contentAlignment = Alignment.Center,
-    ) { if (on) Icon(XnotesIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(13.dp)) }
+    ) { if (on) Icon(XnotesIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(size * 0.65f)) }
 }
 
 /** A tool over its name, one of a row of equal tiles; the one in hand is filled. */

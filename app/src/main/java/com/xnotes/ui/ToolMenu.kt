@@ -76,6 +76,7 @@ internal fun ToolMenu(
     onDismiss: () -> Unit,
     width: Dp = TOOL_MENU_WIDTH,
     focusable: Boolean = true,
+    scale: Float = EFNOTES_MENU_SCALE,
     action: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -84,13 +85,14 @@ internal fun ToolMenu(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = focusable),
         shape = MaterialTheme.shapes.large,
-        containerColor = panelColors().sheet,
+        containerColor = menuSheet(),
         inWindow = true,
     ) {
         // Efnotes: tool menus open compact like the web app's, everything inside drawn at ~4/5 size.
         val d = androidx.compose.ui.platform.LocalDensity.current
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * EFNOTES_MENU_SCALE, d.fontScale),
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * scale, d.fontScale),
+            LocalOnGreySheet provides true,
         ) {
         // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
         ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
@@ -100,8 +102,8 @@ internal fun ToolMenu(
                     Text(
                         title,
                         color = LocalPalette.current.text.toComposeColor(),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),

@@ -109,6 +109,13 @@ internal val PrefCategory.icon: ImageVector
         PrefCategory.DEVICE -> XnotesIcons.tablet
     }
 
+/** The list's three parts on a screen with room for only the list, each a card under its name. */
+private val PREF_PARTS = listOf(
+    R.string.prefs_look_tools to listOf(PrefCategory.APPEARANCE, PrefCategory.TOOLBAR, PrefCategory.PEN, PrefCategory.TOUCH),
+    R.string.prefs_note to listOf(PrefCategory.NOTES, PrefCategory.NEW_NOTES, PrefCategory.TEXT),
+    R.string.prefs_files_device to listOf(PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.DEVICE),
+)
+
 /** A page a category's row opens, one level under the category's own. */
 internal enum class PrefSub { NOTE_TOOLBAR, CANVAS_TOOLBAR, COLOUR_NAMES }
 
@@ -147,7 +154,7 @@ internal class PrefsState(
 private val TWO_PANES = 720.dp
 
 /** How wide a page's cards grow, so a row never stretches across a wide screen. */
-private val PAGE_MAX = 680.dp
+private val PAGE_MAX = 720.dp
 
 /**
  * Preferences: the categories, with search over them, beside the chosen category's page. Narrow
@@ -207,7 +214,7 @@ fun PreferencesPane(
                     SearchField(query) { query = it }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         PrefCategory.entries.forEach { c ->
-                            CategoryRow(c, selected = query.isEmpty() && c == shown, chevron = false) { s.open(c, null) }
+                            Command(c.icon, stringResource(c.title), selected = query.isEmpty() && c == shown, inset = 0.dp) { s.open(c, null) }
                         }
                         Spacer(Modifier.height(12.dp))
                     }
@@ -243,8 +250,11 @@ fun PreferencesPane(
                             PrefScroll("search") { SearchResults(s, query.trim()) }
                         } else {
                             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                                PrefCategory.entries.forEach { cat -> CategoryRow(cat, selected = false, chevron = true) { s.open(cat, null) } }
-                                Spacer(Modifier.height(12.dp))
+                                PREF_PARTS.forEachIndexed { i, (name, cats) ->
+                                    PrefCaption(stringResource(name), top = if (i == 0) 10.dp else 20.dp)
+                                    PrefCard(cats.map { cat -> navItem(stringResource(cat.title), stringResource(cat.subtitle), cat.icon) { s.open(cat, null) } })
+                                }
+                                Spacer(Modifier.height(24.dp))
                             }
                         }
                     }
@@ -284,16 +294,6 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     }
 }
 
-/** A category in the list, a row as the sidebar's are; a chevron when it opens over the list. */
-@Composable
-private fun CategoryRow(c: PrefCategory, selected: Boolean, chevron: Boolean, onClick: () -> Unit) {
-    Command(
-        c.icon, stringResource(c.title), selected = selected, inset = 0.dp,
-        trailing = if (chevron) ({ Icon(XnotesIcons.next, null, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.size(18.dp)) }) else null,
-        onClick = onClick,
-    )
-}
-
 /** A page's scrolling column, its cards held to [PAGE_MAX]; [id] gives each page its own scroll. */
 @Composable
 private fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
@@ -320,9 +320,8 @@ private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, onBack: (
     }
     val groups = prefGroups(s, c)
     PrefScroll(c) {
-        PrefPageTitle(stringResource(c.title), onBack)
+        PrefPageTitle(stringResource(c.title), onBack, onReset = pageReset(s, c))
         PrefGroups(groups)
-        PageEnd(s, c)
     }
 }
 

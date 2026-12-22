@@ -5300,8 +5300,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * A template carrying `#` advances its number past every name in [takenLower] (lowercased,
      * with extension); one that doesn't is returned as-is, for the caller to de-duplicate.
      */
-    fun newNoteStem(takenLower: Set<String>): String {
-        val template = settings.prefs.newNoteNameTemplate
+    fun newNoteStem(takenLower: Set<String>): String = noteStem(settings.prefs.newNoteNameTemplate, takenLower)
+
+    /** What a note made now would be called by [template]. */
+    fun noteStem(template: String, takenLower: Set<String>): String {
         val c = java.util.Calendar.getInstance()
         val stem = NameTemplate.expand(
             template,
