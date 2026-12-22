@@ -1660,6 +1660,7 @@
     <string name="create_day_page">Day page</string>
     <string name="create_paper_size">Paper size</string>
     <string name="create_orientation">Orientation</string>
+    <string name="create_page_count">Number of pages</string>
     <string name="create_page_look">Colours and lines</string>
     <string name="create_cover_look">Cover settings</string>
     <string name="tpl_lines">Lines</string>

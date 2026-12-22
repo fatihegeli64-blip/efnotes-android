@@ -86,6 +86,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.xnotes.R
+import com.xnotes.core.model.Document
 import com.xnotes.core.model.Orientation
 import com.xnotes.core.model.PageSize
 import com.xnotes.core.model.PageStyle
@@ -150,8 +151,8 @@ private const val CLOTH = "cloth"
 /**
  * New notebook, on the [CreatePage] New planner and New journal have too. The first card shows the
  * cover and the pages (a tap picks which one to style), the name and the cover's colour; under it
- * the pages' size, their orientation and Customize, whose colours and settings open where the first
- * card stays in view; then the templates: Pages or Cover, a filter by tag, and an add menu that
+ * the pages' size, their orientation, how many and Customize, whose colours and settings open where the first
+ * card stays in view; then the templates: Cover or Pages, a filter by tag, and an add menu that
  * imports a template, makes one from an image or opens Generate using AI ([AiTemplateTab]). Nothing
  * is written until Create. Given a [coverEdit], it is that note's cover picker instead: the cover
  * alone, and Done.
@@ -191,8 +192,13 @@ internal fun NewNoteScreen(
         val pages = remember(all) { all.filter { it.template.kind == TemplateKind.PAGE } }
         val covers = remember(all) { all.filter { it.template.kind == TemplateKind.COVER } }
         val coverOnly = coverEdit != null
-        var coverOn by remember { mutableStateOf(coverOnly) }
-        var coverStyle by remember { mutableStateOf(coverEdit?.current ?: PageStyle(template = covers.minByOrNull { templatePlace(it.template) }?.key)) }
+        // Efnotes: a new notebook starts bound in cloth, the first of the covers; No cover takes it off.
+        var coverOn by remember { mutableStateOf(true) }
+        var pageCount by remember { mutableStateOf(Document.DEFAULT_NEW_PAGES) }
+        val firstCover = covers.minByOrNull { templatePlace(it.template) }?.key
+        var coverStyle by remember { mutableStateOf(coverEdit?.current ?: PageStyle(template = firstCover)) }
+        // Opened before the covers were read, just after the app started: it is put on as soon as they are.
+        LaunchedEffect(firstCover) { if (coverStyle.template == null && firstCover != null) coverStyle = PageStyle(template = firstCover) }
         var face by remember { mutableStateOf(if (coverOnly) Face.COVER else Face.PAGES) }
         // Generate using AI takes the templates' place; the first card keeps showing the face it styles.
         var aiOpen by remember { mutableStateOf(false) }
@@ -258,7 +264,7 @@ internal fun NewNoteScreen(
                 return
             }
             if (!canCreate) return
-            onCreate(name.text, Editor.NewNoteSetup(pageMm.first, pageMm.second, style, coverStyle.takeIf { hasCover }))
+            onCreate(name.text, Editor.NewNoteSetup(pageMm.first, pageMm.second, style, coverStyle.takeIf { hasCover }, pageCount))
         }
 
         fun setOrientation(o: Orientation) {
@@ -464,45 +470,53 @@ internal fun NewNoteScreen(
                 .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }
         }
 
+        // Which page templates to show; the covers are too few to need it.
+        @Composable
+        fun TagFilter() {
+            if (face != Face.PAGES || tags.isEmpty()) return
+            Box {
+                var open by remember { mutableStateOf(false) }
+                Row(
+                    Modifier
+                        .height(40.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(cardFill())
+                        .clickable(role = Role.DropdownList) { open = true }
+                        .padding(start = 14.dp, end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(tag?.let { tagName(it) } ?: stringResource(R.string.tag_all), color = text, fontSize = 13.sp, maxLines = 1)
+                    Icon(XnotesIcons.chevronDown, null, tint = dim, modifier = Modifier.size(16.dp))
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    ChoiceMenuItem(tag == null, onClick = { tag = null; open = false }) { fg -> Text(stringResource(R.string.all_templates), color = fg) }
+                    for (t in tags) ChoiceMenuItem(tag == t, onClick = { tag = t; open = false }) { fg -> Text(tagName(t), color = fg) }
+                }
+            }
+        }
+
         @Composable
         fun Tools(layout: CreateLayout) {
             // The cover picker of an open note styles its cover alone, so it has no Pages to switch to.
             val named = coverOnly || layout.split || layout.roomy
             SectionTools(if (named) stringResource(R.string.caption_template) else null) {
+                // Before the switch, so the switch stays put when the covers show without it.
+                if (named) TagFilter()
                 if (!coverOnly) {
                     Box(Modifier.width(if (named) 184.dp else 168.dp)) {
                         PanelSegmented(
-                            listOf(stringResource(R.string.pages), stringResource(R.string.cover)),
-                            if (face == Face.PAGES) 0 else 1,
-                            { face = if (it == 0) Face.PAGES else Face.COVER },
+                            // In the first card's order.
+                            listOf(stringResource(R.string.cover), stringResource(R.string.pages)),
+                            if (face == Face.COVER) 0 else 1,
+                            { face = if (it == 0) Face.COVER else Face.PAGES },
                             height = 34.dp,
                             sunken = false,
                         )
                     }
                 }
                 if (!named) Spacer(Modifier.weight(1f))
-                if (face == Face.PAGES && tags.isNotEmpty()) {
-                    Box {
-                        var open by remember { mutableStateOf(false) }
-                        Row(
-                            Modifier
-                                .height(40.dp)
-                                .clip(MaterialTheme.shapes.medium)
-                                .background(cardFill())
-                                .clickable(role = Role.DropdownList) { open = true }
-                                .padding(start = 14.dp, end = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(tag?.let { tagName(it) } ?: stringResource(R.string.tag_all), color = text, fontSize = 13.sp, maxLines = 1)
-                            Icon(XnotesIcons.chevronDown, null, tint = dim, modifier = Modifier.size(16.dp))
-                        }
-                        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                            ChoiceMenuItem(tag == null, onClick = { tag = null; open = false }) { fg -> Text(stringResource(R.string.all_templates), color = fg) }
-                            for (t in tags) ChoiceMenuItem(tag == t, onClick = { tag = t; open = false }) { fg -> Text(tagName(t), color = fg) }
-                        }
-                    }
-                }
+                if (!named) TagFilter()
                 Box {
                     var open by remember { mutableStateOf(false) }
                     HeaderButton(XnotesIcons.plus, stringResource(R.string.add_template), Modifier.background(cardFill(), CircleShape)) { open = true }
@@ -688,6 +702,7 @@ internal fun NewNoteScreen(
                                 listOf(stringResource(R.string.orientation_portrait), stringResource(R.string.orientation_landscape)), if (portrait) 0 else 1,
                             ) { setOrientation(if (it == 0) Orientation.PORTRAIT else Orientation.LANDSCAPE) }
                         }
+                        add { CountRow(stringResource(R.string.create_page_count), pageCount, 1..Document.MAX_NEW_PAGES, Document::newPages) { pageCount = it } }
                     }
                     add { CustomizeRow() }
                 })

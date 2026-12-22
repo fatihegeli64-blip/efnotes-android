@@ -355,6 +355,28 @@ internal fun MenuStepper(
     canMore: Boolean = true,
     onLess: () -> Unit,
     onMore: () -> Unit,
+) = StepperFrame(less, more, modifier, canLess, canMore, onLess, onMore) {
+    Text(
+        value,
+        color = LocalPalette.current.text.toComposeColor(),
+        fontSize = 14.sp,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        modifier = Modifier.weight(1f),
+    )
+}
+
+/** Less and more, with the [middle] between them that they step. */
+@Composable
+internal fun StepperFrame(
+    less: String,
+    more: String,
+    modifier: Modifier = Modifier,
+    canLess: Boolean = true,
+    canMore: Boolean = true,
+    onLess: () -> Unit,
+    onMore: () -> Unit,
+    middle: @Composable RowScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.small
@@ -367,14 +389,7 @@ internal fun MenuStepper(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepperEnd(XnotesIcons.minus, less, canLess, onLess)
-        Text(
-            value,
-            color = palette.text.toComposeColor(),
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
+        middle()
         StepperEnd(XnotesIcons.plus, more, canMore, onMore)
     }
 }

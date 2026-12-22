@@ -1617,6 +1617,7 @@
     <string name="create_day_page">Gün sayfası</string>
     <string name="create_paper_size">Kâğıt boyu</string>
     <string name="create_orientation">Yön</string>
+    <string name="create_page_count">Sayfa sayısı</string>
     <string name="create_page_look">Renk ve çizgi ayarları</string>
     <string name="create_cover_look">Kapak ayarları</string>
     <string name="tpl_lines">Çizgili</string>

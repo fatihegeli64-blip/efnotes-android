@@ -82,6 +82,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -90,6 +91,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -409,6 +411,59 @@ internal fun HeroNote(main: String, rest: String) {
 internal fun ChoiceRow(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
     MenuRow(label) {
         Box(Modifier.width(80.dp * options.size)) { PanelSegmented(options, selected, onPick, height = 30.dp) }
+    }
+}
+
+/**
+ * A row for how many: stepped one at a time, or typed after a tap on the number, which selects it whole
+ * so typing replaces it. What was typed is held to what [read] makes of it once the typing ends.
+ */
+@Composable
+internal fun CountRow(label: String, value: Int, range: IntRange, read: (String) -> Int, onChange: (Int) -> Unit) {
+    val palette = LocalPalette.current
+    val focus = LocalFocusManager.current
+    // The text while it is typed; null shows [value].
+    var typed by remember { mutableStateOf<TextFieldValue?>(null) }
+    var keepAllUntil by remember { mutableStateOf(0L) }
+    fun step(by: Int) {
+        typed = null
+        focus.clearFocus()
+        onChange((value + by).coerceIn(range))
+    }
+    MenuRow(label) {
+        StepperFrame(
+            stringResource(R.string.decrease), stringResource(R.string.increase), Modifier.width(160.dp),
+            canLess = value > range.first, canMore = value < range.last, onLess = { step(-1) }, onMore = { step(1) },
+        ) {
+            BasicTextField(
+                value = typed ?: TextFieldValue(value.toString()),
+                onValueChange = { v ->
+                    if (typed == null) return@BasicTextField
+                    val caretOnly = v.text == typed?.text
+                    val digits = v.text.filter { it.isDigit() }.take(4)
+                    typed = when {
+                        caretOnly && android.os.SystemClock.uptimeMillis() < keepAllUntil -> v.copy(selection = TextRange(0, v.text.length))
+                        digits == v.text -> v
+                        else -> TextFieldValue(digits, TextRange(digits.length))
+                    }
+                    if (!caretOnly) onChange(read(digits))
+                },
+                singleLine = true,
+                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = 14.sp, textAlign = TextAlign.Center),
+                cursorBrush = SolidColor(palette.accent.toComposeColor()),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                modifier = Modifier.weight(1f).semantics { contentDescription = label }.typesHere(label).onFocusChanged {
+                    if (it.isFocused && typed == null) {
+                        val now = value.toString()
+                        keepAllUntil = android.os.SystemClock.uptimeMillis() + 500
+                        typed = TextFieldValue(now, TextRange(0, now.length))
+                    } else if (!it.isFocused) {
+                        typed = null
+                    }
+                },
+            )
+        }
     }
 }
 

@@ -114,6 +114,13 @@ class Document(
     companion object {
         const val DEFAULT_NEW_PAGES = 1
 
+        /** Efnotes: the most pages a new notebook starts with. */
+        const val MAX_NEW_PAGES = 500
+
+        /** Efnotes: the pages a new notebook gets for the number [typed], held to 1..[MAX_NEW_PAGES]; none typed is the usual. */
+        fun newPages(typed: String): Int =
+            if (typed.isBlank()) DEFAULT_NEW_PAGES else (typed.trim().toLongOrNull() ?: DEFAULT_NEW_PAGES.toLong()).coerceIn(1L, MAX_NEW_PAGES.toLong()).toInt()
+
         /** A blank document of [count] pages of the given size/orientation. */
         fun blank(
             count: Int = DEFAULT_NEW_PAGES,
