@@ -93,7 +93,7 @@ fun ShapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
                     if (config.fill) {
                         FillColourRow(config.fillColor, ink, editor) { emit(config.copy(fillColor = it)) }
                         val minPct = (ShapeConfig.FILL_ALPHA_MIN * 100).toFloat()
-                        MenuSlider(stringResource(R.string.caption_opacity), (config.fillAlpha * 100).toFloat(), minPct..100f, child = true) {
+                        MenuSlider(stringResource(R.string.caption_opacity_level), (config.fillAlpha * 100).toFloat(), minPct..100f, child = true) {
                             emit(config.copy(fillAlpha = (it / 100.0).coerceIn(ShapeConfig.FILL_ALPHA_MIN, ShapeConfig.FILL_ALPHA_MAX)))
                         }
                     }

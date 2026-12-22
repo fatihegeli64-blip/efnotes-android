@@ -45,7 +45,6 @@
     <string name="toolbar_fullscreen">Full screen</string>
     <string name="toolbar_colours">Colours</string>
     <string name="toolbar_minimap">Minimap</string>
-    <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="caption_page">Page</string>
     <string name="page_of_count">of %1$d</string>
@@ -53,7 +52,7 @@
     <string name="zoom_limits_hint">While a limit is on, pinch, the zoom buttons, keys and every fit stop at it.</string>
     <string name="fit_width_short">Fit width</string>
     <string name="fit_height_short">Fit height</string>
-    <string name="rotate">Rotate</string>
+    <string name="rotate">Rotate view</string>
     <string name="read_only">Read-only</string>
     <string name="on">On</string>
     <string name="caption_edge">Edge</string>
@@ -139,7 +138,7 @@
     <string name="title_view">Page view</string>
     <string name="view_single">Single</string>
     <string name="view_double">Double</string>
-    <string name="view_cover">Cover</string>
+    <string name="view_cover">First page alone</string>
     <string name="caption_free_movement">Free page movement</string>
     <string name="caption_autoscroll">Autoscroll</string>
     <string name="caption_autoscroll_speed">Speed</string>
@@ -163,7 +162,7 @@
     <string name="eraser_stroke">Stroke</string>
     <string name="eraser_area">Area</string>
     <string name="caption_size">Size</string>
-    <string name="caption_switch_back">Switch back</string>
+    <string name="caption_switch_back">Back to the last tool</string>
     <string name="caption_erase_markups">Erase PDF text markups</string>
     <string name="caption_scribble_erase">Scribble to erase</string>
     <string name="title_select">Select</string>
@@ -378,7 +377,7 @@
     <string name="stickers">Stickers</string>
     <string name="add_stickers">Add stickers…</string>
     <string name="no_stickers">No stickers yet.</string>
-    <string name="stickers_hint">Tap to insert, hold to remove</string>
+    <string name="stickers_hint">Tap to insert, hold for options</string>
     <string name="sticker">Sticker</string>
     <string name="err_rename_note">Couldn’t rename the note.</string>
     <string name="untitled">Untitled</string>
@@ -597,10 +596,10 @@
     <string name="converting_to_pdf">Converting to PDF…</string>
     <string name="converting_to_note">Converting to note…</string>
     <string name="err_convert">Couldn’t convert that file.</string>
-    <string name="make_a_note">Make a note</string>
+    <string name="make_a_note">Convert to note</string>
     <string name="folder_name">Folder name</string>
     <string name="delete_confirm_title">Delete?</string>
-    <string name="search_notes">Search notes</string>
+    <string name="search_notes">Search by name</string>
     <string name="clear_search">Clear search</string>
     <string name="search">Search</string>
     <string name="find_in_note">Find in note</string>
@@ -739,12 +738,12 @@
     <string name="importing_pdfs">Importing PDFs…</string>
     <string name="pasting_pages">Pasting pages…</string>
     <string name="making_note">Making the note…</string>
-    <string name="extract_to_new_note">Extract to new note…</string>
+    <string name="extract_to_new_note">Copy to new note…</string>
     <string name="move_to_new_note">Move to new note…</string>
     <string name="new_note_name">Name of the new note</string>
-    <string name="extract_to_new_note_title">Extract to new note</string>
+    <string name="extract_to_new_note_title">Copy to new note</string>
     <string name="move_to_new_note_title">Move to new note</string>
-    <string name="extract">Extract</string>
+    <string name="extract">Copy</string>
     <string name="extract_name_page">%1$s (page %2$d)</string>
     <string name="extract_name_run">%1$s (pages %2$d-%3$d)</string>
     <string name="extract_name_count">%1$s (%2$d pages)</string>
@@ -811,7 +810,7 @@
     <string name="err_keep_one_page">A note must keep at least one page.</string>
     <string name="page_already_empty">That page is already empty.</string>
     <string name="pages_already_empty">Those pages are already empty.</string>
-    <string name="erase">Erase</string>
+    <string name="erase">Erase pages</string>
     <string name="rotate_ellipsis">Rotate…</string>
     <string name="page_size">Page size</string>
     <string name="page_size_ellipsis">Page size…</string>
@@ -876,7 +875,7 @@
     <string name="bring_forward">Bring forward</string>
     <string name="send_backward">Send backward</string>
     <string name="send_to_back">Send to back</string>
-    <string name="arrange">Arrange</string>
+    <string name="arrange">Layer order</string>
     <string name="duplicate">Duplicate</string>
     <string name="change_style">Change style</string>
     <string name="lock">Lock</string>
@@ -1526,7 +1525,7 @@
     <string name="pref_snap_shapes">Snap held strokes to shapes</string>
     <string name="pref_snap_shapes_desc">Hold the pen still at the end of a line</string>
     <string name="pref_draw_finger">Draw with finger</string>
-    <string name="pref_draw_finger_desc">While off, a finger scrolls and zooms</string>
+    <string name="pref_draw_finger_desc">While on, one finger writes and no longer scrolls or turns the page</string>
     <string name="pref_pan_one">One finger</string>
     <string name="pref_pan_two">Two fingers</string>
     <string name="pref_taps">Tap shortcuts</string>
@@ -1609,7 +1608,7 @@
     <string name="diary_new">Journal</string>
     <string name="show_toolbar">Show toolbar</string>
     <string name="fold_toolbar">Fold toolbar</string>
-    <string name="sticker_loose">Made by me</string>
+    <string name="sticker_loose">Not in a pack</string>
     <string name="sticker_recent">Recently used</string>
     <string name="sticker_favorites">Favourites</string>
     <string name="sticker_favorites_empty">Long-press a sticker and choose Add to favourites.</string>
@@ -1640,7 +1639,6 @@
     <string name="create_cover_colour">Cover colour</string>
     <string name="create_page">Page</string>
     <string name="create_day_page">Day page</string>
-    <string name="create_paper_size">Paper size</string>
     <string name="create_orientation">Orientation</string>
     <string name="create_page_count">Number of pages</string>
     <string name="create_page_look">Colours and lines</string>
@@ -1857,7 +1855,7 @@
     <string name="pref_switcher_layouts_desc">Over the library while the tablet lies on its side</string>
     <string name="layout_timeline_short">Timeline</string>
     <string name="pref_library">Library</string>
-    <string name="pref_dates_desc">Written like this under a note</string>
+    <string name="pref_dates_desc">Written like this beside a note in the List layout</string>
     <string name="pref_keep_deleted_desc">A note past its time is deleted for good</string>
     <string name="pref_import_pdfs_desc">What to add them to Efnotes as</string>
     <string name="import_ask_short">Ask</string>
@@ -1910,4 +1908,8 @@
     <string name="page_turning_turn">Turning</string>
     <string name="page_turning_scroll">Scrolling</string>
     <string name="free_movement_turn_desc">The page moves up and down freely</string>
+    <string name="caption_opacity_level">Opacity</string>
+    <string name="pref_toolbar_colours_canvas">Colours on the canvas bar</string>
+    <string name="opt_show_on_rows">Show on rows</string>
+    <string name="pref_new_notes_style_hint">To give every new note a pattern and a paper colour too, open Note settings > Style in a note and tick \"Default for new notes\".</string>
 </resources>

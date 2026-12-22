@@ -368,7 +368,7 @@ internal fun NewNoteScreen(
         fun mmLabel(w: Double, h: Double) = stringResource(R.string.page_size_mm, mmText(w.roundToInt().toDouble()), mmText(h.roundToInt().toDouble()))
 
         @Composable
-        fun SizeRow() = MenuRow(stringResource(R.string.create_paper_size)) {
+        fun SizeRow() = MenuRow(stringResource(R.string.page_size)) {
             Box {
                 var open by remember { mutableStateOf(false) }
                 RowButton(role = Role.DropdownList, onClick = { open = true }) { ink ->

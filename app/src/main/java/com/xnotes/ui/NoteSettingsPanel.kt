@@ -95,7 +95,7 @@ internal fun NoteSettingsButton(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onImportTemplate: () -> Unit,
-    label: String? = null,
+    labelled: Boolean = false,
     onOpenChange: (Boolean) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
@@ -110,7 +110,7 @@ internal fun NoteSettingsButton(
         onOpenChange(open)
         onDispose { if (open) onOpenChange(false) }
     }
-    SettingsButton(open, ::show, pinned, label) {
+    SettingsButton(stringResource(R.string.note_settings), open, ::show, pinned, labelled) {
         NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
     }
 }

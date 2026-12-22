@@ -153,7 +153,7 @@ fun Toolbar(
             }
         }
         if (editor.toolbarLayout.visibleSections.isNotEmpty()) Separator()
-        NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate, label = stringResource(R.string.toolbar_settings_chip))
+        NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate, labelled = true)
         // Efnotes: fold the bar away into a small pill on its edge, like the web app's ^ button.
         ToolbarIcon(chevronTo(LocalBar.current.edge), stringResource(R.string.fold_toolbar), label = stringResource(R.string.lbl_fold)) { editor.tray.barCollapsed = true }
     }

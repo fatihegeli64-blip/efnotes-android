@@ -96,7 +96,7 @@
     <string name="title_view">页面视图</string>
     <string name="view_single">单页</string>
     <string name="view_double">双页</string>
-    <string name="view_cover">封面</string>
+    <string name="view_cover">首页单独</string>
     <string name="caption_free_movement">页面自由移动</string>
     <string name="caption_autoscroll">自动滚动</string>
     <string name="caption_autoscroll_speed">速度</string>
@@ -120,7 +120,7 @@
     <string name="eraser_stroke">笔迹</string>
     <string name="eraser_area">范围</string>
     <string name="caption_size">大小</string>
-    <string name="caption_switch_back">切换回去</string>
+    <string name="caption_switch_back">返回上一个工具</string>
     <string name="caption_erase_markups">擦除 PDF 文本标注</string>
     <string name="caption_scribble_erase">涂抹擦除</string>
     <string name="title_select">选择</string>
@@ -290,7 +290,7 @@
     <string name="lbl_pan">Pan</string>
     <string name="lbl_select">Select</string>
     <string name="lbl_lasso">Lasso</string>
-    <string name="lbl_screenshot">Clip</string>
+    <string name="lbl_screenshot">截图</string>
     <string name="lbl_tape">Tape</string>
     <string name="lbl_insert_space">Space</string>
     <string name="lbl_text_box">Box</string>
@@ -317,7 +317,7 @@
     <string name="stickers">贴纸</string>
     <string name="add_stickers">添加贴纸…</string>
     <string name="no_stickers">尚无贴纸。</string>
-    <string name="stickers_hint">点按插入，长按移除</string>
+    <string name="stickers_hint">点按插入，长按显示选项</string>
     <string name="sticker">贴纸</string>
     <string name="err_rename_note">无法重命名笔记。</string>
     <string name="untitled">未命名</string>
@@ -400,7 +400,7 @@
     <string name="import_title">导入</string>
     <string name="folder_name">文件夹名称</string>
     <string name="delete_confirm_title">删除？</string>
-    <string name="search_notes">搜索笔记</string>
+    <string name="search_notes">按名称搜索</string>
     <string name="clear_search">清除搜索</string>
     <string name="search">搜索</string>
     <string name="find_in_note">在笔记中查找</string>
@@ -529,12 +529,12 @@
     <string name="pasting_pages">正在粘贴页面…</string>
     <string name="err_paste_pages">无法粘贴页面。</string>
     <string name="making_note">正在创建笔记…</string>
-    <string name="extract_to_new_note">提取到新笔记…</string>
+    <string name="extract_to_new_note">复制到新笔记…</string>
     <string name="move_to_new_note">移动到新笔记…</string>
     <string name="new_note_name">新笔记的名称</string>
-    <string name="extract_to_new_note_title">提取到新笔记</string>
+    <string name="extract_to_new_note_title">复制到新笔记</string>
     <string name="move_to_new_note_title">移动到新笔记</string>
-    <string name="extract">提取</string>
+    <string name="extract">复制</string>
     <string name="extract_name_page">%1$s（第 %2$d 页）</string>
     <string name="extract_name_run">%1$s（第 %2$d-%3$d 页）</string>
     <string name="extract_name_count">%1$s（%2$d 页）</string>
@@ -613,7 +613,7 @@
     <string name="add_page">添加页面</string>
     <string name="insert_pdf">插入 PDF</string>
     <string name="erase_page">清空页面</string>
-    <string name="erase">清空</string>
+    <string name="erase">清空页面</string>
     <string name="share_ellipsis">分享…</string>
     <string name="rotate_ellipsis">旋转…</string>
     <string name="back_rotate">旋转</string>
@@ -640,7 +640,7 @@
     <string name="bring_forward">上移一层</string>
     <string name="send_backward">下移一层</string>
     <string name="send_to_back">置于底层</string>
-    <string name="arrange">排列</string>
+    <string name="arrange">图层顺序</string>
     <string name="duplicate">创建副本</string>
     <string name="change_style">更改样式</string>
     <string name="lock">锁定</string>
@@ -994,7 +994,7 @@
     <string name="pref_snap_shapes">长按笔画转换为形状</string>
     <string name="pref_snap_shapes_desc">画完线后保持笔不动</string>
     <string name="pref_draw_finger">用手指书写</string>
-    <string name="pref_draw_finger_desc">关闭时手指用于滚动和缩放</string>
+    <string name="pref_draw_finger_desc">开启时单指用于书写，不再滚动或翻页</string>
     <string name="pref_pan_one">单指</string>
     <string name="pref_pan_two">双指</string>
     <string name="pref_taps">轻点快捷方式</string>
@@ -1095,7 +1095,7 @@
     <string name="pref_switcher_layouts_desc">平板横放时显示在资料库上方</string>
     <string name="layout_timeline_short">时间线</string>
     <string name="pref_library">资料库</string>
-    <string name="pref_dates_desc">在笔记下方这样显示</string>
+    <string name="pref_dates_desc">在列表布局中笔记旁这样显示</string>
     <string name="pref_keep_deleted_desc">过期的笔记将被永久删除</string>
     <string name="pref_import_pdfs">导入的 PDF</string>
     <string name="pref_import_pdfs_desc">以什么形式添加到 Efnotes</string>
@@ -1165,4 +1165,12 @@
     <string name="page_turning_turn">翻页</string>
     <string name="page_turning_scroll">滚动</string>
     <string name="free_movement_turn_desc">页面可自由上下移动</string>
+    <string name="rotate">旋转视图</string>
+    <string name="sticker_loose">未分组</string>
+    <string name="make_a_note">转换为笔记</string>
+    <string name="sync_folder_top">顶层文件夹</string>
+    <string name="caption_opacity_level">不透明度</string>
+    <string name="pref_toolbar_colours_canvas">画布栏上的颜色数</string>
+    <string name="opt_show_on_rows">行上显示</string>
+    <string name="pref_new_notes_style_hint">若也要为每个新笔记设置图案和纸张颜色，请在笔记中打开“笔记设置 > 样式”，勾选“新笔记的默认值”。</string>
 </resources>

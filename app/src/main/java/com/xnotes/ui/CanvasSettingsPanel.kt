@@ -63,7 +63,7 @@ private enum class CanvasPage(val depth: Int) { HOME(0), STYLES(1), WAYPOINTS(1)
 @Composable
 internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs? = null) {
     var open by remember { mutableStateOf(false) }
-    SettingsButton(open, { open = it }, label = stringResource(R.string.toolbar_settings_chip)) {
+    SettingsButton(stringResource(R.string.canvas_settings), open, { open = it }, labelled = true) {
         var page by remember { mutableStateOf(CanvasPage.HOME) }
         PanelPages(page, { it.depth }) { p ->
             when (p) {
@@ -207,7 +207,7 @@ private fun CanvasStylesPage(editor: InfiniteEditor, onBack: () -> Unit) {
     }
     Spacer(Modifier.height(12.dp))
     val opacity = background.patternColor.a / 255f * 100f
-    PanelSlider(stringResource(R.string.caption_opacity), percentText(opacity.roundToInt()), opacity, 5f..100f, enabled = patterned) { pct ->
+    PanelSlider(stringResource(R.string.caption_opacity_level), percentText(opacity.roundToInt()), opacity, 5f..100f, enabled = patterned) { pct ->
         apply(background.copy(patternColor = background.patternColor.copy(a = (pct / 100f * 255f).roundToInt().coerceIn(0, 255))))
     }
     Spacer(Modifier.height(12.dp))

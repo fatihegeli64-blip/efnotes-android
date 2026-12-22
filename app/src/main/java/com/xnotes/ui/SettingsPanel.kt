@@ -113,11 +113,17 @@ internal fun panelColors(greySheet: Boolean = LocalOnGreySheet.current): PanelCo
 
 /** The gear, [label] under it on a bar that names its buttons, and the panel [content] fills while [open]. */
 @Composable
-internal fun SettingsButton(open: Boolean, onOpen: (Boolean) -> Unit, pinned: Boolean = false, label: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsButton(name: String, open: Boolean, onOpen: (Boolean) -> Unit, pinned: Boolean = false, labelled: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // Pinned, the panel lets the page be used and only the gear or Back closes it.
     BackHandler(enabled = open && pinned) { onOpen(false) }
     Box {
-        ToolbarIcon(XnotesIcons.settings, stringResource(R.string.settings), active = open, label = label) { onOpen(!open) }
+        // Written under its icon where there is room for it: a rail is too narrow for more than the one word.
+        val label = when {
+            !labelled -> null
+            LocalBar.current.vertical -> stringResource(R.string.toolbar_settings_chip)
+            else -> name
+        }
+        ToolbarIcon(XnotesIcons.settings, name, active = open, label = label) { onOpen(!open) }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { if (!pinned) onOpen(false) },

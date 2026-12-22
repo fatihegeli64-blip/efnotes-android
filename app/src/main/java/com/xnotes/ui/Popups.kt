@@ -282,7 +282,7 @@ internal fun TemplateCards(
                 apply(style.copy(patternColor = it?.copy(a = look.ink.a)))
             }
             val pct = look.ink.a * 100f / 255f
-            ParamSlider(stringResource(R.string.caption_opacity), percentText(pct.roundToInt()), pct, 0f..100f, own = style.patternColor != null, child = true) { v ->
+            ParamSlider(stringResource(R.string.caption_opacity_level), percentText(pct.roundToInt()), pct, 0f..100f, own = style.patternColor != null, child = true) { v ->
                 apply(style.copy(patternColor = look.ink.copy(a = (v / 100f * 255f).roundToInt().coerceIn(0, 255))))
             }
         }

@@ -11,7 +11,7 @@
     <string name="tool_pan">Kaydır</string>
     <string name="tool_select">Seç</string>
     <string name="tool_lasso">Kement</string>
-    <string name="tool_screenshot">Kırp</string>
+    <string name="tool_screenshot">Alıntı al</string>
     <string name="tool_wand">Geçici kalem</string>
     <string name="tool_tape">Bant</string>
     <string name="tool_insert_space">Boşluk ekle</string>
@@ -43,7 +43,6 @@
     <string name="toolbar_fullscreen">Tam ekran</string>
     <string name="toolbar_colours">Renkler</string>
     <string name="toolbar_minimap">Mini harita</string>
-    <string name="settings">Ayarlar</string>
     <string name="back">Geri</string>
     <string name="caption_page">Sayfa</string>
     <string name="page_of_count">/ %1$d</string>
@@ -51,7 +50,7 @@
     <string name="zoom_limits_hint">Bir sınır açıkken iki parmakla yakınlaştırma, yakınlaştırma düğmeleri, tuşlar ve sığdırmalar o sınırda durur.</string>
     <string name="fit_width_short">Genişliğe sığdır</string>
     <string name="fit_height_short">Yüksekliğe sığdır</string>
-    <string name="rotate">Döndür</string>
+    <string name="rotate">Görünümü döndür</string>
     <string name="read_only">Salt okunur</string>
     <string name="on">Açık</string>
     <string name="caption_edge">Kenar</string>
@@ -93,14 +92,14 @@
     <string name="caption_intensity">Yoğunluk</string>
     <string name="caption_straight_line">Düz çizgi</string>
     <string name="caption_inverse">Ters</string>
-    <string name="caption_stabilization">Sabitleme</string>
+    <string name="caption_stabilization">Titreme önleme</string>
     <string name="caption_strength">Güç</string>
     <string name="caption_crossover">Geçiş</string>
     <string name="caption_neon">Neon</string>
     <string name="stroke_preview">Çizgi önizlemesi</string>
     <string name="tape_straight">Düz</string>
     <string name="tape_freehand">Serbest</string>
-    <string name="tape_solid">Düz</string>
+    <string name="tape_solid">Yok</string>
     <string name="tape_stripes">Çizgili</string>
     <string name="tape_reveal_all">Hepsini aç</string>
     <string name="tape_cover_all">Hepsini kapat</string>
@@ -131,7 +130,7 @@
     <string name="title_view">Sayfa görünümü</string>
     <string name="view_single">Tek</string>
     <string name="view_double">Çift</string>
-    <string name="view_cover">Kapak</string>
+    <string name="view_cover">İlk sayfa tek</string>
     <string name="caption_free_movement">Serbest sayfa hareketi</string>
     <string name="caption_autoscroll">Oto kaydırma</string>
     <string name="caption_autoscroll_speed">Hız</string>
@@ -155,7 +154,7 @@
     <string name="eraser_stroke">Çizgi</string>
     <string name="eraser_area">Alan</string>
     <string name="caption_size">Boyut</string>
-    <string name="caption_switch_back">Geri dön</string>
+    <string name="caption_switch_back">Önceki araca dön</string>
     <string name="caption_erase_markups">PDF metin işaretlerini sil</string>
     <string name="caption_scribble_erase">Karalayarak sil</string>
     <string name="title_select">Seç</string>
@@ -309,7 +308,7 @@
     <string name="caption_dashed">Kesik çizgi</string>
     <string name="default_suffix">"  (varsayılan)"</string>
     <string name="caption_glow_intensity">Yoğunluk</string>
-    <string name="side_panel">Yan panel</string>
+    <string name="side_panel">Sayfalar</string>
     <string name="previous_page">Önceki sayfa</string>
     <string name="next_page">Sonraki sayfa</string>
     <string name="zoom_out">Uzaklaştır</string>
@@ -341,7 +340,7 @@
     <string name="lbl_pan">Kaydır</string>
     <string name="lbl_select">Seç</string>
     <string name="lbl_lasso">Kement</string>
-    <string name="lbl_screenshot">Kırp</string>
+    <string name="lbl_screenshot">Alıntı</string>
     <string name="lbl_tape">Bant</string>
     <string name="lbl_insert_space">Boşluk</string>
     <string name="lbl_text_box">Kutu</string>
@@ -368,7 +367,7 @@
     <string name="stickers">Stickerlar</string>
     <string name="add_stickers">Sticker ekle…</string>
     <string name="no_stickers">Henüz sticker yok.</string>
-    <string name="stickers_hint">Eklemek için dokun, kaldırmak için basılı tut</string>
+    <string name="stickers_hint">Eklemek için dokun, seçenekler için basılı tut</string>
     <string name="sticker">Sticker</string>
     <string name="err_rename_note">Defter yeniden adlandırılamadı.</string>
     <string name="untitled">Adsız</string>
@@ -581,10 +580,10 @@
     <string name="converting_to_pdf">PDF\'ye dönüştürülüyor…</string>
     <string name="converting_to_note">Deftere dönüştürülüyor…</string>
     <string name="err_convert">Bu dosya dönüştürülemedi.</string>
-    <string name="make_a_note">Defter yap</string>
+    <string name="make_a_note">Deftere dönüştür</string>
     <string name="folder_name">Klasör adı</string>
     <string name="delete_confirm_title">Silinsin mi?</string>
-    <string name="search_notes">Defterlerde ara</string>
+    <string name="search_notes">Defter adı ara</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="search">Ara</string>
     <string name="find_in_note">Defterde bul</string>
@@ -684,12 +683,12 @@
     <string name="importing_pdfs">PDF\'ler içe aktarılıyor…</string>
     <string name="pasting_pages">Sayfalar yapıştırılıyor…</string>
     <string name="making_note">Defter hazırlanıyor…</string>
-    <string name="extract_to_new_note">Yeni deftere çıkar…</string>
+    <string name="extract_to_new_note">Yeni deftere kopyala…</string>
     <string name="move_to_new_note">Yeni deftere taşı…</string>
     <string name="new_note_name">Yeni defterin adı</string>
-    <string name="extract_to_new_note_title">Yeni deftere çıkar</string>
+    <string name="extract_to_new_note_title">Yeni deftere kopyala</string>
     <string name="move_to_new_note_title">Yeni deftere taşı</string>
-    <string name="extract">Çıkar</string>
+    <string name="extract">Kopyala</string>
     <string name="extract_name_page">%1$s (sayfa %2$d)</string>
     <string name="extract_name_run">%1$s (sayfa %2$d-%3$d)</string>
     <string name="extract_name_count">%1$s (%2$d sayfa)</string>
@@ -736,7 +735,7 @@
     <string name="err_keep_one_page">Defterde en az bir sayfa kalmalı.</string>
     <string name="page_already_empty">Bu sayfa zaten boş.</string>
     <string name="pages_already_empty">Bu sayfalar zaten boş.</string>
-    <string name="erase">Sil</string>
+    <string name="erase">Sayfaları temizle</string>
     <string name="rotate_ellipsis">Döndür…</string>
     <string name="page_size">Sayfa boyutu</string>
     <string name="page_size_ellipsis">Sayfa boyutu…</string>
@@ -793,7 +792,7 @@
     <string name="bring_forward">Öne getir</string>
     <string name="send_backward">Arkaya gönder</string>
     <string name="send_to_back">En arkaya gönder</string>
-    <string name="arrange">Düzenle</string>
+    <string name="arrange">Katman sırası</string>
     <string name="duplicate">Çoğalt</string>
     <string name="change_style">Stili değiştir</string>
     <string name="lock">Kilitle</string>
@@ -1009,7 +1008,7 @@
     <string name="restore">Geri yükle</string>
     <string name="delete_permanently">Kalıcı olarak sil</string>
     <string name="trash_no_match">Çöp kutusunda “%1$s” ile eşleşen bir şey yok.</string>
-    <string name="the_top_folder">üst klasör</string>
+    <string name="the_top_folder">Tüm defterler</string>
     <string name="restored_item">“%1$s” geri yüklendi</string>
     <string name="err_restore_item">“%1$s” geri yüklenemedi</string>
     <string name="restore_hint">Geri yükleme, öğeyi geldiği klasöre, o klasör yoksa %1$s içine koyar.</string>
@@ -1162,7 +1161,7 @@
     <string name="sync_change_folder_body">Google Drive eşitlemesi kütüphanenin gösterdiği klasörü izler. Değiştirirsen eşitleme sayfasında ne yapılacağını seçene kadar eşitleme duraklar.</string>
     <string name="sync_continue">Devam</string>
     <string name="newer_format_read_only">Bu defter daha yeni bir Efnotes ile kaydedilmiş. Düzenlemek için Efnotes\'u güncelle.</string>
-    <string name="sync_folder_top">üst klasör</string>
+    <string name="sync_folder_top">Tüm defterler</string>
     <string name="sync_read_all">Drive\'ın tamamını yeniden oku</string>
     <string name="sync_fetch">Getir</string>
     <string name="sync_about">Bulut nasıl çalışır</string>
@@ -1322,7 +1321,7 @@
     <string name="pref_snap_shapes">Bekletilen çizgileri şekle çevir</string>
     <string name="pref_snap_shapes_desc">Çizginin sonunda kalemi sabit tut</string>
     <string name="pref_draw_finger">Parmakla çiz</string>
-    <string name="pref_draw_finger_desc">Kapalıyken parmak kaydırır ve yakınlaştırır</string>
+    <string name="pref_draw_finger_desc">Açıkken tek parmak yazar; sayfayı kaydırmaz ve çevirmez</string>
     <string name="pref_pan_one">Tek parmak</string>
     <string name="pref_pan_two">İki parmak</string>
     <string name="pref_taps">Dokunma kısayolları</string>
@@ -1566,7 +1565,7 @@
     <string name="diary_new">Günlük</string>
     <string name="show_toolbar">Araç çubuğunu göster</string>
     <string name="fold_toolbar">Araç çubuğunu katla</string>
-    <string name="sticker_loose">Yaptıklarım</string>
+    <string name="sticker_loose">Paketsiz</string>
     <string name="sticker_recent">Son kullanılanlar</string>
     <string name="sticker_favorites">Favoriler</string>
     <string name="sticker_favorites_empty">Bir stickera basılı tut ve Favorilere ekle\'yi seç.</string>
@@ -1597,7 +1596,6 @@
     <string name="create_cover_colour">Kapak rengi</string>
     <string name="create_page">Sayfa</string>
     <string name="create_day_page">Gün sayfası</string>
-    <string name="create_paper_size">Kâğıt boyu</string>
     <string name="create_orientation">Yön</string>
     <string name="create_page_count">Sayfa sayısı</string>
     <string name="create_page_look">Renk ve çizgi ayarları</string>
@@ -1814,7 +1812,7 @@
     <string name="pref_switcher_layouts_desc">Tablet yatayken kütüphanenin üstünde çıkar</string>
     <string name="layout_timeline_short">Zaman</string>
     <string name="pref_library">Kütüphane</string>
-    <string name="pref_dates_desc">Defterlerin altında böyle yazar</string>
+    <string name="pref_dates_desc">Liste düzeninde defterin yanında böyle yazar</string>
     <string name="pref_keep_deleted_desc">Süresi dolan defter kalıcı olarak silinir</string>
     <string name="pref_import_pdfs_desc">Efnotes\'a ne olarak eklensin</string>
     <string name="import_ask_short">Sor</string>
@@ -1867,4 +1865,8 @@
     <string name="page_turning_turn">Çevirerek</string>
     <string name="page_turning_scroll">Kaydırarak</string>
     <string name="free_movement_turn_desc">Sayfa yukarı ve aşağı serbestçe kayar</string>
+    <string name="caption_opacity_level">Yoğunluk</string>
+    <string name="pref_toolbar_colours_canvas">Tuvalde renk sayısı</string>
+    <string name="opt_show_on_rows">Satırlarda göster</string>
+    <string name="pref_new_notes_style_hint">Deseni ve kâğıt rengini de her yeni deftere vermek için bir defterde Defter ayarları > Stil sayfasını aç, \"Yeni defterler için varsayılan\"ı işaretle.</string>
 </resources>
