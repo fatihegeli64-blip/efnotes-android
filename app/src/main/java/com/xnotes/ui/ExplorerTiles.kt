@@ -851,6 +851,8 @@ internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean) {
     }
 }
 
+/** The width from which the list has room for its columns. */
+internal val LIST_WIDE = 720.dp
 internal val LIST_KIND_W = 120.dp
 internal val LIST_PAGES_W = 70.dp
 internal val LIST_SIZE_W = 90.dp

@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.core.tools.ToolbarLayout
 import com.xnotes.settings.ToolbarLook
 import com.xnotes.ui.theme.deskLayers
@@ -392,13 +393,14 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
     val style = stringResource(R.string.pref_toolbar_style)
     val place = stringResource(R.string.pref_toolbar_position)
     val size = stringResource(R.string.pref_toolbar_size)
-    val count = stringResource(R.string.pref_toolbar_colours)
     val styleInfo = stringResource(R.string.pref_toolbar_style_desc)
     val placeInfo = stringResource(R.string.pref_toolbar_position_info)
     fun tools(l: ToolbarLayout) = l.sections.flatMap { sec -> sec.visibleEntries.map { it.item } }
     val sizeItem = segmentItem(size, sizes, look.size, width = 330.dp) { setLook(look.copy(size = it)) }
-    val countItem = sliderItem(
-        count,
+    // How many colours a bar shows only matters on a bar that shows them: the notes' keeps them in the pen menu unless asked for.
+    val noteColours = ToolbarItem.COLORS in tools(e.toolbarLayout)
+    val countItem = if (!noteColours && ToolbarItem.COLORS !in tools(e.canvasToolbarLayout)) null else sliderItem(
+        stringResource(if (noteColours) R.string.pref_toolbar_colours else R.string.pref_toolbar_colours_canvas),
         "${e.toolbarColorCount}",
         e.toolbarColorCount.toFloat(),
         1f..InkPalette.MAX_SWATCHES.toFloat(),
@@ -407,7 +409,7 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
     ) { e.applyToolbarColorCount(Math.round(it)) }
     return listOf(
         PrefGroup(
-            listOf(
+            listOfNotNull(
                 choiceItem(style, styles, look.floating, styleInfo) { setLook(look.copy(floating = it)) },
                 choiceItem(place, positions, look.position, info = placeInfo) { setLook(look.copy(position = it)) },
                 sizeItem,
@@ -415,7 +417,7 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
             ),
             // The page shows the bar as it will stand, over a picture of every choice.
             body = {
-                ToolbarPreview(look, e.toolbarColors.take(e.toolbarColorCount).map { it.toComposeColor() })
+                ToolbarPreview(look, if (noteColours) e.toolbarColors.take(e.toolbarColorCount).map { it.toComposeColor() } else emptyList())
                 val narrow = LocalPrefNarrow.current
                 @Composable
                 fun stylePart(m: Modifier) = Column(m) {
@@ -442,8 +444,10 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
                 }
                 CardDivider()
                 sizeItem.row()
-                CardDivider()
-                countItem.row()
+                if (countItem != null) {
+                    CardDivider()
+                    countItem.row()
+                }
             },
         ),
         PrefGroup(
@@ -870,6 +874,12 @@ private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
                     sizeTiles()
                 }
                 rest.forEach { CardDivider(); it.row() }
+                // The rest of what a new note starts with is set from a note, where it can be seen.
+                CardDivider()
+                Text(
+                    stringResource(R.string.pref_new_notes_style_hint), color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
             },
         ),
     )
@@ -1251,7 +1261,7 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
     val danger = LocalPalette.current.danger.toComposeColor()
     return listOf(
         PrefGroup(
-            listOf(
+            listOfNotNull(
                 memoryItem(
                     stringResource(R.string.pref_cache_memory),
                     stringResource(R.string.pref_cache_help),
@@ -1262,7 +1272,8 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
                     e.automaticCacheBudget(),
                     XnotesIcons.layers,
                 ) { s.update(p.copy(cacheMemoryMb = it)) },
-                memoryItem(
+                // Without tabs nothing is kept off screen for it to bound.
+                if (p.openInTabs) memoryItem(
                     stringResource(R.string.pref_tab_memory),
                     stringResource(R.string.pref_tab_memory_help),
                     p.tabMemoryMb,
@@ -1271,7 +1282,7 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
                     e.maxTabMemoryMb(),
                     e.automaticTabBudget(),
                     XnotesIcons.tabs,
-                ) { s.update(p.copy(tabMemoryMb = it)) },
+                ) { s.update(p.copy(tabMemoryMb = it)) } else null,
             ),
         ),
         PrefGroup(

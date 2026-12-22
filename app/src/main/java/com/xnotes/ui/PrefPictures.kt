@@ -96,6 +96,8 @@ internal fun ToolStrip(tools: List<ToolbarItem>) {
 internal fun ToolbarPreview(look: ToolbarLook, colours: List<Color>) {
     val palette = LocalPalette.current
     val tools = listOf(XnotesIcons.pan, XnotesIcons.lasso, XnotesIcons.eraser, XnotesIcons.sticker, XnotesIcons.textBox, XnotesIcons.shape)
+    // A bar without colours has more tools in their place.
+    val more = listOf(XnotesIcons.image, XnotesIcons.undo, XnotesIcons.redo, XnotesIcons.search)
     val icon = when (look.size) { ToolbarSize.COMPACT -> 17.dp; ToolbarSize.REGULAR -> 20.dp; ToolbarSize.COMFORTABLE -> 24.dp }
     val gap = when (look.size) { ToolbarSize.COMPACT -> 13.dp; ToolbarSize.REGULAR -> 16.dp; ToolbarSize.COMFORTABLE -> 20.dp }
     val dot = icon + 2.dp
@@ -112,7 +114,8 @@ internal fun ToolbarPreview(look: ToolbarLook, colours: List<Color>) {
         }
         val length = if (vertical) 164.dp - (if (look.floating) 20.dp else 0.dp) else maxWidth - (if (look.floating) 32.dp else 0.dp)
         // As much of the bar as the preview has room for: some tools, then the colours.
-        val shown = tools.take(if (vertical) 3 else if (length < 420.dp) 4 else 6)
+        val shown = if (colours.isEmpty()) (tools + more).take(((length - 40.dp) / (icon + gap * 0.85f)).toInt().coerceAtLeast(3))
+        else tools.take(if (vertical) 3 else if (length < 420.dp) 4 else 6)
         val left = length - 40.dp - (icon + gap) * shown.size
         val dots = colours.take((left / (dot + gap * 0.7f)).toInt().coerceIn(1, colours.size.coerceAtLeast(1)))
         val shape = if (look.floating) RoundedCornerShape(deep * 0.34f) else RoundedCornerShape(0.dp)
@@ -133,7 +136,7 @@ internal fun ToolbarPreview(look: ToolbarLook, colours: List<Color>) {
         @Composable
         fun inside() {
             shown.forEach { Icon(it, null, tint = ink, modifier = Modifier.size(icon)) }
-            Box(Modifier.then(if (vertical) Modifier.size(icon, 1.dp) else Modifier.size(1.dp, icon)).background(palette.border.toComposeColor()))
+            if (dots.isNotEmpty()) Box(Modifier.then(if (vertical) Modifier.size(icon, 1.dp) else Modifier.size(1.dp, icon)).background(palette.border.toComposeColor()))
             dots.forEachIndexed { i, c ->
                 Box(Modifier.size(dot).then(if (i == 0) Modifier.border(2.dp, c, CircleShape).padding(4.dp) else Modifier.padding(1.dp)).background(c, CircleShape))
             }

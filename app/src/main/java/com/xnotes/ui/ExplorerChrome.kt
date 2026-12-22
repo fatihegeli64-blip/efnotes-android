@@ -386,9 +386,21 @@ private val DIRECTION_WIDTH = 92.dp
 
 private val VIEW_MENU_WIDTH = 380.dp
 
+/** What the files show beside their names: [pills] under [label], ticked on or off. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShowPills(label: String, pills: @Composable () -> Unit) = Column(Modifier.padding(14.dp)) {
+    CardLabel(label)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { pills() }
+}
+
+@Composable
+private fun ShowPill(label: String, on: Boolean, onClick: () -> Unit) = CheckPill(label, on, height = 34.dp, tight = true, onClick = onClick)
+
 /**
  * The explorer's View menu: every setting of [view] its layout uses, applied as it's tapped.
- * [everyFolder] is whether one view serves every folder; off, each folder keeps its own.
+ * [everyFolder] is whether one view serves every folder; off, each folder keeps its own. [wideRows]
+ * is whether the list has room for its columns, which show the time and the size whatever is picked.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -401,6 +413,7 @@ internal fun ViewOptionsMenu(
     onEveryFolder: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     extras: List<ViewExtra> = emptyList(),
+    wideRows: Boolean = false,
 ) {
     val layout = view.layout
     val title = stringResource(R.string.toolbar_view)
@@ -445,6 +458,12 @@ internal fun ViewOptionsMenu(
             }
             if (layout == ExplorerLayout.LIST) {
                 add { MenuSwitch(stringResource(R.string.opt_compact_rows), view.compactRows) { onChange(view.copy(compactRows = it)) } }
+                if (!wideRows && !view.compactRows) add {
+                    ShowPills(stringResource(R.string.opt_show_on_rows)) {
+                        ShowPill(stringResource(R.string.show_time), view.showTime) { onChange(view.copy(showTime = !view.showTime)) }
+                        ShowPill(stringResource(R.string.sort_size), view.showSize) { onChange(view.copy(showSize = !view.showSize)) }
+                    }
+                }
             }
             if (layout == ExplorerLayout.TIMELINE) {
                 add {
@@ -464,21 +483,11 @@ internal fun ViewOptionsMenu(
             }
             if (layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.TIMELINE) {
                 add {
-                    Column(Modifier.padding(14.dp)) {
-                        CardLabel(stringResource(R.string.opt_show_on_tiles))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            @Composable
-                            fun mark(label: String, on: Boolean, flip: () -> ExplorerView) = CheckPill(label, on, height = 34.dp, tight = true) { onChange(flip()) }
-                            // The Timeline's cards carry only the kind and the colour code; under a cover the kind is not told.
-                            if (layout == ExplorerLayout.TIMELINE) {
-                                mark(stringResource(R.string.group_kind), view.showKind) { view.copy(showKind = !view.showKind) }
-                            } else {
-                                mark(stringResource(R.string.show_page_count), view.showPages) { view.copy(showPages = !view.showPages) }
-                                mark(stringResource(R.string.show_time), view.showTime) { view.copy(showTime = !view.showTime) }
-                                mark(stringResource(R.string.sort_size), view.showSize) { view.copy(showSize = !view.showSize) }
-                            }
-                            mark(stringResource(R.string.colour_short), view.showColour) { view.copy(showColour = !view.showColour) }
-                        }
+                    ShowPills(stringResource(R.string.opt_show_on_tiles)) {
+                        // Only what the layout draws: a cover carries nothing but its colour code, the Timeline's cards the kind too, a tile its page count.
+                        if (layout == ExplorerLayout.TIMELINE) ShowPill(stringResource(R.string.group_kind), view.showKind) { onChange(view.copy(showKind = !view.showKind)) }
+                        if (layout == ExplorerLayout.GRID) ShowPill(stringResource(R.string.show_page_count), view.showPages) { onChange(view.copy(showPages = !view.showPages)) }
+                        ShowPill(stringResource(R.string.colour_short), view.showColour) { onChange(view.copy(showColour = !view.showColour)) }
                     }
                 }
             }

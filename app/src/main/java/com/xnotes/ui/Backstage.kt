@@ -1924,7 +1924,7 @@ private fun ExplorerSection(
                 layout == ExplorerLayout.GALLERY -> GalleryBody(body, galleryState, galleryColumns(railedWidth, view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
                 layout == ExplorerLayout.LIST -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     ListBody(
-                        body, listState, wide = maxWidth >= 720.dp,
+                        body, listState, wide = maxWidth >= LIST_WIDE,
                         onSort = if (showRecent) null else ({ k -> setView(if (view.sortKey == k) view.copy(descending = !view.descending) else view.copy(sortKey = k, descending = k != ExplorerSortKey.NAME)) }),
                         chips = chipRow,
                         top = shelfBlock?.let { c -> { item(key = "shelves", contentType = "shelves") { c() } } }, modifier = Modifier.fillMaxSize(),
@@ -2051,6 +2051,7 @@ private fun ExplorerSection(
                                 onReset = { editor.setView(folderKey, null) },
                                 onEveryFolder = { every -> editor.applyHomePreferences(editor.preferences.copy(perFolderViews = !every)) },
                                 onDismiss = { optionsOpen = false },
+                                wideRows = headerWidth >= LIST_WIDE,
                                 extras = listOfNotNull(
                                     clipboard?.let { clip -> ViewExtra(pluralStringResource(R.plurals.paste_items_here, clip.entries.size, clip.entries.size), XnotesIcons.paste) { paste(clip) } },
                                     ViewExtra(stringResource(R.string.select_all), XnotesIcons.selectAll) { selection.clear(); selection.addAll(arranged.orEmpty().filterNot { it.cloud }) },
