@@ -271,6 +271,9 @@ class CanvasState(
      * adjacent row using [linkedNeighbourOffset] until release settles the transition.
      */
     var flipOffsetX: Double = 0.0
+
+    /** Efnotes: how far down the screen the finger took the leaf being turned (viewport px), or NaN when none did. */
+    var flipGripY: Double = Double.NaN
     /**
      * During a linked-page drag, the adjacent row is drawn beside the current row.
      * This is visual only: hit testing remains limited to [currentRow] until release.

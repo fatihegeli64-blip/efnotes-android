@@ -8385,8 +8385,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun fitWidth() { state.fitWidth(); afterView() }
     fun fitHeight() { state.fitHeight(); afterView() }
     fun fitPage() { state.fitPage(); afterView() }
-    fun prevPage() { state.goToPage(state.prevPageIndex(state.currentPageIndex())); afterView() }
-    fun nextPage() { state.goToPage(state.nextPageIndex(state.currentPageIndex())); afterView() }
+    fun prevPage() { if (!controller.turnLeaf(-1)) state.goToPage(state.prevPageIndex(state.currentPageIndex())); afterView() }
+    fun nextPage() { if (!controller.turnLeaf(1)) state.goToPage(state.nextPageIndex(state.currentPageIndex())); afterView() }
     fun goToPage(index: Int) { state.goToPage(index); afterView() }
 
     override fun toggleZoomLock() {

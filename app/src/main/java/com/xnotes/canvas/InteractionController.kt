@@ -4514,6 +4514,7 @@ class InteractionController(
             val direction = if (leftover > 0.0) 1 else -1
             val hasNeighbour = state.currentRow + direction in state.rowRanges().indices
             val previous = state.flipOffsetX
+            if (previous == 0.0) state.flipGripY = panDownViewport.y
             val cap = if (hasNeighbour) {
                 state.linkedPageTravel(state.currentRow + direction)
             } else state.viewportW.toDouble()
@@ -4581,6 +4582,23 @@ class InteractionController(
         state.flipTargetRow = rowIndex
     }
 
+    /**
+     * Efnotes: turn one leaf on (1) or back (-1) with nobody's finger on it, for the page buttons and
+     * keys. False, and nothing done, where pages don't turn: scrolling down, zoomed in, at the ends.
+     */
+    fun turnLeaf(direction: Int): Boolean {
+        if (state.verticalScroll || zoomedIn() || mode != PointerMode.IDLE) return false
+        if (pageFlipAnimating) finishPageFlip()
+        if (state.flipOffsetX != 0.0) return false
+        // Off the cover of a book just opened, it opens where it was left, as a drag opens it.
+        val resume = state.openRow?.takeIf { direction > 0 && state.currentRow == 0 }
+        val row = resume ?: (state.currentRow + direction)
+        if (row !in state.rowRanges().indices) return false
+        flipTo(row, LEAF_TURN_MS)
+        requestRender()
+        return true
+    }
+
     private var openBookRow: Int? = null
     private val openBookRun = Runnable {
         val row = openBookRow
@@ -4622,6 +4640,7 @@ class InteractionController(
         stopPageFlipAnimation()
         destination?.let { state.landFlip(it) }
         state.flipOffsetX = 0.0
+        state.flipGripY = Double.NaN
         onViewChanged()
         requestRender()
     }
@@ -4637,8 +4656,8 @@ class InteractionController(
         // transition. A near-complete pull settles almost immediately; a shorter flick
         // uses a longer but still brisk ease-out.
         val remainingFraction = abs(to - from) / maxOf(abs(to), state.viewportW * 0.5)
-        // Efnotes: 3B yaprak dönüşü gözle görülsün diye daha uzun
-        pageFlipDurationMs = durationMs ?: (200.0 + remainingFraction * 260.0).coerceIn(220.0, 460.0)
+        // Efnotes: long enough to see the sheet curl over and settle.
+        pageFlipDurationMs = durationMs ?: (240.0 + remainingFraction * 400.0).coerceIn(280.0, 640.0)
         pageFlipFromRest = durationMs != null
         pageFlipAnimating = true
         state.pageFlipAnimating = true
@@ -4654,8 +4673,7 @@ class InteractionController(
         val eased = if (pageFlipFromRest) {
             t * t * (3.0 - 2.0 * t)
         } else {
-            val remaining = 1.0 - t
-            1.0 - remaining * remaining * remaining
+            1.0 - Math.pow(1.0 - t, 2.4)
         }
         state.flipOffsetX = pageFlipStartOffset +
             (pageFlipTargetOffset - pageFlipStartOffset) * eased
@@ -5607,6 +5625,7 @@ class InteractionController(
         // Paginated page-flip tuning.
         const val ADD_PAGE_PULL_GAIN = 0.85
         const val OPEN_BOOK_DELAY_MS = 650L // how long the cover shows before the book opens
+        const val LEAF_TURN_MS = 620.0 // a leaf turned by a button or key
         const val OPEN_BOOK_TURN_MS = 900.0 // the cover lifting onto the page it was left at
         const val FLIP_RESIST = 0.48 // keep movement free near the edge without arming the flip too soon
         const val FLIP_MAX_FRACTION = 0.78 // maximum visual pull before the page settles
