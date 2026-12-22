@@ -467,14 +467,14 @@ internal fun CountRow(label: String, value: Int, range: IntRange, read: (String)
     }
 }
 
-/** A button at the end of a card's row, sunken like the choices beside it; [open] while what it opened shows. */
+/** The app's second button, at the end of a card's row or on the desk: sunken like the choices beside it; [open] while what it opened shows. */
 @Composable
-internal fun RowButton(open: Boolean = false, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit, content: @Composable RowScope.(ink: Color) -> Unit) {
+internal fun RowButton(modifier: Modifier = Modifier, open: Boolean = false, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit, content: @Composable RowScope.(ink: Color) -> Unit) {
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.small
     val ink = (if (!enabled) palette.disabled else if (open) palette.selectionForeground else palette.text).toComposeColor()
     Row(
-        Modifier.height(36.dp).clip(shape).background(if (open) palette.selectionBackground.toComposeColor() else panelColors().well)
+        modifier.height(36.dp).clip(shape).background(if (open) palette.selectionBackground.toComposeColor() else panelColors().well)
             .border(1.dp, palette.border.toComposeColor(), shape)
             .semantics { this.selected = open }
             .clickable(enabled = enabled, role = role, onClick = onClick).padding(horizontal = 12.dp),

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
@@ -607,7 +608,7 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
                 nav.onSelectView(BackstageView.SYNC)
             }
         }
-        Command(XnotesIcons.sliders, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
+        Command(XnotesIcons.settings, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
     }
 }
 
@@ -652,7 +653,7 @@ private fun BackstageRail(modifier: Modifier, nav: SidebarNav, onExpand: () -> U
                 SyncCount(rail = true, selected, nav.syncLive, Modifier.align(Alignment.TopStart).offset(x = 31.dp, y = 2.dp))
             }) { nav.onSelectView(BackstageView.SYNC) }
         }
-        RailItem(XnotesIcons.sliders, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
+        RailItem(XnotesIcons.settings, stringResource(R.string.preferences), selected = nav.view == BackstageView.PREFERENCES) { nav.onSelectView(BackstageView.PREFERENCES) }
     }
 }
 
@@ -1058,6 +1059,9 @@ private fun CreateButton(
                 onClick = { if (exporting) onExport() else menuOpen = true },
                 expanded = exporting,
                 shape = CircleShape,
+                // The colour of every button that goes ahead, in the dark too.
+                containerColor = LocalPalette.current.accent.toComposeColor(),
+                contentColor = LocalPalette.current.onAccent.toComposeColor(),
             )
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -2470,7 +2474,7 @@ private val SEARCH_HEIGHT = 40.dp
 
 /**
  * The explorer's recursive name filter. Idle it's a bare magnifier like the header's other icons; tapped,
- * it eases out into a rounded pill of [expandedWidth] holding the field and stops (no overshoot). Tapping
+ * it eases out into a [SearchBox] of [expandedWidth] holding the field and stops (no overshoot). Tapping
  * outside drops focus, which clears the query and lets it ease back. A trailing ✕ does the same by hand,
  * and so does Back once the keyboard is down; the keyboard's Search key only hides the keyboard.
  */
@@ -2492,8 +2496,11 @@ internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit,
         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "searchOpen",
     )
-    val surface = palette.surface.toComposeColor()
-    val border = palette.border.toComposeColor()
+    // Round while it is a button among the header's, a search box's corners and no edge once open.
+    val round = with(LocalDensity.current) { MaterialTheme.shapes.medium.topStart.toPx(androidx.compose.ui.geometry.Size.Unspecified, this).toDp() }
+    val shape = RoundedCornerShape(lerp(SEARCH_HEIGHT / 2, round, open))
+    val fill = cardFill()
+    val border = palette.border.toComposeColor().let { it.copy(alpha = it.alpha * (1f - open)) }
     LaunchedEffect(active) { if (active) runCatching { focus.requestFocus() } }
     // Back exits the search
     BackHandler(enabled = expanded) { focusManager.clearFocus() }
@@ -2502,8 +2509,8 @@ internal fun ExplorerSearchField(query: String, onQueryChange: (String) -> Unit,
             .width(lerp(SEARCH_HEIGHT, expandedWidth, open))
             .height(SEARCH_HEIGHT)
             // The pill's backing shows once it opens, or while files scroll under it; the shadow only for the latter.
-            .floatingBacking({ maxOf(open, lift()) }, CircleShape, surface, border, shadow = lift)
-            .clip(CircleShape)
+            .floatingBacking({ maxOf(open, lift()) }, shape, fill, border, shadow = lift)
+            .clip(shape)
             .clickable(enabled = !expanded, role = Role.Button) { active = true }
             .padding(horizontal = lerp(10.dp, 12.dp, open)),
         verticalAlignment = Alignment.CenterVertically,

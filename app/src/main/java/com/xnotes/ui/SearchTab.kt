@@ -6,14 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -110,22 +108,10 @@ private fun QueryField(editor: Editor) {
         field = field.copy(selection = TextRange(0, field.text.length))
     }
     DisposableEffect(editor) { onDispose { editor.panelFieldFocused = false } }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 2.dp)
-            .height(36.dp)
-            .clip(CircleShape)
-            .background(palette.surface.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), CircleShape)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(XnotesIcons.search, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
+    SearchBox(field.text.isNotEmpty(), Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 2.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (field.text.isEmpty()) {
-                Text(stringResource(R.string.find_in_note), color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1)
+                Text(stringResource(R.string.find_in_note), color = palette.textDim.toComposeColor(), fontSize = 15.sp, maxLines = 1)
             }
             BasicTextField(
                 value = field,
@@ -134,7 +120,7 @@ private fun QueryField(editor: Editor) {
                     editor.searchFor(it.text)
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = 13.sp),
+                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = 15.sp),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { editor.searchStep(forward = true) }),
@@ -155,14 +141,9 @@ private fun QueryField(editor: Editor) {
         }
         if (field.text.isNotEmpty()) {
             Tooltip(stringResource(R.string.clear_search)) {
-                Icon(
-                    XnotesIcons.close, stringResource(R.string.clear_search),
-                    tint = palette.textDim.toComposeColor(),
-                    modifier = Modifier.size(16.dp).clip(CircleShape).clickable {
-                        field = TextFieldValue("")
-                        editor.searchFor("")
-                    },
-                )
+                IconButton(onClick = { field = TextFieldValue(""); editor.searchFor("") }, modifier = Modifier.size(40.dp)) {
+                    Icon(XnotesIcons.close, stringResource(R.string.clear_search), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
+                }
             }
         }
     }

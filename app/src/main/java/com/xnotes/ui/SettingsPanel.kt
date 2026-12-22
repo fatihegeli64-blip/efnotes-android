@@ -74,7 +74,8 @@ private const val PAGE_MS = 220
 /**
  * The panel's three layers: the sheet, a card on it, and a button raised off a card. Dark sits each
  * a step under the chrome's own lifts, which glare once they cover a whole panel; OLED (whose menu
- * is already its darkest tone) keeps the chrome's. Light is a white sheet whose fills are pale greys.
+ * is already its darkest tone) keeps the chrome's. Light is a white sheet, its cards the palest grey
+ * and what is sunk into them a step darker.
  */
 /** [well] fills a sunken control, a stepper or a track. */
 internal class PanelColors(val sheet: Color, val card: Color, val raised: Color, val well: Color)
@@ -85,22 +86,22 @@ internal fun panelColors(): PanelColors {
     // On glass the sheet is the glass itself and cards are faint plates on it.
     if (com.xnotes.ui.glass.LocalOnGlass.current) {
         return if (p.isDark) PanelColors(Color.Transparent, Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.10f), Color.Black.copy(alpha = 0.22f))
-        else PanelColors(Color.Transparent, Color.White.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.05f))
+        else PanelColors(Color.Transparent, Color.Black.copy(alpha = 0.035f), Color.Black.copy(alpha = 0.07f), Color.Black.copy(alpha = 0.04f))
     }
     return when {
         p.isDark && p.menuBg != p.bg -> PanelColors(p.bg.toComposeColor(), p.menuBg.toComposeColor(), p.surface.toComposeColor(), p.bg.toComposeColor())
         p.isDark -> PanelColors(p.menuBg.toComposeColor(), p.surface.toComposeColor(), p.surfaceHi.toComposeColor(), p.bg.toComposeColor())
-        else -> PanelColors(p.menuBg.toComposeColor(), p.bg.toComposeColor(), p.surfaceHi.toComposeColor(), p.bg.toComposeColor())
+        else -> PanelColors(p.menuBg.toComposeColor(), p.materialColors.surfaceContainerLow.toComposeColor(), p.surfaceHi.toComposeColor(), p.bg.toComposeColor())
     }
 }
 
-/** The gear, and the panel [content] fills while [open]. */
+/** The gear, [label] under it on a bar that names its buttons, and the panel [content] fills while [open]. */
 @Composable
-internal fun SettingsButton(open: Boolean, onOpen: (Boolean) -> Unit, pinned: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsButton(open: Boolean, onOpen: (Boolean) -> Unit, pinned: Boolean = false, label: String? = null, content: @Composable ColumnScope.() -> Unit) {
     // Pinned, the panel lets the page be used and only the gear or Back closes it.
     BackHandler(enabled = open && pinned) { onOpen(false) }
     Box {
-        ToolbarIcon(XnotesIcons.settings, stringResource(R.string.settings), active = open) { onOpen(!open) }
+        ToolbarIcon(XnotesIcons.settings, stringResource(R.string.settings), active = open, label = label) { onOpen(!open) }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { if (!pinned) onOpen(false) },
@@ -138,31 +139,27 @@ internal fun <P> PanelPages(page: P, depth: (P) -> Int, content: @Composable Col
     ) { p -> Column(Modifier.fillMaxWidth()) { content(p) } }
 }
 
-/** A block of related controls on the panel: a raised card in dark, flat on the white sheet in light. */
+/** A block of related controls: a card on the panel or the desk. */
 @Composable
 internal fun PanelCard(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 14.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val flat = !LocalPalette.current.isDark && !LocalOnDesk.current
     Column(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .then(if (flat) Modifier else Modifier.background(cardFill()))
+            .background(cardFill())
             .padding(padding),
         content = content,
     )
 }
 
-/** The space between groups on a panel's front page; light, whose cards are flat, rules a hairline across it. */
+/** The space between groups on a panel's front page. */
 @Composable
 internal fun PanelGap() {
-    val palette = LocalPalette.current
-    Box(Modifier.fillMaxWidth().height(10.dp), contentAlignment = Alignment.Center) {
-        if (!palette.isDark) Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(1.dp).background(palette.border.toComposeColor()))
-    }
+    Spacer(Modifier.height(10.dp))
 }
 
 /** A sub-page's title row: Back, the [title], and an optional Reset. */
@@ -226,7 +223,7 @@ internal fun RoundButton(icon: ImageVector, label: String, size: Dp = 44.dp, ena
             Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().raised)
+                .background(if (selected) palette.selectionBackground.toComposeColor() else if (LocalOnDesk.current) cardFill() else panelColors().raised)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -235,7 +232,7 @@ internal fun RoundButton(icon: ImageVector, label: String, size: Dp = 44.dp, ena
     }
 }
 
-/** A choice or action chip; selected it wears the selection container, as the popups' chips do. */
+/** A choice or action chip, a small [RowButton]; selected it wears the selection container, as the popups' chips do. */
 @Composable
 internal fun PanelChip(text: String, selected: Boolean = false, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
@@ -249,7 +246,7 @@ internal fun PanelChip(text: String, selected: Boolean = false, icon: ImageVecto
         Modifier
             .height(30.dp)
             .clip(shape)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else Color.Transparent)
+            .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().well)
             .border(1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
@@ -261,27 +258,24 @@ internal fun PanelChip(text: String, selected: Boolean = false, icon: ImageVecto
     }
 }
 
-/** A row of [count] equal segments, the [selected] one filled; [segment] draws each. [sunken] on a card, not on the sheet. */
+/** A row of [count] equal segments, the [selected] one filled; [segment] draws each. */
 @Composable
 internal fun PanelSegmented(
     count: Int,
     selected: Int,
     onSelect: (Int) -> Unit,
     height: Dp = 34.dp,
-    sunken: Boolean = true,
     segment: @Composable (index: Int, on: Boolean) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val outer = if (sunken) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
+    val outer = MaterialTheme.shapes.small
     val inner = outer.nested(3.dp, LocalDensity.current)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(outer)
-            .then(
-                if (sunken) Modifier.background(panelColors().well).border(1.dp, palette.border.toComposeColor(), outer)
-                else Modifier.background(cardFill()),
-            )
+            .background(panelColors().well)
+            .border(1.dp, palette.border.toComposeColor(), outer)
             .padding(3.dp),
     ) {
         for (i in 0 until count) {
@@ -293,7 +287,7 @@ internal fun PanelSegmented(
                     .clip(inner)
                     .background(if (on) palette.selectionBackground.toComposeColor() else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(i) }
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) { segment(i, on) }
         }
@@ -302,13 +296,15 @@ internal fun PanelSegmented(
 
 /** [PanelSegmented] with a word on each segment. */
 @Composable
-internal fun PanelSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, height: Dp = 34.dp, sunken: Boolean = true) {
+internal fun PanelSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, height: Dp = 34.dp) {
     val palette = LocalPalette.current
-    PanelSegmented(options.size, selected, onSelect, height, sunken) { i, on ->
+    PanelSegmented(options.size, selected, onSelect, height) { i, on ->
         Text(
             options[i],
             color = (if (on) palette.selectionForeground else palette.textDim).toComposeColor(),
             fontSize = 13.sp,
+            // Its words share one width, so they stand no further apart than they must.
+            letterSpacing = 0.sp,
             fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -333,10 +329,10 @@ internal fun PanelSwitch(label: String, checked: Boolean, enabled: Boolean = tru
     }
 }
 
-/** The hairline between rows of a card, inset from its start. */
+/** The hairline between rows of a card, inset from its start and, no further than the rows' ends, from its end. */
 @Composable
 internal fun CardDivider(start: Dp = 16.dp) {
-    Box(Modifier.fillMaxWidth().padding(start = start).height(1.dp).background(LocalPalette.current.border.toComposeColor()))
+    Box(Modifier.fillMaxWidth().padding(start = start, end = minOf(start, 14.dp)).height(1.dp).background(LocalPalette.current.border.toComposeColor()))
 }
 
 /** A labelled checkbox, its box pulled back so it lines up with the captions above it. */
@@ -462,9 +458,8 @@ internal fun ZoomStepper(percent: Int, enabled: Boolean, onOut: () -> Unit, onIn
                 Icon(XnotesIcons.minus, out, tint = tint, modifier = Modifier.size(20.dp))
             }
         }
-        Box(Modifier.width(1.dp).height(26.dp).background(palette.border.toComposeColor()))
         Text(
-            "$percent%",
+            percentText(percent),
             color = palette.text.toComposeColor(),
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
@@ -472,7 +467,6 @@ internal fun ZoomStepper(percent: Int, enabled: Boolean, onOut: () -> Unit, onIn
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.weight(1f),
         )
-        Box(Modifier.width(1.dp).height(26.dp).background(palette.border.toComposeColor()))
         val inLabel = stringResource(R.string.zoom_in)
         Tooltip(inLabel, shortcut = Keys.ZOOM_IN) {
             Box(Modifier.width(54.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onIn), contentAlignment = Alignment.Center) {

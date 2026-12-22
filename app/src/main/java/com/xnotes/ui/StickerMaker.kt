@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -297,35 +299,34 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
     fun pick(m: CutMode) { mode = m; preview = null; hint = null }
     fun changed() { cut?.render(); version++ }
 
-    TaskScreen(onDismiss = { if (!busy) onDismiss() }) { wide ->
-        TaskBar(
-            wide, stringResource(R.string.cancel), onDismiss, closeEnabled = !busy,
-            actions = {
-                RoundButton(XnotesIcons.eye, stringResource(R.string.preview), 40.dp, enabled = cut != null && !busy, selected = preview != null) {
-                    val c = cut ?: return@RoundButton
-                    if (preview != null) { preview = null; hint = null; return@RoundButton }
-                    busy = true
-                    scope.launch {
-                        val b = withContext(Dispatchers.Default) { c.build(outline, shadow) }
-                        busy = false
-                        if (b == null) hint = empty else { preview = b.asImageBitmap(); hint = previewHint }
-                    }
+    TaskScreen(
+        stringResource(R.string.sticker_maker_title), onDismiss = { if (!busy) onDismiss() }, closeEnabled = !busy,
+        actions = {
+            RoundButton(XnotesIcons.eye, stringResource(R.string.preview), 40.dp, enabled = cut != null && !busy, selected = preview != null) {
+                val c = cut ?: return@RoundButton
+                if (preview != null) { preview = null; hint = null; return@RoundButton }
+                busy = true
+                scope.launch {
+                    val b = withContext(Dispatchers.Default) { c.build(outline, shadow) }
+                    busy = false
+                    if (b == null) hint = empty else { preview = b.asImageBitmap(); hint = previewHint }
                 }
-                BarButton(stringResource(R.string.sticker_maker_done), XnotesIcons.check, enabled = cut != null && !busy) {
-                    val c = cut ?: return@BarButton
-                    busy = true
-                    scope.launch {
-                        val png = withContext(Dispatchers.Default) {
-                            c.build(outline, shadow)?.let { b ->
-                                ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it); b.recycle() }.toByteArray()
-                            }
+            }
+            BarButton(stringResource(R.string.sticker_maker_done), XnotesIcons.check, enabled = cut != null && !busy) {
+                val c = cut ?: return@BarButton
+                busy = true
+                scope.launch {
+                    val png = withContext(Dispatchers.Default) {
+                        c.build(outline, shadow)?.let { b ->
+                            ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it); b.recycle() }.toByteArray()
                         }
-                        busy = false
-                        if (png == null) hint = empty else onSave(png)
                     }
+                    busy = false
+                    if (png == null) hint = empty else onSave(png)
                 }
-            },
-        ) { Text(stringResource(R.string.sticker_maker_title), style = taskNameStyle(wide), maxLines = 1) }
+            }
+        },
+    ) { gutter ->
         // The picture over a checkerboard.
         Box(Modifier.weight(1f).fillMaxWidth().background(palette.desk.toComposeColor()).padding(16.dp), contentAlignment = Alignment.Center) {
             val c = cut
@@ -402,46 +403,49 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
             if (busy && cut != null) CircularProgressIndicator(color = accent)
         }
         // The tools, no wider than a hand reaches across on a tablet.
-        Column(
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 720.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        PanelCard(
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 720.dp).padding(start = gutter, end = gutter, bottom = 16.dp),
+            PaddingValues(12.dp),
         ) {
-            Text(
-                hint ?: hints.getValue(mode), color = palette.textDim.toComposeColor(), fontSize = 13.sp,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolChoice(XnotesIcons.sparkles, stringResource(R.string.sticker_tool_auto), selected = false, modifier = Modifier.weight(1f)) {
-                    val c = cut ?: return@ToolChoice
-                    preview = null
-                    c.push()
-                    val n = c.auto(tol)
-                    if (n == 0) c.hist.removeLastOrNull() else changed()
-                    hint = if (n > 0) autoDone else autoNone
+            CompositionLocalProvider(LocalOnDesk provides false) {
+                Text(
+                    hint ?: hints.getValue(mode), color = palette.textDim.toComposeColor(), fontSize = 13.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ToolChoice(XnotesIcons.sparkles, stringResource(R.string.sticker_tool_auto), selected = false, modifier = Modifier.weight(1f)) {
+                        val c = cut ?: return@ToolChoice
+                        preview = null
+                        c.push()
+                        val n = c.auto(tol)
+                        if (n == 0) c.hist.removeLastOrNull() else changed()
+                        hint = if (n > 0) autoDone else autoNone
+                    }
+                    ToolChoice(XnotesIcons.magicWand, stringResource(R.string.sticker_tool_wand), mode == CutMode.WAND, Modifier.weight(1f)) { pick(CutMode.WAND) }
+                    ToolChoice(XnotesIcons.lasso, stringResource(R.string.sticker_tool_lasso), mode == CutMode.LASSO, Modifier.weight(1f)) { pick(CutMode.LASSO) }
+                    ToolChoice(XnotesIcons.eraser, stringResource(R.string.sticker_tool_erase), mode == CutMode.ERASE, Modifier.weight(1f)) { pick(CutMode.ERASE) }
+                    ToolChoice(XnotesIcons.restore, stringResource(R.string.sticker_tool_restore), mode == CutMode.RESTORE, Modifier.weight(1f)) { pick(CutMode.RESTORE) }
                 }
-                ToolChoice(XnotesIcons.magicWand, stringResource(R.string.sticker_tool_wand), mode == CutMode.WAND, Modifier.weight(1f)) { pick(CutMode.WAND) }
-                ToolChoice(XnotesIcons.lasso, stringResource(R.string.sticker_tool_lasso), mode == CutMode.LASSO, Modifier.weight(1f)) { pick(CutMode.LASSO) }
-                ToolChoice(XnotesIcons.eraser, stringResource(R.string.sticker_tool_erase), mode == CutMode.ERASE, Modifier.weight(1f)) { pick(CutMode.ERASE) }
-                ToolChoice(XnotesIcons.restore, stringResource(R.string.sticker_tool_restore), mode == CutMode.RESTORE, Modifier.weight(1f)) { pick(CutMode.RESTORE) }
-            }
-            when (mode) {
-                CutMode.WAND -> MenuSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f, step = 0f) { tol = it }
-                CutMode.ERASE, CutMode.RESTORE -> MenuSlider(stringResource(R.string.sticker_brush), brush, 1f..14f, step = 0f) { brush = it }
-                CutMode.LASSO -> Spacer(Modifier.height(12.dp))
-            }
-            CardDivider(0.dp)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundButton(XnotesIcons.undo, stringResource(R.string.undo), 40.dp, enabled = (cut?.hist?.isNotEmpty() ?: false) || version < 0) {
-                    val c = cut ?: return@RoundButton
-                    c.hist.removeLastOrNull()?.let { c.mask = it; preview = null; changed() }
+                when (mode) {
+                    CutMode.WAND -> MenuSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f, step = 0f) { tol = it }
+                    CutMode.ERASE, CutMode.RESTORE -> MenuSlider(stringResource(R.string.sticker_brush), brush, 1f..14f, step = 0f) { brush = it }
+                    CutMode.LASSO -> Spacer(Modifier.height(12.dp))
                 }
-                RoundButton(XnotesIcons.rotateLeft, stringResource(R.string.reset), 40.dp) {
-                    val c = cut ?: return@RoundButton
-                    c.push(); c.mask.fill(-1); preview = null; changed()
+                CardDivider(0.dp)
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RoundButton(XnotesIcons.undo, stringResource(R.string.undo), 40.dp, enabled = (cut?.hist?.isNotEmpty() ?: false) || version < 0) {
+                        val c = cut ?: return@RoundButton
+                        c.hist.removeLastOrNull()?.let { c.mask = it; preview = null; changed() }
+                    }
+                    RoundButton(XnotesIcons.rotateLeft, stringResource(R.string.reset), 40.dp) {
+                        val c = cut ?: return@RoundButton
+                        c.push(); c.mask.fill(-1); preview = null; changed()
+                    }
+                    Box(Modifier.weight(1f)) {
+                        MenuSlider(stringResource(R.string.sticker_outline), outline, 0f..12f, step = 0f) { outline = it; preview = null }
+                    }
+                    PanelChip(stringResource(R.string.sticker_shadow), selected = shadow, icon = XnotesIcons.layers) { shadow = !shadow; preview = null }
                 }
-                Box(Modifier.weight(1f)) {
-                    MenuSlider(stringResource(R.string.sticker_outline), outline, 0f..12f, step = 0f) { outline = it; preview = null }
-                }
-                PanelChip(stringResource(R.string.sticker_shadow), selected = shadow, icon = XnotesIcons.layers) { shadow = !shadow; preview = null }
             }
         }
     }

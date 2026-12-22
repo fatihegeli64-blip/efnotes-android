@@ -327,7 +327,7 @@ private fun Rail(s: SyncEngine.State, prefs: Preferences, rows: QueueRows, shown
             RailRow(XnotesIcons.thisDevice, stringResource(R.string.sync_count_ignored), shown == SyncView.IGNORED, s.ignored.size) { onOpen(SyncView.IGNORED) }
             RailDivider()
             RailRow(XnotesIcons.history, stringResource(R.string.sync_recent), shown == SyncView.RECENT) { onOpen(SyncView.RECENT) }
-            RailRow(XnotesIcons.tune, stringResource(R.string.sync_settings), shown == SyncView.SETTINGS) { onOpen(SyncView.SETTINGS) }
+            RailRow(XnotesIcons.settings, stringResource(R.string.sync_settings), shown == SyncView.SETTINGS) { onOpen(SyncView.SETTINGS) }
             Spacer(Modifier.weight(1f))
             SpaceBlock(s)
         }
@@ -449,7 +449,7 @@ private fun UploadLeft(s: SyncEngine.State) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.sync_up_left), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
-            Text(Formatter.formatShortFileSize(context, s.upLeft) + " · ${(fraction * 100).toInt()}%", color = palette.text.toComposeColor(), fontSize = 12.sp, maxLines = 1)
+            Text(Formatter.formatShortFileSize(context, s.upLeft) + " · " + percentText((fraction * 100).toInt()), color = palette.text.toComposeColor(), fontSize = 12.sp, maxLines = 1)
         }
         LinearProgressIndicator(
             progress = { fraction },
@@ -944,7 +944,7 @@ private fun TransferRow(t: SyncEngine.Transfer, table: Boolean) {
     TableRow(XnotesIcons.dot, accent, t.path, table, size = t.total.takeIf { it > 0L } ?: -1L) {
         val elapsed = SystemClock.elapsedRealtime() - t.since
         LinearProgressIndicator(progress = { t.fraction }, modifier = Modifier.width(if (table) 72.dp else 56.dp).height(4.dp).clip(CircleShape), color = accent, trackColor = palette.border.toComposeColor())
-        DetailText("${(t.fraction * 100).toInt()}%", palette.text.toComposeColor(), 44.dp)
+        DetailText(percentText((t.fraction * 100).toInt()), palette.text.toComposeColor(), 44.dp)
         if (elapsed > 600L && t.done > 0L) DetailText(stringResource(R.string.sync_speed, Formatter.formatShortFileSize(context, t.done * 1000L / elapsed)), width = 72.dp)
     }
 }
@@ -1275,20 +1275,12 @@ private fun TextAction(label: String, danger: Boolean = false, onClick: () -> Un
     )
 }
 
-/** A page's outlined button, its icon in the accent. */
+/** A second way to go on: [label] after its [icon]. */
 @Composable
 private fun OutlineButton(icon: ImageVector?, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    val tint = if (enabled) palette.accent.toComposeColor() else palette.textDim.toComposeColor().copy(alpha = 0.5f)
-    Row(
-        Modifier.height(36.dp).clip(shape).border(1.dp, palette.border.toComposeColor(), shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(start = if (icon != null) 12.dp else 14.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Text(label, color = if (enabled) palette.text.toComposeColor() else tint, fontSize = 13.sp, maxLines = 1)
+    RowButton(enabled = enabled, onClick = onClick) { ink ->
+        if (icon != null) Icon(icon, null, tint = if (enabled) LocalPalette.current.accent.toComposeColor() else ink, modifier = Modifier.size(16.dp))
+        Text(label, color = ink, fontSize = 13.sp, maxLines = 1)
     }
 }
 

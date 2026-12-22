@@ -37,7 +37,6 @@ import com.xnotes.platform.FontCatalog
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlin.math.roundToInt
 
 /**
  * Floating font/size bar for the active text box (the one being edited, or a lone
@@ -146,34 +145,6 @@ private fun FacePicker(current: FontFace, onPick: (FontFace) -> Unit) {
                 if (it != null) onPick(it)
                 open = false
             }
-        }
-    }
-}
-
-@Composable
-private fun SizeStepper(size: Double, onDelta: (Double) -> Unit) {
-    val palette = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        StepButton("−", stringResource(R.string.smaller)) { onDelta(-1.0) } // minus
-        Text(
-            size.roundToInt().toString(),
-            color = palette.text.toComposeColor(),
-            fontSize = 15.sp,
-            modifier = Modifier.width(26.dp),
-        )
-        StepButton("+", stringResource(R.string.larger)) { onDelta(1.0) }
-    }
-}
-
-@Composable
-private fun StepButton(glyph: String, label: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Tooltip(label) {
-        Box(
-            modifier = Modifier.size(40.dp).clickable { onClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(glyph, color = palette.text.toComposeColor(), fontSize = 20.sp)
         }
     }
 }

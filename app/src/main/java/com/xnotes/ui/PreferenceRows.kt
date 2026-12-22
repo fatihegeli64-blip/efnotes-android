@@ -278,7 +278,7 @@ internal fun PrefField(
     }
 }
 
-/** Typed text on a raised field like the value fields, ringed in the accent while it has the keyboard; [suffix] trails the text. */
+/** Typed text on a sunken field like the value fields, ringed in the accent while it has the keyboard; [suffix] trails the text. */
 @Composable
 internal fun PrefTextInput(
     value: String,
@@ -295,8 +295,8 @@ internal fun PrefTextInput(
         modifier
             .height(40.dp)
             .clip(shape)
-            .background(panelColors().raised)
-            .border(1.dp, if (focused) palette.accent.toComposeColor() else Color.Transparent, shape)
+            .background(panelColors().well)
+            .border(1.dp, (if (focused) palette.accent else palette.border).toComposeColor(), shape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -478,7 +478,7 @@ internal fun sliderItem(
         modifier = modifier.height(36.dp),
     )
     @Composable
-    fun shown() = Text(value, color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.End)
+    fun shown() = Text(value, color = palette.accent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = TextAlign.End)
     if (LocalPrefNarrow.current) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -524,23 +524,16 @@ internal fun PrefNavRow(title: String, desc: String?, icon: ImageVector?, traili
     }
 }
 
-/** A quiet text button at a page's end, or on a row; [color] marks one that cannot be undone. */
+/** A button at a page's end, or on a row; [color] marks one that cannot be undone. */
 @Composable
 internal fun PrefTextButton(label: String, modifier: Modifier = Modifier, color: Color? = null, onClick: () -> Unit) {
-    Box(
-        modifier
-            .height(40.dp)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = color ?: LocalPalette.current.accent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    RowButton(modifier, onClick = onClick) { ink ->
+        Text(label, color = color ?: ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
 /** "Reset this page", under a page's last card. */
 @Composable
 internal fun PrefResetPage(label: String = stringResource(R.string.pref_reset_page), onClick: () -> Unit) {
-    PrefTextButton(label, Modifier.padding(start = 4.dp, top = 20.dp), onClick = onClick)
+    PrefTextButton(label, Modifier.padding(start = 16.dp, top = 20.dp), onClick = onClick)
 }

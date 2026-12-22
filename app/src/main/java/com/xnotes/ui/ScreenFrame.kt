@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,12 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,19 +33,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -55,7 +52,8 @@ import com.xnotes.ui.theme.toComposeColor
 /*
  * Efnotes: the frame every screen shares, so no page brings a header, a button or a coloured row of
  * its own. Pages of Home (the library, Trash, Cloud, Settings, About) wear a [ScreenHeader], and so do
- * the ones that make a notebook, planner or journal ([CreatePage]); a sticker's wears a [TaskBar].
+ * the ones that make a notebook, planner or journal ([CreatePage]) and a sticker's ([TaskScreen]). A
+ * control sits in the well with a hairline round it: [RowButton], a picker, a stepper or a field.
  *
  * The app's text comes in these sizes: 22 a screen's title, 18 a page's, 16 a dialog's, 15 a field or
  * a list to move by, 14 a row, 13 what goes under or beside one, 12 a caption, 11 the smallest print.
@@ -63,12 +61,6 @@ import com.xnotes.ui.theme.toComposeColor
 
 /** Height of a home page's header; the library's is the same. */
 internal val SCREEN_HEADER = EXPLORER_HEADER
-
-/** Height of the bar over a task that fills the screen. */
-internal val TASK_BAR = 72.dp
-
-/** A narrower screen than this gives a [TaskBar] smaller type and margins. */
-internal val TASK_WIDE = 720.dp
 
 /** Whether what is drawn lies straight on the desk rather than on a sheet, which cards must stand apart from. */
 internal val LocalOnDesk = staticCompositionLocalOf { false }
@@ -146,7 +138,7 @@ internal fun ScreenHeader(
     }
 }
 
-/** A header's button: filled with the accent, or, [quiet], with a card's fill. [busy] turns its icon into a spinner. */
+/** A header's button: filled with the accent, or, [quiet], sunken as every second button is. [busy] turns its icon into a spinner. */
 @Composable
 internal fun BarButton(
     label: String,
@@ -159,10 +151,12 @@ internal fun BarButton(
 ) {
     val palette = LocalPalette.current
     val live = enabled || busy
-    val fill = if (quiet || !live) cardFill() else palette.accent.toComposeColor()
+    val sunken = quiet || !live
+    val shape = MaterialTheme.shapes.medium
     val ink = (if (!live) palette.disabled else if (quiet) palette.text else palette.onAccent).toComposeColor()
     Row(
-        modifier.height(40.dp).clip(MaterialTheme.shapes.medium).background(fill)
+        modifier.height(40.dp).clip(shape)
+            .then(if (sunken) Modifier.background(panelColors().well).border(1.dp, palette.border.toComposeColor(), shape) else Modifier.background(palette.accent.toComposeColor()))
             .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -182,73 +176,56 @@ internal fun TaskWindow(onDismiss: () -> Unit, content: @Composable () -> Unit) 
     }
 }
 
-/** A [TaskWindow] on a sheet. */
+/** A [TaskWindow] on the desk, under the header every such window has: Back, its [title] in the middle, its [actions]. */
 @Composable
-internal fun TaskScreen(onDismiss: () -> Unit, content: @Composable ColumnScope.(wide: Boolean) -> Unit) {
+internal fun TaskScreen(
+    title: String,
+    onDismiss: () -> Unit,
+    closeEnabled: Boolean = true,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.(gutter: Dp) -> Unit,
+) {
     TaskWindow(onDismiss) {
-        CompositionLocalProvider(LocalOnDesk provides false) {
-            Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars), color = panelColors().sheet) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val wide = maxWidth >= TASK_WIDE
-                    Column(Modifier.fillMaxSize()) { content(wide) }
+        CompositionLocalProvider(LocalOnDesk provides true) {
+            Surface(Modifier.fillMaxSize(), color = LocalPalette.current.desk.toComposeColor()) {
+                BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                    val gutter = if (maxWidth >= 600.dp) 24.dp else 16.dp
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
+                            ScreenHeader(
+                                title,
+                                leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.cancel), Modifier.background(cardFill(), CircleShape)) { if (closeEnabled) onDismiss() } },
+                                trailing = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = actions) },
+                            )
+                        }
+                        content(gutter)
+                    }
                 }
             }
         }
     }
 }
 
-/** The bar over a task that fills the screen: the way out, what is being made ([name]), and its [actions]. */
+/** The box every search is typed in: a magnifier, then [content]; ringed in the accent while it is [active]. */
 @Composable
-internal fun TaskBar(
-    wide: Boolean,
-    closeLabel: String,
-    onClose: () -> Unit,
-    closeEnabled: Boolean = true,
-    actions: @Composable RowScope.() -> Unit = {},
-    name: @Composable ColumnScope.() -> Unit,
-) {
-    // A task lies on a sheet of its own, even when a page of the desk opened it.
-    CompositionLocalProvider(LocalOnDesk provides false) { Row(
-        Modifier.fillMaxWidth().height(TASK_BAR).padding(start = if (wide) 16.dp else 12.dp, end = if (wide) 24.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 10.dp),
-    ) {
-        RoundButton(XnotesIcons.prev, closeLabel, 40.dp, enabled = closeEnabled, onClick = onClose)
-        Column(Modifier.weight(1f), content = name)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), content = actions)
-    } }
-}
-
-/** The type of a [TaskBar]'s name. */
-@Composable
-internal fun taskNameStyle(wide: Boolean) = TextStyle(color = LocalPalette.current.text.toComposeColor(), fontSize = if (wide) 22.sp else 18.sp)
-
-/** The line under a [TaskBar]'s name: what is being made. */
-@Composable
-internal fun TaskKind(text: String) {
-    Text(text, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-/** A [TaskBar]'s name to type, [hint] standing in while it is empty, over the [kind] of thing being made. */
-@Composable
-internal fun TaskName(value: String, hint: String, kind: String, wide: Boolean, onChange: (String) -> Unit) {
+internal fun SearchBox(active: Boolean, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val palette = LocalPalette.current
-    val focus = LocalFocusManager.current
-    val style = taskNameStyle(wide)
-    BasicTextField(
-        value, onChange, singleLine = true, textStyle = style, cursorBrush = SolidColor(palette.accent.toComposeColor()),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-        decorationBox = { field ->
-            Box {
-                if (value.isEmpty()) Text(hint, style = style.copy(color = palette.textDim.toComposeColor().copy(alpha = 0.5f)), maxLines = 1)
-                field()
-            }
-        },
-        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(vertical = 4.dp),
-    )
-    TaskKind(kind)
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        modifier.fillMaxWidth().height(44.dp).clip(shape).background(cardFill())
+            .border(1.5.dp, if (active) palette.accent.toComposeColor() else Color.Transparent, shape)
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(XnotesIcons.search, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        content()
+    }
 }
+
+/** A percentage as the language writes it. */
+@Composable
+internal fun percentText(n: Int): String = stringResource(R.string.pref_percent, n)
 
 /** The round mark at a card's corner: ticked in the accent while the card is chosen. */
 @Composable
@@ -268,7 +245,7 @@ internal fun ToolChoice(icon: ImageVector, label: String, selected: Boolean, mod
     val ink = (if (!enabled) palette.disabled else if (selected) palette.selectionForeground else palette.text).toComposeColor()
     Column(
         modifier.height(60.dp).clip(MaterialTheme.shapes.medium)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().card)
+            .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().well)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),

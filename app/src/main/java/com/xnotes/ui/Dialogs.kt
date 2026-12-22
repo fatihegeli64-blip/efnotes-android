@@ -178,20 +178,23 @@ internal fun SheetButton(
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val card = panelColors().card
+    val shape = MaterialTheme.shapes.medium
+    val sunken = !enabled || kind == ButtonKind.PLAIN || kind == ButtonKind.DISCARD
+    val well = panelColors().well
     val (fill, ink) = when {
-        !enabled -> card to palette.disabled.toComposeColor()
+        !enabled -> well to palette.disabled.toComposeColor()
         kind == ButtonKind.CONFIRM -> palette.accent.toComposeColor() to palette.onAccent.toComposeColor()
         kind == ButtonKind.CHOICE -> palette.selectionBackground.toComposeColor() to palette.selectionForeground.toComposeColor()
         kind == ButtonKind.DESTROY -> palette.danger.toComposeColor() to palette.materialColors.onError.toComposeColor()
-        kind == ButtonKind.DISCARD -> card to palette.danger.toComposeColor()
-        else -> card to palette.text.toComposeColor()
+        kind == ButtonKind.DISCARD -> well to palette.danger.toComposeColor()
+        else -> well to palette.text.toComposeColor()
     }
     Box(
         modifier
             .height(44.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(shape)
             .background(fill)
+            .then(if (sunken) Modifier.border(1.dp, palette.border.toComposeColor(), shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,

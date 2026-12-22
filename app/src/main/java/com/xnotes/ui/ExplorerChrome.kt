@@ -375,7 +375,7 @@ internal fun RowCheck(selected: Boolean, modifier: Modifier = Modifier) {
 }
 
 /** Every value control in the View menu is this wide, so their edges line up down a card. */
-private val PICKER_WIDTH = 148.dp
+private val PICKER_WIDTH = 174.dp
 
 private val DIRECTION_BUTTON = 36.dp
 
@@ -587,7 +587,7 @@ private fun ViewPicker(
     }
 }
 
-/** A value on a raised field, ringed in the accent while its list is open; Preferences shares it. */
+/** A value on a sunken field as [RowButton] is, ringed in the accent while its list is open; Preferences shares it. */
 @Composable
 internal fun PickerField(
     value: String,
@@ -604,8 +604,8 @@ internal fun PickerField(
         modifier
             .height(36.dp)
             .clip(shape)
-            .background(panelColors().raised)
-            .border(1.dp, if (open) palette.accent.toComposeColor() else Color.Transparent, shape)
+            .background(panelColors().well)
+            .border(1.dp, (if (open) palette.accent else palette.border).toComposeColor(), shape)
             .clickable(enabled = enabled, role = Role.DropdownList, onClick = onClick)
             .padding(start = 12.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -628,7 +628,8 @@ private fun SortDirectionButton(key: ExplorerSortKey, descending: Boolean, onFli
             Modifier
                 .size(DIRECTION_BUTTON)
                 .clip(MaterialTheme.shapes.small)
-                .background(panelColors().raised)
+                .background(panelColors().well)
+                .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
                 .clickable(role = Role.Button, onClick = onFlip),
             contentAlignment = Alignment.Center,
         ) {

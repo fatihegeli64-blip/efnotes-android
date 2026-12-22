@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -476,17 +475,8 @@ internal fun NewNoteScreen(
             if (face != Face.PAGES || tags.isEmpty()) return
             Box {
                 var open by remember { mutableStateOf(false) }
-                Row(
-                    Modifier
-                        .height(40.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(cardFill())
-                        .clickable(role = Role.DropdownList) { open = true }
-                        .padding(start = 14.dp, end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(tag?.let { tagName(it) } ?: stringResource(R.string.tag_all), color = text, fontSize = 13.sp, maxLines = 1)
+                RowButton(role = Role.DropdownList, onClick = { open = true }) { ink ->
+                    Text(tag?.let { tagName(it) } ?: stringResource(R.string.tag_all), color = ink, fontSize = 14.sp, maxLines = 1)
                     Icon(XnotesIcons.chevronDown, null, tint = dim, modifier = Modifier.size(16.dp))
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -510,8 +500,7 @@ internal fun NewNoteScreen(
                             listOf(stringResource(R.string.cover), stringResource(R.string.pages)),
                             if (face == Face.COVER) 0 else 1,
                             { face = if (it == 0) Face.COVER else Face.PAGES },
-                            height = 34.dp,
-                            sunken = false,
+                            height = 28.dp,
                         )
                     }
                 }
@@ -519,7 +508,8 @@ internal fun NewNoteScreen(
                 if (!named) TagFilter()
                 Box {
                     var open by remember { mutableStateOf(false) }
-                    HeaderButton(XnotesIcons.plus, stringResource(R.string.add_template), Modifier.background(cardFill(), CircleShape)) { open = true }
+                    val add = stringResource(R.string.add_template)
+                    Tooltip(add) { RowButton(onClick = { open = true }) { ink -> Icon(XnotesIcons.plus, add, tint = ink, modifier = Modifier.size(18.dp)) } }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                         val kind = if (face == Face.COVER) TemplateKind.COVER else TemplateKind.PAGE
                         MenuItem(stringResource(R.string.import_template_file), XnotesIcons.importDoc) { open = false; onImportTemplate() }

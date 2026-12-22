@@ -260,20 +260,7 @@ fun PreferencesPane(
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit) {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    Row(
-        Modifier
-            .padding(bottom = 10.dp)
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(shape)
-            .background(cardFill())
-            .border(1.5.dp, if (query.isNotEmpty()) palette.accent.toComposeColor() else Color.Transparent, shape)
-            .padding(start = 14.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(XnotesIcons.search, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+    SearchBox(query.isNotEmpty(), Modifier.padding(bottom = 10.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) Text(stringResource(R.string.pref_search), color = palette.textDim.toComposeColor(), fontSize = 15.sp, maxLines = 1)
             BasicTextField(

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -211,6 +211,7 @@ private class Found(val bmp: Bitmap) { var on by mutableStateOf(true) }
 internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss: () -> Unit, onSave: (String, List<ByteArray>) -> Unit) {
     val palette = LocalPalette.current
     var packName by remember { mutableStateOf(defaultName) }
+    var typedName by remember { mutableStateOf(TextFieldValue(defaultName)) }
     val accent = palette.accent.toComposeColor()
     var tol by remember { mutableStateOf(3f) }
     var busy by remember { mutableStateOf(true) }
@@ -235,19 +236,22 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
         busy = false
     }
     val chosen = items.count { it.on }
-    TaskScreen(onDismiss) { wide ->
-        TaskBar(
-            wide, stringResource(R.string.cancel), onDismiss,
-            actions = {
-                BarButton(
-                    if (chosen > 0) stringResource(R.string.sticker_sheet_save_n, chosen) else stringResource(R.string.save),
-                    XnotesIcons.check, enabled = chosen > 0 && !busy,
-                ) { onSave(packName, items.filter { it.on }.map { StickerSheet.png(it.bmp) }) }
-            },
-        ) {
-            TaskName(packName, stringResource(R.string.sticker_pack_name), stringResource(R.string.sticker_sheet_title), wide) { packName = it.take(40) }
-        }
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = if (wide) 16.dp else 12.dp)) {
+    TaskScreen(
+        stringResource(R.string.sticker_sheet_title), onDismiss,
+        actions = {
+            BarButton(
+                if (chosen > 0) stringResource(R.string.sticker_sheet_save_n, chosen) else stringResource(R.string.save),
+                XnotesIcons.check, enabled = chosen > 0 && !busy,
+            ) { onSave(packName, items.filter { it.on }.map { StickerSheet.png(it.bmp) }) }
+        },
+    ) { gutter ->
+        PanelCard(Modifier.padding(horizontal = gutter, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+                NameField(typedName, stringResource(R.string.sticker_pack_name)) { v ->
+                    typedName = if (v.text.length <= 40) v else v.copy(text = v.text.take(40))
+                    packName = typedName.text
+                }
+            }
             MenuSlider(stringResource(R.string.sticker_sheet_separation), tol, 1f..7f) { tol = it }
             Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -267,7 +271,7 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(96.dp),
-            contentPadding = PaddingValues(start = if (wide) 24.dp else 12.dp, end = if (wide) 24.dp else 12.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = gutter, end = gutter, top = 8.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f),
@@ -278,7 +282,7 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
                     Modifier
                         .aspectRatio(1f)
                         .clip(shape)
-                        .background(panelColors().card)
+                        .background(cardFill())
                         .then(if (it.on) Modifier.border(2.dp, accent, shape) else Modifier)
                         .clickable { it.on = !it.on }
                         .padding(8.dp),

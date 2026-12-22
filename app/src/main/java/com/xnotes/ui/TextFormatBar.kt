@@ -446,8 +446,9 @@ private fun FontFaceButton(editor: Editor, current: FontFace?) {
     }
 }
 
+/** A size between its minus and plus, on a floating bar. */
 @Composable
-private fun SizeStepper(size: Double, onDelta: (Double) -> Unit) {
+internal fun SizeStepper(size: Double, onDelta: (Double) -> Unit) {
     val palette = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Tooltip(stringResource(R.string.smaller)) {

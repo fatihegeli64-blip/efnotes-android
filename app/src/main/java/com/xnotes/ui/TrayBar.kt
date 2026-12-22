@@ -111,7 +111,7 @@ internal fun TrayCells(editor: Editor) {
                         CellIcon(XnotesIcons.toolbarHide, lit = tray.toolbarHidden)
                     }
                     TrayItem.PREFERENCES -> Cell(stringResource(R.string.preferences), lit = tray.preferencesOpen, onClick = { tray.preferencesOpen = true }) {
-                        CellIcon(XnotesIcons.tune, lit = tray.preferencesOpen)
+                        CellIcon(XnotesIcons.settings, lit = tray.preferencesOpen)
                     }
                 }
             }
@@ -300,7 +300,7 @@ private fun ClockCell(tray: Tray, open: Boolean, onOpen: () -> Unit, onDismiss: 
         if (level != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 BatteryGlyph(level, dim)
-                Text("$level%", style = DIGITS, color = dim, maxLines = 1, softWrap = false)
+                Text(percentText(level), style = DIGITS, color = dim, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -369,7 +369,7 @@ private fun trayIcon(item: TrayItem): ImageVector = when (item) {
     TrayItem.STOPWATCH -> XnotesIcons.stopwatch
     TrayItem.CLOCK -> XnotesIcons.clock
     TrayItem.HIDE_TOOLBAR -> XnotesIcons.toolbarHide
-    TrayItem.PREFERENCES -> XnotesIcons.tune
+    TrayItem.PREFERENCES -> XnotesIcons.settings
 }
 
 // --- the popovers under the cells ---
@@ -527,26 +527,11 @@ private fun StepperRow(label: String, minutes: Int, step: Int, onChange: (Int) -
     val palette = LocalPalette.current
     Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = palette.text.toComposeColor(), fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Row(Modifier.height(32.dp).clip(MaterialTheme.shapes.small).background(panelColors().raised), verticalAlignment = Alignment.CenterVertically) {
-            StepButton(XnotesIcons.minus, stringResource(R.string.tray_shorter, label)) { onChange(minutes - step) }
-            Text(
-                stringResource(R.string.tray_minutes, minutes),
-                style = DIGITS,
-                color = palette.text.toComposeColor(),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 52.dp),
-            )
-            StepButton(XnotesIcons.plus, stringResource(R.string.tray_longer, label)) { onChange(minutes + step) }
-        }
+        MenuStepper(
+            stringResource(R.string.tray_minutes, minutes), stringResource(R.string.tray_shorter, label), stringResource(R.string.tray_longer, label),
+            Modifier.width(136.dp), onLess = { onChange(minutes - step) }, onMore = { onChange(minutes + step) },
+        )
     }
-}
-
-@Composable
-private fun StepButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(32.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = LocalPalette.current.text.toComposeColor(), modifier = Modifier.size(14.dp)) }
 }
 
 @Composable
