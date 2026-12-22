@@ -532,6 +532,15 @@ class InteractionController(
     private var txStartObb: Obb? = null
     private var txMargin = 0.0 // how far outside the box its handles sat, kept behind the pointer
     private var txHandle: HandleId? = null // non-null = scale via this box handle; null = rotate
+    private var txWorld = Affine.IDENTITY // what the gesture has done to the items so far
+
+    // Efnotes: ITEM PINCH, a TRANSFORM held by two fingers on the selected stickers
+    private var itemPinch: ItemPinch? = null
+    private var itemPinchBefore = Affine.IDENTITY // what the first finger had done before the second landed
+    private var itemPinchA = -1 // the two fingers' pointer ids
+    private var itemPinchB = -1
+    private var pressedSelection: List<Selected> = emptyList() // what was selected as this touch began
+    private var pressedObb: Obb? = null
 
     // A point drag on a lone shape: what it grabbed, the shape before (for a tap that changes
     // nothing) and the free, maybe split shape the drag measures from.
@@ -742,7 +751,7 @@ class InteractionController(
                 handleMove(e)
             }
             MotionEvent.ACTION_POINTER_UP ->
-                if (movingView() && isCancelledLift(e)) {
+                if ((movingView() || itemPinch != null) && isCancelledLift(e)) {
                     touchTakenBack = true
                     takeBackTouch()
                 } else {
@@ -868,6 +877,8 @@ class InteractionController(
         stopOverscrollSettle() // ...and lets a re-grab take over the elastic mid-spring
         panMayCommitText = false // a fresh gesture; the editing branch below re-arms it if it applies
         viewDragged = false
+        pressedSelection = if (selection.isEmpty()) emptyList() else selection.toList()
+        pressedObb = selObb
         lockedPressAt = null
         dismissPressAt = null
         markupPressAt = null
@@ -1093,6 +1104,7 @@ class InteractionController(
 
     private fun handlePointerDown(e: MotionEvent) {
         cancelLongPress()
+        if (itemPinch != null) return // two fingers hold the stickers; a third changes nothing
         // A second finger turns a PDF text drag into a pinch; the selection stays, a mark in the making goes.
         if (mode == PointerMode.PDF_TEXT) {
             pdfText?.interrupt()
@@ -1125,6 +1137,7 @@ class InteractionController(
             if (erasingWithFinger && e.pointerCount >= 2) { endErase(); beginPinch(e) }
             return
         }
+        if (e.pointerCount == 2 && beginItemPinch(e)) return
         if (e.pointerCount >= 2) beginPinch(e)
     }
 
@@ -1149,7 +1162,7 @@ class InteractionController(
             PointerMode.SHOT_MOVE -> extendScreenshotMove(content)
             PointerMode.MOVE -> extendMove(content)
             PointerMode.RESIZE -> extendResize(content)
-            PointerMode.TRANSFORM -> extendTransform(content)
+            PointerMode.TRANSFORM -> if (itemPinch != null) extendItemPinch(e) else extendTransform(content)
             PointerMode.VERTEX -> extendVertex(content)
             PointerMode.POLYGON -> showPolygonDraft(content)
             PointerMode.SHAPE -> extendShape(content)
@@ -1182,6 +1195,11 @@ class InteractionController(
                 mode = PointerMode.IDLE
             }
             requestRender()
+            return
+        }
+        if (itemPinch != null) {
+            val up = e.getPointerId(e.actionIndex)
+            if (up == itemPinchA || up == itemPinchB) endTransform()
             return
         }
         if (mode == PointerMode.PINCH && e.pointerCount <= 2) endPinch()
@@ -2388,6 +2406,15 @@ class InteractionController(
         requestRender()
     }
 
+    /** Let go of a move as if it had not begun. */
+    private fun dropMove() {
+        for ((_, f) in follows) f.restore()
+        endFollow()
+        moveOffset = Pt.ZERO
+        looseBefore = null
+        mode = PointerMode.IDLE
+    }
+
     private fun endMove(content: Pt) {
         moveOffset = content - moveOrigin
         val moved = abs(moveOffset.x) > MOVE_EPS || abs(moveOffset.y) > MOVE_EPS
@@ -2681,9 +2708,6 @@ class InteractionController(
 
     private fun extendTransform(content: Pt) {
         val obb0 = txStartObb ?: return
-        // Restore every member to its gesture-start geometry, then bake the current transform so the
-        // result is a pure function of the pointer (no per-frame compounding, e.g. of a rotation).
-        txItems.forEachIndexed { i, sel -> sel.item.restoreGeometry(txSnaps[i]) }
         val world: Affine
         val handle = txHandle
         if (handle != null) {
@@ -2699,23 +2723,126 @@ class InteractionController(
             selObb = obb0.copy(angle = txStartAngle + theta)
             world = Affine.rotateAbout(txCenter, theta)
         }
+        bakeTransform(world)
+        // A pill stops at its smallest by itself, so its box is read back from it; and a text
+        // box is as tall as its text sets, whatever the handle asked for.
+        if (txItems.isNotEmpty() && (txItems.all { it.item is AudioItem } || txItems.all { it.item is TextItem })) selObb = selectionBox()
+        requestRender()
+    }
+
+    /** Do [world] to the transform's items, and to the connectors following them. */
+    private fun bakeTransform(world: Affine) {
+        txWorld = world
+        // Restore every member to its gesture-start geometry, then bake the current transform so the
+        // result is a pure function of the pointer (no per-frame compounding, e.g. of a rotation).
+        txItems.forEachIndexed { i, sel -> sel.item.restoreGeometry(txSnaps[i]) }
         // Items hold page-space geometry, so express the content-space transform per page
         // (a translation shift, plus the display rotation when the view is rotated).
         for (sel in txItems) {
             if (state.pageRects.getOrNull(sel.pageIndex) == null) continue
             sel.item.applyTransform(state.affineToPageSpace(sel.pageIndex, world))
         }
-        // A pill stops at its smallest by itself, so its box is read back from it; and a text
-        // box is as tall as its text sets, whatever the handle asked for.
-        if (txItems.isNotEmpty() && (txItems.all { it.item is AudioItem } || txItems.all { it.item is TextItem })) selObb = selectionBox()
         for ((pi, f) in follows) {
             if (state.pageRects.getOrNull(pi) == null) continue
             f.follow(state.affineToPageSpace(pi, world))
         }
+    }
+
+    // --- ITEM PINCH (Efnotes) ---
+
+    private fun pointerAt(e: MotionEvent, index: Int) = Pt(e.getX(index).toDouble(), e.getY(index).toDouble())
+
+    private fun beginItemPinch(e: MotionEvent): Boolean {
+        if (e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER || e.getToolType(1) != MotionEvent.TOOL_TYPE_FINGER) return false
+        if (!beginItemPinch(pointerAt(e, 0), pointerAt(e, 1), together = e.eventTime - e.downTime <= TOGETHER_MS)) return false
+        itemPinchA = e.getPointerId(0)
+        itemPinchB = e.getPointerId(1)
+        return true
+    }
+
+    /**
+     * Two fingers are down at viewport [a] and [b]: when they are on the selected stickers they size
+     * and turn those ([ItemPinch]) and the page keeps still. False leaves them to the page. With the
+     * fingers landing [together], what the first of them did meanwhile was no wish of its own: a
+     * handle it caught lets go, and a selection it put away by landing beside it comes back.
+     */
+    private fun beginItemPinch(a: Pt, b: Pt, together: Boolean): Boolean {
+        if (readOnly || editingText != null || editingLabel != null) return false
+        val putAway = selection.isEmpty() && (mode == PointerMode.BAND || mode == PointerMode.LASSO_DRAW || mode == PointerMode.DRAW)
+        val free = when (mode) {
+            PointerMode.IDLE, PointerMode.MOVE, PointerMode.TRANSFORM -> true
+            PointerMode.PAN -> !viewDragged || together
+            else -> putAway && together
+        }
+        if (!free) return false
+        val members = if (putAway) pressedSelection else selection.toList()
+        if (members.isEmpty() || members.any { it.item !is ImageItem || it.item.locked }) return false
+
+        val transforming = mode == PointerMode.TRANSFORM
+        val start = (if (putAway) pressedObb else if (transforming) txStartObb else selObb) ?: return false
+        val before = when {
+            together -> Affine.IDENTITY
+            mode == PointerMode.MOVE -> Affine.translateBy(moveOffset.x, moveOffset.y)
+            transforming -> txWorld
+            else -> Affine.IDENTITY
+        }
+        val box = when {
+            together -> start
+            mode == PointerMode.MOVE -> start.translate(moveOffset.x, moveOffset.y)
+            transforming -> selObb ?: start
+            else -> start
+        }
+        val dp = state.devicePxPerDp / state.zoom
+        if (!ItemPinch.holds(box, state.viewportToContent(a), state.viewportToContent(b), PINCH_REACH_DP * dp)) return false
+        // A picture with no page showing around it leaves the fingers to the page, or there would be no zooming back out.
+        val w = state.viewportW.toDouble()
+        val h = state.viewportH.toDouble()
+        if (listOf(Pt.ZERO, Pt(w, 0.0), Pt(w, h), Pt(0.0, h)).all { box.contains(state.viewportToContent(it)) }) return false
+
+        dropForSecondFinger()
+        strokeDismissedSelection = false
+        if (putAway) setSelection(members)
+        if (!transforming) {
+            txItems = members
+            txSnaps = members.map { it.item.snapshotGeometry() }
+            if (mode != PointerMode.MOVE) beginFollow(rigid = true, pin = true)
+            txStartObb = start
+        }
+        moveOffset = Pt.ZERO
+        textTapEdits = false
+        looseBefore = null
+        txHandle = null
+        mode = PointerMode.TRANSFORM
+        val tilt = (members.singleOrNull()?.item as? ImageItem)?.angle ?: box.angle
+        val page = state.document.pages.getOrNull(members[0].pageIndex)
+        val most = maxOf(page?.width ?: 0.0, page?.height ?: 0.0) * PINCH_MOST_PAGES
+        itemPinch = ItemPinch(box, tilt, state.zoom, ItemPinch.scales(box, PINCH_LEAST_DP * dp, most)).apply { start(a, b) }
+        itemPinchBefore = before
+        selObb = box
+        bakeTransform(before)
+        onSelectionMenu(null) // hide while transforming
+        requestRender()
+        return true
+    }
+
+    private fun extendItemPinch(e: MotionEvent) {
+        val a = e.findPointerIndex(itemPinchA)
+        val b = e.findPointerIndex(itemPinchB)
+        if (a >= 0 && b >= 0) extendItemPinch(pointerAt(e, a), pointerAt(e, b))
+    }
+
+    private fun extendItemPinch(a: Pt, b: Pt) {
+        val pinch = itemPinch ?: return
+        val caught = pinch.caught
+        if (!pinch.move(a, b)) return
+        if (pinch.caught && !caught) onHaptic()
+        selObb = pinch.result
+        bakeTransform(pinch.transform.compose(itemPinchBefore))
         requestRender()
     }
 
     private fun endTransform() {
+        itemPinch = null
         val items = txItems.map { it.item }
         var changed = false
         if (items.isNotEmpty()) {
@@ -4874,7 +5001,8 @@ class InteractionController(
 
     // --- PINCH ---
 
-    private fun beginPinch(e: MotionEvent) {
+    /** Put away what the first finger was making: the second turns the touch into something else. */
+    private fun dropForSecondFinger() {
         liveStroke = null
         strokePageIndex = null
         dropTapeDraft()
@@ -4886,6 +5014,16 @@ class InteractionController(
         if (mode == PointerMode.SHOT_RESIZE || mode == PointerMode.SHOT_MOVE) abandonScreenshotAdjust()
         clearOverscroll() // a second finger ends any bottom-pull; the elastic snaps away
         clearFlipPull() // ...and any paginated edge-pull folds back into the scroll
+    }
+
+    private fun beginPinch(e: MotionEvent) {
+        // What the first finger was doing to the selection ends here, on the record, so the zoom
+        // leaves nothing half moved. A move too short to have been meant is dropped.
+        if (mode == PointerMode.TRANSFORM) endTransform()
+        if (mode == PointerMode.MOVE) {
+            if (moveOffset.distanceTo(Pt.ZERO) * state.zoom > TAP_SLOP) endMove(moveOrigin + moveOffset) else { dropMove(); refreshSelectionMenu() }
+        }
+        dropForSecondFinger()
         mode = PointerMode.PINCH
         val a = Pt(e.getX(0).toDouble(), e.getY(0).toDouble())
         val b = Pt(e.getX(1).toDouble(), e.getY(1).toDouble())
@@ -5012,6 +5150,16 @@ class InteractionController(
         if (mode == PointerMode.MOVE) moveOffset = Pt.ZERO
         if (mode == PointerMode.MOVE || mode == PointerMode.TRANSFORM || mode == PointerMode.VERTEX || mode == PointerMode.JOINT) {
             for ((_, f) in follows) f.restore()
+        }
+        // A transform cut short puts its items back: nothing recorded it, so undo could not.
+        if (mode == PointerMode.TRANSFORM) {
+            txItems.forEachIndexed { i, sel -> sel.item.restoreGeometry(txSnaps[i]) }
+            selObb = txStartObb
+            txItems = emptyList()
+            txSnaps = emptyList()
+            txStartObb = null
+            txHandle = null
+            itemPinch = null
         }
         looseBefore = null
         endFollow()
@@ -5525,6 +5673,18 @@ class InteractionController(
 
         /** Max finger drift (viewport px) from touch-down still counted as a tap (e.g. tap-to-dismiss). */
         const val TAP_SLOP = 12.0
+
+        /** Efnotes: a second finger this soon (ms) after the first landed with it. */
+        const val TOGETHER_MS = 300L
+
+        /** Efnotes: how far (dp) beside a selected sticker one of two fingers still pinches it. */
+        const val PINCH_REACH_DP = 32.0
+
+        /** Efnotes: the least (dp on screen) a pinch leaves of a sticker's short side. */
+        const val PINCH_LEAST_DP = 24.0
+
+        /** Efnotes: the most a pinch makes of its long side, in long sides of the page. */
+        const val PINCH_MOST_PAGES = 3.0
 
         /** How far outside a tape's edge a tap still peels it, in dp. */
         const val TAPE_TAP_REACH = 4.0

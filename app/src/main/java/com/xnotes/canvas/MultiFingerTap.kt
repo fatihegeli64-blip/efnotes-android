@@ -9,7 +9,7 @@ import com.xnotes.core.geometry.Pt
  *
  * It never swallows a gesture mid-flight, so pinch-zoom keeps working: it only names the terminal
  * UP of a recognized tap, and the view then cancels the (already-ended) pinch and consumes that UP.
- * Fingers that spread or slide past [PinchGate] moved the view, so they are never a tap.
+ * Fingers that spread, slide or turn past [PinchGate] moved the view or a sticker, so they are never a tap.
  */
 class MultiFingerTap {
     private var downMs = 0L
@@ -47,7 +47,7 @@ class MultiFingerTap {
                     val dy = e.getY(i) - (downY[e.getPointerId(i)] ?: e.getY(i))
                     if (kotlin.math.hypot(dx.toDouble(), dy.toDouble()) > TAP_SLOP) { moved = true; break }
                 }
-                if (!moved && !lifting && e.pointerCount >= 2 && gate.passes(at(e, 0), at(e, 1))) moved = true
+                if (!moved && !lifting && e.pointerCount >= 2 && (gate.passes(at(e, 0), at(e, 1)) || gate.twists(at(e, 0), at(e, 1)))) moved = true
             }
             MotionEvent.ACTION_UP -> {
                 val quick = e.eventTime - downMs <= TAP_TIMEOUT_MS
