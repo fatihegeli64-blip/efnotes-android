@@ -176,7 +176,7 @@ object PlannerPdf {
         }
         progress(1f)
         val marks = ArrayList<Pair<Int, String>>()
-        index[P.Year]?.let { marks += it to (if (tr) "Yıl" else "Year") }
+        index[P.Year]?.let { marks += it to com.xnotes.core.util.PlannerMarks.year(tr) }
         for (ym in months(s)) index[P.Month(ym)]?.let { marks += it to monthName(ym) }
         index[P.Note(1)]?.let { marks += it to (if (tr) "Notlar" else "Notes") }
         return Result(out, pages.size, marks, File(out.parentFile, out.name + ".raw"))
@@ -206,7 +206,7 @@ object PlannerPdf {
         return bmp
     }
 
-    private fun monthName(ym: YearMonth) = ym.month.getDisplayName(TextStyle.FULL_STANDALONE, loc).replaceFirstChar { it.titlecase(loc) }
+    private fun monthName(ym: YearMonth) = com.xnotes.core.util.PlannerMarks.month(ym.month, loc)
     private fun monthShort(m: Int) = java.time.Month.of(m).getDisplayName(TextStyle.SHORT_STANDALONE, loc).uppercase(loc).replace(".", "").take(3)
     private fun dayName(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, loc).replaceFirstChar { it.titlecase(loc) }
 

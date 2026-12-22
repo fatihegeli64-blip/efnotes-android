@@ -13,7 +13,10 @@ import java.util.concurrent.TimeUnit
  */
 class DocMetaStore(private val store: JsonStore) {
 
-    class Meta(val pages: Int, val pdf: Boolean, val modified: Long)
+    /** [bare]: a notebook without a cover. [imported]: a PDF that was brought in, for the library to tell apart. */
+    class Meta(val pages: Int, val pdf: Boolean, val modified: Long, val bare: Boolean = false, val imported: Boolean = false) {
+        internal fun same(o: Meta) = pages == o.pages && pdf == o.pdf && modified == o.modified && bare == o.bare && imported == o.imported
+    }
 
     private val metas: HashMap<String, Meta> = load()
     private val writer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "doc-meta").apply { isDaemon = true } }
@@ -24,7 +27,9 @@ class DocMetaStore(private val store: JsonStore) {
         val o = store.read()
         for (key in o.keys()) {
             val m = o.optJSONObject(key) ?: continue
-            out[key] = Meta(m.optInt("pages", 0), m.optBoolean("pdf", false), m.optLong("modified", 0L))
+            // Written before covers were noted: known, but no longer current, so the file is read once more.
+            val modified = if (m.has("bare")) m.optLong("modified", 0L) else STALE
+            out[key] = Meta(m.optInt("pages", 0), m.optBoolean("pdf", false), modified, m.optBoolean("bare", false), m.optBoolean("imported", false))
         }
         return out
     }
@@ -40,7 +45,7 @@ class DocMetaStore(private val store: JsonStore) {
     @Synchronized
     fun put(key: String, meta: Meta) {
         val old = metas[key]
-        if (old != null && old.pages == meta.pages && old.pdf == meta.pdf && old.modified == meta.modified) return
+        if (old != null && old.same(meta)) return
         metas[key] = meta
         writeSoon()
     }
@@ -77,11 +82,12 @@ class DocMetaStore(private val store: JsonStore) {
     private fun takeSnapshot(): JSONObject {
         scheduled = false
         val o = JSONObject()
-        for ((k, m) in metas) o.put(k, JSONObject().put("pages", m.pages).put("pdf", m.pdf).put("modified", m.modified))
+        for ((k, m) in metas) o.put(k, JSONObject().put("pages", m.pages).put("pdf", m.pdf).put("modified", m.modified).put("bare", m.bare).put("imported", m.imported))
         return o
     }
 
     private companion object {
         const val WRITE_DELAY_MS = 1500L
+        const val STALE = Long.MIN_VALUE
     }
 }

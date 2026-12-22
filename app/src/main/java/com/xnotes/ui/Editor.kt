@@ -7533,7 +7533,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             DocumentKind.NOTE -> {
                 val peek = peekFile(entry.documentUri, { codec.peek(it) }, { codec.peek(it) }) ?: return null
                 peek.created?.let { createdStore.put(key, it) }
-                com.xnotes.platform.DocMetaStore.Meta(peek.pages, peek.hasPdf, entry.modified)
+                com.xnotes.platform.DocMetaStore.Meta(peek.pages, peek.hasPdf, entry.modified, peek.bare, peek.imported)
             }
         }
         return meta.also { docMeta.put(key, it) }

@@ -1018,6 +1018,9 @@ class DocumentCodec(
         var created: Long? = null
         var pages = 0
         var writer = 0
+        var mark: String? = null
+        var cover = false
+        var pdfFirst = false
         p.beginObject()
         while (p.hasNext()) {
             when (p.nextName()) {
@@ -1025,10 +1028,21 @@ class DocumentCodec(
                 "writer" -> writer = intOr(p, 0)
                 "created" -> created = stringOrNull(p)?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
                 "has_pdf" -> hasPdf = boolOr(p, false)
+                "bookmarks" -> ArrayList<Bookmark>().also { parseBookmarks(p, it) }.let { mark = it.firstOrNull()?.label }
                 "pages" -> {
                     if (p.peek() != JsonPull.Token.BEGIN_ARRAY) { p.skipValue(); continue }
                     p.beginArray()
-                    while (p.hasNext()) { p.skipValue(); pages++ }
+                    while (p.hasNext()) {
+                        // Only the first page is looked into, for what the note shows in the library.
+                        if (pages++ > 0 || p.peek() != JsonPull.Token.BEGIN_OBJECT) { p.skipValue(); continue }
+                        p.beginObject()
+                        while (p.hasNext()) when (p.nextName()) {
+                            "cover" -> cover = boolOr(p, false)
+                            "pdf_page" -> pdfFirst = intOrNull(p) != null
+                            else -> p.skipValue()
+                        }
+                        p.endObject()
+                    }
                     p.endArray()
                     // The writer puts every field the peek wants ahead of the pages, so the rest can go unread.
                     if (isNote) break
@@ -1036,7 +1050,7 @@ class DocumentCodec(
                 else -> p.skipValue()
             }
         }
-        return if (isNote) NotePeek(pages, hasPdf, created, writer) else null
+        return if (isNote) NotePeek(pages, hasPdf, created, writer, cover, pdfFirst, mark) else null
     }
 
     private fun parseManifest(p: JsonPull): ParsedManifest {
@@ -2037,7 +2051,24 @@ class DocumentCodec(
 }
 
 /** What the explorer shows about a note without loading it. */
-class NotePeek(val pages: Int, val hasPdf: Boolean, val created: Long?, val writer: Int = 0)
+class NotePeek(
+    val pages: Int,
+    val hasPdf: Boolean,
+    val created: Long?,
+    val writer: Int = 0,
+    /** The first page is the note's cover. */
+    val cover: Boolean = false,
+    /** The first page is one of its PDF's. */
+    val pdfFirst: Boolean = false,
+    /** What its first bookmark is called. */
+    val firstMark: String? = null,
+) {
+    /** Efnotes: a notebook that opens on its own paper, with nothing standing for a cover. */
+    val bare: Boolean get() = !cover && !pdfFirst
+
+    /** Efnotes: a PDF that was brought in, where a planner's or journal's pages are a PDF of our own making. */
+    val imported: Boolean get() = pdfFirst && !com.xnotes.core.util.PlannerMarks.isOne(firstMark)
+}
 
 /** Up to [limit] bytes of [input], or null when it holds more (the rest is left unread). */
 private fun readAtMost(input: InputStream, limit: Int): ByteArray? {

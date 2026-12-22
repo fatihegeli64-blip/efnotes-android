@@ -391,6 +391,34 @@ class DocumentCodecTest {
         }
     }
 
+    @Test fun aPeekTellsACoverAnImportedPdfAndABareNotebookApart() {
+        fun peek(doc: Document): NotePeek {
+            val out = ByteArrayOutputStream()
+            codec.write(doc, out)
+            return codec.peek(ByteArrayInputStream(out.toByteArray()))!!
+        }
+        val bare = peek(Document.blank(count = 2))
+        assertTrue(bare.bare)
+        assertFalse(bare.imported)
+
+        val covered = peek(Document.blank(count = 2).also { it.pages[0].cover = true })
+        assertTrue(covered.cover)
+        assertFalse(covered.bare)
+        assertEquals(2, covered.pages)
+
+        fun pdfNote() = Document.blank(count = 2).also { d -> d.pages[0] = Page(595.0, 842.0, pdfPage = 0) }
+        val pdf = peek(pdfNote())
+        assertTrue(pdf.imported)
+        assertFalse(pdf.bare)
+        assertTrue(peek(pdfNote().also { it.bookmarks.add(Bookmark(1, "Bölüm 1")) }).imported)
+
+        for (label in listOf("Yıl", "Ocak", "Year", "January")) {
+            val planner = peek(pdfNote().also { it.bookmarks.add(Bookmark(1, label)) })
+            assertFalse(label, planner.imported)
+            assertFalse(label, planner.bare)
+        }
+    }
+
     @Test fun aPeekAtSomethingElseComesBackEmpty() {
         val junk = File.createTempFile("junk", ".xnote").apply { writeBytes(byteArrayOf(1, 2, 3)); deleteOnExit() }
         assertNull(java.io.RandomAccessFile(junk, "r").use { codec.peek(it.channel) })

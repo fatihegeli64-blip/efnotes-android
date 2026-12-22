@@ -1675,9 +1675,10 @@ private fun ExplorerSection(
     val floatEdge = palette.border.toComposeColor()
     // The chip row is the files' first row, so it scrolls away with them; under the pinned selection bar it stays empty.
     val chipRow: @Composable (Dp) -> Unit = { height ->
-        Box(Modifier.fillMaxWidth().height(height).padding(top = 8.dp)) {
-            // Efnotes: a plain library, no sort and filter chips; they show only to paste what was cut or copied.
-            if (selection.isEmpty() && clipboard != null) {
+        // Efnotes: a plain library, no sort and filter chips; they show only to paste what was cut or copied.
+        val pasting = selection.isEmpty() && clipboard != null
+        Box(Modifier.fillMaxWidth().height(if (pasting) height else 10.dp).padding(top = if (pasting) 8.dp else 0.dp)) {
+            if (pasting) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     FittedChipRow(Modifier.weight(1f)) { labelled ->
                         if (layout == ExplorerLayout.TIMELINE) {
