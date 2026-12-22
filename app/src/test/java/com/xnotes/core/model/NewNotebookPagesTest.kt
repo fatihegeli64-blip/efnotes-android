@@ -24,9 +24,14 @@ class NewNotebookPagesTest {
 
     @Test
     fun `nothing typed is the usual number`() {
-        assertEquals(Document.DEFAULT_NEW_PAGES, Document.newPages(""))
-        assertEquals(Document.DEFAULT_NEW_PAGES, Document.newPages("  "))
-        assertEquals(Document.DEFAULT_NEW_PAGES, Document.newPages("kırk"))
+        assertEquals(50, Document.newPages(""))
+        assertEquals(50, Document.newPages("  "))
+        assertEquals(50, Document.newPages("kırk"))
+    }
+
+    @Test
+    fun `a note made without asking still has one page`() {
+        assertEquals(1, Document.blankPixels(width = 800.0, height = 1100.0).pages.size)
     }
 
     @Test

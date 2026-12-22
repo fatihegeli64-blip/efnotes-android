@@ -194,7 +194,7 @@ internal fun NewNoteScreen(
         val coverOnly = coverEdit != null
         // Efnotes: a new notebook starts bound in cloth, the first of the covers; No cover takes it off.
         var coverOn by remember { mutableStateOf(true) }
-        var pageCount by remember { mutableStateOf(Document.DEFAULT_NEW_PAGES) }
+        var pageCount by remember { mutableStateOf(Document.DEFAULT_NOTEBOOK_PAGES) }
         val firstCover = covers.minByOrNull { templatePlace(it.template) }?.key
         var coverStyle by remember { mutableStateOf(coverEdit?.current ?: PageStyle(template = firstCover)) }
         // Opened before the covers were read, just after the app started: it is put on as soon as they are.
