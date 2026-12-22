@@ -96,7 +96,7 @@ fun InfiniteToolbar(
             if (index > 0) Separator()
             for (entry in section.visibleEntries) {
                 when (val item = entry.item) {
-                    ToolbarItem.HOME -> ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home)) { onOpenBackstage() }
+                    ToolbarItem.HOME -> ToolbarIcon(XnotesIcons.prev, stringResource(R.string.toolbar_home), label = stringResource(R.string.lbl_home)) { onOpenBackstage() }
 
                     in CANVAS_TOOL_OF -> {
                         val tool = CANVAS_TOOL_OF.getValue(item)
@@ -137,6 +137,7 @@ fun InfiniteToolbar(
                         XnotesIcons.magicWand,
                         stringResource(R.string.tool_wand),
                         active = editor.wandEnabled,
+                        label = stringResource(R.string.lbl_wand),
                     ) { editor.toggleWand() }
 
                     ToolbarItem.IMAGE -> InsertButton(
@@ -160,9 +161,9 @@ fun InfiniteToolbar(
                         }
 
                     ToolbarItem.UNDO ->
-                        ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO) { editor.undo() }
+                        ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO, label = stringResource(R.string.lbl_undo)) { editor.undo() }
                     ToolbarItem.REDO ->
-                        ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO) { editor.redo() }
+                        ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO, label = stringResource(R.string.lbl_redo)) { editor.redo() }
 
                     // Everything else belongs to the paged bar; a canvas layout never holds one.
                     else -> Unit

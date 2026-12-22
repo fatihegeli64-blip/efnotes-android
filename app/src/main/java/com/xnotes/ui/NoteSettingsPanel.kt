@@ -92,6 +92,7 @@ internal fun NoteSettingsButton(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onImportTemplate: () -> Unit,
+    label: String? = null,
     onOpenChange: (Boolean) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
@@ -106,7 +107,7 @@ internal fun NoteSettingsButton(
         onOpenChange(open)
         onDispose { if (open) onOpenChange(false) }
     }
-    SettingsButton(open, ::show, pinned) {
+    SettingsButton(open, ::show, pinned, label) {
         NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
     }
 }
@@ -253,7 +254,7 @@ private fun PageCard(editor: Editor) {
                     .weight(1f)
                     .height(44.dp)
                     .clip(shape)
-                    .background(palette.bg.toComposeColor())
+                    .background(panelColors().well)
                     .border(if (editing) 2.dp else 1.dp, (if (editing) palette.accent else palette.border).toComposeColor(), shape)
                     .clickable(enabled = !editing, role = Role.Button) {
                         text = "${editor.pageIndex + 1}"
@@ -716,7 +717,7 @@ private fun MarginsPage(editor: Editor, s: MarginsState, onBack: () -> Unit) {
 
     Spacer(Modifier.height(16.dp))
     PanelCaption(stringResource(s.edge.labelRes)) {
-        CaptionValue("${percent.roundToInt()}%" + if (own == null) stringResource(R.string.default_suffix) else "")
+        CaptionValue(percentText(percent.roundToInt()) + if (own == null) stringResource(R.string.default_suffix) else "")
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PanelChip(stringResource(R.string.default_choice), own == null) { s.apply(editor, margins.withEdge(s.edge, null)) }
@@ -913,10 +914,10 @@ private fun ViewPage(editor: Editor, s: ViewState, onBack: () -> Unit, onFilters
 @Composable
 private fun filtersSummary(vs: ViewSettings): String {
     val parts = buildList {
-        if (vs.contrast != 100) add(stringResource(R.string.filter_contrast) + " ${vs.contrast}%")
-        if (vs.invert != 0) add(stringResource(R.string.filter_invert) + " ${vs.invert}%")
-        if (vs.brightness != 100) add(stringResource(R.string.filter_brightness) + " ${vs.brightness}%")
-        if (vs.sepia != 0) add(stringResource(R.string.filter_sepia) + " ${vs.sepia}%")
+        if (vs.contrast != 100) add(stringResource(R.string.filter_contrast) + " " + percentText(vs.contrast))
+        if (vs.invert != 0) add(stringResource(R.string.filter_invert) + " " + percentText(vs.invert))
+        if (vs.brightness != 100) add(stringResource(R.string.filter_brightness) + " " + percentText(vs.brightness))
+        if (vs.sepia != 0) add(stringResource(R.string.filter_sepia) + " " + percentText(vs.sepia))
         if (vs.multiply != PdfColorFilter.MULTIPLY_OFF) add(stringResource(R.string.filter_multiply))
         if (vs.screen != PdfColorFilter.SCREEN_OFF) add(stringResource(R.string.filter_screen))
     }
@@ -1003,7 +1004,7 @@ private fun FiltersPage(editor: Editor, s: ViewState, onBack: () -> Unit) {
 private fun HeldSlider(label: String, value: Int, max: Int, onSet: (Int) -> Unit) {
     var held by remember { mutableStateOf<Int?>(null) }
     val shown = held ?: value
-    PanelSlider(label, "$shown%", shown.toFloat(), 0f..max.toFloat(), onChangeFinished = { held?.let(onSet); held = null }) { held = it.roundToInt() }
+    PanelSlider(label, percentText(shown), shown.toFloat(), 0f..max.toFloat(), onChangeFinished = { held?.let(onSet); held = null }) { held = it.roundToInt() }
 }
 
 /** What a blend's colour side offers before one is picked: warm paper to multiply, deep blue to screen. */
@@ -1082,7 +1083,7 @@ private fun LimitRow(label: String, enabled: Boolean, value: Int, onToggle: (Boo
             Box(Modifier.width(36.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button) { onValue(value - 10) }, contentAlignment = Alignment.Center) {
                 Icon(XnotesIcons.minus, null, tint = tint, modifier = Modifier.size(16.dp))
             }
-            Text("$value%", color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(60.dp))
+            Text(percentText(value), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(60.dp))
             Box(Modifier.width(36.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button) { onValue(value + 10) }, contentAlignment = Alignment.Center) {
                 Icon(XnotesIcons.plus, null, tint = tint, modifier = Modifier.size(16.dp))
             }

@@ -89,7 +89,7 @@ fun BoxScope.ZoomPill(host: ZoomPillHost) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                host.zoomFit?.let { stringResource(it) } ?: "${host.zoomPercent}%",
+                host.zoomFit?.let { stringResource(it) } ?: percentText(host.zoomPercent),
                 color = palette.text.toComposeColor(),
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,

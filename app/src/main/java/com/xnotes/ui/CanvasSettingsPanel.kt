@@ -63,7 +63,7 @@ private enum class CanvasPage(val depth: Int) { HOME(0), STYLES(1), WAYPOINTS(1)
 @Composable
 internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs? = null) {
     var open by remember { mutableStateOf(false) }
-    SettingsButton(open, { open = it }) {
+    SettingsButton(open, { open = it }, label = stringResource(R.string.toolbar_settings_chip)) {
         var page by remember { mutableStateOf(CanvasPage.HOME) }
         PanelPages(page, { it.depth }) { p ->
             when (p) {
@@ -207,7 +207,7 @@ private fun CanvasStylesPage(editor: InfiniteEditor, onBack: () -> Unit) {
     }
     Spacer(Modifier.height(12.dp))
     val opacity = background.patternColor.a / 255f * 100f
-    PanelSlider(stringResource(R.string.caption_opacity), "${opacity.roundToInt()}%", opacity, 5f..100f, enabled = patterned) { pct ->
+    PanelSlider(stringResource(R.string.caption_opacity), percentText(opacity.roundToInt()), opacity, 5f..100f, enabled = patterned) { pct ->
         apply(background.copy(patternColor = background.patternColor.copy(a = (pct / 100f * 255f).roundToInt().coerceIn(0, 255))))
     }
     Spacer(Modifier.height(12.dp))
@@ -319,7 +319,7 @@ private fun WaypointRow(w: Waypoint, onJump: () -> Unit, onRemove: () -> Unit) {
         Icon(XnotesIcons.bookmark, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(12.dp))
         Text(w.name, color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text("${Math.round(w.zoom * 100)}%", color = palette.textDim.toComposeColor(), fontSize = 12.sp)
+        Text(percentText(Math.round(w.zoom * 100).toInt()), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
         val remove = stringResource(R.string.remove)
         Tooltip(remove) {
             Box(Modifier.size(40.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onRemove), contentAlignment = Alignment.Center) {

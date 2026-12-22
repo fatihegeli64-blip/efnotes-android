@@ -427,8 +427,9 @@ private fun rememberMoving(b: ExplorerBody, e: BrowseEntry): Pair<Float, Int>? {
 }
 
 /** A moving note's percent, or how many notes move inside a folder. */
+@Composable
 private fun movingLabel(fraction: Float, count: Int, folder: Boolean): String =
-    if (folder && count > 1) "$count" else "${(fraction * 100).toInt()}%"
+    if (folder && count > 1) "$count" else percentText((fraction * 100).toInt())
 
 /**
  * What sync says of [e] at the top left of its thumbnail: synced, waiting, on Drive only, paused,
