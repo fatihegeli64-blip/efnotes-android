@@ -189,11 +189,8 @@ private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, ed
     val h = area?.size?.height ?: constraints.maxHeight
     val p = measurable.measure(Constraints(maxWidth = (w - 2 * edge).coerceAtLeast(0), maxHeight = (h - 2 * edge).coerceAtLeast(0)))
     val a = entry.anchor?.let { r -> area?.let { Rect(it.windowToLocal(r.topLeft), it.windowToLocal(r.bottomRight)) } }
-    val dx = entry.offset.x.roundToPx() * (if (rtl) -1 else 1)
     val dy = entry.offset.y.roundToPx()
-    var x = if (a == null) edge else if (rtl) a.right.roundToInt() - p.width + dx else a.left.roundToInt() + dx
-    if (x + p.width > w - edge) x = w - edge - p.width
-    x = x.coerceAtLeast(edge)
+    val x = if (a == null) edge else menuX(a.left.roundToInt(), a.right.roundToInt(), p.width, entry.offset.x.roundToPx(), w, edge, rtl)
     var y = if (a == null) edge else a.bottom.roundToInt() + dy
     if (a != null && y + p.height > h - edge) {
         val above = a.top.roundToInt() - dy - p.height
@@ -201,4 +198,18 @@ private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, ed
     }
     y = y.coerceAtLeast(edge)
     layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
+}
+
+/**
+ * Where a menu [width] wide starts across a pane [pane] wide, off an anchor from [left] to [right]
+ * and moved [dx] away from the anchor's start edge. One moved clear past its anchor, as a side
+ * rail's is, goes to the anchor's other side when this one has no room, so it never lies over the rail.
+ */
+internal fun menuX(left: Int, right: Int, width: Int, dx: Int, pane: Int, edge: Int, rtl: Boolean): Int {
+    val last = (pane - edge - width).coerceAtLeast(edge)
+    val near = if (rtl) right - width - dx else left + dx
+    if (near in edge..last) return near
+    val far = if (rtl) left + dx else right - dx - width
+    if (dx >= right - left && far in edge..last) return far
+    return near.coerceIn(edge, last)
 }
