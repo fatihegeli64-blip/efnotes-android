@@ -369,6 +369,7 @@
     <string name="sticker_sheet_select_all">Tümünü seç</string>
     <string name="sticker_sheet_clear_all">Tümünü kaldır</string>
     <string name="toolbar_sticker">Sticker</string>
+    <string name="lbl_lock">Kilit</string>
     <string name="stickers">Stickerlar</string>
     <string name="add_stickers">Sticker ekle…</string>
     <string name="no_stickers">Henüz sticker yok.</string>

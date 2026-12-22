@@ -379,6 +379,7 @@
     <string name="sticker_sheet_select_all">Select all</string>
     <string name="sticker_sheet_clear_all">Clear all</string>
     <string name="toolbar_sticker">Sticker</string>
+    <string name="lbl_lock">Lock</string>
     <string name="stickers">Stickers</string>
     <string name="add_stickers">Add stickers…</string>
     <string name="no_stickers">No stickers yet.</string>
