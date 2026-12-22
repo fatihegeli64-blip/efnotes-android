@@ -534,6 +534,8 @@ class InteractionController(
     private var txHandle: HandleId? = null // non-null = scale via this box handle; null = rotate
     private var txWorld = Affine.IDENTITY // what the gesture has done to the items so far
 
+    private var moveBeside = false // Efnotes: this move began beside the stickers it moves, not on them
+
     // Efnotes: ITEM PINCH, a TRANSFORM held by two fingers on the selected stickers
     private var itemPinch: ItemPinch? = null
     private var itemPinchBefore = Affine.IDENTITY // what the first finger had done before the second landed
@@ -908,7 +910,7 @@ class InteractionController(
             // A finger may grab/resize the ACTIVE selection even when finger-draw is off;
             // off the selection it still pans.
             toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool.fingerPansWhenOff &&
-                fingerHitsSelection(content) -> Tool.SELECT
+                (fingerHitsSelection(content) || fingerBesideStickers(content)) -> Tool.SELECT
             // Likewise a frozen capture: a finger on a handle or inside it adjusts it.
             toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool == Tool.SCREENSHOT &&
                 fingerHitsCapture(content) -> Tool.SCREENSHOT
@@ -2120,6 +2122,24 @@ class InteractionController(
     }
 
     /**
+     * Efnotes: whether a finger at [content] is just outside the selected stickers, near enough to
+     * mean them: a fingertip lands beside a small sticker as easily as on it, and used to drag the
+     * page instead. Another picture under the finger is that one's. The pen has no such reach, so
+     * it still writes right up to a sticker's edge.
+     */
+    private fun fingerBesideStickers(content: Pt): Boolean {
+        if (!stickersHeld()) return false
+        val box = selectionChromeBox() ?: return false
+        if (!box.grow(FINGER_REACH_DP * state.devicePxPerDp / state.zoom).contains(content)) return false
+        val page = state.pageIndexAtContent(content) ?: return true
+        val local = state.toPageSpace(page, content)
+        return state.document.pages[page].items.none { it is ImageItem && !it.locked && it.contains(local) && selection.none { s -> s.item === it } }
+    }
+
+    /** Efnotes: whether what is selected is stickers and pictures alone, free to be moved. */
+    private fun stickersHeld(): Boolean = selection.isNotEmpty() && selection.all { it.item is ImageItem && !it.item.locked }
+
+    /**
      * Whether a drawing tool's press at [content] grabs the selection instead of drawing. A lone
      * shape is grabbed only by its handles, its dots, its outline or its fill: inside an unfilled
      * one, or anywhere else in its box, a pen writes and the Shape tool dismisses. Any other
@@ -2177,6 +2197,12 @@ class InteractionController(
             beginMove(content)
             return
         }
+        val beside = !drawingIsStylus && fingerBesideStickers(content)
+        if (beside && !fingerDraws) {
+            beginMove(content)
+            moveBeside = true
+            return
+        }
         val pageIndex = state.pageIndexAtContent(content)
         if (pageIndex != null) {
             val local = state.toPageSpace(pageIndex, content)
@@ -2186,6 +2212,11 @@ class InteractionController(
                 beginMove(content)
                 return
             }
+        }
+        if (beside) {
+            beginMove(content)
+            moveBeside = true
+            return
         }
         clearSelection()
         mode = PointerMode.BAND
@@ -2386,6 +2417,7 @@ class InteractionController(
 
     private fun beginMove(content: Pt) {
         textTapEdits = false
+        moveBeside = false
         mode = PointerMode.MOVE
         moveOrigin = content
         moveOffset = Pt.ZERO
@@ -2416,6 +2448,12 @@ class InteractionController(
     }
 
     private fun endMove(content: Pt) {
+        // A tap beside the stickers still puts them away, as a tap anywhere off them does.
+        if (moveBeside && tapCandidate) {
+            dropMove()
+            if (downStoppedFling) refreshSelectionMenu() else clearSelection()
+            return
+        }
         moveOffset = content - moveOrigin
         val moved = abs(moveOffset.x) > MOVE_EPS || abs(moveOffset.y) > MOVE_EPS
         if (moved) {
@@ -5676,6 +5714,9 @@ class InteractionController(
 
         /** Efnotes: a second finger this soon (ms) after the first landed with it. */
         const val TOGETHER_MS = 300L
+
+        /** Efnotes: how far (dp) beside a selected sticker a finger still drags it. */
+        const val FINGER_REACH_DP = 24.0
 
         /** Efnotes: how far (dp) beside a selected sticker one of two fingers still pinches it. */
         const val PINCH_REACH_DP = 32.0

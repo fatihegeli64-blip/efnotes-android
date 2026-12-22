@@ -26,6 +26,7 @@ import kotlin.math.sin
 class StickerTouchTest {
 
     private val sticker = ImageItem(ImageData(File("yok"), 100, 160), Rect(400.0, 600.0, 100.0, 160.0))
+    private val other = ImageItem(ImageData(File("yok"), 100, 100), Rect(515.0, 600.0, 100.0, 100.0))
     private val ink = Stroke(Tool.PEN, ToolDefaults.configFor(Tool.PEN), mutableListOf(Sample(100.0, 100.0, 1.0), Sample(200.0, 160.0, 1.0)))
     private val page = Page(1000.0, 1400.0, mutableListOf(ink, sticker))
     private val st = CanvasState(Document(mutableListOf(page, Page(1000.0, 1400.0, mutableListOf()))), FakeSurfaceFactory(), Palette.DEFAULT).apply {
@@ -76,10 +77,64 @@ class StickerTouchTest {
     }
 
     @Test
+    fun oneFingerJustBesideDragsItToo() {
+        for (tool in listOf(Tool.SELECT, Tool.LASSO, Tool.PEN, Tool.HIGHLIGHTER, Tool.ERASER)) {
+            sticker.rect = rect0
+            ctrl.setTool(tool)
+            ctrl.selectPlaced(0, listOf(sticker))
+            touch.wait(1_000).press(0, at(520.0, 720.0)).drag(0 to at(520.0, 820.0)).lift(0)
+            assertEquals("with $tool", rect0.top + 100.0, sticker.rect.top, 1e-3)
+            assertPageStill()
+            assertSelected()
+        }
+    }
+
+    @Test
+    fun aDragBesideItIsOneUndoStep() {
+        touch.press(0, at(520.0, 720.0)).drag(0 to at(620.0, 720.0)).lift(0)
+        assertEquals(500.0, sticker.rect.left, 1e-3)
+        history.undo()
+        assertEquals(rect0, sticker.rect)
+        assertFalse(history.canUndo)
+    }
+
+    @Test
+    fun aTapJustBesideItStillPutsItAway() {
+        touch.press(0, at(520.0, 720.0)).lift(0)
+        assertSelected(false)
+        assertEquals(rect0, sticker.rect)
+        assertFalse(history.canUndo)
+    }
+
+    @Test
     fun aDragFartherOffScrollsThePage() {
         touch.press(0, at(700.0, 900.0)).drag(0 to at(700.0, 800.0)).lift(0)
         assertEquals(rect0, sticker.rect)
         assertEquals(scroll0 + 100.0, st.scrollY, 1.0)
+    }
+
+    @Test
+    fun anotherPictureUnderTheFingerIsNotReachedPast() {
+        page.items.add(other)
+        touch.press(0, at(520.0, 640.0)).drag(0 to at(520.0, 540.0)).lift(0) // between two of the dots
+        assertEquals(rect0, sticker.rect)
+    }
+
+    @Test
+    fun handwritingHasNoSuchReach() {
+        ctrl.selectPlaced(0, listOf(ink))
+        val was = ink.bounds()
+        val beside = was.right + 26.0 to was.centerY
+        touch.press(0, at(beside.first, beside.second)).drag(0 to at(beside.first, beside.second + 100.0)).lift(0)
+        assertEquals(was, ink.bounds())
+    }
+
+    @Test
+    fun aPenBesideItStillWrites() {
+        ctrl.setTool(Tool.PEN)
+        ctrl.selectPlaced(0, listOf(sticker))
+        touch.press(0, at(530.0, 720.0), pen = true).drag(0 to at(600.0, 760.0)).lift(0)
+        assertEquals(rect0, sticker.rect)
     }
 
     @Test
