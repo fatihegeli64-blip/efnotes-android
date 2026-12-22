@@ -187,6 +187,9 @@ internal class ExplorerBody(
 
     fun pages(e: BrowseEntry): Int = meta(e)?.pages ?: 0
 
+    /** Efnotes: how many pages thick [e] stands: as last read when the file has changed since, so its cover never shifts while it is read again. */
+    fun leaves(e: BrowseEntry): Int = pages(e).takeIf { it > 0 } ?: editor.knownPages(e)
+
     /** Efnotes: what stands in the library for [e]: a canvas's sheet, a notebook without a cover, or a cover. */
     fun coverKind(e: BrowseEntry): CoverKind = when {
         kind(e) == EntryKind.CANVAS -> CoverKind.CANVAS
@@ -633,7 +636,7 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
             .registered(b, e),
     ) {
         if (whole) {
-            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: accent, selected, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO)) {
+            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: accent, selected, b.leaves(e), Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO)) {
                 if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(8.dp)) else ThumbBadges(b, e, named = false)
             }
         } else {
@@ -875,7 +878,7 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry) {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
-        BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: palette.accent.toComposeColor(), selected, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO)) {
+        BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO)) {
             Box(Modifier.fillMaxSize().padding(8.dp)) {
                 if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart)) else CoverMarks(b, e)
             }
@@ -1094,7 +1097,7 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         if (whole) {
-            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: palette.accent.toComposeColor(), selected, Modifier.size(width, width / BOOK_RATIO)) {
+            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.size(width, width / BOOK_RATIO)) {
                 if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp)) else ThumbBadges(b, e, 6.dp, named = false)
             }
         } else {

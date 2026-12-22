@@ -45,4 +45,20 @@ class BookCoverTest {
         assertEquals(across.sortedDescending(), across)
         assertEquals(across.distinct(), across)
     }
+
+    @Test
+    fun aBookStandsAsThickAsItIsLong() {
+        val sizes = listOf(1, 50, 200, 400)
+        assertTrue(sizes.map(::bookDepth).zipWithNext().all { (a, b) -> a < b })
+        // Even a single sheet has a back board, and nothing outgrows its frame.
+        assertTrue(bookDepth(0) > 2f)
+        assertEquals(bookDepth(400), bookDepth(5000), 0f)
+        assertTrue(bookDepth(5000) <= 10f)
+    }
+
+    @Test
+    fun theBackBoardTakesTheMeanOfTheCoversEdge() {
+        assertEquals(0xFF402060.toInt(), meanColour(intArrayOf(0xFF301050.toInt(), 0xFF503070.toInt())))
+        assertEquals(null, meanColour(IntArray(0)))
+    }
 }

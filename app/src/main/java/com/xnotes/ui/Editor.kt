@@ -819,6 +819,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var openingNote by mutableStateOf<OpeningNote?>(null)
         private set
     class OpeningNote(val uri: String, val name: String)
+
+    /** A note as the library stands it up: its cover, whether it has none, and how many pages thick it is. */
+    internal class ShelfBook(val picture: ImageBitmap?, val bare: Boolean, val pages: Int)
     /** True while a dirty note is being flushed to its folder file off-thread on close; drives the
      *  "Saving your notes…" dialog so quitting a large note never freezes the UI (ANR). */
     var savingNote by mutableStateOf(false)
@@ -4993,14 +4996,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         lastCovers.remove(key)
     }
 
-    /** Efnotes: the book [note] stands as in the library, if its picture has been drawn before; never draws one. The flag says it has no cover. */
-    internal suspend fun shelfPicture(note: OpeningNote): Pair<ImageBitmap?, Boolean> = withContext(Dispatchers.IO) {
+    /** Efnotes: the book [note] stands as in the library, if its picture has been drawn before; never draws one. */
+    internal suspend fun shelfPicture(note: OpeningNote): ShelfBook = withContext(Dispatchers.IO) {
         val generation = thumbnailGeneration
         val modified = if (DocumentKind.ofName(note.name) == DocumentKind.PDF) stampOf(note.uri)?.modified ?: -1L else -1L
         val key = pageThumbKey(thumbKey(note.uri, note.name, modified))
         val picture = synchronized(noteThumbs) { noteThumbs.get(key) } ?: runCatching { thumbCache.load(key, generation)?.asImageBitmap() }.getOrNull()
             ?: loadLastCover(note.uri)
-        picture to (picture == null || docMeta.latest(documentKey(note.uri))?.bare == true)
+        val meta = docMeta.latest(documentKey(note.uri))
+        ShelfBook(picture, picture == null || meta?.bare == true, meta?.pages ?: 0)
     }
 
     /**
@@ -7614,6 +7618,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Whether a note annotates a PDF, from whatever was last read of it, however old. */
     fun knownPdf(entry: BrowseEntry): Boolean = docMeta.latest(documentKey(entry.documentUri))?.pdf == true
+
+    /** How many pages a note has, from whatever was last read of it, however old; 0 when it never was. */
+    fun knownPages(entry: BrowseEntry): Int = docMeta.latest(documentKey(entry.documentUri))?.pages ?: 0
 
     private fun <T> peekFile(uri: String, viaChannel: (java.nio.channels.FileChannel) -> T?, viaStream: (java.io.InputStream) -> T?): T? {
         val u = android.net.Uri.parse(uri)

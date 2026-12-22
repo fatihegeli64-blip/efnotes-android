@@ -1,6 +1,5 @@
 package com.xnotes.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,9 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -411,43 +407,17 @@ internal fun OpeningDialog(editor: Editor, onCancel: () -> Unit) {
     val note = editor.openingNote
     val title = note?.let { stringResource(R.string.opening_named, DocumentKind.stripSuffix(it.name)) } ?: stringResource(R.string.opening_note)
     // The book waits for its picture, so a bound one never shows first as a bare one.
-    val book by produceState<Pair<ImageBitmap?, Boolean>?>(null, note) { value = note?.let { editor.shelfPicture(it) } ?: (null to true) }
+    val book by produceState<Editor.ShelfBook?>(null, note) { value = note?.let { editor.shelfPicture(it) } ?: Editor.ShelfBook(null, true, 0) }
     WorkDialog(title, stringResource(R.string.may_take_moment), onCancel = onCancel, foot = {
         LinearProgressIndicator(Modifier.padding(top = 20.dp).fillMaxWidth().height(6.dp), color = accent, trackColor = accent.copy(alpha = 0.14f), strokeCap = StrokeCap.Round)
     }) {
-        Box(Modifier.padding(top = 4.dp).size(BOOK_WIDTH + 7.dp, BOOK_WIDTH / BOOK_RATIO + 4.dp)) {
-            book?.let { (picture, bare) ->
-                PageEdges(Modifier.matchParentSize())
-                BookCover(picture, if (bare) CoverKind.BARE else CoverKind.BOOK, accent, false, Modifier.size(BOOK_WIDTH, BOOK_WIDTH / BOOK_RATIO))
-            }
+        Box(Modifier.padding(top = 4.dp).size(BOOK_WIDTH, BOOK_WIDTH / BOOK_RATIO)) {
+            book?.let { BookCover(it.picture, if (it.bare) CoverKind.BARE else CoverKind.BOOK, accent, false, it.pages, Modifier.matchParentSize()) }
         }
     }
 }
 
-private val BOOK_WIDTH = 118.dp
-
-/** The leaves showing past a closed book's cover, at its side and its foot. */
-@Composable
-private fun PageEdges(modifier: Modifier) {
-    val paper = LocalPalette.current.paper.toComposeColor()
-    val line = LocalPalette.current.text.toComposeColor().copy(alpha = 0.18f)
-    Canvas(modifier) {
-        val top = 6.dp.toPx()
-        val left = 6.dp.toPx()
-        val round = CornerRadius(5.dp.toPx())
-        drawRoundRect(Color.Black.copy(alpha = 0.10f), Offset(left, top + 2.dp.toPx()), Size(size.width - left, size.height - top), round)
-        drawRoundRect(paper, Offset(left, top), Size(size.width - left, size.height - top), round)
-        val hair = 0.7.dp.toPx()
-        for (i in 1..3) {
-            val x = size.width - i * 2.dp.toPx()
-            drawLine(line, Offset(x, top + 3.dp.toPx()), Offset(x, size.height - 3.dp.toPx()), hair)
-        }
-        for (i in 1..2) {
-            val y = size.height - i * 1.4.dp.toPx()
-            drawLine(line, Offset(left + 3.dp.toPx(), y), Offset(size.width - 3.dp.toPx(), y), hair)
-        }
-    }
-}
+private val BOOK_WIDTH = 124.dp
 
 /** The one card every wait is told on: its [picture] on a wash of the accent, what is going on, how it goes at the [foot], and the way out. */
 @Composable
