@@ -3,48 +3,31 @@ package com.xnotes.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,10 +41,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -75,27 +56,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -109,8 +81,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -123,15 +93,15 @@ import com.xnotes.core.model.PageTemplates
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.model.TemplateSettings
 import com.xnotes.core.model.withTemplate
+import com.xnotes.core.template.ParamType
 import com.xnotes.core.template.Template
 import com.xnotes.core.template.TemplateKind
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.ui.icons.XnotesIcons
-import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 /**
  * The dialog's own window, made to behave like the activity's: the system bars hidden when the app
@@ -167,10 +137,6 @@ private enum class Face { PAGES, COVER }
 /** New notes are made at the default resolution, so lengths turn into px at it. */
 private const val DPI = PageSize.DEFAULT_DPI
 
-/** On a wide screen: the note's column, the gap either side of it, and the bar above both. */
-private val NOTE_W = 360.dp
-private val GUTTER = 24.dp
-
 /** A length in mm as it is typed: no ".0" on a whole number. */
 private fun mmText(v: Double): String =
     if (v == Math.floor(v)) v.toInt().toString() else String.format(java.util.Locale.ROOT, "%.1f", v)
@@ -178,16 +144,19 @@ private fun mmText(v: Double): String =
 /** The screen's cover part alone, for a note that exists: its page size, its cover's style if any, and where the choice goes. */
 internal class CoverEdit(val pageMm: Pair<Double, Double>, val current: PageStyle?, val onDone: (PageStyle) -> Unit)
 
+/** Book Cloth's colour parameter, which the cover's colour dots set. */
+private const val CLOTH = "cloth"
+
 /**
- * The full-screen New note. The note sits on the left: its cover and its pages side by side (a tap
- * picks which one to style), their size and orientation, and the picked one's name with Customize,
- * which opens its colours and settings beside it, so the sheets show each change. The gallery sits
- * on the right: Pages or Cover, a filter by tag, and an add menu that imports a template, makes one
- * from an image or opens Generate using AI ([AiTemplateTab]). Narrow screens stack the same parts and
- * open Customize as a bottom sheet. Nothing is written until Create. Given a [coverEdit], it is that
- * note's cover picker instead: the cover alone, and Done.
+ * New notebook, on the [CreatePage] New planner and New journal have too. The first card shows the
+ * cover and the pages (a tap picks which one to style), the name and the cover's colour; under it
+ * the pages' size, their orientation and Customize, whose colours and settings open where the first
+ * card stays in view; then the templates: Pages or Cover, a filter by tag, and an add menu that
+ * imports a template, makes one from an image or opens Generate using AI ([AiTemplateTab]). Nothing
+ * is written until Create. Given a [coverEdit], it is that note's cover picker instead: the cover
+ * alone, and Done.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NewNoteScreen(
     editor: Editor,
@@ -200,27 +169,16 @@ internal fun NewNoteScreen(
     onClose: () -> Unit,
     coverEdit: CoverEdit? = null,
 ) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        MatchActivityWindow()
+    TaskWindow(onClose) {
         val palette = LocalPalette.current
         val panel = panelColors()
         val text = palette.text.toComposeColor()
         val dim = palette.textDim.toComposeColor()
         val accent = palette.accent.toComposeColor()
-        val border = palette.border.toComposeColor()
-        val selBg = palette.selectionBackground.toComposeColor()
-        val selFg = palette.selectionForeground.toComposeColor()
         val prefs = editor.preferences
 
         var name by remember { mutableStateOf(TextFieldValue(initialName, TextRange(initialName.length))) }
-        // The first tap on the name selects all of it, so typing replaces it. The tap itself moves the
-        // caret just after focusing, so for a moment a caret-only change keeps the whole name selected.
-        var selectedOnce by remember { mutableStateOf(false) }
-        var keepAllUntil by remember { mutableStateOf(0L) }
-        var nameFocused by remember { mutableStateOf(false) }
         val focusManager = LocalFocusManager.current
-        // Where each text field is, in root coordinates, so a press outside them all ends the typing.
-        val fieldBounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
         var size by remember { mutableStateOf(prefs.defaultPageSize) }
         var orientation by remember { mutableStateOf(prefs.defaultPageOrientation) }
         var customW by remember { mutableStateOf(mmText(prefs.customPageWidthMm)) }
@@ -234,9 +192,9 @@ internal fun NewNoteScreen(
         val covers = remember(all) { all.filter { it.template.kind == TemplateKind.COVER } }
         val coverOnly = coverEdit != null
         var coverOn by remember { mutableStateOf(coverOnly) }
-        var coverStyle by remember { mutableStateOf(coverEdit?.current ?: PageStyle(template = covers.firstOrNull()?.key)) }
+        var coverStyle by remember { mutableStateOf(coverEdit?.current ?: PageStyle(template = covers.minByOrNull { templatePlace(it.template) }?.key)) }
         var face by remember { mutableStateOf(if (coverOnly) Face.COVER else Face.PAGES) }
-        // Generate using AI takes the gallery's place; the note keeps showing the face it styles.
+        // Generate using AI takes the templates' place; the first card keeps showing the face it styles.
         var aiOpen by remember { mutableStateOf(false) }
         var customOpen by remember { mutableStateOf(false) }
         var tag by remember { mutableStateOf<String?>(null) }
@@ -289,8 +247,8 @@ internal fun NewNoteScreen(
         val canCustomize = face == Face.PAGES || hasCover
         LaunchedEffect(canCustomize) { if (!canCustomize) customOpen = false }
         val faceTitle = when {
-            face == Face.PAGES -> pageT?.name ?: stringResource(R.string.plain_paper)
-            hasCover -> coverT!!.name
+            face == Face.PAGES -> pageT?.let { templateName(it) } ?: stringResource(R.string.plain_paper)
+            hasCover -> templateName(coverT!!)
             else -> stringResource(R.string.no_cover)
         }
 
@@ -319,13 +277,21 @@ internal fun NewNoteScreen(
 
         // Each design keeps what was set on it while the screen is open, so trying another loses nothing.
         val coverTweaks = remember { HashMap<String, PageStyle>() }
-        fun pickCover(key: String) {
+        fun wearCover(key: String) {
             if (coverKey != key) {
                 coverKey?.let { coverTweaks[it] = coverStyle }
                 coverStyle = coverTweaks[key] ?: PageStyle(template = key)
             }
             coverOn = true
-            face = Face.COVER
+        }
+
+        // The colour dots dye the cover in hand when it is of cloth, and put the cloth one on when it is not.
+        val clothOwn = coverT?.param(CLOTH)?.takeIf { hasCover && it.type == ParamType.COLOR }
+        val clothKey = if (clothOwn != null) coverKey else covers.firstOrNull { it.template.id == CLOTH_COVER }?.key
+        val dyed = clothOwn?.let { coverStyle.colors?.get(CLOTH) ?: it.defaultColor }
+        fun dye(c: Rgba) {
+            wearCover(clothKey ?: return)
+            coverStyle = coverStyle.copy(colors = (coverStyle.colors ?: emptyMap()) + (CLOTH to c))
         }
 
         // [t] drawn with [own] settings on [paper]. A [tile] shows the ruling plainly; [keep] holds on to the picture.
@@ -343,7 +309,7 @@ internal fun NewNoteScreen(
                     // A picture drawn just now fades in; one drawn before shows at once.
                     val shown by animateFloatAsState(if (bmp != null) 1f else 0f, tween(180), label = "thumb")
                     // Cropping, not fitting: a pixel of rounding between the bitmap and its box never shows as a band.
-                    if (bmp != null) Image(bmp, contentDescription = t.name, Modifier.size(w, h), contentScale = ContentScale.Crop, alpha = shown)
+                    if (bmp != null) Image(bmp, contentDescription = templateName(t), Modifier.size(w, h), contentScale = ContentScale.Crop, alpha = shown)
                 }
             }
         }
@@ -363,43 +329,10 @@ internal fun NewNoteScreen(
         }
 
         @Composable
-        fun Sheet(label: String, selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
-            Column(
-                Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .semantics { this.selected = selected }
-                    .clickable(onClick = onClick)
-                    .padding(4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(Modifier.border(2.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(6.dp)).padding(4.dp)) { content() }
-                Text(label, color = if (selected) accent else dim, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-
-        @Composable
-        fun Dashed(w: Dp, h: Dp, content: @Composable ColumnScope.() -> Unit) {
-            Column(
-                Modifier.size(w, h).drawBehind {
-                    drawRoundRect(
-                        color = dim.copy(alpha = 0.55f),
-                        cornerRadius = CornerRadius(3.dp.toPx()),
-                        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-                    )
-                },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                content = content,
-            )
-        }
-
-        @Composable
         fun MmField(value: String, label: String, onChange: (String) -> Unit) {
             val ok = value.toDoubleOrNull()?.let { it in range } == true
             var focused by remember { mutableStateOf(false) }
-            DisposableEffect(label) { onDispose { fieldBounds.remove(label) } }
-            val shape = MaterialTheme.shapes.medium
+            val shape = MaterialTheme.shapes.small
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
@@ -410,76 +343,58 @@ internal fun NewNoteScreen(
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier
                     .width(72.dp)
-                    .height(40.dp)
+                    .height(36.dp)
                     .semantics { contentDescription = label }
-                    .onGloballyPositioned { fieldBounds[label] = it.boundsInRoot() }
+                    .typesHere(label)
                     .onFocusChanged { focused = it.isFocused }
-                    .background(panel.card, shape)
+                    .background(panelColors().well, shape)
                     .then(
                         when {
                             !ok -> Modifier.border(1.dp, palette.danger.toComposeColor(), shape)
                             focused -> Modifier.border(2.dp, accent, shape)
-                            else -> Modifier
+                            else -> Modifier.border(1.dp, palette.border.toComposeColor(), shape)
                         },
                     )
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 8.dp),
             )
         }
 
         @Composable
-        fun SizeRow() = Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    var open by remember { mutableStateOf(false) }
-                    Row(
-                        Modifier
-                            .height(40.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(panel.card)
-                            .clickable(role = Role.DropdownList) { open = true }
-                            .padding(start = 14.dp, end = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(pageSizeLabel(size), color = text, fontSize = 14.sp)
-                        if (!custom) Text(stringResource(R.string.page_size_mm, mmText(pageMm.first.roundToInt().toDouble()), mmText(pageMm.second.roundToInt().toDouble())), color = dim, fontSize = 13.sp)
-                        Icon(XnotesIcons.chevronDown, null, tint = dim, modifier = Modifier.size(16.dp))
-                    }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                        for (s in PageSize.entries.filter { it != PageSize.CUSTOM } + PageSize.CUSTOM) {
-                            val dims = if (s == PageSize.CUSTOM) "" else {
-                                val (a, b) = if (portrait) s.shortMm to s.longMm else s.longMm to s.shortMm
-                                stringResource(R.string.page_size_mm, mmText(a.roundToInt().toDouble()), mmText(b.roundToInt().toDouble()))
+        fun mmLabel(w: Double, h: Double) = stringResource(R.string.page_size_mm, mmText(w.roundToInt().toDouble()), mmText(h.roundToInt().toDouble()))
+
+        @Composable
+        fun SizeRow() = MenuRow(stringResource(R.string.create_paper_size)) {
+            Box {
+                var open by remember { mutableStateOf(false) }
+                RowButton(role = Role.DropdownList, onClick = { open = true }) { ink ->
+                    Text(pageSizeLabel(size), color = ink, fontSize = 14.sp)
+                    if (!custom) Text(mmLabel(pageMm.first, pageMm.second), color = dim, fontSize = 13.sp)
+                    Icon(XnotesIcons.chevronDown, null, tint = dim, modifier = Modifier.size(16.dp))
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    for (s in PageSize.entries.filter { it != PageSize.CUSTOM } + PageSize.CUSTOM) {
+                        val dims = if (s == PageSize.CUSTOM) "" else if (portrait) mmLabel(s.shortMm, s.longMm) else mmLabel(s.longMm, s.shortMm)
+                        ChoiceMenuItem(s == size, onClick = {
+                            if (s == PageSize.CUSTOM && !custom) {
+                                customW = mmText(pageMm.first)
+                                customH = mmText(pageMm.second)
                             }
-                            ChoiceMenuItem(s == size, onClick = {
-                                if (s == PageSize.CUSTOM && !custom) {
-                                    customW = mmText(pageMm.first)
-                                    customH = mmText(pageMm.second)
-                                }
-                                size = s
-                                open = false
-                            }) { fg ->
-                                Row(Modifier.widthIn(min = 220.dp)) {
-                                    Text(pageSizeLabel(s), color = fg, modifier = Modifier.weight(1f))
-                                    Text(dims, color = if (s == size) fg else dim)
-                                }
+                            size = s
+                            open = false
+                        }) { fg ->
+                            Row(Modifier.widthIn(min = 220.dp)) {
+                                Text(pageSizeLabel(s), color = fg, modifier = Modifier.weight(1f))
+                                Text(dims, color = if (s == size) fg else dim)
                             }
                         }
                     }
                 }
-                Box(Modifier.width(88.dp)) {
-                    PanelSegmented(2, if (portrait) 0 else 1, { setOrientation(if (it == 0) Orientation.PORTRAIT else Orientation.LANDSCAPE) }, height = 34.dp, sunken = false) { i, on ->
-                        val desc = stringResource(if (i == 0) R.string.orientation_portrait else R.string.orientation_landscape)
-                        Box(
-                            Modifier
-                                .size(if (i == 0) 11.dp else 15.dp, if (i == 0) 15.dp else 11.dp)
-                                .semantics { contentDescription = desc }
-                                .border(1.6.dp, if (on) selFg else dim, RoundedCornerShape(2.dp)),
-                        )
-                    }
-                }
             }
-            if (custom) {
+        }
+
+        @Composable
+        fun CustomRow() = Column {
+            MenuRow(pageSizeLabel(PageSize.CUSTOM)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MmField(customW, stringResource(R.string.width_mm)) { customW = it }
                     Text("×", color = dim, fontSize = 13.sp)
@@ -488,79 +403,59 @@ internal fun NewNoteScreen(
                 }
             }
             // Create waits for a size that fits; this says why.
-            if (custom && (cw == null || ch == null)) {
-                Text(stringResource(R.string.custom_size_range, mmText(range.start), mmText(range.endInclusive)), color = palette.danger.toComposeColor(), fontSize = 12.sp)
+            if (!sizeOk) {
+                Text(
+                    stringResource(R.string.custom_size_range, mmText(range.start), mmText(range.endInclusive)),
+                    color = palette.danger.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                )
             }
         }
 
         @Composable
-        fun Sheets(maxW: Dp, maxH: Dp) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Each sheet adds its ring's border and padding (6 dp) and its own (4 dp) on both sides; sized
-            // without them, the second sheet was squeezed and its picture shrank inside it.
-            val count = if (coverOnly) 1 else 2
-            val fits = (maxWidth - 24.dp * (count - 1) - 20.dp * count) / count
-            val aspect = (pageMm.second / pageMm.first).toFloat()
-            var w = minOf(maxW, fits)
-            var h = w * aspect
-            if (h > maxH) {
-                h = maxH
-                w = maxH / aspect
+        fun CustomizeRow() = MenuRow(stringResource(if (face == Face.PAGES) R.string.create_page_look else R.string.create_cover_look)) {
+            RowButton(open = customOpen, enabled = canCustomize, onClick = { customOpen = true }) { ink ->
+                Icon(XnotesIcons.sliders, null, tint = if (canCustomize && !customOpen) accent else ink, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.customize), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                // Sheets of paper: a hairline edge and a soft shadow keep a dark page apart from the dark screen.
-                val edge = palette.paperBorder.toComposeColor().copy(alpha = 0.7f)
-                val paper = Modifier.shadow(3.dp, RectangleShape).border(1.dp, edge)
-                Sheet(stringResource(if (hasCover) R.string.cover else R.string.add_cover), face == Face.COVER, {
-                    face = Face.COVER
-                    aiOpen = false
-                    if (!coverOn && coverT != null) coverOn = true
-                }) {
-                    if (hasCover) {
-                        Box(paper) { Thumb(coverT, coverKey!!, coverStyle.settings, coverPaper, w, h, keep = false) }
-                    } else {
-                        Dashed(w, h) { Icon(XnotesIcons.plus, null, tint = dim, modifier = Modifier.size(22.dp)) }
+        }
+
+        @Composable
+        fun Hero(layout: CreateLayout) {
+            val aspect = (pageMm.second / pageMm.first).toFloat()
+            var w = layout.sheetW
+            var h = w * aspect
+            if (h > layout.sheetH) {
+                h = layout.sheetH
+                w = h / aspect
+            }
+            HeroCard(
+                layout.roomy,
+                sheets = {
+                    HeroSheet(layout, stringResource(if (hasCover) R.string.cover else R.string.add_cover), face == Face.COVER, {
+                        face = Face.COVER
+                        aiOpen = false
+                        if (!coverOn && coverT != null) coverOn = true
+                    }) {
+                        if (hasCover) BookCover(w, h) { Thumb(coverT, coverKey!!, coverStyle.settings, coverPaper, w, h, keep = false) }
+                        else NoCover(w, h)
                     }
-                }
-                if (!coverOnly) {
-                    Sheet(stringResource(R.string.pages), face == Face.PAGES, { face = Face.PAGES; aiOpen = false }) {
-                        // Every page after the cover, so a second sheet shows behind the first.
-                        val lift = 4.dp
-                        val pw = w - lift
-                        val ph = pw * aspect
-                        Box(Modifier.size(w, ph + lift)) {
-                            Box(Modifier.offset(lift, lift).size(pw, ph).background(ColorMath.darken(look.paper, 0.06).toComposeColor()).border(1.dp, edge))
-                            Box(paper) { Thumb(pageT, pageKey, style.settings, look.paper, pw, ph, keep = false) }
+                    if (!coverOnly) {
+                        HeroSheet(layout, stringResource(R.string.create_page), face == Face.PAGES, { face = Face.PAGES; aiOpen = false }) {
+                            PageStack(w, h, look.paper) { pw, ph -> Thumb(pageT, pageKey, style.settings, look.paper, pw, ph, keep = false) }
                         }
                     }
-                }
-            }
-        }
-
-        @Composable
-        fun FaceRow(modifier: Modifier) {
-            Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(faceTitle, color = text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (canCustomize) {
-                    Row(
-                        Modifier
-                            .height(40.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(if (customOpen) selBg else panel.raised)
-                            .semantics { selected = customOpen }
-                            .clickable(role = Role.Button) { customOpen = true }
-                            .padding(start = 12.dp, end = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(XnotesIcons.sliders, null, tint = if (customOpen) selFg else accent, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.customize), color = if (customOpen) selFg else text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                },
+                fields = {
+                    if (!coverOnly) NameField(name, initialName, error) { name = it }
+                    if (clothKey != null) CoverColours(dyed) { dye(it) }
+                    if (coverOnly) {
+                        HeroNote(faceTitle, "")
+                    } else {
+                        val shape = stringResource(if (portrait) R.string.orientation_portrait else R.string.orientation_landscape)
+                        HeroNote(pageSizeLabel(size), shape + " · " + (pageT?.let { templateName(it) } ?: stringResource(R.string.plain_paper)))
                     }
-                }
-            }
+                },
+            )
         }
 
         // The tags at least two page templates share, most shared first.
@@ -568,24 +463,24 @@ internal fun NewNoteScreen(
             pages.flatMap { it.template.tags }.groupingBy { it }.eachCount().filter { it.value >= 2 }
                 .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }
         }
-        fun tagLabel(t: String) = t.replaceFirstChar { it.uppercase() }
 
         @Composable
-        fun Toolbar(segmentW: Dp, allLabel: String) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                // The cover picker of an open note styles its cover alone, so it has no Pages to switch to.
+        fun Tools(layout: CreateLayout) {
+            // The cover picker of an open note styles its cover alone, so it has no Pages to switch to.
+            val named = coverOnly || layout.split || layout.roomy
+            SectionTools(if (named) stringResource(R.string.caption_template) else null) {
                 if (!coverOnly) {
-                    Box(Modifier.width(segmentW)) {
+                    Box(Modifier.width(if (named) 184.dp else 168.dp)) {
                         PanelSegmented(
                             listOf(stringResource(R.string.pages), stringResource(R.string.cover)),
                             if (face == Face.PAGES) 0 else 1,
                             { face = if (it == 0) Face.PAGES else Face.COVER },
-                            height = 36.dp,
+                            height = 34.dp,
                             sunken = false,
                         )
                     }
                 }
-                Spacer(Modifier.weight(1f))
+                if (!named) Spacer(Modifier.weight(1f))
                 if (face == Face.PAGES && tags.isNotEmpty()) {
                     Box {
                         var open by remember { mutableStateOf(false) }
@@ -593,23 +488,24 @@ internal fun NewNoteScreen(
                             Modifier
                                 .height(40.dp)
                                 .clip(MaterialTheme.shapes.medium)
+                                .background(cardFill())
                                 .clickable(role = Role.DropdownList) { open = true }
-                                .padding(start = 12.dp, end = 8.dp),
+                                .padding(start = 14.dp, end = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(tag?.let(::tagLabel) ?: allLabel, color = dim, fontSize = 13.sp, maxLines = 1)
+                            Text(tag?.let { tagName(it) } ?: stringResource(R.string.tag_all), color = text, fontSize = 13.sp, maxLines = 1)
                             Icon(XnotesIcons.chevronDown, null, tint = dim, modifier = Modifier.size(16.dp))
                         }
                         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                             ChoiceMenuItem(tag == null, onClick = { tag = null; open = false }) { fg -> Text(stringResource(R.string.all_templates), color = fg) }
-                            for (t in tags) ChoiceMenuItem(tag == t, onClick = { tag = t; open = false }) { fg -> Text(tagLabel(t), color = fg) }
+                            for (t in tags) ChoiceMenuItem(tag == t, onClick = { tag = t; open = false }) { fg -> Text(tagName(t), color = fg) }
                         }
                     }
                 }
                 Box {
                     var open by remember { mutableStateOf(false) }
-                    RoundButton(XnotesIcons.plus, stringResource(R.string.add_template), 40.dp) { open = true }
+                    HeaderButton(XnotesIcons.plus, stringResource(R.string.add_template), Modifier.background(cardFill(), CircleShape)) { open = true }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                         val kind = if (face == Face.COVER) TemplateKind.COVER else TemplateKind.PAGE
                         MenuItem(stringResource(R.string.import_template_file), XnotesIcons.importDoc) { open = false; onImportTemplate() }
@@ -625,117 +521,47 @@ internal fun NewNoteScreen(
 
         @Composable
         fun AiHeader() {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                RoundButton(XnotesIcons.prev, stringResource(R.string.back), 40.dp) { aiOpen = false }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeaderButton(XnotesIcons.prev, stringResource(R.string.back), Modifier.background(cardFill(), CircleShape)) { aiOpen = false }
                 Text(stringResource(R.string.tab_generate_ai), color = text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
 
-        @Composable
-        fun Tile(label: String, selected: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)?, framed: Boolean = true, thumb: @Composable (Dp, Dp) -> Unit) {
-            var menu by remember { mutableStateOf(false) }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .semantics { this.selected = selected }
-                    .combinedClickable(onClick = onClick, onLongClick = onRemove?.let { { menu = true } }),
-            ) {
-                // The ring sits outside the picture, so the picture keeps one size and is never drawn again for a pick.
-                Box(Modifier.fillMaxWidth().border(2.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(7.dp)).padding(5.dp)) {
-                    BoxWithConstraints(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio((pageMm.first / pageMm.second).toFloat())
-                            .clip(RoundedCornerShape(3.dp))
-                            .then(if (framed) Modifier.border(1.dp, border, RoundedCornerShape(3.dp)) else Modifier),
-                    ) { thumb(maxWidth, maxHeight) }
-                }
-                Spacer(Modifier.size(4.dp))
-                Text(
-                    label,
-                    color = if (selected) accent else dim,
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    MenuItem(stringResource(R.string.remove_template), XnotesIcons.trash, danger = true, onClick = { menu = false; onRemove?.invoke() })
-                }
+        // The templates to pick from: none, the app's own in the order they are used most, then the imported.
+        val imports = stringResource(R.string.templates_imported)
+        val groups = if (face == Face.PAGES) {
+            fun shown(e: TemplateLibrary.Entry) = tag == null || tag in e.template.tags
+            val (theirs, ours) = pages.filter { shown(it) }.partition { it.source == TemplateLibrary.Source.IMPORTED }
+            val plain = PageTile("none", stringResource(R.string.plain_paper), on = pageKey == PageTemplates.NONE, onClick = { pickPage(PageTemplates.NONE) }) { w, h ->
+                Thumb(null, PageTemplates.NONE, TemplateSettings(), look.paper, w, h, keep = true)
             }
-        }
-
-        // The grid's builder is not composable, so its words are looked up here.
-        val sImported = stringResource(R.string.templates_imported)
-        val sNone = stringResource(R.string.none)
-
-        fun LazyGridScope.heading(title: String) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(title, color = dim, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 12.dp))
-            }
-        }
-
-        fun LazyGridScope.gallery() {
-            if (face == Face.PAGES) {
-                fun shown(e: TemplateLibrary.Entry) = tag == null || tag in e.template.tags
-                val listed = pages.filter { (it.source == TemplateLibrary.Source.BUILT_IN || it.source == TemplateLibrary.Source.BUNDLED) && shown(it) }
-                val imported = pages.filter { it.source == TemplateLibrary.Source.IMPORTED && shown(it) }
-                if (tag == null) item(key = "none") {
-                    Tile(sNone, pageKey == PageTemplates.NONE, { pickPage(PageTemplates.NONE) }, null) { w, h -> Thumb(null, PageTemplates.NONE, TemplateSettings(), look.paper, w, h, keep = true) }
-                }
-                items(listed, key = { it.key }) { e ->
-                    Tile(e.template.name, pageKey == e.key, { pickPage(e.key) }, null) { w, h -> PageThumb(e, w, h) }
-                }
-                if (imported.isNotEmpty()) {
-                    heading(sImported)
-                    items(imported, key = { it.key }) { e ->
-                        Tile(e.template.name, pageKey == e.key, { pickPage(e.key) }, {
-                            editor.removeTemplate(e.key)
-                            if (pageKey == e.key) pickPage(PageTemplates.NONE)
-                        }) { w, h -> PageThumb(e, w, h) }
-                    }
-                }
-            } else {
-                val bundled = covers.filter { it.source != TemplateLibrary.Source.IMPORTED }
-                val imported = covers.filter { it.source == TemplateLibrary.Source.IMPORTED }
-                // None is the note without a cover, drawn as the empty frame the note shows; picking a design turns one
-                // on. A cover being changed has no None here: the pages panel's Remove cover does that.
-                if (!coverOnly) item(key = "none") {
-                    Tile(sNone, !hasCover, { coverOn = false; face = Face.COVER }, null, framed = false) { w, h -> Dashed(w, h) {} }
-                }
-                items(bundled, key = { it.key }) { e ->
-                    Tile(e.template.name, hasCover && coverKey == e.key, { pickCover(e.key) }, null) { w, h -> CoverThumb(e, w, h) }
-                }
-                if (imported.isNotEmpty()) {
-                    heading(sImported)
-                    items(imported, key = { it.key }) { e ->
-                        Tile(e.template.name, hasCover && coverKey == e.key, { pickCover(e.key) }, {
-                            editor.removeTemplate(e.key)
-                            if (coverKey == e.key) coverOn = false
-                        }) { w, h -> CoverThumb(e, w, h) }
-                    }
-                }
-            }
-        }
-
-        /** Where the picked tile sits in [f]'s gallery as [gallery] lays it out with no tag chosen, or null. */
-        fun pickedIndex(f: Face): Int? {
-            fun at(base: Int, list: List<TemplateLibrary.Entry>, key: String?) = list.indexOfFirst { it.key == key }.takeIf { it >= 0 }?.let { base + it }
-            if (f == Face.PAGES) {
-                if (pageKey == PageTemplates.NONE) return 0
-                val listed = pages.filter { it.source == TemplateLibrary.Source.BUILT_IN || it.source == TemplateLibrary.Source.BUNDLED }
-                val imported = pages.filter { it.source == TemplateLibrary.Source.IMPORTED }
-                // None, the listed ones, then Imported's heading.
-                return at(1, listed, pageKey) ?: at(2 + listed.size, imported, pageKey)
-            }
-            val bundled = covers.filter { it.source != TemplateLibrary.Source.IMPORTED }
-            val imported = covers.filter { it.source == TemplateLibrary.Source.IMPORTED }
-            val first = if (coverOnly) 0 else 1
-            if (!hasCover) return if (coverOnly) null else 0
-            return at(first, bundled, coverKey) ?: at(first + bundled.size + 1, imported, coverKey)
+            listOf(
+                TileGroup(null, listOfNotNull(plain.takeIf { tag == null }) + ours.sortedBy { templatePlace(it.template) }.map { e ->
+                    PageTile(e.key, templateName(e.template), on = pageKey == e.key, onClick = { pickPage(e.key) }) { w, h -> PageThumb(e, w, h) }
+                }),
+                TileGroup(imports, theirs.map { e ->
+                    PageTile(e.key, templateName(e.template), on = pageKey == e.key, onClick = { pickPage(e.key) }, onRemove = {
+                        editor.removeTemplate(e.key)
+                        if (pageKey == e.key) pickPage(PageTemplates.NONE)
+                    }) { w, h -> PageThumb(e, w, h) }
+                }),
+            )
+        } else {
+            val (theirs, ours) = covers.partition { it.source == TemplateLibrary.Source.IMPORTED }
+            // None is the note without a cover, drawn as the empty frame the first card shows; picking a design turns one
+            // on. A cover being changed has no None here: the pages panel's Remove cover does that.
+            val none = PageTile("none", stringResource(R.string.no_cover), on = !hasCover, framed = false, onClick = { coverOn = false; face = Face.COVER }) { w, h -> Dashed(w, h) }
+            listOf(
+                TileGroup(null, listOfNotNull(none.takeIf { !coverOnly }) + ours.sortedBy { templatePlace(it.template) }.map { e ->
+                    PageTile(e.key, templateName(e.template), on = hasCover && coverKey == e.key, onClick = { wearCover(e.key) }) { w, h -> CoverThumb(e, w, h) }
+                }),
+                TileGroup(imports, theirs.map { e ->
+                    PageTile(e.key, templateName(e.template), on = hasCover && coverKey == e.key, onClick = { wearCover(e.key) }, onRemove = {
+                        editor.removeTemplate(e.key)
+                        if (coverKey == e.key) coverOn = false
+                    }) { w, h -> CoverThumb(e, w, h) }
+                }),
+            )
         }
 
         // Customize: the picked face's name with Reset once it differs from how the screen began, then its cards.
@@ -761,11 +587,6 @@ internal fun NewNoteScreen(
             }
         }
 
-        val pagesGrid = rememberLazyGridState()
-        val coverGrid = rememberLazyGridState()
-        val aiScroll = rememberScrollState()
-        val revealed = remember { HashSet<Face>() }
-
         // Messages show here while the screen is open: the main screen's snackbar would sit beneath it.
         val snackbar = remember { SnackbarHostState() }
         DisposableEffect(editor) {
@@ -774,206 +595,110 @@ internal fun NewNoteScreen(
         }
         LaunchedEffect(editor.message) { editor.showMessage(snackbar) }
 
-        // A press anywhere but a text field ends the typing: the caret goes and the keyboard closes.
-        // Back closes the keyboard without telling the field, so the keyboard going away ends editing too.
-        val imeVisible = WindowInsets.isImeVisible
-        var imeWasVisible by remember { mutableStateOf(false) }
-        LaunchedEffect(imeVisible) {
-            if (imeVisible) {
-                imeWasVisible = true
-            } else if (imeWasVisible) {
-                imeWasVisible = false
-                focusManager.clearFocus()
-            }
-        }
         // Back steps out of Generate using AI before it leaves the screen.
         BackHandler(enabled = aiOpen && !customOpen) { aiOpen = false }
-        Surface(
-            // Read before the insets' padding, a press shares the fields' root coordinates.
-            Modifier.fillMaxSize().pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    if (fieldBounds.values.none { it.contains(down.position) }) focusManager.clearFocus()
-                }
-            }.windowInsetsPadding(WindowInsets.systemBars),
-            color = panel.sheet,
-        ) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val screenH = maxHeight
-                val wide = maxWidth >= 720.dp
-                Column(Modifier.fillMaxSize()) {
-                    TaskBar(
-                        wide, stringResource(R.string.close_new_note), onClose,
-                        actions = {
-                            // While the note is written the button spins; create() ignores another tap.
-                            BarButton(
-                                stringResource(if (coverOnly) R.string.done else R.string.create), XnotesIcons.check,
-                                enabled = if (coverOnly) hasCover else sizeOk, busy = busy,
-                            ) { create() }
-                        },
-                    ) {
-                        val nameStyle = taskNameStyle(wide)
-                        if (coverOnly) {
-                            Text(stringResource(if (coverEdit?.current == null) R.string.add_cover else R.string.change_cover_title), style = nameStyle)
-                        } else {
-                            BasicTextField(
-                                value = name,
-                                onValueChange = { v ->
-                                    val caretOnly = v.text == name.text
-                                    name = if (caretOnly && android.os.SystemClock.uptimeMillis() < keepAllUntil) {
-                                        v.copy(selection = TextRange(0, v.text.length))
-                                    } else v
-                                },
-                                singleLine = true,
-                                textStyle = nameStyle,
-                                cursorBrush = SolidColor(accent),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                // Done only ends the typing, so the name can come first and the rest after.
-                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                                decorationBox = { field ->
-                                    // A cleared name shows, dimmed, the one the note gets anyway.
-                                    Box {
-                                        if (name.text.isEmpty()) Text(initialName, style = nameStyle.copy(color = dim.copy(alpha = 0.5f)), maxLines = 1)
-                                        field()
-                                    }
-                                },
-                                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()
-                                    .onGloballyPositioned { fieldBounds["name"] = it.boundsInRoot() }
-                                    .padding(vertical = 4.dp)
-                                    .onFocusChanged {
-                                        nameFocused = it.isFocused
-                                        if (it.isFocused && !selectedOnce) {
-                                            selectedOnce = true
-                                            keepAllUntil = android.os.SystemClock.uptimeMillis() + 500
-                                            name = name.copy(selection = TextRange(0, name.text.length))
-                                        }
-                                    },
-                            )
-                            // The line under the name shows only while it is being edited.
-                            Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().height(2.dp).background(if (nameFocused) accent else Color.Transparent))
-                            if (error != null) Text(error, color = palette.danger.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-                            // Efnotes: what is being made, as the New planner and New diary screens say it.
-                            else TaskKind(stringResource(R.string.new_note_menu))
-                        }
-                    }
-                    if (wide) {
-                        Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = GUTTER), horizontalArrangement = Arrangement.spacedBy(GUTTER)) {
-                            Column(
-                                Modifier.width(NOTE_W).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 28.dp, bottom = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(22.dp),
-                            ) {
-                                Sheets(150.dp, 214.dp)
-                                if (!coverOnly) SizeRow()
-                                FaceRow(Modifier.width(312.dp))
-                            }
-                            Column(Modifier.weight(1f).fillMaxHeight()) {
-                                if (aiOpen) {
-                                    AiHeader()
-                                    AiTemplateTab(
-                                        coverOnly, wide = true, onImport = onImportTemplate,
-                                        modifier = Modifier.fillMaxSize().verticalScroll(aiScroll).padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 40.dp),
-                                    )
-                                } else {
-                                    Toolbar(220.dp, stringResource(R.string.all_templates))
-                                    // Each face keeps its own scroll, and the first time one shows, its picked tile comes into view.
-                                    val grid = if (face == Face.PAGES) pagesGrid else coverGrid
-                                    LaunchedEffect(face) {
-                                        if (!revealed.add(face)) return@LaunchedEffect
-                                        val index = pickedIndex(face) ?: return@LaunchedEffect
-                                        val info = snapshotFlow { grid.layoutInfo }.first { it.totalItemsCount > index }
-                                        val seen = info.visibleItemsInfo.firstOrNull { it.index == index }
-                                        if (seen == null || seen.offset.y + seen.size.height > info.viewportEndOffset) {
-                                            grid.scrollToItem(index)
-                                            grid.scrollBy(-info.viewportSize.height / 3f)
-                                        }
-                                    }
-                                    key(face) {
-                                        LazyVerticalGrid(
-                                            columns = GridCells.Adaptive(112.dp),
-                                            modifier = Modifier.fillMaxSize(),
-                                            state = grid,
-                                            contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                                        ) { gallery() }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(100.dp),
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    Sheets(100.dp, 140.dp)
-                                    if (!coverOnly) SizeRow()
-                                    FaceRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp))
-                                }
-                            }
-                            item(span = { GridItemSpan(maxLineSpan) }) { if (aiOpen) AiHeader() else Toolbar(168.dp, stringResource(R.string.tag_all)) }
-                            if (aiOpen) {
-                                item(span = { GridItemSpan(maxLineSpan) }) {
-                                    AiTemplateTab(coverOnly, wide = false, onImport = onImportTemplate, modifier = Modifier.padding(top = 12.dp))
-                                }
-                            } else gallery()
-                        }
-                    }
-                }
 
-                // Beside the note on a wide screen, so the sheets show every change; a tap elsewhere or Back puts it away.
-                if (wide && customOpen) {
-                    BackHandler { customOpen = false }
-                    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { customOpen = false } })
-                    val shape = MaterialTheme.shapes.large
-                    ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
-                        Column(
-                            Modifier
-                                .padding(start = GUTTER + NOTE_W + GUTTER, top = TASK_BAR)
-                                .width(PANEL_WIDTH + 24.dp)
-                                .heightIn(max = screenH - TASK_BAR - 16.dp)
-                                .shadow(6.dp, shape)
-                                .background(panel.sheet, shape)
-                                .border(1.dp, border, shape)
-                                .clip(shape)
-                                .pointerInput(Unit) { detectTapGestures { } }
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) { CustomizeContent() }
+        val list = rememberLazyListState()
+        CreatePage(
+            title = stringResource(if (!coverOnly) R.string.new_note_menu else if (coverEdit?.current == null) R.string.add_cover else R.string.change_cover_title),
+            onClose = onClose,
+            action = {
+                // While the note is written the button spins; create() ignores another tap.
+                BarButton(
+                    stringResource(if (coverOnly) R.string.done else R.string.create), XnotesIcons.check,
+                    enabled = if (coverOnly) hasCover else sizeOk, busy = busy,
+                ) { create() }
+            },
+            list = list,
+            over = { layout ->
+                // With the templates in a column of their own, the first time a face shows, its picked one comes into view.
+                val revealed = remember { HashSet<Face>() }
+                LaunchedEffect(layout.split, face) {
+                    if (!layout.split || !revealed.add(face)) return@LaunchedEffect
+                    val index = 1 + (tileRowOf(layout.columns, groups) ?: return@LaunchedEffect)
+                    val info = snapshotFlow { list.layoutInfo }.first { it.totalItemsCount > index }
+                    val seen = info.visibleItemsInfo.firstOrNull { it.index == index }
+                    if (seen == null || seen.offset + seen.size > info.viewportEndOffset) {
+                        list.scrollToItem(index)
+                        list.scrollBy(-info.viewportSize.height / 3f)
                     }
                 }
-                // On a narrow screen it rises from the bottom only as far as the sheets, which stay in view above it.
-                if (!wide && customOpen) {
-                    ModalBottomSheet(
-                        onDismissRequest = { customOpen = false },
-                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                        shape = MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
-                        containerColor = panel.sheet,
-                        dragHandle = { BottomSheetDefaults.DragHandle(color = dim.copy(alpha = 0.4f)) },
-                    ) {
-                        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = screenH * 0.6f)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) { CustomizeContent() }
+                // Customize shows each change on the first card, so that comes back into view for it.
+                LaunchedEffect(customOpen) { if (customOpen && !layout.split) list.animateScrollToItem(0) }
+                if (customOpen) {
+                    CompositionLocalProvider(LocalOnDesk provides false) {
+                        // Beside the first card on a screen lying flat; a tap elsewhere or Back puts it away.
+                        if (layout.split) {
+                            BackHandler { customOpen = false }
+                            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { customOpen = false } })
+                            val shape = MaterialTheme.shapes.large
+                            val top = SCREEN_HEADER + 12.dp
+                            ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+                                Column(
+                                    Modifier
+                                        .padding(start = layout.gutter + CREATE_PANE + layout.gutter, top = top)
+                                        .width(PANEL_WIDTH + 24.dp)
+                                        .heightIn(max = layout.height - top - 16.dp)
+                                        .shadow(6.dp, shape)
+                                        .background(panel.sheet, shape)
+                                        .border(1.dp, palette.border.toComposeColor(), shape)
+                                        .clip(shape)
+                                        .pointerInput(Unit) { detectTapGestures { } }
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) { CustomizeContent() }
+                            }
+                        } else {
+                            // Otherwise it rises from the bottom only as far as the first card, which stays in view above it, hardly dimmed.
+                            ModalBottomSheet(
+                                onDismissRequest = { customOpen = false },
+                                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                                shape = MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
+                                containerColor = panel.sheet,
+                                scrimColor = Color.Black.copy(alpha = 0.12f),
+                                dragHandle = { BottomSheetDefaults.DragHandle(color = dim.copy(alpha = 0.4f)) },
+                            ) {
+                                ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = layout.height * 0.6f)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) { CustomizeContent() }
+                                }
+                            }
                         }
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            },
+            hero = { layout -> Hero(layout) },
+            options = {
+                PrefCaption(stringResource(if (coverOnly) R.string.cover else R.string.create_page))
+                MenuCard(buildList<MenuGroup> {
+                    if (!coverOnly) {
+                        add { SizeRow() }
+                        if (custom) add { CustomRow() }
+                        add {
+                            ChoiceRow(
+                                stringResource(R.string.create_orientation),
+                                listOf(stringResource(R.string.orientation_portrait), stringResource(R.string.orientation_landscape)), if (portrait) 0 else 1,
+                            ) { setOrientation(if (it == 0) Orientation.PORTRAIT else Orientation.LANDSCAPE) }
+                        }
+                    }
+                    add { CustomizeRow() }
+                })
+            },
+        ) { layout ->
+            if (aiOpen) {
+                item("ai-head") { AiHeader() }
+                item("ai") { AiTemplateTab(coverOnly, wide = layout.split || layout.roomy, onImport = onImportTemplate, modifier = Modifier.padding(top = 12.dp)) }
+            } else {
+                item("tools") { Tools(layout) }
+                tileCard(layout.columns, (pageMm.first / pageMm.second).toFloat(), groups)
             }
         }
     }

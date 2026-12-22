@@ -280,7 +280,7 @@ internal fun PanelSegmented(
             .clip(outer)
             .then(
                 if (sunken) Modifier.background(panelColors().well).border(1.dp, palette.border.toComposeColor(), outer)
-                else Modifier.background(panelColors().card),
+                else Modifier.background(cardFill()),
             )
             .padding(3.dp),
     ) {

@@ -376,7 +376,7 @@ private fun previewEdge(): Color = LocalPalette.current.textDim.toComposeColor()
 
 @Composable
 private fun stylesSubtitle(editor: Editor): String {
-    val name = currentPageLook(editor).template?.name ?: stringResource(R.string.no_template)
+    val name = currentPageLook(editor).template?.let { templateName(it) } ?: stringResource(R.string.no_template)
     val size = editor.newPageSize?.let { stringResource(R.string.new_pages_size, pageSizeLabel(it.size)) }
     return listOfNotNull(name, size).joinToString(" · ")
 }

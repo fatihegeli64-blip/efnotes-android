@@ -145,7 +145,7 @@ internal fun TemplateGrid(
                             var menu by remember { mutableStateOf(false) }
                             val removable = e.source == TemplateLibrary.Source.IMPORTED || e.source == TemplateLibrary.Source.NOTE
                             Box {
-                                GridCell(e.template.name, isSelected(t), thumbH, onClick = { onSelect(e.key) }, onLongClick = if (removable) ({ menu = true }) else null) {
+                                GridCell(templateName(e.template), isSelected(t), thumbH, onClick = { onSelect(e.key) }, onLongClick = if (removable) ({ menu = true }) else null) {
                                     TemplateThumb(e, pageMm, drawing(e), wPx, thumbH)
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -187,7 +187,7 @@ internal fun TemplateGrid(
 @Composable
 private fun TemplateThumb(e: TemplateLibrary.Entry, pageMm: Pair<Double, Double>, d: TemplateDrawing, wPx: Int, thumbH: Dp) {
     val bmp = rememberTemplateThumb(e.template, TemplateThumbs.spec(e.key, pageMm, d, wPx), keep = true)
-    if (bmp != null) Image(bmp, contentDescription = e.template.name, Modifier.size(GRID_THUMB_W, thumbH))
+    if (bmp != null) Image(bmp, contentDescription = templateName(e.template), Modifier.size(GRID_THUMB_W, thumbH))
     else Box(Modifier.size(GRID_THUMB_W, thumbH).background(d.look.paper.toComposeColor()))
 }
 

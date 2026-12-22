@@ -130,9 +130,9 @@ internal fun MenuCard(groups: List<MenuGroup>) {
     }
 }
 
-/** A switch across the card, the whole row its target. */
+/** A switch across the card, the whole row its target; [note] follows the label in the smaller print. */
 @Composable
-internal fun MenuSwitch(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun MenuSwitch(label: String, checked: Boolean, enabled: Boolean = true, note: String? = null, onChange: (Boolean) -> Unit) {
     val palette = LocalPalette.current
     Row(
         Modifier
@@ -148,8 +148,14 @@ internal fun MenuSwitch(label: String, checked: Boolean, enabled: Boolean = true
             fontSize = 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = if (note == null) Modifier.weight(1f) else Modifier,
         )
+        if (note != null) {
+            Text(
+                note, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            )
+        }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }

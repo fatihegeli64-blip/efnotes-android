@@ -54,8 +54,8 @@ import com.xnotes.ui.theme.toComposeColor
 
 /*
  * Efnotes: the frame every screen shares, so no page brings a header, a button or a coloured row of
- * its own. Pages of Home (the library, Trash, Cloud, Settings, About) wear a [ScreenHeader]; a task
- * that fills the screen (a new note, planner or sticker) wears a [TaskBar].
+ * its own. Pages of Home (the library, Trash, Cloud, Settings, About) wear a [ScreenHeader], and so do
+ * the ones that make a notebook, planner or journal ([CreatePage]); a sticker's wears a [TaskBar].
  *
  * The app's text comes in these sizes: 22 a screen's title, 18 a page's, 16 a dialog's, 15 a field or
  * a list to move by, 14 a row, 13 what goes under or beside one, 12 a caption, 11 the smallest print.
@@ -173,11 +173,19 @@ internal fun BarButton(
     }
 }
 
-/** A task's window: the whole screen on a sheet, the system bars hidden when the app hides them. */
+/** A task's window: the whole screen, the system bars hidden when the app hides them. */
 @Composable
-internal fun TaskScreen(onDismiss: () -> Unit, content: @Composable ColumnScope.(wide: Boolean) -> Unit) {
+internal fun TaskWindow(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MatchActivityWindow()
+        content()
+    }
+}
+
+/** A [TaskWindow] on a sheet. */
+@Composable
+internal fun TaskScreen(onDismiss: () -> Unit, content: @Composable ColumnScope.(wide: Boolean) -> Unit) {
+    TaskWindow(onDismiss) {
         CompositionLocalProvider(LocalOnDesk provides false) {
             Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars), color = panelColors().sheet) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {

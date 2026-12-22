@@ -1,5 +1,6 @@
 package com.xnotes.planner
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -15,6 +16,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Efnotes' ready-made planner and journal, the web app's "Yeni Ajanda" / "Yeni Günlük": the pages
@@ -178,6 +180,30 @@ object PlannerPdf {
         for (ym in months(s)) index[P.Month(ym)]?.let { marks += it to monthName(ym) }
         index[P.Note(1)]?.let { marks += it to (if (tr) "Notlar" else "Notes") }
         return Result(out, pages.size, marks, File(out.parentFile, out.name + ".raw"))
+    }
+
+    /** The pages a planner or journal is chosen by. */
+    enum class Sample { COVER, DAY, MONTH, HABITS, PIXELS, BUDGET, READING, NOTES }
+
+    /** One page of [s], the very one [generate] draws, as a picture [width] px wide. */
+    fun sample(s: Spec, which: Sample, width: Int): Bitmap {
+        val w = width.coerceAtLeast(8)
+        val bmp = Bitmap.createBitmap(w, (w * H / W).roundToInt(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.scale(w / W, w / W)
+        val ym = months(s).first()
+        val page = when (which) {
+            Sample.COVER -> P.Cover
+            Sample.DAY -> P.Day(ym.atDay(1))
+            Sample.MONTH -> P.Month(ym)
+            Sample.HABITS -> P.Habit(ym)
+            Sample.PIXELS -> P.Pixels
+            Sample.BUDGET -> P.Budget(ym)
+            Sample.READING -> P.Reading
+            Sample.NOTES -> P.Note(1)
+        }
+        drawPage(c, Kit(s), s, page, emptyList(), emptyMap()) { _, _ -> }
+        return bmp
     }
 
     private fun monthName(ym: YearMonth) = ym.month.getDisplayName(TextStyle.FULL_STANDALONE, loc).replaceFirstChar { it.titlecase(loc) }
