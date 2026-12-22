@@ -1007,7 +1007,7 @@ internal fun HomeShelves(
             Spacer(Modifier.height(20.dp))
         }
         if (pins.isNotEmpty() || pinnedNotes.isNotEmpty()) {
-            ShelfTitle(stringResource(R.string.pinned))
+            ShelfTitle(stringResource(if (pinnedNotes.isNotEmpty()) R.string.favourites else R.string.pinned))
         }
         if (pinnedNotes.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

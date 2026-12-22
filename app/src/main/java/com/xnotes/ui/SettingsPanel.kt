@@ -38,6 +38,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -372,12 +376,17 @@ internal fun PageTile(title: String, value: String, modifier: Modifier = Modifie
             .clip(MaterialTheme.shapes.medium)
             .background(panelColors().well)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 10.dp),
+            .padding(start = 3.dp, end = 3.dp, top = 12.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.height(62.dp), contentAlignment = Alignment.Center) { preview() }
         Spacer(Modifier.height(8.dp))
-        Text(title, color = palette.text.toComposeColor(), fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A name too long for its tile is set smaller, down to a floor, before it is cut.
+        var nameSize by remember(title) { mutableFloatStateOf(13f) }
+        Text(
+            title, color = palette.text.toComposeColor(), fontSize = nameSize.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (it.hasVisualOverflow && nameSize > 11f) nameSize -= 0.5f },
+        )
         Text(value, color = palette.textDim.toComposeColor(), fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

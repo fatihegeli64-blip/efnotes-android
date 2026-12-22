@@ -93,11 +93,10 @@
     <string name="caption_new_page_size">新页面大小</string>
     <string name="same_as_previous">与上一页相同</string>
     <string name="title_margins">页边距</string>
-    <string name="title_view">视图</string>
+    <string name="title_view">页面视图</string>
     <string name="view_single">单页</string>
     <string name="view_double">双页</string>
     <string name="view_cover">封面</string>
-    <string name="caption_vertical_scrolling">纵向滚动</string>
     <string name="caption_free_movement">页面自由移动</string>
     <string name="caption_autoscroll">自动滚动</string>
     <string name="caption_autoscroll_speed">速度</string>
@@ -334,7 +333,7 @@
 
     <!-- Preferences -->
     <string name="back_to_home">返回首页</string>
-    <string name="show_sidebar">显示侧边栏</string>
+    <string name="show_sidebar">打开左侧菜单</string>
     <string name="preferences">偏好设置</string>
     <string name="pref_start_fullscreen">启动时全屏</string>
     <string name="pref_zoom_lock_pan">缩放锁定时</string>
@@ -369,7 +368,7 @@
     <string name="pref_filename_template_help">YYYY YY MM DD HH mm ss 会展开为创建日期和时间。# 会变为序号以确保文件夹中的名称不重复。</string>
 
     <!-- Home screen and explorer -->
-    <string name="collapse_sidebar">收起侧边栏</string>
+    <string name="collapse_sidebar">关闭左侧菜单</string>
     <string name="home">首页</string>
     <string name="new_note">新笔记</string>
     <string name="new_canvas">新画布</string>
@@ -434,8 +433,8 @@
     <plurals name="delete_items_confirm">
         <item quantity="other">删除 %d 个项目？此操作无法撤销。</item>
     </plurals>
-    <string name="expand_sidebar">展开侧边栏</string>
-    <string name="unpin_from_sidebar">从侧边栏取消固定</string>
+    <string name="expand_sidebar">展开左侧菜单</string>
+    <string name="unpin_from_sidebar">从左侧菜单移除</string>
     <string name="remove_name">移除名称</string>
     <string name="name_this_colour">为此颜色命名</string>
     <string name="colour_name_placeholder">例如：重要</string>
@@ -450,7 +449,7 @@
     <string name="clear">清除</string>
     <string name="in_every_folder">所有文件夹中</string>
     <string name="clear_colour_filter">清除颜色筛选</string>
-    <string name="top_folder">顶层文件夹</string>
+    <string name="top_folder">首页</string>
     <string name="view_options">视图选项</string>
     <string name="move_to_folder">移动到文件夹</string>
     <string name="move_here">移到此处</string>
@@ -466,7 +465,7 @@
     <string name="kind_no_canvases">这里没有画布。</string>
     <string name="all_kinds">所有类型</string>
     <string name="move_one_to">将“%1$s”移动到</string>
-    <string name="pin_to_sidebar">固定到侧边栏</string>
+    <string name="pin_to_sidebar">固定到左侧菜单</string>
     <plurals name="moved_items_to_trash">
         <item quantity="other">已将 %d 个项目移到回收站</item>
     </plurals>
@@ -497,7 +496,7 @@
     <string name="opening_note">正在打开笔记…</string>
     <string name="share_note">分享笔记</string>
     <string name="unsaved_changes">未保存的更改</string>
-    <string name="discard">放弃</string>
+    <string name="discard">不保存</string>
     <string name="err_save_note">无法保存笔记。</string>
     <string name="exported_pdf">已导出为 PDF。</string>
     <string name="exported_some_pdfs">已导出 %1$d / %2$d 个 PDF。</string>
@@ -552,7 +551,7 @@
     <string name="unpin_from_top">取消固定到顶部</string>
     <string name="err_pin_note">无法固定笔记。</string>
     <string name="pref_backup">备份</string>
-    <string name="pref_backup_help">你的笔和工具、工具栏、颜色、主题、手势和手写笔按键、新笔记、画布和表格的默认设置、浏览器视图、导入的字体和代码主题，打包成一个文件，带到另一台设备上。笔记文件夹、固定项、最近项和这台设备的性能设置不会带走。</string>
+    <string name="pref_backup_help">你的笔和工具、工具栏、颜色、主题、手势和手写笔按键、新笔记、画布和表格的默认设置、资料库视图、导入的字体和代码主题，打包成一个文件，带到另一台设备上。笔记文件夹、固定项、最近项和这台设备的性能设置不会带走。</string>
     <string name="import_settings_title">导入设置？</string>
     <string name="import_settings_confirm">此文件中的内容将替换当前的设置，文件中没有的内容保持不变。</string>
     <string name="settings_exported">设置已导出。</string>
@@ -867,10 +866,10 @@
     <string name="kind_pdf_note">PDF</string>
     <string name="kind_canvas">画布</string>
     <string name="more_for">“%1$s”的更多选项</string>
-    <string name="pinned_to_sidebar">已固定到侧边栏</string>
+    <string name="pinned_to_sidebar">已固定到左侧菜单</string>
     <string name="recent">最近</string>
     <string name="see_all">查看全部</string>
-    <string name="pinned">已固定</string>
+    <string name="pinned">固定的文件夹</string>
     <string name="in_folder">%1$s 中</string>
     <plurals name="pages_count">
         <item quantity="other">%d 页</item>
@@ -918,10 +917,10 @@
 
     <!-- Preferences: home and explorer -->
     <string name="pref_switcher_layouts">快速布局按钮</string>
-    <string name="pref_sidebar_sections">侧边菜单中显示</string>
+    <string name="pref_sidebar_sections">左侧菜单中显示</string>
     <string name="pref_home_opens_to">打开资料库时</string>
     <string name="last_folder">上次的文件夹</string>
-    <string name="recent_and_pinned">最近与已固定</string>
+    <string name="recent_and_pinned">最近打开和固定的文件夹</string>
     <string name="pref_tapping_file">点按文件时</string>
     <string name="tap_opens">直接打开</string>
     <string name="tap_previews">预览</string>
@@ -940,13 +939,13 @@
     <string name="prefcat_touch">触摸和按键</string>
     <string name="prefcat_touch_sub">手指、轻点、平移、音量键</string>
     <string name="prefcat_notes">笔记</string>
-    <string name="prefcat_notes_sub">全屏、标签页、页面边距、缩放</string>
+    <string name="prefcat_notes_sub">全屏、标签页、页面颜色、缩放</string>
     <string name="prefcat_new_notes">新笔记</string>
-    <string name="prefcat_new_notes_sub">名称、页面大小、页面颜色</string>
+    <string name="prefcat_new_notes_sub">名称、页面大小、方向</string>
     <string name="prefcat_text">文本和代码</string>
     <string name="prefcat_text_sub">Markdown、斜杠菜单、字体、代码</string>
     <string name="prefcat_home">首页和文件</string>
-    <string name="prefcat_home_sub">文件浏览器、回收站、PDF、颜色名称</string>
+    <string name="prefcat_home_sub">左侧菜单、回收站、PDF、颜色名称</string>
     <string name="prefcat_device">设备</string>
     <string name="prefcat_device_sub">内存、前缓冲绘制、备份</string>
     <string name="pref_search">搜索偏好设置</string>
@@ -1003,8 +1002,8 @@
     <string name="pref_keep_screen_on_title">保持屏幕常亮</string>
     <string name="pref_keep_screen_on_desc">打开笔记或画布时屏幕保持常亮</string>
     <string name="pref_pages">页面</string>
-    <string name="pref_page_margin">页面边距</string>
-    <string name="pref_page_margin_info">页面列两侧的空白。设为 0 时，适应宽度的页面会占满整个屏幕。</string>
+    <string name="pref_page_margin">页面周围的空白</string>
+    <string name="pref_page_margin_info">屏幕上页面周围的空白。为 0 时，适合宽度的页面会铺满屏幕。纸张自身的页边距在笔记设置中。</string>
     <string name="pref_px">%1$d px</string>
     <string name="pref_percent">%1$d%%</string>
     <string name="pref_smallest">最小</string>
@@ -1017,7 +1016,7 @@
     <string name="pref_presets">预设名称</string>
     <string name="pref_page_size">页面大小</string>
     <string name="pref_mm">mm</string>
-    <string name="pref_page_colour_desc">跟随主题,或为每个新页面使用同一颜色</string>
+    <string name="pref_page_colour_desc">用于所有未单独设置颜色的笔记</string>
     <string name="pref_markdown_desc">输入 #、- 或 **粗体** 会转换为样式。</string>
     <string name="pref_slash_desc">输入 / 打开块菜单。</string>
     <string name="pref_code">代码</string>
@@ -1033,7 +1032,7 @@
     <string name="pref_colour_names_desc">为标记文件的颜色命名</string>
     <string name="pref_trash_pdfs">回收站和 PDF</string>
     <string name="pref_bookmarks_desc">导出的 PDF 会为每个标题添加书签</string>
-    <string name="pref_colour_names_hint">这些名称显示在侧边栏，以及按颜色分组文件的地方。它们保存在笔记文件夹中，会随文件夹一起移动。</string>
+    <string name="pref_colour_names_hint">这些名称显示在左侧菜单，以及按颜色分组文件的地方。它们保存在笔记文件夹中，会随文件夹一起移动。</string>
     <string name="pref_cache_memory">缓存内存</string>
     <string name="pref_tab_memory">标签页内存</string>
     <string name="pref_automatic">自动</string>
@@ -1077,7 +1076,7 @@
     <string name="pref_pen_tip">笔尖</string>
     <string name="pref_finger">手指</string>
     <string name="pref_scroll_momentum_desc">抬起手指后页面会缓慢停下</string>
-    <string name="pref_zoom_lock_pan_desc">用几根手指移动页面</string>
+    <string name="pref_zoom_lock_pan_desc">用几根手指移动和翻动页面</string>
     <string name="pref_taps_hint">在屏幕上轻点即可触发</string>
     <string name="pref_fingers_2">双指</string>
     <string name="pref_fingers_3">三指</string>
@@ -1115,10 +1114,8 @@
     <string name="tile_style">样式</string>
     <string name="tile_margins">页边距</string>
     <string name="page_layout">页面布局</string>
-    <string name="vertical_scrolling_desc">页面上下连续排列</string>
     <string name="free_movement_desc">页面可向任意方向拖动</string>
     <string name="scrollbar_desc">在页面旁显示当前位置</string>
-    <string name="autoscroll_needs_vertical">仅在垂直滚动开启时可用</string>
     <string name="layout_columns_short">分栏</string>
     <string name="colour_short">颜色</string>
     <string name="sort_a_to_z_short">A – Z</string>
@@ -1153,4 +1150,19 @@
     <string name="sticker_pack">贴纸包</string>
     <string name="sticker_separation_desc">相连的贴纸没有分开时请调高</string>
     <string name="sticker_sheet_chosen">已选 %1$d / %2$d</string>
+    <string name="sync_dont_sync">关闭同步</string>
+    <string name="sync_do_sync">开启同步</string>
+    <string name="sync_dont_sync_all">关闭全部同步</string>
+    <string name="sync_sync_all">开启全部同步</string>
+    <string name="sync_dont_sync_all_title">关闭全部同步？</string>
+    <string name="sync_block_ignored">%1$s 已关闭同步</string>
+    <string name="sync_block_synced">%1$s 已开启同步</string>
+    <string name="sync_block_ignored_all">%1$s 已关闭全部同步</string>
+    <string name="sync_block_synced_all">%1$s 已开启全部同步</string>
+    <string name="sync_ignored_sub">已关闭同步、仅保存在此设备上的笔记</string>
+    <string name="vertical_scrolling_lower">滚动</string>
+    <string name="page_turning">页面切换</string>
+    <string name="page_turning_turn">翻页</string>
+    <string name="page_turning_scroll">滚动</string>
+    <string name="free_movement_turn_desc">页面可自由上下移动</string>
 </resources>

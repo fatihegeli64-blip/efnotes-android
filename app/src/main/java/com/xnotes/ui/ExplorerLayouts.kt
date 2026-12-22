@@ -254,7 +254,7 @@ private fun SectionHeader(label: String, count: Int, color: com.xnotes.core.mode
 @Composable
 private fun PinnedShelf(b: ExplorerBody, whole: Boolean, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        SectionHeader(stringResource(R.string.pinned), b.pinned.size, icon = XnotesIcons.pin)
+        SectionHeader(stringResource(R.string.favourites), b.pinned.size, icon = XnotesIcons.star)
         Spacer(Modifier.height(12.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(b.pinned, key = { it.documentUri }) { PinnedCard(b, it, whole) }

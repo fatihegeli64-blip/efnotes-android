@@ -61,7 +61,7 @@
     <string name="margin_edge_value">%1$s %2$d%%</string>
     <string name="no_template">No template</string>
     <string name="new_pages_size">new pages %1$s</string>
-    <string name="vertical_scrolling_lower">vertical scrolling</string>
+    <string name="vertical_scrolling_lower">scrolling</string>
     <string name="rotated_degrees">rotated %1$d°</string>
     <string name="filters_on">PDF filters on</string>
     <string name="filters_hint">Each change applies when you let go, since the whole PDF redraws.</string>
@@ -136,11 +136,10 @@
     <string name="caption_new_page_size">New page size</string>
     <string name="same_as_previous">Same as previous</string>
     <string name="title_margins">Margins</string>
-    <string name="title_view">View</string>
+    <string name="title_view">Page view</string>
     <string name="view_single">Single</string>
     <string name="view_double">Double</string>
     <string name="view_cover">Cover</string>
-    <string name="caption_vertical_scrolling">Vertical scrolling</string>
     <string name="caption_free_movement">Free page movement</string>
     <string name="caption_autoscroll">Autoscroll</string>
     <string name="caption_autoscroll_speed">Speed</string>
@@ -451,7 +450,7 @@
 
     <!-- Preferences -->
     <string name="back_to_home">Back to home</string>
-    <string name="show_sidebar">Show sidebar</string>
+    <string name="show_sidebar">Open the left menu</string>
     <string name="preferences">Settings</string>
     <string name="use_default">Use the default</string>
     <string name="pref_start_fullscreen">Start in fullscreen</string>
@@ -521,7 +520,7 @@
     <string name="pref_tab_memory_help">Tabs you are not looking at keep their undo while they fit. Past this, the least recently used are unloaded and open again from their file.</string>
 
     <!-- Home screen and explorer -->
-    <string name="collapse_sidebar">Collapse sidebar</string>
+    <string name="collapse_sidebar">Close the left menu</string>
     <string name="home">Home</string>
     <string name="new_note">New note</string>
     <string name="close_new_note">Close without creating</string>
@@ -635,8 +634,8 @@
         <item quantity="one">Delete %d item? This can’t be undone.</item>
         <item quantity="other">Delete %d items? This can’t be undone.</item>
     </plurals>
-    <string name="expand_sidebar">Expand sidebar</string>
-    <string name="unpin_from_sidebar">Unpin from sidebar</string>
+    <string name="expand_sidebar">Expand the left menu</string>
+    <string name="unpin_from_sidebar">Remove from the left menu</string>
     <string name="remove_name">Remove name</string>
     <string name="name_this_colour">Name this colour</string>
     <string name="colour_name_placeholder">e.g. Important</string>
@@ -651,7 +650,7 @@
     <string name="clear">Clear</string>
     <string name="in_every_folder">in every folder</string>
     <string name="clear_colour_filter">Clear colour filter</string>
-    <string name="top_folder">Top folder</string>
+    <string name="top_folder">Home</string>
     <string name="view_options">View options</string>
     <string name="move_to_folder">Move to folder</string>
     <string name="move_here">Move here</string>
@@ -667,7 +666,7 @@
     <string name="kind_no_canvases">No canvases here.</string>
     <string name="all_kinds">All kinds</string>
     <string name="move_one_to">Move “%1$s” to</string>
-    <string name="pin_to_sidebar">Pin to sidebar</string>
+    <string name="pin_to_sidebar">Pin to the left menu</string>
     <plurals name="moved_items_to_trash">
         <item quantity="one">Moved %d item to Trash</item>
         <item quantity="other">Moved %d items to Trash</item>
@@ -705,7 +704,7 @@
     <string name="opening_note">Opening note…</string>
     <string name="share_note">Share note</string>
     <string name="unsaved_changes">Unsaved changes</string>
-    <string name="discard">Discard</string>
+    <string name="discard">Don\'t save</string>
     <string name="err_save_note">Could not save the note.</string>
     <string name="exported_pdf">Exported to PDF.</string>
     <string name="exported_some_pdfs">Exported %1$d of %2$d PDFs.</string>
@@ -762,7 +761,7 @@
     <string name="unpin_from_top">Remove from favourites</string>
     <string name="err_pin_note">Couldn’t add to favourites.</string>
     <string name="pref_backup">Backup</string>
-    <string name="pref_backup_help">Your pens and tools, toolbars, colours, theme, gestures and stylus buttons, the defaults for new notes, canvases and tables, explorer views, imported fonts and code theme, in one file to carry to another device. The notes folder, pins, recents and this device’s performance settings stay behind.</string>
+    <string name="pref_backup_help">Your pens and tools, toolbars, colours, theme, gestures and stylus buttons, the defaults for new notes, canvases and tables, library views, imported fonts and code theme, in one file to carry to another device. The notes folder, pins, recents and this device’s performance settings stay behind.</string>
     <string name="import_settings_title">Import settings?</string>
     <string name="import_settings_confirm">Everything this file holds replaces what is set now. Anything it leaves out stays as it is.</string>
     <string name="settings_exported">Settings exported.</string>
@@ -1134,10 +1133,10 @@
     <string name="kind_pdf_note">PDF</string>
     <string name="kind_canvas">Canvas</string>
     <string name="more_for">More for %1$s</string>
-    <string name="pinned_to_sidebar">Pinned to sidebar</string>
+    <string name="pinned_to_sidebar">Pinned to the left menu</string>
     <string name="recent">Recent</string>
     <string name="see_all">See all</string>
-    <string name="pinned">Pinned</string>
+    <string name="pinned">Pinned folders</string>
     <string name="in_folder">In %1$s</string>
     <plurals name="pages_count">
         <item quantity="one">%d page</item>
@@ -1188,10 +1187,10 @@
 
     <!-- Preferences: home and explorer -->
     <string name="pref_switcher_layouts">Quick layout buttons</string>
-    <string name="pref_sidebar_sections">Shown in the side menu</string>
+    <string name="pref_sidebar_sections">Shown in the left menu</string>
     <string name="pref_home_opens_to">When the library opens</string>
     <string name="last_folder">Last folder</string>
-    <string name="recent_and_pinned">Recent &amp; pinned</string>
+    <string name="recent_and_pinned">Recent &amp; pinned folders</string>
     <string name="pref_tapping_file">Tapping a file</string>
     <string name="pref_import_pdfs">Imported PDFs</string>
     <string name="import_as_pdf">PDF</string>
@@ -1285,11 +1284,11 @@
     <string name="sync_download_auto">Automatically</string>
     <string name="sync_delete_from_drive">Delete from Drive</string>
     <string name="sync_delete_from_drive_body">%1$s is deleted from Google Drive and from every device. A copy goes to this device\'s Trash.</string>
-    <string name="sync_dont_sync">Don\'t sync</string>
-    <string name="sync_do_sync">Sync</string>
-    <string name="sync_dont_sync_all">Don\'t sync anything</string>
-    <string name="sync_sync_all">Undo Don\'t sync anything</string>
-    <string name="sync_dont_sync_all_title">Don\'t sync anything?</string>
+    <string name="sync_dont_sync">Turn sync off</string>
+    <string name="sync_do_sync">Turn sync on</string>
+    <string name="sync_dont_sync_all">Turn all sync off</string>
+    <string name="sync_sync_all">Turn all sync on</string>
+    <string name="sync_dont_sync_all_title">Turn all sync off?</string>
     <string name="sync_dont_sync_all_body">At the next Sync, every note is deleted from Google Drive and every device stops syncing. Each device keeps its own notes, and notes only on Drive download here first.</string>
     <string name="sync_count_ignored">Not synced</string>
     <string name="sync_mark_ignored">Not synced</string>
@@ -1299,9 +1298,9 @@
     <string name="sync_sign_in_again">Sign in again</string>
     <string name="sync_trouble_full">Google Drive is full. Sync resumes once there is space on Drive.</string>
     <string name="sync_trouble_not_granted">Sign-in did not let Efnotes use Google Drive. Connect again and allow access to Drive.</string>
-    <string name="sync_trouble_other_folder">Sync was set up for another folder than the one the explorer shows now.</string>
+    <string name="sync_trouble_other_folder">Sync was set up for another folder than the one the library shows now.</string>
     <string name="sync_follow_folder">Sync this folder instead</string>
-    <string name="sync_trouble_no_folder">Choose a folder for the explorer, and sync starts in it.</string>
+    <string name="sync_trouble_no_folder">Choose a folder for the library, and sync starts in it.</string>
     <string name="sync_trouble_failed">Sync ran into a problem. It tries again at the next check.</string>
     <string name="sync_trouble_unreadable">The notes folder reads as empty, so sync waits. It tries again at the next check.</string>
     <string name="sync_q_conflict">Changed on %1$s too</string>
@@ -1331,7 +1330,7 @@
     <string name="sync_compare_failed">The other version could not be downloaded.</string>
     <string name="sync_action_failed">Google Drive could not be reached. Try again when online.</string>
     <string name="sync_change_folder_title">Change the synced folder?</string>
-    <string name="sync_change_folder_body">Google Drive sync follows the folder the explorer shows. Changing it pauses sync until you choose what to do on the Sync page.</string>
+    <string name="sync_change_folder_body">Google Drive sync follows the folder the library shows. Changing it pauses sync until you choose what to do on the Sync page.</string>
     <string name="sync_continue">Continue</string>
     <string name="newer_format_read_only">This note was saved by a newer Efnotes. Update Efnotes to edit it.</string>
     <string name="sync_folder_top">the top folder</string>
@@ -1386,7 +1385,7 @@
     <string name="sync_needs_you_sub">Notes changed in two places, or deleted in one. Choose what each keeps.</string>
     <string name="sync_synced_sub">Notes on this device and on Google Drive</string>
     <string name="sync_drive_sub">Notes on Google Drive that this device has not downloaded</string>
-    <string name="sync_ignored_sub">Notes Don\'t sync keeps on this device only</string>
+    <string name="sync_ignored_sub">Notes with sync turned off, kept on this device only</string>
     <string name="sync_list_empty">None</string>
     <string name="sync_recent_sub">What sync did, newest first, one block per sync</string>
     <string name="sync_settings_sub">When notes move between this device and Google Drive</string>
@@ -1401,10 +1400,10 @@
     <string name="sync_col_size">Size</string>
     <string name="sync_block_pass">Sync at %1$s</string>
     <string name="sync_block_answered">Answered at %1$s</string>
-    <string name="sync_block_ignored">Don\'t sync turned on at %1$s</string>
-    <string name="sync_block_ignored_all">Don\'t sync anything turned on at %1$s</string>
-    <string name="sync_block_synced">Don\'t sync turned off at %1$s</string>
-    <string name="sync_block_synced_all">Don\'t sync anything turned off at %1$s</string>
+    <string name="sync_block_ignored">Sync turned off at %1$s</string>
+    <string name="sync_block_ignored_all">All sync turned off at %1$s</string>
+    <string name="sync_block_synced">Sync turned on at %1$s</string>
+    <string name="sync_block_synced_all">All sync turned on at %1$s</string>
     <string name="sync_block_by_you">by you</string>
     <string name="sync_sum_pushed">%d pushed</string>
     <string name="sync_sum_pulled">%d pulled</string>
@@ -1469,13 +1468,13 @@
     <string name="prefcat_touch">Touch and keys</string>
     <string name="prefcat_touch_sub">Finger, taps, panning, volume keys</string>
     <string name="prefcat_notes">Notes</string>
-    <string name="prefcat_notes_sub">Fullscreen, tabs, page gaps, zoom</string>
+    <string name="prefcat_notes_sub">Fullscreen, tabs, page colour, zoom</string>
     <string name="prefcat_new_notes">New notes</string>
-    <string name="prefcat_new_notes_sub">Name, page size, page colour</string>
+    <string name="prefcat_new_notes_sub">Name, page size, orientation</string>
     <string name="prefcat_text">Text and code</string>
     <string name="prefcat_text_sub">Markdown, slash menu, fonts, code</string>
     <string name="prefcat_home">Home and files</string>
-    <string name="prefcat_home_sub">Explorer, trash, PDFs, colour names</string>
+    <string name="prefcat_home_sub">Left menu, trash, PDFs, colour names</string>
     <string name="prefcat_device">Device</string>
     <string name="prefcat_device_sub">Memory, front buffering, backup</string>
     <string name="pref_search">Search settings</string>
@@ -1535,8 +1534,8 @@
     <string name="pref_keep_screen_on_title">Keep the screen on</string>
     <string name="pref_keep_screen_on_desc">The screen stays on while a note or canvas is open</string>
     <string name="pref_pages">Pages</string>
-    <string name="pref_page_margin">Page margin</string>
-    <string name="pref_page_margin_info">The space each side of the page column. At 0, a page fit to the width fills the screen from edge to edge.</string>
+    <string name="pref_page_margin">Space around pages</string>
+    <string name="pref_page_margin_info">The space left on screen around a page. At 0, a page fit to the width fills the screen from edge to edge. The paper\'s own margins are in Note settings.</string>
     <string name="pref_px">%1$d px</string>
     <string name="pref_percent">%1$d%%</string>
     <string name="pref_smallest">Smallest</string>
@@ -1549,7 +1548,7 @@
     <string name="pref_presets">Ready-made names</string>
     <string name="pref_page_size">Page size</string>
     <string name="pref_mm">mm</string>
-    <string name="pref_page_colour_desc">Follows the theme, or one colour for every new page</string>
+    <string name="pref_page_colour_desc">Used in every note without a colour of its own</string>
     <string name="pref_markdown_desc">Typing #, - or **bold** turns into styles.</string>
     <string name="pref_slash_desc">Type / for a menu of blocks.</string>
     <string name="pref_code">Code</string>
@@ -1565,7 +1564,7 @@
     <string name="pref_colour_names_desc">Name the colours you mark files with</string>
     <string name="pref_trash_pdfs">Trash and PDFs</string>
     <string name="pref_bookmarks_desc">Exported PDFs get a bookmark for every heading</string>
-    <string name="pref_colour_names_hint">The names show in the sidebar and wherever files are grouped by colour. They are kept in the notes folder, so they travel with it.</string>
+    <string name="pref_colour_names_hint">The names show in the left menu and wherever files are grouped by colour. They are kept in the notes folder, so they travel with it.</string>
     <string name="pref_cache_memory">Cache memory</string>
     <string name="pref_tab_memory">Tab memory</string>
     <string name="pref_automatic">Automatic</string>
@@ -1839,7 +1838,7 @@
     <string name="pref_pen_tip">Pen tip</string>
     <string name="pref_finger">Fingers</string>
     <string name="pref_scroll_momentum_desc">The page glides to a stop once the finger lifts</string>
-    <string name="pref_zoom_lock_pan_desc">How many fingers move the page</string>
+    <string name="pref_zoom_lock_pan_desc">How many fingers move and turn the page</string>
     <string name="pref_taps_hint">A short tap on the screen runs them</string>
     <string name="pref_fingers_2">Two fingers</string>
     <string name="pref_fingers_3">Three fingers</string>
@@ -1876,10 +1875,8 @@
     <string name="tile_style">Style</string>
     <string name="tile_margins">Margins</string>
     <string name="page_layout">Page layout</string>
-    <string name="vertical_scrolling_desc">Pages run one under the other</string>
     <string name="free_movement_desc">The page can be dragged any way</string>
     <string name="scrollbar_desc">Shows your place beside the page</string>
-    <string name="autoscroll_needs_vertical">Works while vertical scrolling is on</string>
     <string name="layout_columns_short">Columns</string>
     <string name="colour_short">Colour</string>
     <string name="sort_a_to_z_short">A – Z</string>
@@ -1909,4 +1906,8 @@
     <string name="sticker_pack">Pack</string>
     <string name="sticker_separation_desc">Raise it when touching stickers stay joined</string>
     <string name="sticker_sheet_chosen">%1$d of %2$d chosen</string>
+    <string name="page_turning">Moving between pages</string>
+    <string name="page_turning_turn">Turning</string>
+    <string name="page_turning_scroll">Scrolling</string>
+    <string name="free_movement_turn_desc">The page moves up and down freely</string>
 </resources>

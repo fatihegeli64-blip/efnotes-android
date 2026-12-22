@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -188,8 +189,10 @@ private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFu
             close()
             editor.toggleReadOnly()
         }
-        CardDivider(14.dp)
-        AutoscrollSwitch(editor, vs)
+        if (vs.verticalScroll) {
+            CardDivider(14.dp)
+            AutoscrollSwitch(editor)
+        }
     }
     PanelGap()
     val view: @Composable () -> Unit = { SpreadPicture(if (vs.mode == ViewingMode.DOUBLE) 2 else 1, vs.mode == ViewingMode.COVER, on = true) }
@@ -205,18 +208,13 @@ private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFu
     }
 }
 
-/** Autoscroll's row, the same on the front page and on View: what it waits for while it cannot run, how fast it goes while it does. */
+/** Autoscroll's row, the same on the front page and on View, with how fast it goes while it does. Shown only where pages scroll: turned pages have nothing to roll. */
 @Composable
-private fun AutoscrollSwitch(editor: Editor, vs: ViewSettings) = PanelSwitch(
+private fun AutoscrollSwitch(editor: Editor) = PanelSwitch(
     stringResource(R.string.caption_autoscroll),
     editor.autoScrollOn,
-    enabled = vs.verticalScroll,
     icon = XnotesIcons.autoscroll,
-    note = when {
-        !vs.verticalScroll -> stringResource(R.string.autoscroll_needs_vertical)
-        editor.autoScrollOn -> stringResource(R.string.speed_mm_s, tenths(editor.autoScrollSpeed))
-        else -> null
-    },
+    note = if (editor.autoScrollOn) stringResource(R.string.speed_mm_s, tenths(editor.autoScrollSpeed)) else null,
 ) { editor.setAutoScroll(it) }
 
 /** "Zoom limit   Off ›", the foot of the zoom's card. */
@@ -879,14 +877,34 @@ private fun ViewPage(editor: Editor, s: ViewState, onBack: () -> Unit, onFilters
     }
     PanelGap()
     PanelCard(padding = PaddingValues(vertical = 2.dp)) {
-        PanelSwitch(stringResource(R.string.caption_vertical_scrolling), vs.verticalScroll, icon = XnotesIcons.pagesDown, note = stringResource(R.string.vertical_scrolling_desc)) { on -> set { it.copy(verticalScroll = on) } }
+        // Turning and scrolling rule each other out, so they are one choice of two.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 14.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (vs.verticalScroll) XnotesIcons.pagesDown else XnotesIcons.bookOpen, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.page_turning), color = palette.text.toComposeColor(), fontSize = 14.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
+            Box(Modifier.width(186.dp)) {
+                PanelSegmented(
+                    listOf(stringResource(R.string.page_turning_turn), stringResource(R.string.page_turning_scroll)),
+                    if (vs.verticalScroll) 1 else 0,
+                    { i -> set { it.copy(verticalScroll = i == 1) } },
+                )
+            }
+        }
         CardDivider(14.dp)
-        PanelSwitch(stringResource(R.string.caption_free_movement), vs.freeMovement, icon = XnotesIcons.pan, note = stringResource(R.string.free_movement_desc)) { on -> set { it.copy(freeMovement = on) } }
+        PanelSwitch(
+            stringResource(R.string.caption_free_movement), vs.freeMovement, icon = XnotesIcons.pan,
+            note = stringResource(if (vs.verticalScroll) R.string.free_movement_desc else R.string.free_movement_turn_desc),
+        ) { on -> set { it.copy(freeMovement = on) } }
         CardDivider(14.dp)
         PanelSwitch(stringResource(R.string.caption_scrollbar), vs.scrollbar, icon = XnotesIcons.scrollbar, note = stringResource(R.string.scrollbar_desc)) { on -> set { it.copy(scrollbar = on) } }
-        CardDivider(14.dp)
         // Autoscroll lives outside the View settings, so it never stirs the "Default for all notes" row.
-        AutoscrollSwitch(editor, vs)
+        if (vs.verticalScroll) {
+            CardDivider(14.dp)
+            AutoscrollSwitch(editor)
+        }
         if (editor.autoScrollOn) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
                 val speed = editor.autoScrollSpeed
