@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -114,12 +115,12 @@ private fun shownFolder(path: String): String =
 /** Which notes a list on the Sync page holds. */
 private enum class SyncList { SYNCED, DRIVE_ONLY, IGNORED }
 
-/** What the page beside the rail shows. */
+/** What the page beside the front page shows. */
 private enum class SyncView(val list: SyncList? = null) {
     CHANGES, NEEDS_YOU, SYNCED(SyncList.SYNCED), DRIVE_ONLY(SyncList.DRIVE_ONLY), IGNORED(SyncList.IGNORED), RECENT, SETTINGS,
 }
 
-/** The width from which the rail and its page sit side by side, and the rail's share of it. */
+/** The width from which the front page and the one picked sit side by side, and the front page's share of it. */
 private val TWO_PANES = 720.dp
 private val RAIL_WIDTH = 296.dp
 
@@ -130,8 +131,8 @@ private val TABLE_WIDTH = 520.dp
 private const val BLOCK_ROWS = 8
 
 /**
- * The Sync page. Before connecting: the button that starts it. After: a rail with the state, the
- * lists and the settings, and beside it the one picked; on a narrow screen the rail, then the pick.
+ * The Sync page. Before connecting: the button that starts it. After: a front page with the state,
+ * the lists and the settings, and the one picked beside it; on a narrow screen the front page, then the pick.
  * While a note covers it ([live] false) it holds still, so nothing under the note recomposes or animates.
  */
 @Composable
@@ -140,7 +141,7 @@ internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () ->
     val context = LocalContext.current
     val s by remember(live) { if (live) SyncEngine.state else emptyFlow<SyncEngine.State>() }.collectAsState(SyncEngine.state.value)
     val prefs = remember(editor.prefsVersion) { editor.preferences }
-    // Null shows the rail alone on a narrow screen, and Changes beside it on a wide one.
+    // Null shows the front page alone on a narrow screen, and Changes beside it on a wide one.
     var view by remember { mutableStateOf<SyncView?>(null) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmIgnoreAll by remember { mutableStateOf(false) }
@@ -154,38 +155,41 @@ internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () ->
     LaunchedEffect(s.connected) { if (!s.connected) view = null }
     LaunchedEffect(s.questions.isEmpty()) { if (s.questions.isEmpty() && view == SyncView.NEEDS_YOU) view = SyncView.CHANGES }
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader(
-            stringResource(R.string.sync),
-            leading = if (sidebarOpen) null else ({ HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar) }),
-            beside = { AboutSync() },
-        ) {
-            if (s.connected) {
-                BarButton(stringResource(R.string.sync_now_button), XnotesIcons.sync, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
-                SyncOverflow(s.allIgnored, onIgnoreAll = { if (s.allIgnored) ignoreAll(false) else confirmIgnoreAll = true }, onDisconnect = { confirmDisconnect = true })
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= TWO_PANES
+        val shown = view ?: if (wide) SyncView.CHANGES else null
+        Column(Modifier.fillMaxSize()) {
+            ScreenHeader(
+                stringResource(R.string.sync),
+                leading = if (sidebarOpen) null else ({ HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar) }),
+                beside = { AboutSync() },
+            ) {
+                if (s.connected) {
+                    // The front page has its own Sync now, on the state's card.
+                    if (!wide && shown != null) BarButton(stringResource(R.string.sync_now_button), XnotesIcons.sync, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
+                    SyncOverflow(s.allIgnored, onIgnoreAll = { if (s.allIgnored) ignoreAll(false) else confirmIgnoreAll = true }, onDisconnect = { confirmDisconnect = true })
+                }
             }
-        }
-        if (!s.connected) {
-            NotConnected(s, connect, Modifier.weight(1f).fillMaxWidth())
-        } else {
-            // Worked out again when a list changes, not on every step of a transfer.
-            val rows = remember(s.queue, s.waiting, s.behind, s.transfers.keys) { queueRows(s) }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
-                val wide = maxWidth >= TWO_PANES
-                val shown = view ?: if (wide) SyncView.CHANGES else null
+            if (!s.connected) {
+                NotConnected(s, connect, Modifier.weight(1f).fillMaxWidth())
+            } else {
+                // Worked out again when a list changes, not on every step of a transfer.
+                val rows = remember(s.queue, s.waiting, s.behind, s.transfers.keys) { queueRows(s) }
                 val open = { v: SyncView -> view = v }
                 val page = @Composable { v: SyncView, onBack: (() -> Unit)?, modifier: Modifier ->
                     SyncPage(editor, s, prefs, rows, v, onBack, open, { deleting = it }, connect, modifier)
                 }
-                when {
-                    wide -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Rail(s, prefs, rows, shown, live, Modifier.width(RAIL_WIDTH).fillMaxHeight(), open)
-                        page(shown ?: SyncView.CHANGES, null, Modifier.weight(1f).fillMaxHeight())
-                    }
-                    shown == null -> Rail(s, prefs, rows, null, live, Modifier.fillMaxSize(), open)
-                    else -> {
-                        BackHandler { view = null }
-                        page(shown, { view = null }, Modifier.fillMaxSize())
+                Box(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
+                    when {
+                        wide -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            SyncFront(s, prefs, rows, shown, live, Modifier.width(RAIL_WIDTH).fillMaxHeight(), open)
+                            page(shown ?: SyncView.CHANGES, null, Modifier.weight(1f).fillMaxHeight())
+                        }
+                        shown == null -> SyncFront(s, prefs, rows, null, live, Modifier.fillMaxSize(), open)
+                        else -> {
+                            BackHandler { view = null }
+                            page(shown, { view = null }, Modifier.fillMaxSize())
+                        }
                     }
                 }
             }
@@ -250,14 +254,9 @@ private fun AboutSync() {
 /** The header's ⋮: a look at Drive, reading all of it again, the whole folder's Don't sync, and disconnecting. */
 @Composable
 private fun SyncOverflow(allIgnored: Boolean, onIgnoreAll: () -> Unit, onDisconnect: () -> Unit) {
-    val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
-        Tooltip(stringResource(R.string.more)) {
-            IconButton(onClick = { open = true }) {
-                Icon(XnotesIcons.more, stringResource(R.string.more), tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp))
-            }
-        }
+        HeaderButton(XnotesIcons.more, stringResource(R.string.more)) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             MenuItem(stringResource(R.string.sync_fetch), XnotesIcons.fetch, onClick = { open = false; SyncEngine.run(Direction.FETCH) })
             MenuItem(stringResource(R.string.sync_read_all), XnotesIcons.cloud, onClick = { open = false; SyncEngine.check(full = true) })
@@ -302,67 +301,119 @@ private fun NotConnected(s: SyncEngine.State, onConnect: () -> Unit, modifier: M
     }
 }
 
-// --- the rail ---
+// --- the front page ---
 
 private fun busy(s: SyncEngine.State): Boolean = s.status == SyncEngine.Status.CHECKING || s.status == SyncEngine.Status.SIGNING_IN
 
 /** How many notes Changes lists, each once. */
 private fun QueueRows.count(s: SyncEngine.State): Int = s.transfers.size + pushNext.size + pushWaits.size + pullNext.size + pullWaits.size
 
-/** The left of the page: the state, a row for each thing the page shows, and Drive's space at its foot. */
+/** The width from which the front page sets its counts side by side. */
+private val FRONT_TILES = 480.dp
+
+/**
+ * The front page: the state on its card, how many notes are where, a row for each thing the page
+ * shows, and Drive's space. As the rail beside a page, the one [shown] is marked and the words are fewer.
+ */
 @Composable
-private fun Rail(s: SyncEngine.State, prefs: Preferences, rows: QueueRows, shown: SyncView?, live: Boolean, modifier: Modifier, onOpen: (SyncView) -> Unit) {
-    BoxWithConstraints(modifier.clip(MaterialTheme.shapes.medium).background(panelColors().card)) {
-        // At least the rail's height, so the space sits at its foot until the rows need to scroll.
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            StatusBlock(s, prefs, live)
-            RailRow(XnotesIcons.sync, stringResource(R.string.sync_changes), shown == SyncView.CHANGES, rows.count(s)) { onOpen(SyncView.CHANGES) }
-            if (s.questions.isNotEmpty()) {
-                val asked = s.questions.distinctBy { SyncPaths.key(it.path) }.size
-                RailRow(XnotesIcons.conflict, stringResource(R.string.sync_state_needs_you), shown == SyncView.NEEDS_YOU, asked, alert = true) { onOpen(SyncView.NEEDS_YOU) }
+private fun SyncFront(s: SyncEngine.State, prefs: Preferences, rows: QueueRows, shown: SyncView?, live: Boolean, modifier: Modifier, onOpen: (SyncView) -> Unit) {
+    val rail = shown != null
+    val counts = listOf(
+        SyncCount(SyncView.SYNCED, XnotesIcons.synced, R.string.sync_count_synced, R.string.sync_tile_synced, s.synced.size),
+        SyncCount(SyncView.DRIVE_ONLY, XnotesIcons.cloud, R.string.sync_count_drive, R.string.sync_tile_drive, s.driveOnly.size),
+        SyncCount(SyncView.IGNORED, XnotesIcons.thisDevice, R.string.sync_count_ignored, R.string.sync_tile_ignored, s.ignored.size),
+    )
+    BoxWithConstraints(modifier) {
+        val roomy = maxWidth >= FRONT_TILES
+        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            StatusCard(s, prefs, live, roomy)
+            PrefCaption(stringResource(R.string.prefcat_notes))
+            if (roomy) TileGrid(counts.size, counts.size, gap = 12.dp) { i, m -> CountTile(counts[i], m) { onOpen(counts[i].view) } }
+            else PanelCard(padding = PaddingValues(0.dp)) {
+                counts.forEachIndexed { i, c ->
+                    if (i > 0) CardDivider(ICON_ROW_INSET)
+                    FrontRow(c.icon, stringResource(c.name), if (rail) null else stringResource(c.about), shown == c.view, c.count) { onOpen(c.view) }
+                }
             }
-            RailDivider()
-            RailRow(XnotesIcons.synced, stringResource(R.string.sync_count_synced), shown == SyncView.SYNCED, s.synced.size) { onOpen(SyncView.SYNCED) }
-            RailRow(XnotesIcons.cloud, stringResource(R.string.sync_count_drive), shown == SyncView.DRIVE_ONLY, s.driveOnly.size) { onOpen(SyncView.DRIVE_ONLY) }
-            RailRow(XnotesIcons.thisDevice, stringResource(R.string.sync_count_ignored), shown == SyncView.IGNORED, s.ignored.size) { onOpen(SyncView.IGNORED) }
-            RailDivider()
-            RailRow(XnotesIcons.history, stringResource(R.string.sync_recent), shown == SyncView.RECENT) { onOpen(SyncView.RECENT) }
-            RailRow(XnotesIcons.settings, stringResource(R.string.sync_settings), shown == SyncView.SETTINGS) { onOpen(SyncView.SETTINGS) }
-            Spacer(Modifier.weight(1f))
-            SpaceBlock(s)
+            PrefCaption(stringResource(R.string.sync_caption))
+            PanelCard(padding = PaddingValues(0.dp)) {
+                FrontRow(XnotesIcons.sync, stringResource(R.string.sync_changes), if (rail) null else changesText(s, rows), shown == SyncView.CHANGES, rows.count(s).takeIf { it > 0 }) { onOpen(SyncView.CHANGES) }
+                if (s.questions.isNotEmpty()) {
+                    CardDivider(ICON_ROW_INSET)
+                    val asked = s.questions.distinctBy { SyncPaths.key(it.path) }.size
+                    FrontRow(XnotesIcons.conflict, stringResource(R.string.sync_state_needs_you), if (rail) null else stringResource(R.string.sync_front_needs_you), shown == SyncView.NEEDS_YOU, asked, alert = true) { onOpen(SyncView.NEEDS_YOU) }
+                }
+                CardDivider(ICON_ROW_INSET)
+                FrontRow(XnotesIcons.history, stringResource(R.string.sync_recent), if (rail) null else stringResource(R.string.sync_front_recent), shown == SyncView.RECENT) { onOpen(SyncView.RECENT) }
+                CardDivider(ICON_ROW_INSET)
+                FrontRow(XnotesIcons.settings, stringResource(R.string.sync_settings), if (rail) null else stringResource(R.string.sync_front_settings), shown == SyncView.SETTINGS) { onOpen(SyncView.SETTINGS) }
+            }
+            SpaceCard(s, roomy)
         }
     }
 }
 
-/** A row of the rail, filled and edged in the accent while its page shows; a red badge when it needs the user. */
+/** Notes counted by where they are: the list they open, its [name] and what being in it means. */
+private class SyncCount(val view: SyncView, val icon: ImageVector, val name: Int, val about: Int, val count: Int)
+
+/** What the next pass moves, in a line. */
 @Composable
-private fun RailRow(icon: ImageVector, label: String, selected: Boolean, count: Int? = null, alert: Boolean = false, onClick: () -> Unit) {
+private fun changesText(s: SyncEngine.State, rows: QueueRows): String {
+    val send = rows.pushNext.size + rows.pushWaits.size + s.transfers.values.count { it.up }
+    val fetch = rows.count(s) - send
+    val sending = pluralStringResource(R.plurals.sync_state_to_send, send, send)
+    val fetching = pluralStringResource(R.plurals.sync_state_to_fetch, fetch, fetch)
+    return when {
+        send > 0 && fetch > 0 -> stringResource(R.string.sync_state_send_fetch, sending, fetching)
+        send > 0 -> sending
+        fetch > 0 -> fetching
+        else -> stringResource(R.string.sync_front_no_changes)
+    }
+}
+
+/** A count as a tile of its own: the number large, dim at none. */
+@Composable
+private fun CountTile(c: SyncCount, modifier: Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    val fg = if (selected) palette.selectionForeground.toComposeColor() else palette.text.toComposeColor()
+    val dim = palette.textDim.toComposeColor()
+    Column(
+        modifier.clip(MaterialTheme.shapes.large).background(cardFill()).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(c.icon)
+            Spacer(Modifier.weight(1f))
+            Icon(XnotesIcons.next, null, tint = dim, modifier = Modifier.size(18.dp))
+        }
+        Text("${c.count}", color = if (c.count > 0) palette.text.toComposeColor() else dim.copy(alpha = 0.7f), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(c.name), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(c.about), color = dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** A row of the front page; washed in the accent while its page shows beside it; a red badge when it needs the user. */
+@Composable
+private fun FrontRow(icon: ImageVector, label: String, about: String?, selected: Boolean, count: Int? = null, alert: Boolean = false, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val dim = palette.textDim.toComposeColor()
     val danger = palette.danger.toComposeColor()
     Row(
-        Modifier.fillMaxWidth().height(44.dp).clip(shape)
-            .then(if (selected) Modifier.background(palette.selectionBackground.toComposeColor()).border(1.dp, palette.accent.toComposeColor(), shape) else Modifier)
-            .selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = if (about != null) 66.dp else 56.dp)
+            .then(if (selected) Modifier.background(softAccent()) else Modifier)
+            .selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (alert) danger else palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
+        IconTile(icon, fill = if (alert) danger.copy(alpha = 0.13f) else null, ink = if (alert) danger else null)
         Spacer(Modifier.width(14.dp))
-        Text(label, color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        PrefLabel(label, about, modifier = Modifier.weight(1f))
         if (count != null && alert) {
             Box(Modifier.height(22.dp).widthIn(min = 22.dp).clip(CircleShape).background(danger).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                 Text("$count", color = palette.materialColors.onError.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         } else if (count != null) {
-            Text("$count", color = if (selected) fg else palette.textDim.toComposeColor(), fontSize = 13.sp)
+            Text("$count", color = dim, fontSize = 14.sp)
         }
+        Icon(XnotesIcons.next, null, tint = dim, modifier = Modifier.padding(start = 10.dp).size(18.dp))
     }
-}
-
-@Composable
-private fun RailDivider() {
-    Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(LocalPalette.current.border.toComposeColor()))
 }
 
 /** The state in a few words, its mark (none while a pass runs, for the spinner) and whether it is trouble. */
@@ -396,34 +447,60 @@ internal fun stateView(s: SyncEngine.State): StateView {
     }
 }
 
-/** The rail's head: the state on its tile, when sync last ran and runs next, and what is left to upload. */
+/** The state on its card: Drive's cloud with the state's mark on it, when sync last ran and runs next, Sync now, and what is left to upload. */
 @Composable
-private fun StatusBlock(s: SyncEngine.State, prefs: Preferences, live: Boolean) {
+private fun StatusCard(s: SyncEngine.State, prefs: Preferences, live: Boolean, roomy: Boolean) {
     val palette = LocalPalette.current
     val state = stateView(s)
-    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp)) {
+    val good = state.icon == XnotesIcons.synced
+    val sync = @Composable { modifier: Modifier ->
+        BarButton(stringResource(R.string.sync_now_button), XnotesIcons.sync, modifier, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
+    }
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(heroWash()).padding(if (roomy) 20.dp else 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.small).background(panelColors().raised), contentAlignment = Alignment.Center) {
-                // Under a note the spinner would keep asking for frames nobody sees.
-                if (state.icon != null) Icon(state.icon, null, tint = state.tint, modifier = Modifier.size(26.dp))
-                else if (live) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = state.tint)
+            Box {
+                Box(Modifier.size(if (roomy) 76.dp else 56.dp).clip(MaterialTheme.shapes.large).background(softAccent()), contentAlignment = Alignment.Center) {
+                    Icon(XnotesIcons.cloud, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(if (roomy) 40.dp else 30.dp))
+                }
+                StateBadge(state, good, live, Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp))
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
+            Spacer(Modifier.width(if (roomy) 22.dp else 18.dp))
+            Column(Modifier.weight(1f).padding(end = if (roomy) 12.dp else 0.dp)) {
                 Text(
                     state.text, color = if (state.danger) state.tint else palette.text.toComposeColor(),
-                    fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontSize = if (roomy) 21.sp else 17.sp, lineHeight = if (roomy) 27.sp else 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                Text(whenText(s, prefs, live), color = palette.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
+                for (line in whenLines(s, prefs, live)) {
+                    Text(line, color = palette.textDim.toComposeColor(), fontSize = if (roomy) 13.sp else 12.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 1.dp))
+                }
             }
+            if (roomy) sync(Modifier)
         }
+        if (!roomy) sync(Modifier.padding(top = 16.dp).fillMaxWidth())
         if (s.upLeft > 0L) UploadLeft(s)
+    }
+}
+
+/** The state's mark on the cloud's corner: green while all is well, turning while a pass runs. */
+@Composable
+private fun StateBadge(state: StateView, good: Boolean, live: Boolean, modifier: Modifier) {
+    val card = cardFill()
+    if (good) ChosenBadge(modifier, fill = goodGreen(), size = 26.dp)
+    else Box(modifier.size(30.dp).background(card, CircleShape), contentAlignment = Alignment.Center) {
+        if (state.icon != null) {
+            Box(Modifier.size(26.dp).background(state.tint, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(state.icon, null, tint = card, modifier = Modifier.size(16.dp))
+            }
+        } else if (live) {
+            // Under a note the spinner would keep asking for frames nobody sees.
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp, color = state.tint)
+        }
     }
 }
 
 /** When sync last ran, and when it runs next, counting down each second; or that it waits for Sync. */
 @Composable
-private fun whenText(s: SyncEngine.State, prefs: Preferences, live: Boolean): String {
+private fun whenLines(s: SyncEngine.State, prefs: Preferences, live: Boolean): List<String> {
     val context = LocalContext.current
     val at = s.lastPass?.at ?: s.lastChecked
     val last = if (at > 0L) stringResource(R.string.sync_last_sync, clockOf(context, at)) else stringResource(R.string.sync_last_never)
@@ -436,7 +513,7 @@ private fun whenText(s: SyncEngine.State, prefs: Preferences, live: Boolean): St
             stringResource(R.string.sync_next_in, "%d:%02d".format(left / 60, left % 60))
         }
     }
-    return if (next == null) last else "$last · $next"
+    return listOfNotNull(last, next)
 }
 
 /** How much is left to upload, and one bar for all of it: what moves now, what this pass sends next and what waits. */
@@ -446,55 +523,57 @@ private fun UploadLeft(s: SyncEngine.State) {
     val context = LocalContext.current
     val done = s.upDone
     val fraction = (done.toFloat() / (done + s.upLeft)).coerceIn(0f, 1f)
-    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.sync_up_left), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
             Text(Formatter.formatShortFileSize(context, s.upLeft) + " · " + percentText((fraction * 100).toInt()), color = palette.text.toComposeColor(), fontSize = 12.sp, maxLines = 1)
         }
         LinearProgressIndicator(
             progress = { fraction },
-            modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(CircleShape),
+            modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(CircleShape),
             color = palette.accent.toComposeColor(),
-            trackColor = palette.border.toComposeColor(),
+            trackColor = softAccent(),
         )
     }
 }
 
-/** Drive's space at the foot of the rail: what the notes take, and how much of its limit the account uses. */
+/** Drive's space: what the notes take, and how much of its limit the account uses. */
 @Composable
-private fun SpaceBlock(s: SyncEngine.State) {
+private fun SpaceCard(s: SyncEngine.State, roomy: Boolean) {
     if (s.driveUsed < 0L && s.notesSize < 0L) return
     val palette = LocalPalette.current
     val context = LocalContext.current
-    val colors = panelColors()
-    Column(
-        Modifier.padding(4.dp).fillMaxWidth().clip(MaterialTheme.shapes.small).background(colors.raised).padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val account = if (s.driveUsed < 0L) null else {
+        val used = Formatter.formatShortFileSize(context, s.driveUsed)
+        if (s.driveLimit > 0L) stringResource(R.string.sync_space_account_of, used, Formatter.formatShortFileSize(context, s.driveLimit))
+        else stringResource(R.string.sync_space_account, used)
+    }
+    PrefCaption(stringResource(R.string.sync_space))
+    PanelCard(padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(XnotesIcons.space, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(XnotesIcons.space, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            val size = if (s.notesSize >= 0L) Formatter.formatShortFileSize(context, s.notesSize) else null
+            val words = if (size != null) stringResource(R.string.sync_space_notes, size) else stringResource(R.string.sync_drive)
             Text(
-                if (s.notesSize >= 0L) stringResource(R.string.sync_space_notes, Formatter.formatShortFileSize(context, s.notesSize)) else stringResource(R.string.sync_space),
-                color = palette.text.toComposeColor(), fontSize = 13.sp, maxLines = 1,
+                buildAnnotatedString {
+                    append(words)
+                    val at = if (size != null) words.indexOf(size) else -1
+                    if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), at, at + size!!.length)
+                },
+                color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f),
+            )
+            if (roomy && account != null) Text(account, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1)
+        }
+        if (s.driveUsed >= 0L && s.driveLimit > 0L) {
+            LinearProgressIndicator(
+                progress = { (s.driveUsed.toFloat() / s.driveLimit).coerceIn(0f, 1f) },
+                modifier = Modifier.padding(top = 14.dp).fillMaxWidth().height(8.dp).clip(CircleShape),
+                color = palette.accent.toComposeColor(),
+                trackColor = panelColors().well,
             )
         }
-        if (s.driveUsed >= 0L) {
-            if (s.driveLimit > 0L) {
-                LinearProgressIndicator(
-                    progress = { (s.driveUsed.toFloat() / s.driveLimit).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = palette.accent.toComposeColor(),
-                    trackColor = colors.card,
-                )
-            }
-            val used = Formatter.formatShortFileSize(context, s.driveUsed)
-            Text(
-                if (s.driveLimit > 0L) stringResource(R.string.sync_space_account_of, used, Formatter.formatShortFileSize(context, s.driveLimit))
-                else stringResource(R.string.sync_space_account, used),
-                color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1,
-            )
-        }
+        if (!roomy && account != null) Text(account, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
     }
 }
 
@@ -578,9 +657,9 @@ private fun listedPaths(s: SyncEngine.State, listing: SyncList): List<String> = 
     SyncList.IGNORED -> s.ignored
 }.distinctBy { SyncPaths.key(it) }
 
-// --- the pages beside the rail ---
+// --- the pages the front page opens ---
 
-/** The card beside the rail showing [view]; [onBack], on a narrow screen, goes back to the rail. */
+/** The card showing [view]; [onBack], on a narrow screen, goes back to the front page. */
 @Composable
 private fun SyncPage(
     editor: Editor,
@@ -594,7 +673,7 @@ private fun SyncPage(
     onConnect: () -> Unit,
     modifier: Modifier,
 ) {
-    BoxWithConstraints(modifier.clip(MaterialTheme.shapes.medium).background(panelColors().card)) {
+    BoxWithConstraints(modifier.clip(MaterialTheme.shapes.large).background(cardFill())) {
         val table = maxWidth >= TABLE_WIDTH
         Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
             val list = view.list
