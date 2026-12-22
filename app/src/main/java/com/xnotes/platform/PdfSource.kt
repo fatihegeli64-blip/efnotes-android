@@ -12,6 +12,7 @@ import com.xnotes.core.model.PdfKey
 import com.xnotes.core.model.TextMarkup
 import com.xnotes.core.pdf.MarkupPainter
 import com.xnotes.core.pdf.PdfPageGeometry
+import com.xnotes.core.pdf.PdfRaster
 import com.xnotes.core.search.SearchText
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -155,8 +156,8 @@ class PdfSource private constructor(
         markups: List<TextMarkup> = emptyList(),
     ): AndroidRasterSurface? {
         val (wPts, hPts) = pageSizePoints(index) ?: return null
-        val fullW = (wPts * pxPerPt).roundToInt()
-        val fullH = (hPts * pxPerPt).roundToInt()
+        val fullW = PdfRaster.whole(wPts * pxPerPt)
+        val fullH = PdfRaster.whole(hPts * pxPerPt)
         if (fullW <= 0 || fullH <= 0) return null
         return render(
             index, fullW, fullH, regionLeftPx, regionTopPx,

@@ -2583,7 +2583,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                         com.xnotes.core.model.Rooms.drawBanded(renderer, bg, at, page.rooms, sw, sh)
                     } else {
                         renderer.save()
-                        renderer.clipRect(slice)
+                        renderer.clipRect(com.xnotes.core.pdf.PdfRaster.clip(slice, at, Rect(0.0, 0.0, sw, sh), state.footprint(page)))
                         renderer.drawRaster(bg, at)
                         renderer.restore()
                     }
