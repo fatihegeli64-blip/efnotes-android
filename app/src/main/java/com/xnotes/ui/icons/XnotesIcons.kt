@@ -49,13 +49,18 @@ object XnotesIcons {
     private fun circle(cx: Double, cy: Double, r: Double): String =
         "M ${cx - r} $cy a $r $r 0 1 0 ${2 * r} 0 a $r $r 0 1 0 ${-2 * r} 0"
 
+    /** Every box in the set has the same soft corner: 2 on a frame, 1 on the small ones inside or beside others. */
     private fun rect(x: Double, y: Double, w: Double, h: Double): String =
-        "M $x $y h $w v $h h ${-w} Z"
+        roundRect(x, y, w, h, if (minOf(w, h) >= 11.0) 2.0 else 1.0)
 
     private fun roundRect(x: Double, y: Double, w: Double, h: Double, r: Double): String =
         "M ${x + r} $y h ${w - 2 * r} a $r $r 0 0 1 $r $r v ${h - 2 * r} " +
             "a $r $r 0 0 1 ${-r} $r h ${-(w - 2 * r)} a $r $r 0 0 1 ${-r} ${-r} " +
             "v ${-(h - 2 * r)} a $r $r 0 0 1 $r ${-r} Z"
+
+    /** A [sticker]'s peeled square, 7 across, its corner at ([x], [y]). */
+    private fun tinySticker(x: Int, y: Int): String =
+        "M ${x + 1} $y h 3.2 l 2.8 2.8 v 3.2 a 1 1 0 0 1 -1 1 h -5 a 1 1 0 0 1 -1 -1 v -5 a 1 1 0 0 1 1 -1 Z"
 
     private fun ellipse(cx: Double, cy: Double, rx: Double, ry: Double): String =
         "M ${cx - rx} $cy a $rx $ry 0 1 0 ${2 * rx} 0 a $rx $ry 0 1 0 ${-2 * rx} 0"
@@ -131,6 +136,10 @@ object XnotesIcons {
     val listBullet = icon("M3 12h.01", "M3 18h.01", "M3 6h.01", "M8 12h13", "M8 18h13", "M8 6h13")
     val listOrdered = icon("M10 12h11", "M10 18h11", "M10 6h11", "M4 10h2", "M4 6h1v4", "M6 18H4c0-1 2-2 2-3s-1-1.5-2-1")
     val checkboxItem = icon(rect(4.0, 4.0, 16.0, 16.0), "M9 12 11 14 15 10")
+    val code = icon("M16 18l6-6-6-6", "M8 6l-6 6 6 6")
+    val sigma = icon("M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2")
+    /** A table under its heading row. */
+    val table = icon(rect(3.0, 3.0, 18.0, 18.0), "M3 9h18", "M3 15h18", "M12 9v12")
     val alignLeft = icon("M15 12H3", "M17 18H3", "M21 6H3")
     val alignCenter = icon("M17 12H7", "M19 18H5", "M21 6H3")
     val alignRight = icon("M21 12H9", "M21 18H7", "M21 6H3")
@@ -145,6 +154,12 @@ object XnotesIcons {
         "M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z", "M15 3v4a2 2 0 0 0 2 2h4",
         "M8 13h.01", "M16 13h.01", "M10 16s.8 1 2 1c1.3 0 2-1 2-1",
     )
+    // Its two makers, from the same peeled square: one with a photo in it, and a sheet of four.
+    val stickerPhoto = icon(
+        "M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z", "M15 3v4a2 2 0 0 0 2 2h4",
+        circle(8.5, 8.5, 1.5), "M20.4 20.4l-4.7-4.7a2 2 0 0 0-2.8 0L7.6 21",
+    )
+    val stickerSheet = icon(tinySticker(3, 3), tinySticker(14, 3), tinySticker(3, 14), tinySticker(14, 14))
     val mic = icon("M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
     val music = icon("M9 18V5l12-2v13", circle(6.0, 18.0, 3.0), circle(18.0, 16.0, 3.0))
     // The recording menu's stop: a plain square.
@@ -219,6 +234,8 @@ object XnotesIcons {
         "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z",
         "M14 7 17 10", "M5 6v4", "M19 14v4", "M10 2v2", "M7 8H3", "M21 16h-4", "M11 3H9",
     )
+    /** A closed notebook, its binding down the side: the thing the library holds. */
+    val notebook = icon("M2 6h4", "M2 10h4", "M2 14h4", "M2 18h4", roundRect(4.0, 2.0, 16.0, 20.0, 2.0), "M16 2v20")
     val bookOpen = icon(
         "M12 7v14",
         "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z",
@@ -364,9 +381,13 @@ object XnotesIcons {
     val chevronUp = icon("M18 15l-6-6-6 6")
     val chevronRight = icon("M9 6l6 6-6 6")
     val chevronLeft = icon("M15 6l-6 6 6 6")
-    val star = icon("M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z")
-    val gridPlus = icon("M4 4h6v6H4Z", "M14 4h6v6h-6Z", "M4 14h6v6H4Z", "M17 14v6", "M14 17h6")
-    val sparkles = icon("M12 3.5l1.7 4.6 4.6 1.7-4.6 1.7L12 16.1l-1.7-4.6-4.6-1.7 4.6-1.7Z", "M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z")
+    private const val STAR = "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16Z"
+    val star = icon(STAR)
+    val starFilled = solid(STAR)
+    val sparkles = icon(
+        "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0Z",
+        "M20 3v4", "M22 5h-4", "M4 17v2", "M5 18H3",
+    )
     val clock = icon(circle(12.0, 12.0, 10.0), "M12 6v6l4 2")
     // The tray's items: Lucide "hourglass", "timer" and "panel-top-close", a tomato, and "sliders-horizontal".
     val hourglass = icon(
@@ -386,13 +407,13 @@ object XnotesIcons {
     val thisDevice = icon(roundRect(5.0, 2.0, 14.0, 20.0, 2.5), "M12 18h.01")
     // The Sync page's set: where a note lives, which way it moves, and what sync did.
     val synced = icon(roundRect(2.5, 8.0, 8.5, 12.5, 1.6), "M5.5 17.8h2.5", "M13.2 15.5h5.3a3.3 3.3 0 0 0 .5-6.55 4.6 4.6 0 0 0-8.6-.9")
-    val cloud = icon("M7.5 18.5h10a4 4 0 0 0 .6-7.95 6 6 0 0 0-11.5 1.5A3.25 3.25 0 0 0 7.5 18.5z")
-    val push = icon("M12 15.5V4.5", "M7.5 9L12 4.5L16.5 9", "M4.5 15v3.25c0 .97.78 1.75 1.75 1.75h11.5c.97 0 1.75-.78 1.75-1.75V15")
-    val pull = icon("M12 4.5v11", "M7.5 11L12 15.5L16.5 11", "M4.5 15v3.25c0 .97.78 1.75 1.75 1.75h11.5c.97 0 1.75-.78 1.75-1.75V15")
+    val cloud = icon("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z")
+    val push = exportDoc
+    val pull = importDoc
     val conflict = icon(circle(6.5, 5.5, 2.0), circle(17.5, 5.5, 2.0), circle(12.0, 18.5, 2.0), "M6.5 7.5v1.5a3 3 0 0 0 3 3h5a3 3 0 0 0 3-3V7.5", "M12 12v4.5")
-    val history = icon("M3.75 12a8.25 8.25 0 1 0 2.4-5.83", "M3.5 3.75v3.5H7", "M12 7.75V12l3 2")
-    val fetch = icon("M20 12a8 8 0 1 1-2.35-5.65", "M20 4v4h-4")
-    val space = icon(circle(12.0, 12.0, 8.25), "M12 3.75V12l5.85 5.85")
+    val history = icon("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2")
+    val fetch = rotateRight
+    val space = icon(circle(12.0, 12.0, 9.0), "M12 3v9l6.36 6.36")
     val wifi = icon("M2.75 9.25a13 13 0 0 1 18.5 0", "M5.9 12.6a8.5 8.5 0 0 1 12.2 0", "M9.1 15.9a4 4 0 0 1 5.8 0", "M12 19.25h.01")
     val dot = solid(circle(12.0, 12.0, 3.5))
     val exclaim = icon("M12 6v8", "M12 18h.01")
@@ -441,6 +462,11 @@ object XnotesIcons {
     val github = icon("M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22")
     val heart = icon("M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z")
 
+    // What a planner or a diary page can hold.
+    val question = icon(circle(12.0, 12.0, 10.0), "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01")
+    val smile = icon(circle(12.0, 12.0, 10.0), "M8 14s1.5 2 4 2 4-2 4-2", "M9 9h.01", "M15 9h.01")
+    val droplet = icon("M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z")
+
     // The Preferences categories.
     /** Light and dark: a circle, its right half filled. */
     val theme: ImageVector = ImageVector.Builder(name = "xn", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
@@ -453,10 +479,15 @@ object XnotesIcons {
         .build()
     /** A floating bar of tools over the lines of a page. */
     val toolbarPrefs = icon("M5 4h14a3 3 0 0 1 0 6H5a3 3 0 0 1 0-6Z", "M8 7h.01", "M12 7h.01", "M16 7h.01", "M5 15h14", "M5 19h9")
-    val stylus = icon("M15 4l5 5L9 20H4v-5Z", "M13 6l5 5")
-    val touch = icon("M10 15V5.5a1.5 1.5 0 0 1 3 0V11l4.6 1.1a2 2 0 0 1 1.5 2.3L18 20h-7.5l-4.2-4.6a1.6 1.6 0 0 1 2.4-2.1Z")
-    val filePlus = icon("M6 3h9l4 4v14H6Z", "M12.5 11v6", "M9.5 14h6")
+    val stylus = icon(
+        "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497Z", "M15 5l4 4",
+    )
+    val touch = icon(
+        "M18 11v-1a2 2 0 0 0-4 0", "M14 10V9a2 2 0 0 0-4 0v1", "M10 9.5V4a2 2 0 0 0-4 0v10",
+        "M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
+    )
+    val filePlus = icon("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z", "M14 2v6h6", "M12 12v6", "M9 15h6")
     /** A letter A beside the angle brackets of code. */
     val textCode = icon("M3 19 8 5l5 14", "M5 14h6", "M17 9l-2.5 3 2.5 3", "M20 9l2.5 3-2.5 3")
-    val tablet = icon(roundRect(4.0, 3.0, 16.0, 18.0, 2.0), "M11 18h2")
+    val tablet = icon(roundRect(4.0, 2.0, 16.0, 20.0, 2.0), "M12 18h.01")
 }

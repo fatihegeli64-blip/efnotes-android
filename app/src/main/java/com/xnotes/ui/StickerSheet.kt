@@ -49,7 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Efnotes "Sticker sayfasından paket": one picture holding many stickers (a sticker sheet, a
+ * Efnotes "Sticker sayfası": one picture holding many stickers (a sticker sheet, a
  * Pinterest page…) is split into single stickers on the device. The background colour is read off
  * the edges and flooded inward; every part that stands apart from it becomes a sticker. Touching
  * stickers are pulled apart by eroding [R] pixels, then each grows back over its own pixels.

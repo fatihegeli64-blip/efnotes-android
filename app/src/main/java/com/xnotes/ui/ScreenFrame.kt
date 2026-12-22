@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -45,7 +44,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -242,45 +240,6 @@ internal fun TaskName(value: String, hint: String, kind: String, wide: Boolean, 
         modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(vertical = 4.dp),
     )
     TaskKind(kind)
-}
-
-/** The soft colours an icon's tile comes in; a tile keeps its hue in the dark and drops the glare. */
-internal enum class TileTone(tile: Long, ink: Long) {
-    MINT(0xFFDDF3E8, 0xFF2E8B57),
-    ROSE(0xFFF8DDE6, 0xFF9C2F5A),
-    BLUE(0xFFDDE7F8, 0xFF2F5A9C),
-    AMBER(0xFFFBEBCB, 0xFF9C6A1E),
-    LEAF(0xFFDDF3DD, 0xFF3C8A3C),
-    VIOLET(0xFFE8E2F6, 0xFF5B47A6),
-    TEAL(0xFFDDF0F3, 0xFF2A7C8A),
-    GREY(0xFFEDEFF3, 0xFF5A6472),
-    ;
-
-    private val tile = Color(tile)
-    private val ink = Color(ink)
-
-    fun fill(dark: Boolean) = if (dark) lerp(ink, Color.White, 0.25f).copy(alpha = 0.26f) else tile
-    fun mark(dark: Boolean) = if (dark) lerp(ink, Color.White, 0.55f) else ink
-}
-
-/** An icon on a soft coloured tile. */
-@Composable
-internal fun ToneTile(icon: ImageVector, tone: TileTone, size: Dp = 28.dp) {
-    val dark = LocalPalette.current.isDark
-    Box(Modifier.size(size).clip(MaterialTheme.shapes.small).background(tone.fill(dark)), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = tone.mark(dark), modifier = Modifier.size(size * 0.57f))
-    }
-}
-
-/** A menu row led by a [ToneTile]; [more] marks one that opens further rows. */
-@Composable
-internal fun ToneMenuItem(label: String, icon: ImageVector, tone: TileTone, more: Boolean = false, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        onClick = onClick,
-        leadingIcon = { ToneTile(icon, tone) },
-        trailingIcon = if (more) ({ Icon(XnotesIcons.next, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
-    )
 }
 
 /** The round mark at a card's corner: ticked in the accent while the card is chosen. */

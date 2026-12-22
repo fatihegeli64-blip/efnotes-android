@@ -84,7 +84,7 @@ internal fun FilePreview(b: ExplorerBody, e: BrowseEntry, where: String?, action
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(kindIcon(kind), null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(15.dp))
+                            Icon(kindIcon(kind), null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
                             val count = if (pages > 0 && !landscape) " · " + pluralStringResource(R.plurals.pages_count, pages, pages) else ""
                             Text(kindLabel(kind) + count, color = palette.textDim.toComposeColor(), fontSize = 13.sp)
                         }

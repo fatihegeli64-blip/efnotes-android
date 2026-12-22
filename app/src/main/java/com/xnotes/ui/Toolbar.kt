@@ -633,10 +633,10 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
                     Spacer(Modifier.height(4.dp))
                     MenuDivider()
                 }
-                ToneMenuItem(stringResource(R.string.sticker_favorites), XnotesIcons.star, TileTone.AMBER, more = true) { at = "favs" }
-                ToneMenuItem(stringResource(R.string.sticker_pack_mine), XnotesIcons.sticker, TileTone.ROSE, more = true) { at = "mine" }
-                ToneMenuItem(stringResource(R.string.sticker_maker_menu), XnotesIcons.sparkles, TileTone.VIOLET) { onDismiss(); onMaker() }
-                ToneMenuItem(stringResource(R.string.sticker_sheet_menu), XnotesIcons.gridPlus, TileTone.BLUE) { onDismiss(); onSheet() }
+                MenuItem(stringResource(R.string.sticker_favorites), XnotesIcons.star, more = true) { at = "favs" }
+                MenuItem(stringResource(R.string.sticker_pack_mine), XnotesIcons.sticker, more = true) { at = "mine" }
+                MenuItem(stringResource(R.string.sticker_maker_menu), XnotesIcons.stickerPhoto) { onDismiss(); onMaker() }
+                MenuItem(stringResource(R.string.sticker_sheet_menu), XnotesIcons.stickerSheet) { onDismiss(); onSheet() }
             }
             "favs" -> {
                 MenuBack(stringResource(R.string.sticker_favorites)) { at = "root" }
@@ -709,7 +709,7 @@ private fun StickerCell(editor: Editor, file: java.io.File, size: androidx.compo
         contentAlignment = Alignment.Center,
     ) {
         StickerThumb(file, size - 10.dp)
-        if (editor.isFavoriteSticker(file)) Icon(XnotesIcons.star, null, tint = TileTone.AMBER.mark(palette.isDark), modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp))
+        if (editor.isFavoriteSticker(file)) Icon(XnotesIcons.starFilled, null, tint = palette.accent.toComposeColor(), modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val fav = editor.isFavoriteSticker(file)
             MenuItem(stringResource(if (fav) R.string.sticker_unfavorite else R.string.sticker_favorite), XnotesIcons.star) { menu = false; editor.toggleFavoriteSticker(file) }
@@ -791,7 +791,7 @@ private fun rememberStickerSheetPicker(editor: Editor): () -> Unit {
 }
 
 /**
- * Efnotes "Fotoğraftan sticker yap": a photo is picked, cut out in [StickerMakerDialog], saved to the
+ * Efnotes "Fotoğraftan sticker": a photo is picked, cut out in [StickerMakerDialog], saved to the
  * library under Benimkiler and dropped on the page where the view is.
  */
 @Composable

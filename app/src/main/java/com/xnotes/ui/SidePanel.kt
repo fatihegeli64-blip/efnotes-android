@@ -877,7 +877,7 @@ private fun PageSelectionMore(
 private fun BarAction(icon: ImageVector, desc: String, tint: Rgba = LocalPalette.current.textDim, onClick: () -> Unit) {
     Tooltip(desc) {
         IconButton(onClick = onClick, modifier = Modifier.size(34.dp, 40.dp)) {
-            Icon(icon, desc, tint = tint.toComposeColor(), modifier = Modifier.size(19.dp))
+            Icon(icon, desc, tint = tint.toComposeColor(), modifier = Modifier.size(20.dp))
         }
     }
 }

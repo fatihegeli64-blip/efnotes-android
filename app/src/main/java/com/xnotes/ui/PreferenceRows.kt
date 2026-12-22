@@ -239,7 +239,7 @@ internal fun InfoButton(about: String, text: String) {
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(XnotesIcons.info, null, tint = (if (open) palette.accent else palette.textDim).toComposeColor(), modifier = Modifier.size(17.dp))
+            Icon(XnotesIcons.info, null, tint = (if (open) palette.accent else palette.textDim).toComposeColor(), modifier = Modifier.size(18.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(340.dp)) {
             Text(

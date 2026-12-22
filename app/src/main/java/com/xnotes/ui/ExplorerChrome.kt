@@ -409,7 +409,7 @@ internal fun ViewOptionsMenu(
                         DropdownMenuItem(
                             text = { Text(stringResource(l.labelRes)) },
                             onClick = { close(); onChange(view.copy(layout = l)) },
-                            leadingIcon = { Icon(layoutIcon(l), null, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(layoutIcon(l), null, modifier = Modifier.size(MENU_ICON)) },
                             selected = l == layout,
                         )
                     }

@@ -341,7 +341,7 @@ private fun PlusCell(tray: Tray, open: Boolean, onToggle: () -> Unit, onDismiss:
                 DropdownMenuItem(
                     text = { Text(trayLabel(item)) },
                     onClick = { tray.toggle(item) },
-                    leadingIcon = { Icon(trayIcon(item), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(trayIcon(item), contentDescription = null, modifier = Modifier.size(MENU_ICON)) },
                     trailingIcon = { RowCheck(tray.has(item)) },
                 )
             }

@@ -442,7 +442,7 @@ private fun StripTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (showIcon) Icon(kindIcon(kind), contentDescription = null, tint = iconTint, modifier = Modifier.size(15.dp))
+            if (showIcon) Icon(kindIcon(kind), contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
             Text(
                 title,
                 style = TITLE,
@@ -660,7 +660,7 @@ internal fun TabDragLayer(editor: Editor, bar: TabBarState) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(kindIcon(tabs[id]?.kind ?: DocumentKind.NOTE), contentDescription = null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(15.dp))
+                    Icon(kindIcon(tabs[id]?.kind ?: DocumentKind.NOTE), contentDescription = null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
                     Text(tabs.titleOf(id), style = TITLE, color = palette.text.toComposeColor(), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }

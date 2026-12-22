@@ -289,7 +289,7 @@ private fun TrashRow(
             Box {
                 Tooltip(stringResource(R.string.more)) {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
-                        Icon(XnotesIcons.more, stringResource(R.string.more_for, label(item)), tint = dim, modifier = Modifier.size(17.dp))
+                        Icon(XnotesIcons.more, stringResource(R.string.more_for, label(item)), tint = dim, modifier = Modifier.size(18.dp))
                     }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

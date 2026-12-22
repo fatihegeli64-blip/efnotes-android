@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -110,12 +111,12 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                 PrefCaption(stringResource(R.string.planner_extras))
                 Cards(
                     listOf(
-                        Opt(XnotesIcons.check, TileTone.ROSE, stringResource(R.string.planner_habits), stringResource(R.string.planner_monthly), spec.habits) { spec = spec.copy(habits = !spec.habits) },
-                        Opt(XnotesIcons.layoutGrid, TileTone.VIOLET, stringResource(R.string.planner_pixels), stringResource(R.string.planner_one_page), spec.pixels) { spec = spec.copy(pixels = !spec.pixels) },
-                        Opt(XnotesIcons.columns, TileTone.LEAF, stringResource(R.string.planner_budget), stringResource(R.string.planner_monthly), spec.budget) { spec = spec.copy(budget = !spec.budget) },
-                        Opt(XnotesIcons.bookOpen, TileTone.BLUE, stringResource(R.string.planner_reading), stringResource(R.string.planner_one_page), spec.reading) { spec = spec.copy(reading = !spec.reading) },
-                        Opt(XnotesIcons.edit, TileTone.AMBER, stringResource(R.string.planner_notes), stringResource(R.string.planner_ten_pages), spec.notes) { spec = spec.copy(notes = !spec.notes) },
-                        Opt(XnotesIcons.tabs, TileTone.GREY, stringResource(R.string.planner_tabs), stringResource(R.string.planner_tabs_sub), spec.tabs) { spec = spec.copy(tabs = !spec.tabs) },
+                        Opt(XnotesIcons.checkboxItem, stringResource(R.string.planner_habits), stringResource(R.string.planner_monthly), spec.habits) { spec = spec.copy(habits = !spec.habits) },
+                        Opt(XnotesIcons.layoutGrid, stringResource(R.string.planner_pixels), stringResource(R.string.planner_one_page), spec.pixels) { spec = spec.copy(pixels = !spec.pixels) },
+                        Opt(XnotesIcons.columns, stringResource(R.string.planner_budget), stringResource(R.string.planner_monthly), spec.budget) { spec = spec.copy(budget = !spec.budget) },
+                        Opt(XnotesIcons.bookOpen, stringResource(R.string.planner_reading), stringResource(R.string.planner_one_page), spec.reading) { spec = spec.copy(reading = !spec.reading) },
+                        Opt(XnotesIcons.edit, stringResource(R.string.planner_notes), stringResource(R.string.planner_ten_pages), spec.notes) { spec = spec.copy(notes = !spec.notes) },
+                        Opt(XnotesIcons.tabs, stringResource(R.string.planner_tabs), stringResource(R.string.planner_tabs_sub), spec.tabs) { spec = spec.copy(tabs = !spec.tabs) },
                     ),
                 )
             } else {
@@ -137,20 +138,20 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                 PrefCaption(stringResource(R.string.diary_on_page))
                 Cards(
                     listOf(
-                        Opt(XnotesIcons.info, TileTone.BLUE, stringResource(R.string.diary_question), stringResource(R.string.diary_question_sub), spec.question) { spec = spec.copy(question = !spec.question) },
-                        Opt(XnotesIcons.palette, TileTone.VIOLET, stringResource(R.string.diary_mood), stringResource(R.string.diary_mood_sub), spec.mood) { spec = spec.copy(mood = !spec.mood) },
-                        Opt(XnotesIcons.heart, TileTone.ROSE, stringResource(R.string.diary_grateful), stringResource(R.string.diary_grateful_sub), spec.grateful) { spec = spec.copy(grateful = !spec.grateful) },
-                        Opt(XnotesIcons.image, TileTone.AMBER, stringResource(R.string.diary_photo), stringResource(R.string.diary_photo_sub), spec.photo) { spec = spec.copy(photo = !spec.photo) },
-                        Opt(XnotesIcons.dot, TileTone.TEAL, stringResource(R.string.diary_water), stringResource(R.string.diary_water_sub), spec.water) { spec = spec.copy(water = !spec.water) },
+                        Opt(XnotesIcons.question, stringResource(R.string.diary_question), stringResource(R.string.diary_question_sub), spec.question) { spec = spec.copy(question = !spec.question) },
+                        Opt(XnotesIcons.smile, stringResource(R.string.diary_mood), stringResource(R.string.diary_mood_sub), spec.mood) { spec = spec.copy(mood = !spec.mood) },
+                        Opt(XnotesIcons.heart, stringResource(R.string.diary_grateful), stringResource(R.string.diary_grateful_sub), spec.grateful) { spec = spec.copy(grateful = !spec.grateful) },
+                        Opt(XnotesIcons.image, stringResource(R.string.diary_photo), stringResource(R.string.diary_photo_sub), spec.photo) { spec = spec.copy(photo = !spec.photo) },
+                        Opt(XnotesIcons.droplet, stringResource(R.string.diary_water), stringResource(R.string.diary_water_sub), spec.water) { spec = spec.copy(water = !spec.water) },
                     ),
                 )
                 PrefCaption(stringResource(R.string.planner_extras))
                 Cards(
                     listOf(
-                        Opt(XnotesIcons.bookOpen, TileTone.ROSE, stringResource(R.string.diary_cover), stringResource(R.string.planner_one_page), spec.coverPage) { spec = spec.copy(coverPage = !spec.coverPage) },
-                        Opt(XnotesIcons.calendar, TileTone.LEAF, stringResource(R.string.diary_month_start), stringResource(R.string.planner_monthly), spec.monthStart) { spec = spec.copy(monthStart = !spec.monthStart) },
-                        Opt(XnotesIcons.layoutGrid, TileTone.VIOLET, stringResource(R.string.planner_pixels), stringResource(R.string.planner_one_page), spec.pixels) { spec = spec.copy(pixels = !spec.pixels) },
-                        Opt(XnotesIcons.tabs, TileTone.GREY, stringResource(R.string.planner_tabs), stringResource(R.string.planner_tabs_sub), spec.tabs) { spec = spec.copy(tabs = !spec.tabs) },
+                        Opt(XnotesIcons.notebook, stringResource(R.string.diary_cover), stringResource(R.string.planner_one_page), spec.coverPage) { spec = spec.copy(coverPage = !spec.coverPage) },
+                        Opt(XnotesIcons.calendar, stringResource(R.string.diary_month_start), stringResource(R.string.planner_monthly), spec.monthStart) { spec = spec.copy(monthStart = !spec.monthStart) },
+                        Opt(XnotesIcons.layoutGrid, stringResource(R.string.planner_pixels), stringResource(R.string.planner_one_page), spec.pixels) { spec = spec.copy(pixels = !spec.pixels) },
+                        Opt(XnotesIcons.tabs, stringResource(R.string.planner_tabs), stringResource(R.string.planner_tabs_sub), spec.tabs) { spec = spec.copy(tabs = !spec.tabs) },
                     ),
                 )
             }
@@ -188,7 +189,7 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
     }
 }
 
-private class Opt(val icon: ImageVector, val tone: TileTone, val title: String, val sub: String, val on: Boolean, val toggle: () -> Unit)
+private class Opt(val icon: ImageVector, val title: String, val sub: String, val on: Boolean, val toggle: () -> Unit)
 
 /** The calendar's choices on one card, a hairline between each. */
 @Composable
@@ -223,7 +224,7 @@ private fun Cards(opts: List<Opt>) {
                             .toggleable(o.on, role = Role.Checkbox) { o.toggle() }.padding(12.dp),
                     ) {
                         Row(Modifier.fillMaxWidth()) {
-                            ToneTile(o.icon, o.tone, 32.dp)
+                            Icon(o.icon, null, tint = palette.text.toComposeColor(), modifier = Modifier.size(24.dp))
                             Spacer(Modifier.weight(1f))
                             PickMark(o.on)
                         }

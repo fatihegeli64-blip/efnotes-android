@@ -369,7 +369,7 @@
     <string name="lbl_redo">Redo</string>
     <string name="lbl_search">Search</string>
     <string name="lbl_close">Close</string>
-    <string name="sticker_sheet_menu">Sticker pack from a sheet</string>
+    <string name="sticker_sheet_menu">Sticker sheet</string>
     <string name="sticker_sheet_title">Sticker pack</string>
     <string name="sticker_sheet_separation">Separation</string>
     <string name="sticker_sheet_searching">Looking for stickers…</string>
@@ -1632,7 +1632,7 @@
     <string name="sticker_favorites_empty">Long-press a sticker and choose Add to favourites.</string>
     <string name="sticker_favorite">Add to favourites</string>
     <string name="sticker_unfavorite">Remove from favourites</string>
-    <string name="sticker_maker_menu">Make a sticker from a photo</string>
+    <string name="sticker_maker_menu">Sticker from a photo</string>
     <string name="sticker_maker_title">Make a sticker</string>
     <string name="sticker_maker_done">Done</string>
     <string name="sticker_tool_auto">Auto</string>

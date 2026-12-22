@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GridOff
-import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -810,7 +807,7 @@ fun MarkupMenu(editor: Editor) {
                     for ((type, icon, label) in PDF_MARKS) {
                         DropdownMenuItem(
                             text = { Text(stringResource(label)) },
-                            leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(MENU_ICON)) },
                             selected = type == m.type,
                             onClick = {
                                 kindsOpen = false
@@ -952,8 +949,8 @@ fun FlowTableMenu(editor: Editor) {
         ) {
             ActionIcon(XnotesIcons.tableEdit, stringResource(R.string.edit_table)) { editor.startTableEdit(table) }
             ActionIcon(XnotesIcons.magicWand, stringResource(R.string.fit_columns)) { editor.tableAutoFit(table) }
-            ActionIcon(Icons.Outlined.TableChart, stringResource(R.string.table_style)) { editor.openTableStyle(table) }
-            ActionIcon(Icons.Outlined.GridOff, stringResource(R.string.delete_table)) { editor.tableDelete(table) }
+            ActionIcon(XnotesIcons.table, stringResource(R.string.table_style)) { editor.openTableStyle(table) }
+            ActionIcon(XnotesIcons.trash, stringResource(R.string.delete_table)) { editor.tableDelete(table) }
         }
     }
 }

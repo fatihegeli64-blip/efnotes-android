@@ -973,18 +973,18 @@ private fun NewItemMenuItems(
     onCreateMode: (CreateMode) -> Unit,
     onImportPdf: () -> Unit,
 ) {
-    // Efnotes: the web app's create menu, each choice on a soft coloured tile.
+    // Efnotes: the web app's create menu.
     @Composable
-    fun item(icon: ImageVector, tone: TileTone, label: String, onPick: () -> Unit) = ToneMenuItem(label, icon, tone) { onClose(); onPick() }
-    item(XnotesIcons.quickPen, TileTone.MINT, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
+    fun item(icon: ImageVector, label: String, onPick: () -> Unit) = MenuItem(label, icon) { onClose(); onPick() }
+    item(XnotesIcons.quickPen, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
     MenuDivider()
-    item(XnotesIcons.calendar, TileTone.ROSE, stringResource(R.string.planner_new)) { onCreateMode(CreateMode.PLANNER) }
-    item(XnotesIcons.bookOpen, TileTone.BLUE, stringResource(R.string.diary_new)) { onCreateMode(CreateMode.DIARY) }
-    item(XnotesIcons.edit, TileTone.AMBER, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
+    item(XnotesIcons.calendar, stringResource(R.string.planner_new)) { onCreateMode(CreateMode.PLANNER) }
+    item(XnotesIcons.bookOpen, stringResource(R.string.diary_new)) { onCreateMode(CreateMode.DIARY) }
+    item(XnotesIcons.notebook, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
     MenuDivider()
-    item(XnotesIcons.newFolder, TileTone.LEAF, stringResource(R.string.new_folder_menu)) { onCreateMode(CreateMode.FOLDER) }
-    item(XnotesIcons.importDoc, TileTone.VIOLET, stringResource(R.string.import_pdf)) { onImportPdf() }
-    item(XnotesIcons.canvas, TileTone.GREY, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
+    item(XnotesIcons.newFolder, stringResource(R.string.new_folder_menu)) { onCreateMode(CreateMode.FOLDER) }
+    item(XnotesIcons.importDoc, stringResource(R.string.import_pdf)) { onImportPdf() }
+    item(XnotesIcons.canvas, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
 }
 
 /** What the explorer hands back to the activity: opening, sharing and exporting files it can't do itself. */
@@ -1900,7 +1900,7 @@ private fun ExplorerSection(
                     Spacer(Modifier.height(EXPLORER_HEADER))
                     chipRow(48.dp)
                     EmptyPane(empty.text, empty.art, if (!empty.offersCreate) null else { {
-                        PrimaryButton(XnotesIcons.edit, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
+                        PrimaryButton(XnotesIcons.notebook, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
                         PrimaryButton(XnotesIcons.canvas, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
                         PrimaryButton(XnotesIcons.importDoc, stringResource(R.string.import_pdf), onClick = calls.importPdf)
                     } })

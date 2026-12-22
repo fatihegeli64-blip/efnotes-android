@@ -305,7 +305,7 @@
     <string name="lbl_redo">Redo</string>
     <string name="lbl_search">Search</string>
     <string name="lbl_close">Close</string>
-    <string name="sticker_sheet_menu">Sticker pack from a sheet</string>
+    <string name="sticker_sheet_menu">Sticker sheet</string>
     <string name="sticker_sheet_title">Sticker pack</string>
     <string name="sticker_sheet_separation">Separation</string>
     <string name="sticker_sheet_searching">Looking for stickers…</string>

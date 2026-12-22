@@ -786,12 +786,15 @@ internal fun MenuItem(
     DropdownMenuItem(
         text = { Text(label) },
         onClick = onClick,
-        leadingIcon = icon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(MENU_ICON)) } },
         trailingIcon = if (more) ({ Icon(XnotesIcons.next, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
         enabled = enabled,
         danger = danger,
     )
 }
+
+/** The size of every menu row's icon; the arrow into a sub-page is 16. */
+internal val MENU_ICON = 20.dp
 
 /** The first row of a menu's sub-page: its [label], and the way back to the rows it came from. */
 @Composable
@@ -799,7 +802,7 @@ internal fun MenuBack(label: String, onBack: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label, fontWeight = FontWeight.Medium) },
         onClick = onBack,
-        leadingIcon = { Icon(XnotesIcons.prev, contentDescription = stringResource(R.string.back), modifier = Modifier.size(18.dp)) },
+        leadingIcon = { Icon(XnotesIcons.prev, contentDescription = stringResource(R.string.back), modifier = Modifier.size(MENU_ICON)) },
     )
 }
 

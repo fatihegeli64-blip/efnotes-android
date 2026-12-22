@@ -490,7 +490,7 @@ private fun EntryMenuButton(b: ExplorerBody, e: BrowseEntry, tint: Color, size: 
     Box {
         Tooltip(stringResource(R.string.more)) {
             IconButton(onClick = { open = true }, modifier = Modifier.size(width = size, height = 36.dp)) {
-                Icon(XnotesIcons.moreH, stringResource(R.string.more_for, b.label(e)), tint = tint, modifier = Modifier.size(17.dp))
+                Icon(XnotesIcons.moreH, stringResource(R.string.more_for, b.label(e)), tint = tint, modifier = Modifier.size(18.dp))
             }
         }
         EntryMenuFor(b, e, open) { open = false }
@@ -711,7 +711,7 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
         // Kept in select mode so the chip never changes width; there it only ends the selection.
         if (selecting) {
             IconButton(onClick = { b.host.onClick(e) }, modifier = Modifier.size(width = 32.dp, height = 40.dp)) {
-                Icon(XnotesIcons.more, null, tint = if (active) onAccent else palette.textDim.toComposeColor(), modifier = Modifier.size(17.dp))
+                Icon(XnotesIcons.more, null, tint = if (active) onAccent else palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
             }
         } else {
             EntryMenuButton(b, e, palette.textDim.toComposeColor())
