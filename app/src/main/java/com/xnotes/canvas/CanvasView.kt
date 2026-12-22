@@ -638,12 +638,10 @@ class CanvasView @JvmOverloads constructor(
             borderPaint.color = st.palette.paperBorder.toArgb()
             for (i in drawable) {
                 val pr = st.pageRects.getOrNull(i) ?: continue
-                if (pr.intersects(visible)) drawPageBorder(canvas, pr, st.zoom, origin)
+                if (pr.intersects(visible)) drawPageBorder(canvas, st, i, origin)
             }
             neighbour?.let { (row, offset) ->
-                for (i in st.rowRanges()[row]) {
-                    st.pageRects.getOrNull(i)?.let { drawPageBorder(canvas, it, st.zoom, origin + offset) }
-                }
+                for (i in st.rowRanges()[row]) drawPageBorder(canvas, st, i, origin + offset)
             }
         }
 
@@ -681,6 +679,7 @@ class CanvasView @JvmOverloads constructor(
 
     private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0F3D68.toInt() }
     private val shadePaint = Paint(Paint.DITHER_FLAG)
+    private val bindingPaint = Paint()
 
     /** A row's pages on screen (viewport px), with the row's content-space origin at [origin]. */
     private fun rowOnScreen(st: CanvasState, row: Int, origin: Pt): RectF? {
@@ -696,6 +695,13 @@ class CanvasView @JvmOverloads constructor(
     /** The hard cover behind a row: a calm dark board, round cornered, showing a little past the pages. */
     private fun drawBookCover(canvas: Canvas, st: CanvasState, row: Int, origin: Pt) {
         drawBoard(canvas, st, bookOnScreen(st, row, origin) ?: return)
+        // Pinched, the two pages of a spread may share a pixel at the spine: paper shows there, not the board.
+        val pages = st.rowRanges()[row]
+        if (pages.first == pages.last) return
+        val left = st.pageRects.getOrNull(pages.first) ?: return
+        val spine = (origin.x + left.right * st.zoom).toFloat()
+        bindingPaint.color = st.paperColor(st.document.pages[pages.first]).toArgb()
+        canvas.drawRect(spine - 1f, (origin.y + left.top * st.zoom).toFloat(), spine + 1f, (origin.y + left.bottom * st.zoom).toFloat(), bindingPaint)
     }
 
     /** The board under [r] (the pages it holds, viewport px), lifted off the desk by a soft shadow. */
@@ -791,7 +797,7 @@ class CanvasView @JvmOverloads constructor(
         r.restore()
         if (st.pageBorders) {
             borderPaint.color = st.palette.paperBorder.toArgb()
-            for (i in pages) st.pageRects.getOrNull(i)?.let { drawPageBorder(canvas, it, st.zoom, origin) }
+            for (i in pages) drawPageBorder(canvas, st, i, origin)
         }
         drawSpineShade(canvas, st, pages, origin)
     }
@@ -822,7 +828,9 @@ class CanvasView @JvmOverloads constructor(
         // book slides it over by half a page while the cover swings; between spreads it stays put.
         val spineFrom = spineX(st, from, restFrom, forward) ?: return
         val spineTo = spineX(st, toRow, restTo, !forward) ?: spineFrom
-        val spine = spineFrom + (spineTo - spineFrom) * smoothStep(p.toFloat())
+        // An open spread comes to rest with its spine on a whole pixel, so the leaf lands on that very one.
+        val lands = if (rows[toRow].count() >= 2) Math.round(spineTo).toFloat() else spineTo
+        val spine = spineFrom + (lands - spineFrom) * smoothStep(p.toFloat())
         val fromOrigin = restFrom + Pt((spine - spineFrom).toDouble(), 0.0)
         val toOrigin = restTo + Pt((spine - spineTo).toDouble(), 0.0)
 
@@ -1264,16 +1272,23 @@ class CanvasView @JvmOverloads constructor(
     /** Fires once the view has been still for [SHARP_SETTLE_MS], rendering the sharp viewport. */
     private val sharpDebounce = Runnable { state?.requestSharpViewport() }
 
-    /** Outline [pr] in the device pixel row or column each edge falls in, so zooming never smears or splits it. */
-    private fun drawPageBorder(canvas: Canvas, pr: Rect, zoom: Double, origin: Pt) {
-        val l = ceil(pr.left * zoom + origin.x).toFloat() - 1f
+    /**
+     * Outline page [i] in the device pixel row or column each edge falls in, so zooming never smears or
+     * splits it. Efnotes: bound in an open book it has no edge at the spine, where a line would show at
+     * rest and go the moment a leaf lifts.
+     */
+    private fun drawPageBorder(canvas: Canvas, st: CanvasState, i: Int, origin: Pt) {
+        val pr = st.pageRects.getOrNull(i) ?: return
+        val bound = if (st.verticalScroll) 0 else SpineShade.edge(st.rowOf(i), i)
+        val zoom = st.zoom
+        val l = if (bound < 0) Math.round(pr.left * zoom + origin.x).toFloat() else ceil(pr.left * zoom + origin.x).toFloat() - 1f
         val t = ceil(pr.top * zoom + origin.y).toFloat() - 1f
-        val r = floor(pr.right * zoom + origin.x).toFloat()
+        val r = if (bound > 0) Math.round(pr.right * zoom + origin.x).toFloat() - 1f else floor(pr.right * zoom + origin.x).toFloat()
         val b = floor(pr.bottom * zoom + origin.y).toFloat()
         canvas.drawRect(l, t, r + 1f, t + 1f, borderPaint)
         canvas.drawRect(l, b, r + 1f, b + 1f, borderPaint)
-        canvas.drawRect(l, t + 1f, l + 1f, b, borderPaint)
-        canvas.drawRect(r, t + 1f, r + 1f, b, borderPaint)
+        if (bound >= 0) canvas.drawRect(l, t + 1f, l + 1f, b, borderPaint)
+        if (bound <= 0) canvas.drawRect(r, t + 1f, r + 1f, b, borderPaint)
     }
 
     /**

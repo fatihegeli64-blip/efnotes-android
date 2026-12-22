@@ -966,9 +966,27 @@ class CanvasState(
         // Paginated (or free movement): the scroll always wins; the whole strip must never be
         // force-centred (a spread or a taller page would push a page off centre, and free movement
         // pans even when the content fits inside the viewport).
-        val ox = (if (!verticalScroll || freeMovement || cw >= clearW) -scrollX else insetLeft + (clearW - cw) / 2.0) - flipOffsetX
+        val ox = onSpine(if (!verticalScroll || freeMovement || cw >= clearW) -scrollX else insetLeft + (clearW - cw) / 2.0, zoom) - flipOffsetX
         val oy = (if (!verticalScroll || freeMovement || ch >= clearH) -scrollY else insetTop + (clearH - ch) / 2.0) - overscrollY
         return Pt(ox, oy)
+    }
+
+    /**
+     * Efnotes: [ox] moved by less than a pixel, so an open spread's two pages meet between two pixels:
+     * where they share one, each covers it in part and a hairline shows down the spine. A pinch is left
+     * alone, for it works each step out from the last and would lose its slowest movement to this.
+     */
+    private fun onSpine(ox: Double, z: Double): Double {
+        if (verticalScroll || zoomingInProgress) return ox
+        // The row's first page, worked out rather than looked up: this runs for every point of a stroke.
+        val first = when (viewingMode) {
+            ViewingMode.SINGLE -> return ox
+            ViewingMode.DOUBLE -> currentRow * 2
+            ViewingMode.COVER -> if (currentRow == 0) return ox else currentRow * 2 - 1
+        }
+        if (first + 1 >= pageRects.size) return ox
+        val spine = pageRects[first].right * z + ox
+        return ox + (Math.round(spine) - spine)
     }
 
     fun contentToViewport(p: Pt): Pt {
@@ -2553,7 +2571,7 @@ class CanvasState(
     internal fun originFor(sx: Double, sy: Double, z: Double): Pt {
         val cw = contentW * z
         val ch = contentH * z
-        val ox = if (!verticalScroll || freeMovement || cw >= clearW) -sx else insetLeft + (clearW - cw) / 2.0
+        val ox = onSpine(if (!verticalScroll || freeMovement || cw >= clearW) -sx else insetLeft + (clearW - cw) / 2.0, z)
         val oy = if (!verticalScroll || freeMovement || ch >= clearH) -sy else insetTop + (clearH - ch) / 2.0
         return Pt(ox, oy)
     }

@@ -443,4 +443,45 @@ class PaginatedLayoutTest {
         assertEquals(readingY, st.scrollY, 1e-6)
         assertEquals(drawnTop, st.contentToViewport(Pt(st.pageRects[2].centerX, st.pageRects[2].top)).y, 1e-6)
     }
+
+    @Test fun anOpenSpreadMeetsBetweenTwoPixelsWhereverItIsPannedAndZoomed() {
+        for (mode in listOf(ViewingMode.DOUBLE, ViewingMode.COVER)) for (w in listOf(1000, 1001, 1599)) {
+            val st = state(9, mode)
+            st.viewportW = w
+            for (row in 1..3) {
+                st.goToPage(st.rowRanges()[row].first)
+                for (z in listOf(0.613, st.fitWidthZoom(), 1.337, 4.71)) {
+                    st.setZoomAnchored(Pt(311.3, 700.0), z)
+                    st.scrollBy(7.37, 0.0)
+                    val left = st.rowRanges()[row].first
+                    val spine = st.contentToViewport(Pt(st.pageRects[left].right, 0.0)).x
+                    assertEquals("$mode $w $row $z", Math.round(spine).toDouble(), spine, 1e-6)
+                    assertEquals("$mode $w $row $z", -st.scrollX, st.origin().x, 0.5 + 1e-9)
+                    // What the pen touches is what it shows on.
+                    val at = Pt(123.4, 567.8)
+                    assertEquals(at.x, st.contentToViewport(st.viewportToContent(at)).x, 1e-6)
+                    assertEquals(st.origin().x, st.originFor(st.scrollX, st.scrollY, st.zoom).x, 0.0)
+                }
+            }
+        }
+    }
+
+    @Test fun aSlowPinchPanIsNotHeldBackByTheSpine() {
+        val st = state(5, ViewingMode.DOUBLE)
+        st.goToPage(2)
+        st.zoomingInProgress = true
+        for (sx in listOf(100.2, 100.4, 100.6)) {
+            st.scrollX = sx
+            assertEquals(-sx, st.origin().x, 1e-9)
+        }
+    }
+
+    @Test fun aLonePageIsLeftWhereItsScrollPutsIt() {
+        val st = state(6, ViewingMode.COVER) // the cover, then pairs, then a last page alone
+        for (row in listOf(0, st.rowRanges().lastIndex)) {
+            st.goToPage(st.rowRanges()[row].first)
+            st.scrollX += 0.37
+            assertEquals(-st.scrollX, st.origin().x, 1e-9)
+        }
+    }
 }

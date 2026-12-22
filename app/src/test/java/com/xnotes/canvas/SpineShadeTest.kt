@@ -8,7 +8,9 @@ import org.junit.Test
 class SpineShadeTest {
     @Test fun theShadeIsDeepestAtTheSpineAndGoneAtItsReach() {
         val depths = (0..100).map { SpineShade.depth(it / 100.0) }
-        assertEquals(0.25, depths.first(), 1e-9)
+        assertEquals(0.09, depths.first(), 1e-9) // a quarter of the light was a dark band down the book
+        // No thin line at the fold itself: right by it the shade is still nearly as deep.
+        assertTrue(depths[2] > depths[0] * 0.93)
         assertEquals(0.0, depths.last(), 1e-6)
         depths.zipWithNext { a, b -> assertTrue("$a then $b", b < a) }
         // Where a planner's writing starts, a tenth of the page out, paper is as good as white.
