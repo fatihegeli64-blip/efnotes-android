@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +45,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -64,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.xnotes.R
+import com.xnotes.core.util.DocumentKind
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -154,7 +167,7 @@ internal fun SheetDialog(
 private fun DialogSheet(width: Dp, gap: Dp, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.large
     // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
-    CompositionLocalProvider(LocalOnDesk provides false, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+    CompositionLocalProvider(LocalOnDesk provides false, LocalOnGreySheet provides false, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
         Column(
             Modifier
                 .width(width)
@@ -371,6 +384,81 @@ internal fun ProgressDialog(
     dismissOnClickOutside: Boolean = true,
     keepScreenOn: Boolean = false,
     onCancel: (() -> Unit)?,
+) = WorkDialog(title, detail, dismissOnClickOutside, keepScreenOn, onCancel) {
+    val palette = LocalPalette.current
+    Box(Modifier.padding(top = 6.dp).size(68.dp), contentAlignment = Alignment.Center) {
+        val track = palette.accent.toComposeColor().copy(alpha = 0.14f)
+        if (fraction == null) {
+            CircularProgressIndicator(Modifier.fillMaxSize(), color = palette.accent.toComposeColor(), trackColor = track, strokeWidth = 5.dp)
+        } else {
+            CircularProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxSize(),
+                color = palette.accent.toComposeColor(),
+                trackColor = track,
+                strokeWidth = 5.dp,
+            )
+            if (inRing != null) Text(inRing, color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** Efnotes: a note being read by [editor], shown as the book it stands as in the library. */
+@Composable
+internal fun OpeningDialog(editor: Editor, onCancel: () -> Unit) {
+    val palette = LocalPalette.current
+    val accent = palette.accent.toComposeColor()
+    val note = editor.openingNote
+    val title = note?.let { stringResource(R.string.opening_named, DocumentKind.stripSuffix(it.name)) } ?: stringResource(R.string.opening_note)
+    // The book waits for its picture, so a bound one never shows first as a bare one.
+    val book by produceState<Pair<ImageBitmap?, Boolean>?>(null, note) { value = note?.let { editor.shelfPicture(it) } ?: (null to true) }
+    WorkDialog(title, stringResource(R.string.may_take_moment), onCancel = onCancel, foot = {
+        LinearProgressIndicator(Modifier.padding(top = 20.dp).fillMaxWidth().height(6.dp), color = accent, trackColor = accent.copy(alpha = 0.14f), strokeCap = StrokeCap.Round)
+    }) {
+        Box(Modifier.padding(top = 4.dp).size(BOOK_WIDTH + 7.dp, BOOK_WIDTH / BOOK_RATIO + 4.dp)) {
+            book?.let { (picture, bare) ->
+                PageEdges(Modifier.matchParentSize())
+                BookCover(picture, if (bare) CoverKind.BARE else CoverKind.BOOK, accent, false, Modifier.size(BOOK_WIDTH, BOOK_WIDTH / BOOK_RATIO))
+            }
+        }
+    }
+}
+
+private val BOOK_WIDTH = 118.dp
+
+/** The leaves showing past a closed book's cover, at its side and its foot. */
+@Composable
+private fun PageEdges(modifier: Modifier) {
+    val paper = LocalPalette.current.paper.toComposeColor()
+    val line = LocalPalette.current.text.toComposeColor().copy(alpha = 0.18f)
+    Canvas(modifier) {
+        val top = 6.dp.toPx()
+        val left = 6.dp.toPx()
+        val round = CornerRadius(5.dp.toPx())
+        drawRoundRect(Color.Black.copy(alpha = 0.10f), Offset(left, top + 2.dp.toPx()), Size(size.width - left, size.height - top), round)
+        drawRoundRect(paper, Offset(left, top), Size(size.width - left, size.height - top), round)
+        val hair = 0.7.dp.toPx()
+        for (i in 1..3) {
+            val x = size.width - i * 2.dp.toPx()
+            drawLine(line, Offset(x, top + 3.dp.toPx()), Offset(x, size.height - 3.dp.toPx()), hair)
+        }
+        for (i in 1..2) {
+            val y = size.height - i * 1.4.dp.toPx()
+            drawLine(line, Offset(left + 3.dp.toPx(), y), Offset(size.width - 3.dp.toPx(), y), hair)
+        }
+    }
+}
+
+/** The one card every wait is told on: its [picture] on a wash of the accent, what is going on, how it goes at the [foot], and the way out. */
+@Composable
+private fun WorkDialog(
+    title: String,
+    detail: String,
+    dismissOnClickOutside: Boolean = true,
+    keepScreenOn: Boolean = false,
+    onCancel: (() -> Unit)?,
+    foot: (@Composable () -> Unit)? = null,
+    picture: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
     Dialog(
@@ -384,35 +472,35 @@ internal fun ProgressDialog(
                 onDispose { view.keepScreenOn = false }
             }
         }
-        DialogSheet(280.dp, 12.dp) {
+        val shape = MaterialTheme.shapes.large
+        CompositionLocalProvider(LocalOnDesk provides false, LocalOnGreySheet provides false, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+            val sheet = panelColors().sheet
+            val wash = palette.accent.toComposeColor().copy(alpha = if (palette.isDark) 0.16f else 0.10f).compositeOver(sheet)
             Column(
                 Modifier
+                    .widthIn(max = 340.dp)
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(panelColors().card)
-                    .padding(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 20.dp),
+                    .clip(shape)
+                    .background(sheet)
+                    .background(Brush.verticalGradient(0f to wash, 0.62f to sheet))
+                    .border(1.dp, palette.border.toComposeColor(), shape),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                    if (fraction == null) {
-                        CircularProgressIndicator(Modifier.fillMaxSize(), color = palette.accent.toComposeColor(), strokeWidth = 5.dp)
-                    } else {
-                        CircularProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxSize(),
-                            color = palette.accent.toComposeColor(),
-                            trackColor = palette.border.toComposeColor(),
-                            strokeWidth = 5.dp,
-                        )
-                        if (inRing != null) Text(inRing, color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 26.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    picture()
+                    Spacer(Modifier.height(20.dp))
+                    Text(title, color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Text(detail, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    foot?.invoke()
+                }
+                if (onCancel != null) {
+                    CardDivider(0.dp)
+                    Box(Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button, onClick = onCancel), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.cancel), color = palette.accent.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(title, color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(4.dp))
-                Text(detail, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (onCancel != null) SheetButton(stringResource(R.string.cancel), Modifier.fillMaxWidth(), onClick = onCancel)
         }
     }
 }

@@ -1448,7 +1448,7 @@ private fun EditorScreen(
         if (opening) { delay(160); showOpening = opening } else showOpening = false
     }
     if (showOpening && opening) {
-        SpinnerDialog(stringResource(R.string.opening_note), onCancel = {
+        com.xnotes.ui.OpeningDialog(if (editor.opening) editor else editor.secondary ?: editor, onCancel = {
             // Discard whichever pane's note is still being read when it returns.
             editor.cancelOpenInProgress()
             editor.secondary?.cancelOpenInProgress()
@@ -2041,8 +2041,8 @@ private fun PdfExportDialog(done: Int, total: Int, counting: String, onCancel: (
 
 /**
  * Indeterminate spinner dialog: a turning ring, a [title], a "This may take a moment." line, and a
- * Cancel button. Shared by the "Importing…" (PDF/note copy) and "Opening note…" (off-thread read)
- * flows, neither of which has a meaningful percentage. Dismissing it (Cancel, back, or tapping
+ * Cancel button. For the "Importing…" (PDF/note copy)
+ * flow, which has no meaningful percentage. Dismissing it (Cancel, back, or tapping
  * outside) calls [onCancel].
  */
 @Composable

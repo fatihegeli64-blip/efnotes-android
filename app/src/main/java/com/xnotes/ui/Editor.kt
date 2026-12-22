@@ -810,6 +810,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** True while a tapped note is being read off-thread; drives the "Opening note…" dialog. */
     var opening by mutableStateOf(false)
         private set
+    /** Efnotes: the file name and address of the note being read, for the dialog to show its book; null when it is not known. */
+    var openingNote by mutableStateOf<OpeningNote?>(null)
+        private set
+    class OpeningNote(val uri: String, val name: String)
     /** True while a dirty note is being flushed to its folder file off-thread on close; drives the
      *  "Saving your notes…" dialog so quitting a large note never freezes the UI (ANR). */
     var savingNote by mutableStateOf(false)
@@ -4228,6 +4232,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (opening) return
         openCancelled.set(false)
         opening = true
+        openingNote = name?.let { OpeningNote(uri, it) }
         val t0 = System.nanoTime()
         var readMs = -1L
         var opened = false
@@ -4297,6 +4302,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             state.lastOpenReadMs = readMs
             state.lastOpenTotalMs = (System.nanoTime() - t0) / 1_000_000
             opening = false
+            openingNote = null
             // An open that did not put the note on screen lets its file go again.
             if (!opened) holding?.let { com.xnotes.platform.PdfExports.release(it) }
         }
@@ -4957,6 +4963,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** An already-rendered whole-page thumbnail for [uri], to seed a tile instantly. */
     fun cachedPageThumb(uri: String, name: String, modified: Long): ImageBitmap? =
         synchronized(noteThumbs) { noteThumbs.get(pageThumbKey(thumbKey(uri, name, modified))) }
+
+    /** Efnotes: the book [note] stands as in the library, if its picture has been drawn before; never draws one. The flag says it has no cover. */
+    internal suspend fun shelfPicture(note: OpeningNote): Pair<ImageBitmap?, Boolean> = withContext(Dispatchers.IO) {
+        val generation = thumbnailGeneration
+        val modified = if (DocumentKind.ofName(note.name) == DocumentKind.PDF) stampOf(note.uri)?.modified ?: -1L else -1L
+        val key = pageThumbKey(thumbKey(note.uri, note.name, modified))
+        val picture = synchronized(noteThumbs) { noteThumbs.get(key) } ?: runCatching { thumbCache.load(key, generation)?.asImageBitmap() }.getOrNull()
+        picture to (picture == null || docMeta.latest(documentKey(note.uri))?.bare == true)
+    }
 
     /**
      * The first page whole, for Gallery and the "Whole page" tiles: [pageThumbPx] tall at the page's own shape,
