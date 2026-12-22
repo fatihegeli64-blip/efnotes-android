@@ -255,6 +255,27 @@ class CanvasState(
     /** Margin (content px) above and below the content: [sideMargin] too, so a page is framed evenly. */
     val vertMargin: Double get() = sideMargin
 
+    /** Efnotes: whether pages lie side by side as an open book's do, so a page alone in its row is the book shut. */
+    var paired: Boolean = false
+        private set
+
+    /** Efnotes: the length of a book unit ([BookDepth]) in the paginated [row], in content px. */
+    fun bookUnit(row: IntRange): Double {
+        val pages = document.pages
+        return row.maxOfOrNull { i -> pages.getOrNull(i)?.let { BookDepth.unit(displayW(it), displayH(it), paired) } ?: 0.0 } ?: 0.0
+    }
+
+    /**
+     * Efnotes: the margin beside and above the paginated [row]. A book turned page by page shows its
+     * boards and the leaves under the page, so it is given the room they take; with no margin asked for
+     * a page still fills the screen from edge to edge.
+     */
+    private fun rowMarginX(row: IntRange): Double = bookMargin { BookDepth.side(document.pages.size) * bookUnit(row) }
+    private fun rowMarginY(row: IntRange): Double = bookMargin { BookDepth.foot(document.pages.size) * bookUnit(row) }
+
+    private inline fun bookMargin(room: () -> Double): Double =
+        if (verticalScroll || sideMargin <= 0.0) sideMargin else max(sideMargin, room())
+
     /** How pages group into layout rows (Single / Double / Cover); see [rowRanges]. */
     var viewingMode: ViewingMode = ViewingMode.SINGLE
 
@@ -416,6 +437,9 @@ class CanvasState(
 
     /** True when [page]'s own background layer has a band built. */
     fun hasBackgroundBuilt(page: Page): Boolean = hasPageBackground(page) && (bg.now[page]?.built() ?: 0) > 0
+
+    /** Efnotes: how much of [page]'s layers is built; more once another band lands. */
+    fun bandsBuilt(page: Page): Int = (ink.now[page]?.built() ?: 0) + (bg.now[page]?.built() ?: 0)
 
     /**
      * The room [view] drew has been made: keep its old caches showing it until rebuilds that hold it
@@ -839,6 +863,7 @@ class CanvasState(
         loneSlots.clear()
         sharpGen++ // page layout / viewport size changed: the sharp viewport must re-render
         val pages = document.pages
+        paired = false
         if (pages.isEmpty()) {
             pageRects = emptyList()
             indexOfPage.clear()
@@ -853,6 +878,7 @@ class CanvasState(
         val rowWidths = rows.map { r -> r.sumOf { displayW(pages[it]) } + (r.last - r.first) * spreadGap }
         val rowHeights = rows.map { r -> r.maxOf { displayH(pages[it]) } }
         val rects = arrayOfNulls<Rect>(pages.size)
+        paired = viewingMode != ViewingMode.SINGLE && rows.any { it.first != it.last }
         if (verticalScroll) {
             // Rows stack top-down, centred against the widest row.
             val maxW = rowWidths.max()
@@ -871,13 +897,12 @@ class CanvasState(
             // Paginated: rows run left-to-right in one strip, each top-aligned below the margin.
             val maxH = rowHeights.max()
             var x = sideMargin
-            val spreads = viewingMode != ViewingMode.SINGLE && rows.any { it.count() >= 2 }
             for ((ri, row) in rows.withIndex()) {
                 var rx = x
                 // Efnotes: a lone page among spreads (the closed cover, a last page) keeps a two-page
                 // slot, so the zoom and the book's place match the spreads, but sits in its middle, as a
                 // closed book lies on the desk. The turn slides the book over to fold on the spine.
-                val lone = spreads && row.count() == 1
+                val lone = paired && row.count() == 1
                 val half = if (lone) displayW(pages[row.first]) else 0.0
                 if (lone) rx += half / 2.0
                 for (i in row) {
@@ -919,9 +944,11 @@ class CanvasState(
     fun rowTargetScroll(rowIndex: Int): Pt {
         val rows = rowRanges()
         if (rows.isEmpty()) return Pt(0.0, 0.0)
-        val rb = rowBounds(rows[rowIndex.coerceIn(0, rows.lastIndex)])
-        val minX = (rb.left - sideMargin) * zoom - insetLeft
-        val maxX = (rb.right + sideMargin) * zoom - viewportW + insetRight
+        val row = rows[rowIndex.coerceIn(0, rows.lastIndex)]
+        val rb = rowBounds(row)
+        val side = rowMarginX(row)
+        val minX = (rb.left - side) * zoom - insetLeft
+        val maxX = (rb.right + side) * zoom - viewportW + insetRight
         val sx = if (maxX < minX) (minX + maxX) / 2.0 else minX
         val sy = if (rb.h * zoom < clearH) {
             rb.centerY * zoom - clearCenter().y
@@ -935,9 +962,11 @@ class CanvasState(
     fun atRowEdge(next: Boolean): Boolean {
         val rows = rowRanges()
         if (rows.isEmpty()) return false
-        val rb = rowBounds(rows[currentRow.coerceIn(0, rows.lastIndex)])
-        val minX = (rb.left - sideMargin) * zoom - insetLeft
-        val maxX = (rb.right + sideMargin) * zoom - viewportW + insetRight
+        val row = rows[currentRow.coerceIn(0, rows.lastIndex)]
+        val rb = rowBounds(row)
+        val side = rowMarginX(row)
+        val minX = (rb.left - side) * zoom - insetLeft
+        val maxX = (rb.right + side) * zoom - viewportW + insetRight
         if (maxX < minX) return true // the row fits: both edges at once
         return if (next) scrollX >= maxX - 1.0 else scrollX <= minX + 1.0
     }
@@ -1042,14 +1071,17 @@ class CanvasState(
     fun rowClampedScroll(rowIndex: Int, sx: Double, sy: Double): Pt {
         val rows = rowRanges()
         if (rows.isEmpty()) return Pt(sx, sy)
-        val rb = rowBounds(rows[rowIndex.coerceIn(0, rows.lastIndex)])
-        val minX = (rb.left - sideMargin) * zoom - insetLeft
-        val maxX = (rb.right + sideMargin) * zoom - viewportW + insetRight
+        val row = rows[rowIndex.coerceIn(0, rows.lastIndex)]
+        val rb = rowBounds(row)
+        val side = rowMarginX(row)
+        val minX = (rb.left - side) * zoom - insetLeft
+        val maxX = (rb.right + side) * zoom - viewportW + insetRight
         val cx = if (maxX < minX) (minX + maxX) / 2.0 else sx.coerceIn(minX, maxX)
         if (!freeMovement) {
             // A page that fits sits centred and can't move, and a tall one stops at its margins.
-            val minY = (rb.top - vertMargin) * zoom - insetTop
-            val maxY = (rb.bottom + vertMargin) * zoom - viewportH + insetBottom
+            val foot = rowMarginY(row)
+            val minY = (rb.top - foot) * zoom - insetTop
+            val maxY = (rb.bottom + foot) * zoom - viewportH + insetBottom
             return Pt(cx, if (maxY < minY) (minY + maxY) / 2.0 else sy.coerceIn(minY, maxY))
         }
         // Free movement: a page moves until its top or bottom edge reaches the middle of the clear area.
@@ -1327,8 +1359,8 @@ class CanvasState(
         if (zoomLocked || pages.isEmpty() || viewportW == 0 || viewportH == 0) return
         val cur = currentPageIndex()
         val page = pages[cur]
-        val w = displayW(page) + 2 * sideMargin
-        val h = displayH(page) + 2 * vertMargin
+        val w = displayW(page) + 2 * rowMarginX(cur..cur)
+        val h = displayH(page) + 2 * rowMarginY(cur..cur)
         if (w <= 0.0 || h <= 0.0) return
         zoom = min(clearW / w, clearH / h).coerceIn(minZoom, maxZoom)
         fitWidthActive = false
@@ -1346,7 +1378,8 @@ class CanvasState(
         if (!verticalScroll) {
             val rows = rowRanges()
             if (rows.isEmpty()) return 0.0
-            val w = rowBounds(rows[currentRow.coerceIn(0, rows.lastIndex)]).w + 2 * sideMargin
+            val row = rows[currentRow.coerceIn(0, rows.lastIndex)]
+            val w = rowBounds(row).w + 2 * rowMarginX(row)
             return if (w <= 0.0) 0.0 else (clearW / w).coerceIn(minZoom, maxZoom)
         }
         if (contentW <= 0.0) return 0.0
@@ -1359,7 +1392,8 @@ class CanvasState(
         if (verticalScroll || viewportH == 0) return 0.0
         val rows = rowRanges()
         if (rows.isEmpty()) return 0.0
-        val h = rowBounds(rows[currentRow.coerceIn(0, rows.lastIndex)]).h + 2 * vertMargin
+        val row = rows[currentRow.coerceIn(0, rows.lastIndex)]
+        val h = rowBounds(row).h + 2 * rowMarginY(row)
         return if (h <= 0.0) 0.0 else (clearH / h).coerceIn(minZoom, maxZoom)
     }
 

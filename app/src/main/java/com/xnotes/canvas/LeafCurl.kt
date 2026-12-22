@@ -3,7 +3,6 @@ package com.xnotes.canvas
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
@@ -33,6 +32,10 @@ internal class LeafCurl {
     /** The outline of the back that shows, from the rim along one edge, the free edge and the other edge back to it. */
     val edge = FloatArray(EDGE_POINTS * 2)
 
+    /** The [rim] and the [edge] straight down on the book under them, where their shadows start. */
+    val rimGround = FloatArray((RIM + 1) * 2)
+    val edgeGround = FloatArray(EDGE_POINTS * 2)
+
     /** How high the back lies over the book. */
     var height = 0f; private set
 
@@ -48,6 +51,7 @@ internal class LeafCurl {
     private var top = 0.0
     private var side = 1.0
     private var far = 1.0
+    private var tilt = 0.0
 
     // The roller: its radius, the way it winds (outward and toward the corner taken), and how much
     // paper has gone over it at that corner.
@@ -60,18 +64,23 @@ internal class LeafCurl {
     private var outX = 0.0
     private var outY = 0.0
     private var outAngle = 0.0
+    private var groundX = 0.0
+    private var groundY = 0.0
 
     /**
      * Shape the leaf that rests at [left]..[right] and folds about its left edge ([side] 1) or its
-     * right one (-1), [p] (0..1) of the way over, taken [grip] of the way down its free edge.
+     * right one (-1), [p] (0..1) of the way over, taken [grip] of the way down its free edge. Seen from
+     * [tilt] below straight above, what stands off the book shows that much further up. Where the face
+     * turns out of sight it is held [tuck] back, for none of it to show past the bend.
      */
-    fun shape(left: Float, top: Float, right: Float, bottom: Float, side: Int, p: Double, grip: Double) {
+    fun shape(left: Float, top: Float, right: Float, bottom: Float, side: Int, p: Double, grip: Double, tilt: Double = 0.0, tuck: Double = 0.0) {
         w = (right - left).toDouble()
         h = (bottom - top).toDouble()
         this.side = side.toDouble()
         this.top = top.toDouble()
         spine = (if (side > 0) left else right).toDouble()
         far = max(w, h) * CAMERA
+        this.tilt = tilt
         val t = p.coerceIn(0.0, 1.0)
 
         // Taken by its middle, a sheet still gives a little more at the corner nearer the finger.
@@ -96,6 +105,7 @@ internal class LeafCurl {
                 val a = i.toDouble() / COLS
                 val rest = if (side > 0) a else 1.0 - a
                 place(min01(rest) * w, v, face = true)
+                if (outAngle >= PI / 2 - 1e-6) outX -= side * tuck
                 put(front, at)
                 frontShade[at] = grey(faceLight(outAngle))
                 // Turned, the leaf lies on the other side, so its back runs the other way.
@@ -109,45 +119,14 @@ internal class LeafCurl {
             val v = h * k / RIM
             place(0.0, v, face = false)
             put(rim, k)
+            ground(rimGround, k)
         }
         var n = 0
-        for (k in 0..SIDE_POINTS) { place(w * k / SIDE_POINTS, 0.0, face = false); put(edge, n++) }
-        for (k in 1..FREE_POINTS) { place(w, h * k / FREE_POINTS, face = false); put(edge, n++) }
-        for (k in 1..SIDE_POINTS) { place(w - w * k / SIDE_POINTS, h, face = false); put(edge, n++) }
+        fun mark(u: Double, v: Double) { place(u, v, face = false); put(edge, n); ground(edgeGround, n++) }
+        for (k in 0..SIDE_POINTS) mark(w * k / SIDE_POINTS, 0.0)
+        for (k in 1..FREE_POINTS) mark(w, h * k / FREE_POINTS)
+        for (k in 1..SIDE_POINTS) mark(w - w * k / SIDE_POINTS, h)
     }
-
-    /**
-     * The shade the bend casts on the page being uncovered: a strip along the [rim], from [under] the
-     * paper to [reach] past it, into [out] as a mesh of 1 x [RIM] cells for a bitmap fading rightward.
-     */
-    fun rimStrip(under: Float, reach: Float, out: FloatArray) = strip(rim, RIM + 1, side.toFloat(), under, reach, out)
-
-    /** The same round the [edge] of the lifted back, which casts on what still lies under it. */
-    fun edgeStrip(under: Float, reach: Float, out: FloatArray) = strip(edge, EDGE_POINTS, -side.toFloat(), under, reach, out)
-
-    private fun strip(line: FloatArray, count: Int, turn: Float, under: Float, reach: Float, out: FloatArray) {
-        for (k in 0 until count) {
-            // The line's way here, over points that stand apart; where it is all one point it casts nothing.
-            var a = k
-            var b = k
-            while (a > 0 && together(line, a, k)) a--
-            while (b < count - 1 && together(line, b, k)) b++
-            val dx = line[b * 2] - line[a * 2]
-            val dy = line[b * 2 + 1] - line[a * 2 + 1]
-            val len = hypot(dx, dy)
-            val nx = if (len < 1e-3f) 0f else dy / len * turn
-            val ny = if (len < 1e-3f) 0f else -dx / len * turn
-            val x = line[k * 2]
-            val y = line[k * 2 + 1]
-            out[k * 4] = x - nx * under
-            out[k * 4 + 1] = y - ny * under
-            out[k * 4 + 2] = x + nx * reach
-            out[k * 4 + 3] = y + ny * reach
-        }
-    }
-
-    private fun together(p: FloatArray, a: Int, b: Int): Boolean =
-        abs(p[a * 2] - p[b * 2]) + abs(p[a * 2 + 1] - p[b * 2 + 1]) < 0.5f
 
     /** How much of the paper at ([u], [v]) has gone past the line the roller stands on. */
     private fun past(u: Double, v: Double): Double = (u - w) * nu + (v - corner) * nv + wound
@@ -197,7 +176,14 @@ internal class LeafCurl {
         // Seen from above the middle of the open book, what is nearer looks larger.
         val near = far / (far - z)
         outX = spine + side * x * near
-        outY = top + h / 2.0 + (y - h / 2.0) * near
+        outY = top + h / 2.0 + (y - h / 2.0) * near - z * tilt
+        groundX = spine + side * x
+        groundY = top + y
+    }
+
+    private fun ground(into: FloatArray, at: Int) {
+        into[at * 2] = groundX.toFloat()
+        into[at * 2 + 1] = groundY.toFloat()
     }
 
     private fun put(into: FloatArray, at: Int) {
@@ -205,15 +191,18 @@ internal class LeafCurl {
         into[at * 2 + 1] = outY.toFloat()
     }
 
+    // The light stands to the upper left of the book, on the desk and over it alike: a leaf going over to
+    // the left holds its bend away from it, and one coming back to the right holds it up into it.
+
     /** The face darkens as it rises into the bend. */
-    private fun faceLight(angle: Double): Double = 1.0 - 0.34 * lift * sin(angle.coerceAtMost(PI / 2)).pow(2.0)
+    private fun faceLight(angle: Double): Double = 1.0 - (if (side > 0) 0.34 else TO_LIGHT) * lift * sin(angle.coerceAtMost(PI / 2)).pow(2.0)
 
     /** The back comes out of the bend dark, catches the light over its crest and lies a touch dimmer until it lands. */
     private fun backLight(angle: Double, t: Double): Double {
         val k = ((angle - PI / 2) / (PI / 2)).coerceIn(0.0, 1.0)
         val rise = sin(k * PI / 2).pow(0.8)
         val settled = 1.0 - 0.05 * (1.0 - t) * k * k
-        return (1.0 - 0.38 * lift * (1.0 - rise)) * settled
+        return (1.0 - (if (side > 0) 0.38 else TO_LIGHT) * lift * (1.0 - rise)) * settled
     }
 
     private fun grey(light: Double): Int {
@@ -243,6 +232,9 @@ internal class LeafCurl {
 
         /** How far the roller leans (radians) when a leaf is taken by its very corner. */
         const val LEAN = 0.3
+
+        /** The light a bend loses that is held up into it. */
+        private const val TO_LIGHT = 0.15
 
         /** The eye's distance from the book, in leaf heights. */
         private const val CAMERA = 3.0
