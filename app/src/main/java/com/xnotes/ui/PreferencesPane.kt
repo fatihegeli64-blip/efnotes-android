@@ -11,7 +11,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -34,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -184,11 +182,11 @@ fun PreferencesPane(
     // Follow changes made outside the pane too, such as the code theme a picker brings back.
     LaunchedEffect(editor.prefsVersion) { s.prefs = editor.preferences }
 
-    // The leading button of the list's title: close the sheet, back to Home, or bring the sidebar back.
+    // The leading button of the header: close the sheet, back to Home, or bring the sidebar back.
     val leading: (@Composable () -> Unit)? = when {
-        onClose != null -> { { LeadingButton(XnotesIcons.close, stringResource(R.string.tray_close_preferences), onClose) } }
-        compact -> { { LeadingButton(XnotesIcons.prev, stringResource(R.string.back_to_home), onBackToHome) } }
-        !sidebarOpen -> { { LeadingButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onShowSidebar) } }
+        onClose != null -> { { HeaderButton(XnotesIcons.close, stringResource(R.string.tray_close_preferences), onClick = onClose) } }
+        compact -> { { HeaderButton(XnotesIcons.prev, stringResource(R.string.back_to_home), onClick = onBackToHome) } }
+        !sidebarOpen -> { { HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar) } }
         else -> null
     }
 
@@ -202,18 +200,19 @@ fun PreferencesPane(
         }
         if (wide) {
             val shown = category ?: PrefCategory.APPEARANCE
-            Row(Modifier.fillMaxSize()) {
-                Column(Modifier.width(312.dp).fillMaxHeight()) {
-                    ListTitle(leading)
+            Column(Modifier.fillMaxSize()) {
+            ScreenHeader(stringResource(R.string.preferences), leading)
+            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
+                Column(Modifier.width(280.dp).fillMaxHeight()) {
                     SearchField(query) { query = it }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         PrefCategory.entries.forEach { c ->
                             CategoryRow(c, selected = query.isEmpty() && c == shown, chevron = false) { s.open(c, null) }
                         }
                         Spacer(Modifier.height(12.dp))
                     }
                 }
-                Spacer(Modifier.width(32.dp))
+                Spacer(Modifier.width(24.dp))
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     if (query.isNotBlank()) {
                         PrefScroll("search") { SearchResults(s, query.trim()) }
@@ -221,6 +220,7 @@ fun PreferencesPane(
                         PageContent(s, shown, sub, onBack = { sub = null }.takeIf { sub != null })
                     }
                 }
+            }
             }
         } else {
             // Each screen keeps the page it shows while it slides away, so the list never flashes into a leaving page.
@@ -237,12 +237,12 @@ fun PreferencesPane(
             ) { (c, p) ->
                 if (c == null) {
                     Column(Modifier.fillMaxSize()) {
-                        ListTitle(leading)
+                        ScreenHeader(stringResource(R.string.preferences), leading)
                         SearchField(query) { query = it }
                         if (query.isNotBlank()) {
                             PrefScroll("search") { SearchResults(s, query.trim()) }
                         } else {
-                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                                 PrefCategory.entries.forEach { cat -> CategoryRow(cat, selected = false, chevron = true) { s.open(cat, null) } }
                                 Spacer(Modifier.height(12.dp))
                             }
@@ -256,39 +256,18 @@ fun PreferencesPane(
     }
 }
 
-/** The list's title row, at a constant height so the leading button coming and going never shifts it. */
-@Composable
-private fun ListTitle(leading: (@Composable () -> Unit)?) {
-    Row(Modifier.fillMaxWidth().height(76.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (leading != null) {
-            leading()
-            Spacer(Modifier.width(4.dp))
-        }
-        Text(stringResource(R.string.preferences), color = LocalPalette.current.text.toComposeColor(), fontSize = 24.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun LeadingButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Tooltip(label) {
-        IconButton(onClick = onClick, modifier = Modifier.offset(x = (-6).dp)) {
-            Icon(icon, label, tint = LocalPalette.current.text.toComposeColor(), modifier = Modifier.size(24.dp))
-        }
-    }
-}
-
 /** Search over every setting; ringed in the accent while it holds a search. */
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit) {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
     Row(
         Modifier
-            .padding(bottom = 12.dp)
+            .padding(bottom = 10.dp)
             .fillMaxWidth()
             .height(44.dp)
             .clip(shape)
-            .background(panelColors().card)
+            .background(cardFill())
             .border(1.5.dp, if (query.isNotEmpty()) palette.accent.toComposeColor() else Color.Transparent, shape)
             .padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -318,29 +297,14 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     }
 }
 
-/** A category in the list: its icon, name and what it holds; a chevron when it opens over the list. */
+/** A category in the list, a row as the sidebar's are; a chevron when it opens over the list. */
 @Composable
 private fun CategoryRow(c: PrefCategory, selected: Boolean, chevron: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(if (chevron) 54.dp else 52.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (selected) panelColors().raised else Color.Transparent)
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .padding(start = 14.dp, end = if (chevron) 18.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Efnotes: the list's icons keep the plain icon grey whatever the theme colour.
-        Icon(c.icon, null, tint = if (palette.isDark) Color(0xFFC4C7CE) else Color(0xFF5C606A), modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(c.title), color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            // Efnotes: titles only, no grey line under them.
-        }
-        if (chevron) Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-    }
+    Command(
+        c.icon, stringResource(c.title), selected = selected, inset = 0.dp,
+        trailing = if (chevron) ({ Icon(XnotesIcons.next, null, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.size(18.dp)) }) else null,
+        onClick = onClick,
+    )
 }
 
 /** A page's scrolling column, its cards held to [PAGE_MAX]; [id] gives each page its own scroll. */
@@ -401,7 +365,7 @@ private fun SearchResults(s: PrefsState, query: String) {
         Text(
             stringResource(R.string.pref_search_hint),
             color = palette.textDim.toComposeColor(),
-            fontSize = 12.5.sp,
+            fontSize = 12.sp,
             modifier = Modifier.padding(start = 16.dp, top = 16.dp),
         )
     }

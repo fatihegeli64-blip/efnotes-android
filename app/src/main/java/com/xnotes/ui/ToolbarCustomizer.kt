@@ -172,7 +172,7 @@ internal fun ToolbarArrangePage(editor: Editor, canvas: Boolean, onBack: () -> U
                 Text(
                     stringResource(R.string.pref_arrange_hint),
                     color = palette.textDim.toComposeColor(),
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     lineHeight = 17.sp,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 )

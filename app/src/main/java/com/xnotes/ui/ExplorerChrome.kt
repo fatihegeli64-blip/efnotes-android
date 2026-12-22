@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,7 @@ import com.xnotes.settings.TileSize
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Palette
+import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -135,7 +137,7 @@ private fun ChipBody(
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         if (icon != null) Icon(icon, if (labelled) null else label, tint = iconTint, modifier = Modifier.size(16.dp))
-        if (labelled) Text(label, color = fg, fontSize = 13.5.sp, maxLines = 1, softWrap = false)
+        if (labelled) Text(label, color = fg, fontSize = 13.sp, maxLines = 1, softWrap = false)
         if (trailing != null) Icon(trailing, null, tint = iconTint, modifier = Modifier.size(14.dp))
     }
 }
@@ -200,17 +202,20 @@ internal fun Modifier.liftPadding(lift: () -> Float, pad: Dp): Modifier = layout
 internal fun LayoutSwitcher(layouts: List<ExplorerLayout>, current: ExplorerLayout, lift: () -> Float = { 0f }, onPick: (ExplorerLayout) -> Unit) {
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.medium
+    val inner = shape.nested(3.dp, LocalDensity.current)
+    // The same strip as every other row of choices, on a card's fill since it lies on the desk.
     Row(
         Modifier.height(40.dp).floatingBacking(lift, shape, palette.surface.toComposeColor(), Color.Transparent)
-            .clip(shape).border(1.dp, palette.border.toComposeColor(), shape),
+            .clip(shape).background(cardFill()).padding(3.dp),
     ) {
         layouts.forEach { l ->
             val on = l == current
             Tooltip(stringResource(l.labelRes)) {
                 Box(
                     Modifier
-                        .width(42.dp)
-                        .height(40.dp)
+                        .width(40.dp)
+                        .height(34.dp)
+                        .clip(inner)
                         .background(if (on) palette.selectionBackground.toComposeColor() else Color.Transparent)
                         .clickable { onPick(l) },
                     contentAlignment = Alignment.Center,
@@ -284,7 +289,7 @@ internal fun SelectionBar(
                 if (onSelectAll != null) Text(
                     stringResource(R.string.select_all),
                     color = fg,
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClick = onSelectAll).padding(horizontal = 8.dp, vertical = 6.dp),
                 )

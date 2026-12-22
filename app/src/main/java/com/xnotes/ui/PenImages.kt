@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.theme.toComposeColor
 import com.xnotes.core.tools.Tool
@@ -96,23 +95,7 @@ internal fun EfnotesInkGrid(
 /** The chip at a pen menu's title that shows or hides the rest of its settings, as in Efnotes. */
 @androidx.compose.runtime.Composable
 internal fun SettingsChip(open: Boolean, onClick: () -> Unit) {
-    val palette = com.xnotes.ui.theme.LocalPalette.current
-    val bg = if (open) palette.accent.toComposeColor() else palette.selectionBackground.toComposeColor().copy(alpha = 0.5f)
-    val fg = if (open) androidx.compose.ui.graphics.Color.White else palette.accent.toComposeColor()
-    androidx.compose.foundation.layout.Row(
-        androidx.compose.ui.Modifier
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-            .background(bg)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        androidx.compose.material3.Text(
-            androidx.compose.ui.res.stringResource(R.string.toolbar_settings_chip),
-            color = fg,
-            fontSize = 13.sp,
-        )
-    }
+    PanelChip(androidx.compose.ui.res.stringResource(R.string.toolbar_settings_chip), selected = open, onClick = onClick)
 }
 
 /** Efnotes: the short name written under a tool's icon on a horizontal bar. */

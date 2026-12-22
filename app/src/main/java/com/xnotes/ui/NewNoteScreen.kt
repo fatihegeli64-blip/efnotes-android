@@ -50,9 +50,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -173,7 +170,6 @@ private const val DPI = PageSize.DEFAULT_DPI
 /** On a wide screen: the note's column, the gap either side of it, and the bar above both. */
 private val NOTE_W = 360.dp
 private val GUTTER = 24.dp
-private val TOP_BAR = 72.dp
 
 /** A length in mm as it is typed: no ".0" on a whole number. */
 private fun mmText(v: Double): String =
@@ -631,7 +627,7 @@ internal fun NewNoteScreen(
         fun AiHeader() {
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 RoundButton(XnotesIcons.prev, stringResource(R.string.back), 40.dp) { aiOpen = false }
-                Text(stringResource(R.string.tab_generate_ai), color = text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.tab_generate_ai), color = text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
 
@@ -748,7 +744,7 @@ internal fun NewNoteScreen(
             val start = if (face == Face.PAGES) editor.newNoteStyle.withTemplate(style.template, PageTemplates.NONE) else PageStyle(template = coverStyle.template)
             val changed = if (face == Face.PAGES) style != start else hasCover && coverStyle != start
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(faceTitle, color = text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                Text(faceTitle, color = text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                 if (changed) PanelChip(stringResource(R.string.reset)) { if (face == Face.PAGES) style = start else coverStyle = start }
             }
             val about = if (face == Face.PAGES) pageT?.description else coverT?.takeIf { hasCover }?.description
@@ -806,17 +802,20 @@ internal fun NewNoteScreen(
                 val screenH = maxHeight
                 val wide = maxWidth >= 720.dp
                 Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier.fillMaxWidth().height(TOP_BAR).padding(start = if (wide) 16.dp else 12.dp, end = if (wide) GUTTER else 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 10.dp),
+                    TaskBar(
+                        wide, stringResource(R.string.close_new_note), onClose,
+                        actions = {
+                            // While the note is written the button spins; create() ignores another tap.
+                            BarButton(
+                                stringResource(if (coverOnly) R.string.done else R.string.create), XnotesIcons.check,
+                                enabled = if (coverOnly) hasCover else sizeOk, busy = busy,
+                            ) { create() }
+                        },
                     ) {
-                        RoundButton(XnotesIcons.prev, stringResource(R.string.close_new_note), 40.dp, onClick = onClose)
-                        val titleSize = if (wide) 22.sp else 18.sp
+                        val nameStyle = taskNameStyle(wide)
                         if (coverOnly) {
-                            Text(stringResource(if (coverEdit?.current == null) R.string.add_cover else R.string.change_cover_title), color = text, fontSize = titleSize, modifier = Modifier.weight(1f))
-                        } else Column(Modifier.weight(1f)) {
-                            val nameStyle = TextStyle(color = text, fontSize = titleSize)
+                            Text(stringResource(if (coverEdit?.current == null) R.string.add_cover else R.string.change_cover_title), style = nameStyle)
+                        } else {
                             BasicTextField(
                                 value = name,
                                 onValueChange = { v ->
@@ -854,22 +853,7 @@ internal fun NewNoteScreen(
                             Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().height(2.dp).background(if (nameFocused) accent else Color.Transparent))
                             if (error != null) Text(error, color = palette.danger.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                             // Efnotes: what is being made, as the New planner and New diary screens say it.
-                            else Text(stringResource(R.string.new_note_menu), color = dim, fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = { create() },
-                            shape = MaterialTheme.shapes.medium,
-                            // While the note is written the button stays gold and spins; create() ignores another tap.
-                            enabled = if (coverOnly) hasCover else sizeOk,
-                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccent.toComposeColor()),
-                        ) {
-                            if (busy) {
-                                CircularProgressIndicator(Modifier.size(18.dp), color = palette.onAccent.toComposeColor(), strokeWidth = 2.dp)
-                            } else {
-                                Icon(XnotesIcons.check, null, modifier = Modifier.size(18.dp))
-                            }
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(if (coverOnly) R.string.done else R.string.create), fontWeight = FontWeight.Medium)
+                            else TaskKind(stringResource(R.string.new_note_menu))
                         }
                     }
                     if (wide) {
@@ -954,9 +938,9 @@ internal fun NewNoteScreen(
                     ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
                         Column(
                             Modifier
-                                .padding(start = GUTTER + NOTE_W + GUTTER, top = TOP_BAR)
+                                .padding(start = GUTTER + NOTE_W + GUTTER, top = TASK_BAR)
                                 .width(PANEL_WIDTH + 24.dp)
-                                .heightIn(max = screenH - TOP_BAR - 16.dp)
+                                .heightIn(max = screenH - TASK_BAR - 16.dp)
                                 .shadow(6.dp, shape)
                                 .background(panel.sheet, shape)
                                 .border(1.dp, border, shape)

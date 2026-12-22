@@ -1643,6 +1643,7 @@
     <string name="sticker_sensitivity">Sensitivity</string>
     <string name="sticker_brush">Brush</string>
     <string name="sticker_outline">Border</string>
+    <string name="sticker_shadow">Shadow</string>
     <string name="sticker_hint_wand">Tap the background you want to remove</string>
     <string name="sticker_hint_lasso">Draw round the subject with your finger; outside it is removed</string>
     <string name="sticker_hint_erase">Paint over what you want to remove</string>

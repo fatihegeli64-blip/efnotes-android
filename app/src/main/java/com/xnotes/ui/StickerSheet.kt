@@ -9,21 +9,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,24 +32,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.xnotes.R
+import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Efnotes "Sticker sayfasından paket": one picture holding many stickers (a sticker sheet, a
@@ -240,82 +235,58 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
         busy = false
     }
     val chosen = items.count { it.on }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(palette.bg.toComposeColor())) {
-            Row(
-                Modifier.fillMaxWidth().background(palette.panel.toComposeColor()).padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+    TaskScreen(onDismiss) { wide ->
+        TaskBar(
+            wide, stringResource(R.string.cancel), onDismiss,
+            actions = {
+                BarButton(
+                    if (chosen > 0) stringResource(R.string.sticker_sheet_save_n, chosen) else stringResource(R.string.save),
+                    XnotesIcons.check, enabled = chosen > 0 && !busy,
+                ) { onSave(packName, items.filter { it.on }.map { StickerSheet.png(it.bmp) }) }
+            },
+        ) {
+            TaskName(packName, stringResource(R.string.sticker_pack_name), stringResource(R.string.sticker_sheet_title), wide) { packName = it.take(40) }
+        }
+        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = if (wide) 16.dp else 12.dp)) {
+            MenuSlider(stringResource(R.string.sticker_sheet_separation), tol, 1f..7f) { tol = it }
+            Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.sticker_sheet_title),
-                    color = palette.text.toComposeColor(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                )
-                TextButton(
-                    enabled = chosen > 0 && !busy,
-                    onClick = {
-                        val picked = items.filter { it.on }.map { StickerSheet.png(it.bmp) }
-                        onSave(packName, picked)
+                    when {
+                        failed -> stringResource(R.string.err_read_image)
+                        busy -> stringResource(R.string.sticker_sheet_searching)
+                        items.isEmpty() -> stringResource(R.string.sticker_sheet_none)
+                        else -> stringResource(R.string.sticker_sheet_found, items.size, chosen)
                     },
-                ) { Text(if (chosen > 0) stringResource(R.string.sticker_sheet_save_n, chosen) else stringResource(R.string.save)) }
-            }
-            Column(Modifier.fillMaxWidth().background(palette.panel.toComposeColor()).padding(horizontal = 16.dp, vertical = 4.dp)) {
-                androidx.compose.material3.OutlinedTextField(
-                    value = packName,
-                    onValueChange = { packName = it.take(40) },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.sticker_pack_name)) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.weight(1f),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.sticker_sheet_separation), color = palette.textDim.toComposeColor(), fontSize = 13.sp)
-                    Spacer(Modifier.size(12.dp))
-                    Slider(value = tol, onValueChange = { tol = it }, valueRange = 1f..7f, steps = 5, modifier = Modifier.weight(1f))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            failed -> stringResource(R.string.err_read_image)
-                            busy -> stringResource(R.string.sticker_sheet_searching)
-                            items.isEmpty() -> stringResource(R.string.sticker_sheet_none)
-                            else -> stringResource(R.string.sticker_sheet_found, items.size, chosen)
-                        },
-                        color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.weight(1f),
-                    )
-                    if (items.isNotEmpty()) TextButton(onClick = {
-                        val on = items.any { !it.on }
-                        items.forEach { it.on = on }
-                    }) { Text(stringResource(if (items.any { !it.on }) R.string.sticker_sheet_select_all else R.string.sticker_sheet_clear_all)) }
+                if (items.isNotEmpty()) PanelChip(stringResource(if (items.any { !it.on }) R.string.sticker_sheet_select_all else R.string.sticker_sheet_clear_all)) {
+                    val on = items.any { !it.on }
+                    items.forEach { it.on = on }
                 }
             }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(96.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                itemsIndexed(items) { _, it ->
-                    val shape = RoundedCornerShape(14.dp)
-                    Box(
-                        Modifier
-                            .aspectRatio(1f)
-                            .clip(shape)
-                            .background(palette.panel.toComposeColor())
-                            .border(2.dp, if (it.on) accent else Color.Transparent, shape)
-                            .clickable { it.on = !it.on }
-                            .padding(8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val img = remember(it) { it.bmp.asImageBitmap() }
-                        Image(img, contentDescription = null, modifier = Modifier.fillMaxSize())
-                        Box(
-                            Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape)
-                                .background(if (it.on) accent else Color.Black.copy(alpha = 0.25f))
-                                .border(2.dp, Color.White, CircleShape),
-                        )
-                    }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(96.dp),
+            contentPadding = PaddingValues(start = if (wide) 24.dp else 12.dp, end = if (wide) 24.dp else 12.dp, top = 8.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            itemsIndexed(items) { _, it ->
+                val shape = MaterialTheme.shapes.medium
+                Box(
+                    Modifier
+                        .aspectRatio(1f)
+                        .clip(shape)
+                        .background(panelColors().card)
+                        .then(if (it.on) Modifier.border(2.dp, accent, shape) else Modifier)
+                        .clickable { it.on = !it.on }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val img = remember(it) { it.bmp.asImageBitmap() }
+                    Image(img, contentDescription = null, modifier = Modifier.fillMaxSize())
+                    Box(Modifier.align(Alignment.TopEnd)) { PickMark(it.on) }
                 }
             }
         }

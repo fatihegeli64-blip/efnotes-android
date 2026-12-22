@@ -1600,6 +1600,7 @@
     <string name="sticker_sensitivity">Hassasiyet</string>
     <string name="sticker_brush">Fırça</string>
     <string name="sticker_outline">Kenar</string>
+    <string name="sticker_shadow">Gölge</string>
     <string name="sticker_hint_wand">Silmek istediğin arka plana dokun</string>
     <string name="sticker_hint_lasso">Nesnenin etrafını parmağınla çiz, dışı silinir</string>
     <string name="sticker_hint_erase">Silmek istediğin yerleri boya</string>

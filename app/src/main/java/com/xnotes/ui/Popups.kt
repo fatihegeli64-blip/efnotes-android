@@ -684,7 +684,7 @@ internal fun DropdownMenu(
     val menus = com.xnotes.ui.glass.reachableMenus()
     if (inWindow && menus != null) {
         com.xnotes.ui.glass.GlassMenu(expanded && Eyedropper.target == null && !ended, onDismissRequest, offset, menus, containerColor, pinned) {
-            CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW) { content() }
+            CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false) { content() }
         }
         return
     }
@@ -699,7 +699,7 @@ internal fun DropdownMenu(
         border = BorderStroke(1.dp, palette.border.toComposeColor()),
     ) {
         // A menu or tip opened from inside this one hangs off its own row, not beside the rail.
-        CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW) { content() }
+        CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false) { content() }
     }
 }
 

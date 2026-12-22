@@ -628,8 +628,8 @@ private fun PageThumb(
         }
         val captionColor = (if (current || selected) palette.accent else palette.textDim).toComposeColor()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("%02d".format(index + 1), color = captionColor, fontSize = 10.sp)
-            if (page.cover) Text(stringResource(R.string.cover), color = captionColor, fontSize = 10.sp)
+            Text("%02d".format(index + 1), color = captionColor, fontSize = 11.sp)
+            if (page.cover) Text(stringResource(R.string.cover), color = captionColor, fontSize = 11.sp)
         }
     }
 }

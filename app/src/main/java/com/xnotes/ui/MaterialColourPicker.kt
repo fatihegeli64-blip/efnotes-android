@@ -87,7 +87,7 @@ internal fun ColourPresetsRow(prefs: Preferences, update: (Preferences) -> Unit)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PrefLabel(stringResource(R.string.pref_colour))
-            Text(stringResource(selected?.name ?: R.string.material_custom), color = palette.textDim.toComposeColor(), fontSize = 12.5.sp)
+            Text(stringResource(selected?.name ?: R.string.material_custom), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
         }
         FlowRow(
             Modifier.selectableGroup().alpha(if (enabled) 1f else 0.4f),

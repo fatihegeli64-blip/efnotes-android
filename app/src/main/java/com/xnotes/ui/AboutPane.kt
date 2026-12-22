@@ -71,7 +71,7 @@ private const val MIN_FILL_MS = 120L
  * pre-filled (app version + device + OS for bug reports). Back from here returns to Home.
  */
 @Composable
-fun AboutPane() {
+fun AboutPane(leading: (@Composable () -> Unit)? = null) {
     val palette = LocalPalette.current
     val ctx = LocalContext.current
 
@@ -92,8 +92,10 @@ fun AboutPane() {
         }
     }
 
+    Column(Modifier.fillMaxSize()) {
+    ScreenHeader(stringResource(R.string.about), leading)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -102,7 +104,7 @@ fun AboutPane() {
         ) {
             AppIconImage(icon, 72.dp, "Efnotes", Modifier.holdForIconPicker(openPicker))
             Spacer(Modifier.height(16.dp))
-            Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 24.sp)
+            Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
             Spacer(Modifier.height(5.dp))
             Text(
                 stringResource(R.string.app_tagline),
@@ -129,6 +131,7 @@ fun AboutPane() {
                 Text(stringResource(R.string.mit_license), color = palette.textDim.toComposeColor(), fontSize = 11.sp, modifier = Modifier.clickable { open(LICENSE_URL) })
             }
         }
+    }
     }
     if (picking) IconPicker(icon, onPick = { AppIcons.apply(ctx, it); icon = it }, onDismiss = { picking = false })
 }

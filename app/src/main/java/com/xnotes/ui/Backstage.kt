@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -545,7 +547,7 @@ private fun BackstageSidebar(modifier: Modifier, nav: SidebarNav, onCollapse: ()
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 2.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Tooltip(stringResource(R.string.collapse_sidebar)) {
                 IconButton(onClick = onCollapse) {
@@ -664,38 +666,20 @@ private fun BackstageMain(
     onOpenPreferences: () -> Unit,
     onOpenSync: () -> Unit,
 ) {
-    val palette = LocalPalette.current
     Column(modifier) {
-        // About's slim top bar (constant height so toggling the sidebar never shifts it) holds the
-        // same leading control as Home/Preferences: a Back arrow to Home on compact, else a hamburger.
-        if (view == BackstageView.ABOUT) {
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 6.dp, end = 12.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (compact) {
-                    Tooltip(stringResource(R.string.back_to_home)) {
-                        IconButton(onClick = onBackToHome) {
-                            Icon(XnotesIcons.prev, stringResource(R.string.back_to_home), tint = palette.text.toComposeColor(), modifier = Modifier.size(24.dp))
-                        }
-                    }
-                } else if (!sidebarOpen) {
-                    Tooltip(stringResource(R.string.show_sidebar)) {
-                        IconButton(onClick = onShowSidebar) {
-                            Icon(XnotesIcons.menu, stringResource(R.string.show_sidebar), tint = palette.text.toComposeColor(), modifier = Modifier.size(24.dp))
-                        }
-                    }
-                }
-            }
-        }
+        CompositionLocalProvider(LocalOnDesk provides true) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp, bottom = 12.dp)) {
             when (view) {
                 BackstageView.HOME -> HomePane(editor, calls, createMode, onCreateMode, sidebarOpen, onShowSidebar, link)
                 BackstageView.PREFERENCES -> PreferencesPane(editor, compact, sidebarOpen, onShowSidebar, onBackToHome, onImportCodeTheme, onImportFont, onBackup, onOpenSync)
                 BackstageView.TRASH -> TrashPane(editor, sidebarOpen, onShowSidebar, onOpenPreferences)
                 BackstageView.SYNC -> SyncPane(editor, sidebarOpen, onShowSidebar, live = !editor.homeCovered)
-                BackstageView.ABOUT -> AboutPane()
+                BackstageView.ABOUT -> AboutPane {
+                    if (compact) HeaderButton(XnotesIcons.prev, stringResource(R.string.back_to_home), onClick = onBackToHome)
+                    else if (!sidebarOpen) HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar)
+                }
             }
+        }
         }
     }
 }
@@ -704,10 +688,10 @@ private fun BackstageMain(
 
 /** A sidebar row's pill, inset in the sheet on the usual 48dp pitch and filled when [selected]; the caller adds its click and content padding. */
 @Composable
-private fun Modifier.sidebarRow(selected: Boolean): Modifier {
+private fun Modifier.sidebarRow(selected: Boolean, inset: Dp = ROW_INSET): Modifier {
     val shape = MaterialTheme.shapes.large.nested(ROW_INSET, LocalDensity.current)
     return fillMaxWidth()
-        .padding(horizontal = ROW_INSET, vertical = 2.dp)
+        .padding(horizontal = inset, vertical = 2.dp)
         .height(44.dp)
         .clip(shape)
         .then(if (selected) Modifier.background(LocalPalette.current.selectionBackground.toComposeColor()) else Modifier)
@@ -716,12 +700,14 @@ private fun Modifier.sidebarRow(selected: Boolean): Modifier {
 /** Content padding inside a sidebar row's pill, wider on the text side (see the menus' rows). */
 private val SIDEBAR_ROW_PADDING = PaddingValues(start = 12.dp, end = 16.dp)
 
+/** A row of a list to move by: the sidebar's, and the Settings' categories, which lie flush ([inset] 0). */
 @Composable
-private fun Command(
+internal fun Command(
     icon: ImageVector,
     label: String,
     selected: Boolean = false,
     count: String? = null,
+    inset: Dp = ROW_INSET,
     mark: (@Composable (tint: Color) -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
@@ -729,12 +715,12 @@ private fun Command(
     val palette = LocalPalette.current
     Row(
         Modifier
-            .sidebarRow(selected)
-            .clickable(onClick = onClick)
+            .sidebarRow(selected, inset)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
             .padding(SIDEBAR_ROW_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = (if (selected) palette.selectionForeground else palette.accent).toComposeColor()
+        val tint = if (selected) palette.selectionForeground.toComposeColor() else navInk()
         if (mark != null) mark(tint) else Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Text(
@@ -930,7 +916,7 @@ private fun PinnedCommand(label: String, selected: Boolean, onClick: () -> Unit,
                 .padding(SIDEBAR_ROW_PADDING),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(XnotesIcons.folder, null, tint = (if (selected) palette.selectionForeground else palette.accent).toComposeColor(), modifier = Modifier.size(20.dp))
+            Icon(XnotesIcons.folder, null, tint = if (selected) palette.selectionForeground.toComposeColor() else navInk(), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(14.dp))
             Text(
                 label,
@@ -989,26 +975,16 @@ private fun NewItemMenuItems(
 ) {
     // Efnotes: the web app's create menu, each choice on a soft coloured tile.
     @Composable
-    fun item(icon: ImageVector, tile: Long, ink: Long, label: String, onPick: () -> Unit) = DropdownMenuItem(
-        text = { Text(label, fontSize = 13.5.sp, maxLines = 1) },
-        leadingIcon = {
-            Box(Modifier.size(26.dp).clip(MaterialTheme.shapes.small).background(Color(tile)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(ink), modifier = Modifier.size(15.dp))
-            }
-        },
-        onClick = { onClose(); onPick() },
-        // Efnotes: a compact menu, so it covers less of the library.
-        modifier = Modifier.height(40.dp),
-    )
-    item(XnotesIcons.quickPen, 0xFFDDF3E8, 0xFF2E8B57, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
+    fun item(icon: ImageVector, tone: TileTone, label: String, onPick: () -> Unit) = ToneMenuItem(label, icon, tone) { onClose(); onPick() }
+    item(XnotesIcons.quickPen, TileTone.MINT, stringResource(R.string.quick_note)) { onCreateMode(CreateMode.QUICK) }
     MenuDivider()
-    item(XnotesIcons.calendar, 0xFFF8DDE6, 0xFF9C2F5A, stringResource(R.string.planner_new)) { onCreateMode(CreateMode.PLANNER) }
-    item(XnotesIcons.bookOpen, 0xFFDDE7F8, 0xFF2F5A9C, stringResource(R.string.diary_new)) { onCreateMode(CreateMode.DIARY) }
-    item(XnotesIcons.edit, 0xFFFBEBCB, 0xFF9C6A1E, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
+    item(XnotesIcons.calendar, TileTone.ROSE, stringResource(R.string.planner_new)) { onCreateMode(CreateMode.PLANNER) }
+    item(XnotesIcons.bookOpen, TileTone.BLUE, stringResource(R.string.diary_new)) { onCreateMode(CreateMode.DIARY) }
+    item(XnotesIcons.edit, TileTone.AMBER, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
     MenuDivider()
-    item(XnotesIcons.newFolder, 0xFFDDF3DD, 0xFF3C8A3C, stringResource(R.string.new_folder_menu)) { onCreateMode(CreateMode.FOLDER) }
-    item(XnotesIcons.importDoc, 0xFFE8E2F6, 0xFF5B47A6, stringResource(R.string.import_pdf)) { onImportPdf() }
-    item(XnotesIcons.canvas, 0xFFEDEFF3, 0xFF5A6472, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
+    item(XnotesIcons.newFolder, TileTone.LEAF, stringResource(R.string.new_folder_menu)) { onCreateMode(CreateMode.FOLDER) }
+    item(XnotesIcons.importDoc, TileTone.VIOLET, stringResource(R.string.import_pdf)) { onImportPdf() }
+    item(XnotesIcons.canvas, TileTone.GREY, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
 }
 
 /** What the explorer hands back to the activity: opening, sharing and exporting files it can't do itself. */
@@ -1107,7 +1083,7 @@ private fun ExplorerSection(
                         }
                     }
                     Spacer(Modifier.width(4.dp))
-                    Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
                 }
             }
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1769,7 +1745,7 @@ private fun ExplorerSection(
                         val size = if (layout == ExplorerLayout.LIST) arranged.orEmpty().filterNot { it.isDir }.sumOf { it.size }.takeIf { it > 0 }?.let { formatSize(it) } else null
                         listOfNotNull(countsLabel(words, folders, files).ifEmpty { null }, size).joinToString(" · ")
                     }
-                    Text(label, color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.padding(end = 4.dp))
+                    Text(label, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(end = 4.dp))
                 }
             }
         }
@@ -1996,17 +1972,7 @@ private fun ExplorerSection(
                 val headerWidth = maxWidth
                 Row(Modifier.fillMaxWidth().height(EXPLORER_HEADER), verticalAlignment = Alignment.CenterVertically) {
                     if (!sidebarOpen) {
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            Tooltip(stringResource(R.string.show_sidebar)) {
-                                Box(
-                                    Modifier.size(40.dp).floatingBacking(liftNow, CircleShape, floatFill, floatEdge)
-                                        .clip(CircleShape).clickable(role = Role.Button, onClick = onShowSidebar),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(XnotesIcons.menu, stringResource(R.string.show_sidebar), tint = palette.text.toComposeColor(), modifier = Modifier.size(24.dp))
-                                }
-                            }
-                        }
+                        HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), Modifier.floatingBacking(liftNow, CircleShape, floatFill, floatEdge), onShowSidebar)
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         Box(Modifier.height(40.dp).floatingBacking(liftNow, CircleShape, floatFill, floatEdge).liftPadding(liftNow, 14.dp), contentAlignment = Alignment.CenterStart) {
@@ -2019,7 +1985,7 @@ private fun ExplorerSection(
                                 Text(stringResource(R.string.opened_on_device), color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 if (!recents.isNullOrEmpty()) {
                                     Text(
-                                        stringResource(R.string.clear), color = palette.accent.toComposeColor(), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
+                                        stringResource(R.string.clear), color = palette.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                                         modifier = Modifier.padding(start = 6.dp).clip(MaterialTheme.shapes.extraSmall).clickable { editor.clearRecents() }.padding(horizontal = 6.dp, vertical = 4.dp),
                                     )
                                 }
@@ -2082,7 +2048,7 @@ private fun ExplorerSection(
                 }
                 // Efnotes: "Kütüphane" sits in the middle of the screen, not of the room the buttons leave.
                 if (stack.isEmpty() && !showRecent && colorFilter == null && !searchOpen) {
-                    Text(
+                    ScreenTitle(
                         stringResource(
                             when (shelf) {
                                 LibraryShelf.FAVOURITES -> R.string.favourites
@@ -2090,9 +2056,7 @@ private fun ExplorerSection(
                                 null -> R.string.library_title
                             },
                         ),
-                        color = palette.text.toComposeColor(),
-                        fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        modifier = Modifier.align(Alignment.Center),
+                        Modifier.align(Alignment.Center),
                     )
                 }
             }

@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -139,18 +137,8 @@ internal fun AiTemplateTab(coversOnly: Boolean, wide: Boolean, onImport: () -> U
                     enabled = guide != null,
                 ) { Icon(XnotesIcons.share, shareLabel, tint = dim) }
                 val done = copied == GUIDE
-                FilledTonalButton(
-                    onClick = { guide?.let { copy(GUIDE, String(it, Charsets.UTF_8)) } },
-                    shape = MaterialTheme.shapes.medium,
-                    enabled = guide != null,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = palette.selectionBackground.toComposeColor(),
-                        contentColor = palette.selectionForeground.toComposeColor(),
-                    ),
-                ) {
-                    Icon(if (done) XnotesIcons.check else XnotesIcons.copy, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(if (done) R.string.copied else R.string.copy), fontWeight = FontWeight.Medium)
+                BarButton(stringResource(if (done) R.string.copied else R.string.copy), if (done) XnotesIcons.check else XnotesIcons.copy, enabled = guide != null) {
+                    guide?.let { copy(GUIDE, String(it, Charsets.UTF_8)) }
                 }
             }
         }

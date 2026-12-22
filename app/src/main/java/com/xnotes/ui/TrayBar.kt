@@ -435,28 +435,14 @@ private fun ResetButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(panelColors().card)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = palette.text.toComposeColor(), modifier = Modifier.size(18.dp)) }
-}
-
-@Composable
 private fun TimerPopover(tray: Tray, onDismiss: () -> Unit) {
     val c = tray.timer
     val palette = LocalPalette.current
     if (c.run == Run.IDLE) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(XnotesIcons.minus, stringResource(R.string.tray_minute_less)) { tray.setTimer(c.setMs - MINUTE_MS) }
+            RoundButton(XnotesIcons.minus, stringResource(R.string.tray_minute_less), 40.dp) { tray.setTimer(c.setMs - MINUTE_MS) }
             Readout(TrayTime.countdown(c.setMs))
-            RoundButton(XnotesIcons.plus, stringResource(R.string.tray_minute_more)) { tray.setTimer(c.setMs + MINUTE_MS) }
+            RoundButton(XnotesIcons.plus, stringResource(R.string.tray_minute_more), 40.dp) { tray.setTimer(c.setMs + MINUTE_MS) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             for (m in Countdown.PRESETS) {

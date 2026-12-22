@@ -236,11 +236,9 @@ internal fun CollapsedBarPill(onExpand: () -> Unit) {
     val palette = LocalPalette.current
     Box(
         Modifier
-            .shadow(8.dp, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-            .background(palette.surface.toComposeColor().copy(alpha = 0.96f))
+            .barPill()
             .clickable(onClick = onExpand)
-            .padding(horizontal = 26.dp, vertical = 10.dp),
+            .padding(horizontal = 24.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.material3.Icon(com.xnotes.ui.icons.XnotesIcons.chevronDown, androidx.compose.ui.res.stringResource(com.xnotes.R.string.show_toolbar), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))

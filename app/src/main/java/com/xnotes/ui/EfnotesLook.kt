@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,11 +66,11 @@ internal fun EfnotesLookCard(p: Preferences, update: (Preferences) -> Unit, upda
     val ink = palette.text.toComposeColor()
     val dim = palette.textDim.toComposeColor()
     val accent = palette.accent.toComposeColor()
-    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // The preview: the desk as picked, a bar, and the book in the theme colour.
         val look = palette.copy(deskStyle = p.deskStyle)
         Box(
-            Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp))
+            Modifier.fillMaxWidth().height(112.dp).clip(MaterialTheme.shapes.medium)
                 .drawBehind { drawEfnotesDesk(look.deskLayers()) },
         ) {
             Row(
@@ -139,17 +140,17 @@ internal fun EfnotesLookCard(p: Preferences, update: (Preferences) -> Unit, upda
             Preferences.DESK_STYLES.forEachIndexed { i, k ->
                 val on = p.deskStyle == k
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { update(p.copy(deskStyle = k)) },
+                    Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable { update(p.copy(deskStyle = k)) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Box(
                         Modifier.fillMaxWidth().height(46.dp)
-                            .then(if (on) Modifier.border(2.dp, accent, RoundedCornerShape(12.dp)).padding(4.dp) else Modifier.padding(4.dp))
-                            .clip(RoundedCornerShape(9.dp))
+                            .then(if (on) Modifier.border(2.dp, accent, MaterialTheme.shapes.medium).padding(4.dp) else Modifier.padding(4.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .drawBehind { drawEfnotesDesk(palette.deskLayers(k)) },
                     )
-                    Text(stringResource(deskNames[i]), color = if (on) ink else dim, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(deskNames[i]), color = if (on) ink else dim, fontSize = 12.sp)
                 }
             }
         }
@@ -172,7 +173,7 @@ private fun LookLabel(text: String) {
 
 /** A round theme colour, ringed in the accent while chosen; with no [fill] it is the custom colour's +. */
 @Composable
-private fun ThemeDot(on: Boolean, ring: Color, fill: Color?, onClick: () -> Unit) {
+internal fun ThemeDot(on: Boolean, ring: Color, fill: Color?, onClick: () -> Unit) {
     val dim = LocalPalette.current.textDim.toComposeColor()
     Box(
         Modifier.size(38.dp).clip(CircleShape)
@@ -193,30 +194,8 @@ private fun ThemeDot(on: Boolean, ring: Color, fill: Color?, onClick: () -> Unit
     }
 }
 
-/** A row of choices in one rounded strip, the chosen one filled in the accent. */
+/** [PanelSegmented] over a value rather than its place in the row. */
 @Composable
 private fun <T> LookSegments(options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
-    val palette = LocalPalette.current
-    val track = palette.text.toComposeColor().copy(alpha = 0.07f)
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        for ((k, label) in options) {
-            val on = k == selected
-            Box(
-                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(9.dp))
-                    .background(if (on) palette.accent.toComposeColor() else Color.Transparent)
-                    .clickable { onPick(k) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = if (on) palette.onAccent.toComposeColor() else palette.text.toComposeColor(),
-                    fontSize = 13.5.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                )
-            }
-        }
-    }
+    PanelSegmented(options.map { it.second }, options.indexOfFirst { it.first == selected }, { onPick(options[it].first) })
 }

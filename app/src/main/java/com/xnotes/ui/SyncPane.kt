@@ -155,19 +155,13 @@ internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () ->
     LaunchedEffect(s.questions.isEmpty()) { if (s.questions.isEmpty() && view == SyncView.NEEDS_YOU) view = SyncView.CHANGES }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!sidebarOpen) {
-                Tooltip(stringResource(R.string.show_sidebar)) {
-                    IconButton(onClick = onShowSidebar) {
-                        Icon(XnotesIcons.menu, stringResource(R.string.show_sidebar), tint = palette.text.toComposeColor(), modifier = Modifier.size(24.dp))
-                    }
-                }
-            }
-            Text(stringResource(R.string.sync), color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 22.sp, maxLines = 1)
-            AboutSync()
-            Spacer(Modifier.weight(1f))
+        ScreenHeader(
+            stringResource(R.string.sync),
+            leading = if (sidebarOpen) null else ({ HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar) }),
+            beside = { AboutSync() },
+        ) {
             if (s.connected) {
-                FilledButton(XnotesIcons.sync, stringResource(R.string.sync_now_button), enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
+                BarButton(stringResource(R.string.sync_now_button), XnotesIcons.sync, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
                 SyncOverflow(s.allIgnored, onIgnoreAll = { if (s.allIgnored) ignoreAll(false) else confirmIgnoreAll = true }, onDisconnect = { confirmDisconnect = true })
             }
         }
@@ -286,7 +280,7 @@ private fun NotConnected(s: SyncEngine.State, onConnect: () -> Unit, modifier: M
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Icon(XnotesIcons.cloud, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(40.dp))
-            Text(stringResource(R.string.sync_lead), color = palette.text.toComposeColor(), fontSize = 17.sp, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.sync_lead), color = palette.text.toComposeColor(), fontSize = 16.sp, textAlign = TextAlign.Center)
             if (s.status == SyncEngine.Status.SIGNING_IN) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.accent.toComposeColor())
@@ -296,13 +290,13 @@ private fun NotConnected(s: SyncEngine.State, onConnect: () -> Unit, modifier: M
                     TextAction(stringResource(R.string.cancel)) { SyncEngine.cancelSignIn() }
                 }
             } else {
-                FilledButton(XnotesIcons.sync, stringResource(R.string.sync_connect_drive), enabled = SyncEngine.configured, onClick = onConnect)
+                BarButton(stringResource(R.string.sync_connect_drive), XnotesIcons.sync, enabled = SyncEngine.configured, onClick = onConnect)
             }
             if (!SyncEngine.configured) {
                 Text(stringResource(R.string.sync_no_client), color = palette.textDim.toComposeColor(), fontSize = 13.sp, textAlign = TextAlign.Center)
             }
             s.trouble?.takeIf { it == SyncEngine.Trouble.NOT_GRANTED || it == SyncEngine.Trouble.FAILED }?.let {
-                Text(troubleText(it), color = palette.danger.toComposeColor(), fontSize = 13.5.sp, textAlign = TextAlign.Center)
+                Text(troubleText(it), color = palette.danger.toComposeColor(), fontSize = 13.sp, textAlign = TextAlign.Center)
             }
         }
     }
@@ -420,7 +414,7 @@ private fun StatusBlock(s: SyncEngine.State, prefs: Preferences, live: Boolean) 
                     state.text, color = if (state.danger) state.tint else palette.text.toComposeColor(),
                     fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                Text(whenText(s, prefs, live), color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(whenText(s, prefs, live), color = palette.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
         if (s.upLeft > 0L) UploadLeft(s)
@@ -454,8 +448,8 @@ private fun UploadLeft(s: SyncEngine.State) {
     val fraction = (done.toFloat() / (done + s.upLeft)).coerceIn(0f, 1f)
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.sync_up_left), color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
-            Text(Formatter.formatShortFileSize(context, s.upLeft) + " · ${(fraction * 100).toInt()}%", color = palette.text.toComposeColor(), fontSize = 12.5.sp, maxLines = 1)
+            Text(stringResource(R.string.sync_up_left), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(Formatter.formatShortFileSize(context, s.upLeft) + " · ${(fraction * 100).toInt()}%", color = palette.text.toComposeColor(), fontSize = 12.sp, maxLines = 1)
         }
         LinearProgressIndicator(
             progress = { fraction },
@@ -498,7 +492,7 @@ private fun SpaceBlock(s: SyncEngine.State) {
             Text(
                 if (s.driveLimit > 0L) stringResource(R.string.sync_space_account_of, used, Formatter.formatShortFileSize(context, s.driveLimit))
                 else stringResource(R.string.sync_space_account, used),
-                color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, maxLines = 1,
+                color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1,
             )
         }
     }
@@ -643,7 +637,7 @@ private fun PageHead(title: String, sub: String, wide: Boolean, onBack: (() -> U
                 }
             }
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(title, color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(sub, color = palette.textDim.toComposeColor(), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
             }
             if (wide && actions != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
@@ -818,7 +812,7 @@ private fun blockSummary(b: LogBlock): String {
 @Composable
 private fun PathChip(path: String) {
     Box(Modifier.height(28.dp).clip(MaterialTheme.shapes.small).background(panelColors().raised).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-        Text(DocumentKind.stripSuffix(path), color = LocalPalette.current.text.toComposeColor(), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(DocumentKind.stripSuffix(path), color = LocalPalette.current.text.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1260,7 +1254,7 @@ private fun Banner(text: String, danger: Boolean, actions: (@Composable () -> Un
             Row(verticalAlignment = Alignment.Top) {
                 Icon(XnotesIcons.alert, null, tint = if (danger) edge else palette.textDim.toComposeColor(), modifier = Modifier.padding(top = 1.dp).size(16.dp))
                 Spacer(Modifier.width(10.dp))
-                Text(text, color = palette.text.toComposeColor(), fontSize = 13.5.sp, lineHeight = 19.sp)
+                Text(text, color = palette.text.toComposeColor(), fontSize = 13.sp, lineHeight = 19.sp)
             }
             if (actions != null) FlowRow(Modifier.padding(start = 18.dp)) { actions() }
         }
@@ -1274,28 +1268,11 @@ private fun TextAction(label: String, danger: Boolean = false, onClick: () -> Un
     Text(
         label,
         color = (if (danger) palette.danger else palette.accent).toComposeColor(),
-        fontSize = 13.5.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
     )
-}
-
-/** The page's main action: filled with the accent. */
-@Composable
-private fun FilledButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val fill = if (enabled) palette.accent.toComposeColor() else palette.border.toComposeColor()
-    val ink = if (enabled) palette.onAccent.toComposeColor() else palette.disabled.toComposeColor()
-    Row(
-        Modifier.height(40.dp).clip(shape).background(fill).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
-        Text(label, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
 }
 
 /** A page's outlined button, its icon in the accent. */
@@ -1311,7 +1288,7 @@ private fun OutlineButton(icon: ImageVector?, label: String, enabled: Boolean = 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Text(label, color = if (enabled) palette.text.toComposeColor() else tint, fontSize = 13.5.sp, maxLines = 1)
+        Text(label, color = if (enabled) palette.text.toComposeColor() else tint, fontSize = 13.sp, maxLines = 1)
     }
 }
 

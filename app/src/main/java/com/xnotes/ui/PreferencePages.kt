@@ -526,7 +526,7 @@ private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
                         Text(
                             stringResource(R.string.pref_next_note_named, "${e.newNoteStem(emptySet())}${com.xnotes.core.util.DocumentKind.NOTE.suffix}"),
                             color = palette.textDim.toComposeColor(),
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 },
@@ -818,7 +818,7 @@ private fun ColourNamesPage(e: Editor, onBack: () -> Unit) {
             Text(
                 stringResource(R.string.pref_colour_names_hint),
                 color = palette.textDim.toComposeColor(),
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
             )

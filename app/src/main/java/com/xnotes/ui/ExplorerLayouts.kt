@@ -198,7 +198,7 @@ private fun ColumnHead(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (align == TextAlign.End) Arrangement.End else Arrangement.Start,
     ) {
-        Text(label, color = tint, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         if (active) {
             Spacer(Modifier.width(4.dp))
             Icon(if (b.view.descending) XnotesIcons.arrowDown else XnotesIcons.arrowUp, null, tint = tint, modifier = Modifier.size(14.dp))
@@ -447,7 +447,7 @@ internal fun TimelineBody(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "$d", fontSize = 10.5.sp,
+                                "$d", fontSize = 11.sp,
                                 color = when {
                                     ahead -> palette.textDim.toComposeColor()
                                     n >= 4 -> palette.onAccent.toComposeColor()

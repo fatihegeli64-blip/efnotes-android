@@ -3,7 +3,6 @@ package com.xnotes.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
@@ -35,9 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -84,7 +82,7 @@ internal fun FilePreview(b: ExplorerBody, e: BrowseEntry, where: String?, action
             val details: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 20.sp, fontWeight = FontWeight.Medium, lineHeight = 25.sp)
+                        Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(kindIcon(kind), null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(15.dp))
                             val count = if (pages > 0 && !landscape) " · " + pluralStringResource(R.plurals.pages_count, pages, pages) else ""
@@ -98,8 +96,8 @@ internal fun FilePreview(b: ExplorerBody, e: BrowseEntry, where: String?, action
                         if (where != null) DetailRow(stringResource(R.string.where_label), where)
                     }
                     Column(Modifier.widthIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PreviewButton(XnotesIcons.edit, stringResource(R.string.open), filled = true, onClick = actions.open)
-                        PreviewButton(XnotesIcons.split, stringResource(R.string.open_side_by_side), filled = false, enabled = actions.openBeside != null) { actions.openBeside?.invoke() }
+                        BarButton(stringResource(R.string.open), XnotesIcons.edit, Modifier.fillMaxWidth(), onClick = actions.open)
+                        BarButton(stringResource(R.string.open_side_by_side), XnotesIcons.split, Modifier.fillMaxWidth(), quiet = true, enabled = actions.openBeside != null) { actions.openBeside?.invoke() }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         ExplorerIcon(XnotesIcons.share, stringResource(R.string.share), palette.accent.toComposeColor(), onClick = actions.share)
@@ -170,34 +168,8 @@ private fun StripPage(img: ImageBitmap?, index: Int) {
 private fun DetailRow(label: String, value: String) {
     val palette = LocalPalette.current
     Row {
-        Text(label, color = palette.textDim.toComposeColor(), fontSize = 13.5.sp, modifier = Modifier.width(76.dp))
-        Text(value, color = palette.text.toComposeColor(), fontSize = 13.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun PreviewButton(icon: ImageVector, label: String, filled: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val fg = when {
-        !enabled -> palette.textDim.toComposeColor().copy(alpha = 0.5f)
-        filled -> palette.onAccent.toComposeColor()
-        else -> palette.text.toComposeColor()
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(shape)
-            .background(if (filled) palette.accent.toComposeColor() else Color.Transparent)
-            .then(if (filled) Modifier else Modifier.border(1.dp, palette.border.toComposeColor(), shape))
-            .clickable(enabled = enabled, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, null, tint = if (filled || !enabled) fg else palette.accent.toComposeColor(), modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = fg, fontSize = 14.5.sp, fontWeight = if (filled) FontWeight.Medium else FontWeight.Normal)
+        Text(label, color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.width(76.dp))
+        Text(value, color = palette.text.toComposeColor(), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -216,7 +188,7 @@ internal fun FilePreviewDialog(b: ExplorerBody, e: BrowseEntry, where: String?, 
                 .background(palette.menuBg.toComposeColor())
                 .border(1.dp, palette.border.toComposeColor(), shape),
         ) {
-            FilePreview(b, e, where, actions)
+            CompositionLocalProvider(LocalOnDesk provides false) { FilePreview(b, e, where, actions) }
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                 ExplorerIcon(XnotesIcons.close, stringResource(R.string.close_preview), palette.textDim.toComposeColor(), onClick = onDismiss)
             }

@@ -7,7 +7,6 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -22,11 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,26 +36,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -77,8 +67,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val WORK = 1400
-private val BLUE = Color(0xFF0A74D6)
-private val SOFT = Color(0xFFE2EEFB)
 
 /** The picture being cut out: its pixels, the keep mask (255 kept, 0 gone) and the undo steps. */
 private class Cutout(val w: Int, val h: Int, val px: IntArray) {
@@ -258,6 +246,7 @@ private fun decodeForCut(bytes: ByteArray): Cutout? = runCatching {
 @Composable
 internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut: Boolean = false, onSave: (ByteArray) -> Unit) {
     val palette = LocalPalette.current
+    val accent = palette.accent.toComposeColor()
     val scope = rememberCoroutineScope()
     var cut by remember { mutableStateOf<Cutout?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -308,188 +297,151 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
     fun pick(m: CutMode) { mode = m; preview = null; hint = null }
     fun changed() { cut?.render(); version++ }
 
-    Dialog(onDismissRequest = { if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(palette.bg.toComposeColor())) {
-            // Vazgeç · Sticker yap · önizleme · Bitti
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.cancel), color = palette.text.toComposeColor(), fontSize = 15.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(12.dp))
-                        .clickable(enabled = !busy) { onDismiss() }.padding(horizontal = 14.dp, vertical = 9.dp),
-                )
-                Text(
-                    stringResource(R.string.sticker_maker_title), color = palette.text.toComposeColor(), fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 12.dp),
-                )
-                Box(
-                    Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (preview != null) SOFT else Color.Transparent)
-                        .border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(12.dp))
-                        .clickable(enabled = cut != null && !busy) {
-                            val c = cut ?: return@clickable
-                            if (preview != null) { preview = null; hint = null; return@clickable }
-                            busy = true
-                            scope.launch {
-                                val b = withContext(Dispatchers.Default) { c.build(outline, shadow) }
-                                busy = false
-                                if (b == null) hint = empty else { preview = b.asImageBitmap(); hint = previewHint }
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(XnotesIcons.eye, null, tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp)) }
-                Spacer(Modifier.width(10.dp))
-                Row(
-                    Modifier.clip(RoundedCornerShape(12.dp)).background(BLUE)
-                        .clickable(enabled = cut != null && !busy) {
-                            val c = cut ?: return@clickable
-                            busy = true
-                            scope.launch {
-                                val png = withContext(Dispatchers.Default) {
-                                    c.build(outline, shadow)?.let { b ->
-                                        ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it); b.recycle() }.toByteArray()
-                                    }
-                                }
-                                busy = false
-                                if (png == null) hint = empty else onSave(png)
+    TaskScreen(onDismiss = { if (!busy) onDismiss() }) { wide ->
+        TaskBar(
+            wide, stringResource(R.string.cancel), onDismiss, closeEnabled = !busy,
+            actions = {
+                RoundButton(XnotesIcons.eye, stringResource(R.string.preview), 40.dp, enabled = cut != null && !busy, selected = preview != null) {
+                    val c = cut ?: return@RoundButton
+                    if (preview != null) { preview = null; hint = null; return@RoundButton }
+                    busy = true
+                    scope.launch {
+                        val b = withContext(Dispatchers.Default) { c.build(outline, shadow) }
+                        busy = false
+                        if (b == null) hint = empty else { preview = b.asImageBitmap(); hint = previewHint }
+                    }
+                }
+                BarButton(stringResource(R.string.sticker_maker_done), XnotesIcons.check, enabled = cut != null && !busy) {
+                    val c = cut ?: return@BarButton
+                    busy = true
+                    scope.launch {
+                        val png = withContext(Dispatchers.Default) {
+                            c.build(outline, shadow)?.let { b ->
+                                ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it); b.recycle() }.toByteArray()
                             }
                         }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(XnotesIcons.check, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.sticker_maker_done), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border.toComposeColor()))
-            // The picture over a checkerboard.
-            Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                val c = cut
-                when {
-                    failed -> Text(stringResource(R.string.err_read_image), color = palette.textDim.toComposeColor())
-                    c == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = BLUE)
-                        if (autoCut) Text(stringResource(R.string.sticker_cutting), color = palette.textDim.toComposeColor(), fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                        busy = false
+                        if (png == null) hint = empty else onSave(png)
                     }
-                    else -> {
-                        val shownImage = preview
-                        val ratio = if (shownImage != null) shownImage.width.toFloat() / shownImage.height else c.w.toFloat() / c.h
-                        Canvas(
-                            Modifier.aspectRatio(ratio).fillMaxSize()
-                                .pointerInput(c, mode, shownImage != null) {
-                                    if (shownImage != null) return@pointerInput
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        down.consume()
-                                        fun img(o: Offset) = Offset(o.x / size.width * c.w, o.y / size.height * c.h)
-                                        val radius = brush / 100f * max(c.w, c.h) / 2f
-                                        val start = down.position
-                                        var last = img(start)
-                                        var moved = false
-                                        val pts = arrayListOf(last)
-                                        if (mode == CutMode.ERASE || mode == CutMode.RESTORE) {
-                                            c.push(); c.dab(last.x, last.y, radius, mode == CutMode.RESTORE); changed()
-                                        }
-                                        if (mode == CutMode.LASSO) { lassoPts.clear(); lassoPts.add(start) }
-                                        while (true) {
-                                            val ev = awaitPointerEvent()
-                                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                            if (!ch.pressed) break
-                                            ch.consume()
-                                            if ((ch.position - start).getDistance() > 6.dp.toPx()) moved = true
-                                            val p = img(ch.position)
-                                            when (mode) {
-                                                CutMode.LASSO -> { pts.add(p); lassoPts.add(ch.position) }
-                                                CutMode.ERASE, CutMode.RESTORE -> {
-                                                    val d = hypot(p.x - last.x, p.y - last.y)
-                                                    val steps = max(1, ceil(d / max(1f, radius / 3f)).toInt())
-                                                    for (i in 1..steps) c.dab(last.x + (p.x - last.x) * i / steps, last.y + (p.y - last.y) * i / steps, radius, mode == CutMode.RESTORE)
-                                                    changed()
-                                                }
-                                                CutMode.WAND -> {}
+                }
+            },
+        ) { Text(stringResource(R.string.sticker_maker_title), style = taskNameStyle(wide), maxLines = 1) }
+        // The picture over a checkerboard.
+        Box(Modifier.weight(1f).fillMaxWidth().background(palette.desk.toComposeColor()).padding(16.dp), contentAlignment = Alignment.Center) {
+            val c = cut
+            when {
+                failed -> Text(stringResource(R.string.err_read_image), color = palette.textDim.toComposeColor())
+                c == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = accent)
+                    if (autoCut) Text(stringResource(R.string.sticker_cutting), color = palette.textDim.toComposeColor(), fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                }
+                else -> {
+                    val shownImage = preview
+                    val ratio = if (shownImage != null) shownImage.width.toFloat() / shownImage.height else c.w.toFloat() / c.h
+                    Canvas(
+                        Modifier.aspectRatio(ratio).fillMaxSize()
+                            .pointerInput(c, mode, shownImage != null) {
+                                if (shownImage != null) return@pointerInput
+                                awaitEachGesture {
+                                    val down = awaitFirstDown()
+                                    down.consume()
+                                    fun img(o: Offset) = Offset(o.x / size.width * c.w, o.y / size.height * c.h)
+                                    val radius = brush / 100f * max(c.w, c.h) / 2f
+                                    val start = down.position
+                                    var last = img(start)
+                                    var moved = false
+                                    val pts = arrayListOf(last)
+                                    if (mode == CutMode.ERASE || mode == CutMode.RESTORE) {
+                                        c.push(); c.dab(last.x, last.y, radius, mode == CutMode.RESTORE); changed()
+                                    }
+                                    if (mode == CutMode.LASSO) { lassoPts.clear(); lassoPts.add(start) }
+                                    while (true) {
+                                        val ev = awaitPointerEvent()
+                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!ch.pressed) break
+                                        ch.consume()
+                                        if ((ch.position - start).getDistance() > 6.dp.toPx()) moved = true
+                                        val p = img(ch.position)
+                                        when (mode) {
+                                            CutMode.LASSO -> { pts.add(p); lassoPts.add(ch.position) }
+                                            CutMode.ERASE, CutMode.RESTORE -> {
+                                                val d = hypot(p.x - last.x, p.y - last.y)
+                                                val steps = max(1, ceil(d / max(1f, radius / 3f)).toInt())
+                                                for (i in 1..steps) c.dab(last.x + (p.x - last.x) * i / steps, last.y + (p.y - last.y) * i / steps, radius, mode == CutMode.RESTORE)
+                                                changed()
                                             }
-                                            last = p
+                                            CutMode.WAND -> {}
                                         }
-                                        lassoPts.clear()
-                                        if (mode == CutMode.WAND && !moved) {
-                                            c.push()
-                                            if (c.wand(last.x, last.y, tol) == 0) { c.hist.removeLastOrNull(); hint = already } else { hint = null; changed() }
-                                        } else if (mode == CutMode.LASSO && pts.size > 5) {
-                                            c.push(); c.lasso(pts); changed()
-                                        }
+                                        last = p
                                     }
-                                },
-                        ) {
-                            checkerboard(size)
-                            if (shownImage != null) {
-                                drawImage(shownImage, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
-                            } else {
-                                version // redraw when the mask changes
-                                drawImage(c.image, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
-                                if (lassoPts.size > 1) {
-                                    val path = Path().apply { lassoPts.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
-                                    drawPath(path, Color.White, style = Stroke(5f))
-                                    drawPath(path, BLUE, style = Stroke(2.5f))
+                                    lassoPts.clear()
+                                    if (mode == CutMode.WAND && !moved) {
+                                        c.push()
+                                        if (c.wand(last.x, last.y, tol) == 0) { c.hist.removeLastOrNull(); hint = already } else { hint = null; changed() }
+                                    } else if (mode == CutMode.LASSO && pts.size > 5) {
+                                        c.push(); c.lasso(pts); changed()
+                                    }
                                 }
+                            },
+                    ) {
+                        checkerboard(size)
+                        if (shownImage != null) {
+                            drawImage(shownImage, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                        } else {
+                            version // redraw when the mask changes
+                            drawImage(c.image, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                            if (lassoPts.size > 1) {
+                                val path = Path().apply { lassoPts.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
+                                drawPath(path, Color.White, style = Stroke(5f))
+                                drawPath(path, accent, style = Stroke(2.5f))
                             }
                         }
                     }
                 }
-                if (busy && cut != null) CircularProgressIndicator(color = BLUE)
             }
-            // The tools.
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                    .border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                    .background(palette.surface.toComposeColor()).padding(horizontal = 14.dp, vertical = 14.dp),
-            ) {
-                Text(
-                    hint ?: hints.getValue(mode), color = palette.textDim.toComposeColor(), fontSize = 14.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToolTile(XnotesIcons.idea, stringResource(R.string.sticker_tool_auto), gradient = true, on = false, modifier = Modifier.weight(1f)) {
-                        val c = cut ?: return@ToolTile
-                        preview = null
-                        c.push()
-                        val n = c.auto(tol)
-                        if (n == 0) c.hist.removeLastOrNull() else changed()
-                        hint = if (n > 0) autoDone else autoNone
-                    }
-                    ToolTile(XnotesIcons.magicWand, stringResource(R.string.sticker_tool_wand), on = mode == CutMode.WAND, modifier = Modifier.weight(1f)) { pick(CutMode.WAND) }
-                    ToolTile(XnotesIcons.lasso, stringResource(R.string.sticker_tool_lasso), on = mode == CutMode.LASSO, modifier = Modifier.weight(1f)) { pick(CutMode.LASSO) }
-                    ToolTile(XnotesIcons.eraser, stringResource(R.string.sticker_tool_erase), on = mode == CutMode.ERASE, modifier = Modifier.weight(1f)) { pick(CutMode.ERASE) }
-                    ToolTile(XnotesIcons.restore, stringResource(R.string.sticker_tool_restore), on = mode == CutMode.RESTORE, modifier = Modifier.weight(1f)) { pick(CutMode.RESTORE) }
+            if (busy && cut != null) CircularProgressIndicator(color = accent)
+        }
+        // The tools, no wider than a hand reaches across on a tablet.
+        Column(
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 720.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        ) {
+            Text(
+                hint ?: hints.getValue(mode), color = palette.textDim.toComposeColor(), fontSize = 13.sp,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolChoice(XnotesIcons.sparkles, stringResource(R.string.sticker_tool_auto), selected = false, modifier = Modifier.weight(1f)) {
+                    val c = cut ?: return@ToolChoice
+                    preview = null
+                    c.push()
+                    val n = c.auto(tol)
+                    if (n == 0) c.hist.removeLastOrNull() else changed()
+                    hint = if (n > 0) autoDone else autoNone
                 }
-                when (mode) {
-                    CutMode.WAND -> SliderRow(stringResource(R.string.sticker_sensitivity), tol, 6f..90f) { tol = it }
-                    CutMode.ERASE, CutMode.RESTORE -> SliderRow(stringResource(R.string.sticker_brush), brush, 1f..14f) { brush = it }
-                    CutMode.LASSO -> Spacer(Modifier.height(12.dp))
+                ToolChoice(XnotesIcons.magicWand, stringResource(R.string.sticker_tool_wand), mode == CutMode.WAND, Modifier.weight(1f)) { pick(CutMode.WAND) }
+                ToolChoice(XnotesIcons.lasso, stringResource(R.string.sticker_tool_lasso), mode == CutMode.LASSO, Modifier.weight(1f)) { pick(CutMode.LASSO) }
+                ToolChoice(XnotesIcons.eraser, stringResource(R.string.sticker_tool_erase), mode == CutMode.ERASE, Modifier.weight(1f)) { pick(CutMode.ERASE) }
+                ToolChoice(XnotesIcons.restore, stringResource(R.string.sticker_tool_restore), mode == CutMode.RESTORE, Modifier.weight(1f)) { pick(CutMode.RESTORE) }
+            }
+            when (mode) {
+                CutMode.WAND -> MenuSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f, step = 0f) { tol = it }
+                CutMode.ERASE, CutMode.RESTORE -> MenuSlider(stringResource(R.string.sticker_brush), brush, 1f..14f, step = 0f) { brush = it }
+                CutMode.LASSO -> Spacer(Modifier.height(12.dp))
+            }
+            CardDivider(0.dp)
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundButton(XnotesIcons.undo, stringResource(R.string.undo), 40.dp, enabled = (cut?.hist?.isNotEmpty() ?: false) || version < 0) {
+                    val c = cut ?: return@RoundButton
+                    c.hist.removeLastOrNull()?.let { c.mask = it; preview = null; changed() }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border.toComposeColor()))
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SquareButton(XnotesIcons.undo, enabled = (cut?.hist?.isNotEmpty() ?: false) || version < 0) {
-                        val c = cut ?: return@SquareButton
-                        c.hist.removeLastOrNull()?.let { c.mask = it; preview = null; changed() }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    SquareButton(XnotesIcons.rotateLeft) {
-                        val c = cut ?: return@SquareButton
-                        c.push(); c.mask.fill(-1); preview = null; changed()
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text(stringResource(R.string.sticker_outline), color = palette.textDim.toComposeColor(), fontSize = 14.sp)
-                    Slider(
-                        outline, { outline = it; preview = null }, valueRange = 0f..12f,
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = BLUE),
-                        modifier = Modifier.width(130.dp).padding(horizontal = 8.dp),
-                    )
-                    Box(
-                        Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(if (shadow) BLUE else SOFT)
-                            .clickable { shadow = !shadow; preview = null },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(XnotesIcons.layers, null, tint = if (shadow) Color.White else BLUE, modifier = Modifier.size(20.dp)) }
+                RoundButton(XnotesIcons.rotateLeft, stringResource(R.string.reset), 40.dp) {
+                    val c = cut ?: return@RoundButton
+                    c.push(); c.mask.fill(-1); preview = null; changed()
                 }
+                Box(Modifier.weight(1f)) {
+                    MenuSlider(stringResource(R.string.sticker_outline), outline, 0f..12f, step = 0f) { outline = it; preview = null }
+                }
+                PanelChip(stringResource(R.string.sticker_shadow), selected = shadow, icon = XnotesIcons.layers) { shadow = !shadow; preview = null }
             }
         }
     }
@@ -510,41 +462,4 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.checkerboard(s: Siz
         y += cell
         row++
     }
-}
-
-@Composable
-private fun ToolTile(icon: ImageVector, label: String, on: Boolean, modifier: Modifier, gradient: Boolean = false, onClick: () -> Unit) {
-    val bg = when {
-        gradient -> Brush.linearGradient(listOf(Color(0xFF5B5FD6), Color(0xFFC0569A)))
-        on -> Brush.linearGradient(listOf(BLUE, BLUE))
-        else -> Brush.linearGradient(listOf(SOFT, SOFT))
-    }
-    val fg = if (gradient || on) Color.White else Color(0xFF1B2A3A)
-    Column(
-        modifier.height(72.dp).clip(RoundedCornerShape(16.dp)).background(bg).clickable { onClick() }.padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = fg, fontSize = 13.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 14.sp, modifier = Modifier.width(96.dp))
-        Slider(value, onChange, valueRange = range, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = BLUE), modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun SquareButton(icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Box(
-        Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled) { onClick() },
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = palette.text.toComposeColor().copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(20.dp)) }
 }

@@ -145,12 +145,12 @@ internal fun PanelCard(
     padding: PaddingValues = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 14.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val flat = !LocalPalette.current.isDark
+    val flat = !LocalPalette.current.isDark && !LocalOnDesk.current
     Column(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .then(if (flat) Modifier else Modifier.background(panelColors().card))
+            .then(if (flat) Modifier else Modifier.background(cardFill()))
             .padding(padding),
         content = content,
     )
@@ -174,7 +174,7 @@ internal fun PanelHeader(title: String, onBack: () -> Unit, onReset: (() -> Unit
         Text(
             title,
             color = palette.text.toComposeColor(),
-            fontSize = 17.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -219,18 +219,18 @@ internal fun CaptionHint(text: String) {
 
 /** A circular button on a card, such as the page arrows. */
 @Composable
-internal fun RoundButton(icon: ImageVector, label: String, size: Dp = 44.dp, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun RoundButton(icon: ImageVector, label: String, size: Dp = 44.dp, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
     val palette = LocalPalette.current
     Tooltip(label) {
         Box(
             Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(panelColors().raised)
+                .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().raised)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, label, tint = (if (enabled) palette.text else palette.disabled).toComposeColor(), modifier = Modifier.size(20.dp))
+            Icon(icon, label, tint = (if (!enabled) palette.disabled else if (selected) palette.selectionForeground else palette.text).toComposeColor(), modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -466,7 +466,7 @@ internal fun ZoomStepper(percent: Int, enabled: Boolean, onOut: () -> Unit, onIn
         Text(
             "$percent%",
             color = palette.text.toComposeColor(),
-            fontSize = 17.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

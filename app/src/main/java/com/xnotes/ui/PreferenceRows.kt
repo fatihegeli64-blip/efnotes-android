@@ -130,7 +130,7 @@ internal fun PrefCard(items: List<PrefItem>, head: (@Composable () -> Unit)? = n
 internal fun PrefCaption(text: String, info: String? = null, onClick: (() -> Unit)? = null) {
     val palette = LocalPalette.current
     Row(
-        Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+        Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -150,17 +150,10 @@ internal fun PrefCaption(text: String, info: String? = null, onClick: (() -> Uni
 @Composable
 internal fun PrefPageTitle(title: String, onBack: (() -> Unit)? = null, info: String? = null) {
     val palette = LocalPalette.current
-    Row(Modifier.fillMaxWidth().height(76.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            val back = stringResource(R.string.back)
-            Tooltip(back) {
-                Box(
-                    Modifier.padding(end = 4.dp).size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(XnotesIcons.prev, back, tint = palette.text.toComposeColor(), modifier = Modifier.size(22.dp)) }
-            }
-        }
-        Text(title, color = palette.text.toComposeColor(), fontSize = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // In line with the rows of the cards under it, and level with the search field beside it.
+    Row(Modifier.fillMaxWidth().height(48.dp).padding(start = if (onBack != null) 0.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) HeaderButton(XnotesIcons.prev, stringResource(R.string.back), onClick = onBack)
+        Text(title, color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (info != null) InfoButton(title, info)
     }
 }
@@ -197,7 +190,7 @@ internal fun PrefLabel(title: String, desc: String? = null, info: String? = null
             )
             if (info != null) InfoButton(title, info)
         }
-        if (desc != null) Text(lit(desc), color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, lineHeight = 17.sp)
+        if (desc != null) Text(lit(desc), color = palette.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp)
     }
 }
 
@@ -252,7 +245,7 @@ internal fun InfoButton(about: String, text: String) {
             Text(
                 text,
                 color = palette.text.toComposeColor(),
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 lineHeight = 20.sp,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             )
@@ -418,7 +411,7 @@ internal fun TableHead(first: String, second: String) {
     fun heading(text: String) = Text(
         text,
         color = palette.textDim.toComposeColor(),
-        fontSize = 12.5.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

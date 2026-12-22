@@ -26,9 +26,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -154,7 +154,7 @@ internal fun SheetDialog(
 private fun DialogSheet(width: Dp, gap: Dp, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.large
     // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
-    ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+    CompositionLocalProvider(LocalOnDesk provides false, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
         Column(
             Modifier
                 .width(width)

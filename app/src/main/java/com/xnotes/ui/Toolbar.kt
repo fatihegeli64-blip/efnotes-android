@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import androidx.compose.foundation.layout.Spacer
 import com.xnotes.ui.glass.glassHere
 import com.xnotes.ui.glass.drawGlassBead
 import androidx.compose.animation.core.Animatable
@@ -20,11 +21,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,7 +37,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -628,23 +626,24 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
             "root" -> {
                 val recent = editor.stickerRecents.take(5)
                 if (recent.isNotEmpty()) {
-                    Text(stringResource(R.string.sticker_recent), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 8.dp))
+                    MenuCaption(stringResource(R.string.sticker_recent))
                     Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         recent.forEach { f -> StickerCell(editor, f, 44.dp, onInsert = { insert(f) }) }
                     }
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth().height(1.dp).background(palette.border.toComposeColor()))
+                    Spacer(Modifier.height(4.dp))
+                    MenuDivider()
                 }
-                MenuLine(XnotesIcons.star, 0xFFF6E7C8, 0xFFB7811B, stringResource(R.string.sticker_favorites), more = true) { at = "favs" }
-                MenuLine(XnotesIcons.sticker, 0xFFF9DDE6, 0xFFC2416F, stringResource(R.string.sticker_pack_mine), more = true) { at = "mine" }
-                MenuLine(XnotesIcons.sparkles, 0xFFE8E1FA, 0xFF6A4FD8, stringResource(R.string.sticker_maker_menu)) { onDismiss(); onMaker() }
-                MenuLine(XnotesIcons.gridPlus, 0xFFDDEBFB, 0xFF2F7BD8, stringResource(R.string.sticker_sheet_menu)) { onDismiss(); onSheet() }
+                ToneMenuItem(stringResource(R.string.sticker_favorites), XnotesIcons.star, TileTone.AMBER, more = true) { at = "favs" }
+                ToneMenuItem(stringResource(R.string.sticker_pack_mine), XnotesIcons.sticker, TileTone.ROSE, more = true) { at = "mine" }
+                ToneMenuItem(stringResource(R.string.sticker_maker_menu), XnotesIcons.sparkles, TileTone.VIOLET) { onDismiss(); onMaker() }
+                ToneMenuItem(stringResource(R.string.sticker_sheet_menu), XnotesIcons.gridPlus, TileTone.BLUE) { onDismiss(); onSheet() }
             }
             "favs" -> {
-                MenuBackHeader(stringResource(R.string.sticker_favorites)) { at = "root" }
+                MenuBack(stringResource(R.string.sticker_favorites)) { at = "root" }
                 StickerGrid(editor, editor.stickerFavorites, stringResource(R.string.sticker_favorites_empty), insert)
             }
             "mine" -> {
-                MenuBackHeader(stringResource(R.string.sticker_pack_mine)) { at = "root" }
+                MenuBack(stringResource(R.string.sticker_pack_mine)) { at = "root" }
                 if (packs.isEmpty()) {
                     Text(stringResource(R.string.no_stickers), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(16.dp))
                 } else {
@@ -665,46 +664,17 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
             else -> {
                 val name = at.removePrefix("pack:")
                 val pack = packs.firstOrNull { it.name == name }
-                MenuBackHeader(name) { at = "mine" }
+                MenuBack(name) { at = "mine" }
                 StickerGrid(editor, pack?.files.orEmpty(), stringResource(R.string.no_stickers), insert)
             }
         }
     }
     doomed?.let { pack ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { doomed = null },
-            title = { Text(stringResource(R.string.sticker_pack_delete, pack.name)) },
-            confirmButton = { TextButton(onClick = { editor.removeStickerPack(pack); doomed = null }) { Text(stringResource(R.string.delete)) } },
-            dismissButton = { TextButton(onClick = { doomed = null }) { Text(stringResource(R.string.cancel)) } },
+        SheetDialog(
+            title = stringResource(R.string.sticker_pack_delete, pack.name),
+            onDismiss = { doomed = null },
+            foot = { ConfirmButtons(stringResource(R.string.delete), { doomed = null }, ButtonKind.DESTROY) { editor.removeStickerPack(pack); doomed = null } },
         )
-    }
-}
-
-/** A row of the sticker menu: a soft coloured tile with its icon, the label, and › when it opens a list. */
-@Composable
-private fun MenuLine(icon: androidx.compose.ui.graphics.vector.ImageVector, tile: Long, tint: Long, label: String, more: Boolean = false, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth().height(46.dp).clickable(onClick = onClick).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color(tile)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color(tint), modifier = Modifier.size(17.dp))
-        }
-        Text(label, color = palette.text.toComposeColor(), fontSize = 14.5.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 12.dp))
-        if (more) Icon(XnotesIcons.chevronRight, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun MenuBackHeader(title: String, onBack: () -> Unit) {
-    val palette = LocalPalette.current
-    Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(palette.panel.toComposeColor()).clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) { Icon(XnotesIcons.chevronLeft, stringResource(R.string.back), tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp)) }
-        Text(title, color = palette.text.toComposeColor(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp), maxLines = 1)
     }
 }
 
@@ -734,24 +704,16 @@ private fun StickerCell(editor: Editor, file: java.io.File, size: androidx.compo
     val palette = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(palette.panel.toComposeColor())
+        Modifier.size(size).clip(MaterialTheme.shapes.small).background(panelColors().card)
             .combinedClickable(onClick = onInsert, onLongClick = { menu = true }),
         contentAlignment = Alignment.Center,
     ) {
         StickerThumb(file, size - 10.dp)
-        if (editor.isFavoriteSticker(file)) Icon(XnotesIcons.star, null, tint = Color(0xFFE0A21B), modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp))
+        if (editor.isFavoriteSticker(file)) Icon(XnotesIcons.star, null, tint = TileTone.AMBER.mark(palette.isDark), modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val fav = editor.isFavoriteSticker(file)
-            DropdownMenuItem(
-                text = { Text(stringResource(if (fav) R.string.sticker_unfavorite else R.string.sticker_favorite)) },
-                leadingIcon = { Icon(XnotesIcons.star, null, modifier = Modifier.size(18.dp)) },
-                onClick = { menu = false; editor.toggleFavoriteSticker(file) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.delete)) },
-                leadingIcon = { Icon(XnotesIcons.trash, null, modifier = Modifier.size(18.dp)) },
-                onClick = { menu = false; editor.removeSticker(file) },
-            )
+            MenuItem(stringResource(if (fav) R.string.sticker_unfavorite else R.string.sticker_favorite), XnotesIcons.star) { menu = false; editor.toggleFavoriteSticker(file) }
+            MenuItem(stringResource(R.string.delete), XnotesIcons.trash, danger = true) { menu = false; editor.removeSticker(file) }
         }
     }
 }
@@ -767,7 +729,7 @@ private fun PackTile(pack: Editor.StickerPack, onOpen: () -> Unit, onRemove: () 
         Modifier
             .width(PACK_TILE)
             .clip(MaterialTheme.shapes.medium)
-            .background(palette.panel.toComposeColor())
+            .background(panelColors().card)
             .combinedClickable(onClick = onOpen, onLongClick = onRemove)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
@@ -786,7 +748,7 @@ private fun PackTile(pack: Editor.StickerPack, onOpen: () -> Unit, onRemove: () 
         }
         androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
         Text(pack.name, color = palette.text.toComposeColor(), fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        Text(stringResource(R.string.sticker_pack_count, pack.files.size), color = palette.textDim.toComposeColor(), fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(stringResource(R.string.sticker_pack_count, pack.files.size), color = palette.textDim.toComposeColor(), fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -798,37 +760,6 @@ private fun StickerThumb(file: java.io.File, size: androidx.compose.ui.unit.Dp) 
     }
     thumb?.let { Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(size)) }
 }
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun StickerTile(file: java.io.File, size: androidx.compose.ui.unit.Dp = 72.dp, onInsert: () -> Unit, onRemove: () -> Unit) {
-    val palette = LocalPalette.current
-    val thumbPx = with(LocalDensity.current) { size.roundToPx() }
-    val thumb by produceState<ImageBitmap?>(null, file) {
-        value = withContext(Dispatchers.IO) {
-            ImageDecoder.decodeSampledFile(file.path, thumbPx, thumbPx)?.asImageBitmap()
-        }
-    }
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(MaterialTheme.shapes.small)
-            .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
-            .combinedClickable(onClick = onInsert, onLongClick = onRemove),
-        contentAlignment = Alignment.Center,
-    ) {
-        thumb?.let {
-            Image(
-                bitmap = it,
-                contentDescription = stringResource(R.string.sticker),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(3.dp),
-            )
-        }
-    }
-}
-
-
 
 /**
  * Efnotes: picks a sticker-sheet picture and opens [StickerSheetDialog] on it; what is saved goes
