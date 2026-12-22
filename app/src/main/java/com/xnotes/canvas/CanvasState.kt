@@ -149,13 +149,16 @@ class CanvasState(
 
     /**
      * Efnotes: when a notebook opens on a page past its cover, the cover shows first and this is the
-     * row the book then opens to, with the view it had there. Called back through [onOpenBook].
+     * row the book then opens to, with the view it takes there. Called back through [onOpenBook].
      */
-    var openRestore: InitialView.Restore? = null
+    private var openView: ViewSnapshot? = null
     var openRow: Int? = null
     /** Efnotes: set by whoever turns pages, to open the book on [openRow] once the cover has shown. */
     var onOpenBook: ((Int) -> Unit)? = null
-    /** Efnotes: true just before a notebook is opened (not when a tab is shown again): its cover shows first. */
+    /**
+     * Efnotes: true just before a notebook is opened (not when a tab is shown again): its cover shows
+     * first, and the page it was left at fits the screen's width however far in it was zoomed.
+     */
     var openWithCover: Boolean = false
 
     /** Efnotes: a turn running to a row further than the next one (opening the book on its last page). */
@@ -328,6 +331,8 @@ class CanvasState(
 
     /** The scroll Y a turn to [row] lands at: where the row rests, or the same reading height between two tall pages. */
     private fun flipLandingScrollY(row: Int): Double {
+        // Efnotes: a book just opened turns straight to where its page was read to.
+        openView?.takeIf { row == openRow && currentRow == 0 && abs(it.zoom - zoom) < 1e-9 }?.let { return it.scrollY }
         val rows = rowRanges()
         val before = rowBounds(rows[currentRow.coerceIn(0, rows.lastIndex)])
         val after = rowBounds(rows[row])
@@ -1154,7 +1159,7 @@ class CanvasState(
             currentRow = rowIndexOf(i)
             // Efnotes: gone to a page some other way, the cover no longer opens on the one left at.
             if (currentRow != 0) {
-                openRestore = null
+                openView = null
                 openRow = null
             }
             flipOffsetX = 0.0
@@ -1193,12 +1198,16 @@ class CanvasState(
     fun landFlip(row: Int) {
         val rows = rowRanges()
         if (row !in rows.indices) return
-        // Efnotes: opening the book on the page it was left at lands on the view it had there.
-        val restore = openRestore?.takeIf { openRow == row }
-        openRestore = null
+        // Efnotes: opening the book on the page it was left at lands where it was read to there.
+        val opened = openView?.takeIf { openRow == row }
+        openView = null
         openRow = null
-        if (restore != null) {
-            setView(restore.zoom, restore.scrollX, restore.scrollY)
+        if (opened != null) {
+            currentRow = row
+            flipOffsetX = 0.0
+            restoreView(opened)
+            // The screen may have changed under the cover: the tablet turned round, a panel opened.
+            if (fitWidthActive && abs(zoom - fitWidthZoom()) >= 1e-9) reflowFitWidthForResize()
             clearSharpViewport()
             return
         }
@@ -1428,27 +1437,39 @@ class CanvasState(
         if (viewportW <= 0 || viewportH <= 0) return
         val withCover = openWithCover
         openWithCover = false
-        openRestore = null
+        openView = null
         openRow = null
-        val restored = pendingInitialView as? InitialView.Restore
+        val restored = pendingInitialView is InitialView.Restore
         when (val v = pendingInitialView) {
             is InitialView.Restore -> setView(v.zoom, v.scrollX, v.scrollY)
             else -> resetViewToFitWidth()
         }
         pendingInitialView = null
         didInitialFit = true
+        if (withCover && restored) fitOpenedPage()
         // Efnotes: a notebook opens on its cover and stays there; turning the cover goes straight
         // to the page it was left at (see [linkedNeighbourRow]).
         val row = currentRow
-        if (withCover && restored != null && !verticalScroll && row > 0) {
-            openRestore = restored
+        if (withCover && restored && !verticalScroll && row > 0) {
+            openView = snapshotView()
             openRow = row
             goToPage(0)
-            // Left zoomed in, the note would show a zoomed cover that a drag pans instead of turning;
-            // the cover shows whole, and turning it brings the zoom back (see [landFlip]).
+            // A cover wider than the pages behind it shows whole too: zoomed, a drag would pan it instead of turning it.
             val fit = fitWidthZoom()
             if (fit > 0.0 && zoom > fit) resetViewToFitWidth()
         }
+    }
+
+    /**
+     * Efnotes: the page a notebook was left at, just restored, fits the screen's width again and keeps
+     * the place read to; left with its whole height on a screen too low for its width, it stays so.
+     */
+    private fun fitOpenedPage() {
+        val fit = fitWidthZoom()
+        if (fit <= 0.0 || abs(zoom - fit) < 1e-9 || (fitHeightActive && zoom < fit)) return
+        fitWidthActive = true
+        fitHeightActive = false
+        reflowFitWidthForResize()
     }
 
     /**
@@ -1456,7 +1477,8 @@ class CanvasState(
      * that is the page it was left at, not the cover.
      */
     fun viewToKeep(): InitialView.Restore =
-        openRestore?.takeIf { openRow != null && currentRow == 0 } ?: InitialView.Restore(zoom, scrollX, scrollY)
+        openView?.takeIf { openRow != null && currentRow == 0 }?.let { InitialView.Restore(it.zoom, it.scrollX, it.scrollY) }
+            ?: InitialView.Restore(zoom, scrollX, scrollY)
 
     // --- page cache ---
 
@@ -2185,8 +2207,8 @@ class CanvasState(
 
     /**
      * The bands to have built, nearest the screen first: those on it, then outward below and above
-     * until [FILL_SHARE] of the budget is spoken for. Paginated, the row shown and then each
-     * neighbour as a turn to it would show it. Sized in bytes and never by a count of pages, which
+     * until [FILL_SHARE] of the budget is spoken for. Paginated, the row shown and then the rows a
+     * turn goes to, each as the turn would show it. Sized in bytes and never by a count of pages, which
      * flips as page edges cross the screen and used to evict what had just been built. Null while
      * the note is not laid out.
      */
@@ -2220,7 +2242,9 @@ class CanvasState(
         } else {
             val shown = currentRow.coerceIn(0, rows.lastIndex)
             wantRow(rows[shown], view, 0.0, wants)
-            for (r in intArrayOf(shown + 1, shown - 1)) {
+            // Efnotes: the cover of a book just opened turns to the page it was left at, not to the next one.
+            val next = openRow?.takeIf { shown == 0 } ?: (shown + 1)
+            for (r in intArrayOf(next, shown - 1)) {
                 if (r !in rows.indices) continue
                 // Where a turn to it lands, and a screen further off than the row shown.
                 val landing = visibleFor(rowTargetScroll(r).x, flipLandingScrollY(r), zoom)

@@ -163,6 +163,27 @@ class CacheBandTest {
         assertEquals(listOf(pages[5], pages[4]), st.wantedPages().take(2))
     }
 
+    /** The cover of a book just opened turns to a page far behind it, which used to come up blank. */
+    @Test fun thePageABookOpensAtIsDrawnBeforeItsCoverTurns() {
+        for (zoom in listOf(1.0, 2.0)) {
+            val h = Harness(40, 1000, 1400, mode = ViewingMode.COVER, vertical = false)
+            val st = h.st
+            st.goToPage(21)
+            st.zoom = st.fitWidthZoom() * zoom
+            st.goToPage(21)
+            st.pendingInitialView = InitialView.Restore(st.zoom, st.scrollX, st.scrollY)
+            st.openWithCover = true
+            st.establishInitialView()
+            repeat(3) { h.frame() } // the cover shows
+            st.flipOffsetX = 380.0
+            st.landFlip(st.linkedNeighbourRow()!!)
+            st.flipOffsetX = 0.0
+            assertTrue(21 in st.drawablePageRange())
+            assertEquals("$zoom", 0, h.frame())
+            assertTrue("$zoom", h.renderedOnce())
+        }
+    }
+
     @Test fun theCachesStayInsideTheBudgetHoweverFarTheScrollGoes() {
         for ((name, size) in screens) {
             val h = Harness(60, size.first, size.second)

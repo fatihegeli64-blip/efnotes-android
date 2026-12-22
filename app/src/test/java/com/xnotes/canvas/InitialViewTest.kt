@@ -1,6 +1,7 @@
 package com.xnotes.canvas
 
 import com.xnotes.core.FakeSurfaceFactory
+import com.xnotes.core.geometry.Pt
 import com.xnotes.core.model.Document
 import com.xnotes.ui.theme.Palette
 import org.junit.Assert.assertEquals
@@ -81,6 +82,95 @@ class InitialViewTest {
         val (st, left) = openedBook(zoom = 2.0)
         assertEquals(0, st.currentRow)
         assertEquals(st.fitWidthZoom(), st.zoom, 1e-9)
-        assertEquals(left.zoom, st.viewToKeep().zoom, 1e-9)
+        assertNotEquals(left.zoom, st.viewToKeep().zoom, 1e-6) // it opens fitted again, so that is what it is left at
+    }
+
+    /** Turn the cover of [st], just opened, as a drag to the next page does. */
+    private fun turnCover(st: CanvasState) {
+        st.flipOffsetX = 380.0
+        st.landFlip(st.linkedNeighbourRow()!!)
+    }
+
+    @Test fun thePageLeftAtFitsTheWidthHoweverFarInItWasLeft() {
+        for (zoom in listOf(0.6, 1.0, 1.3, 2.0, 3.5)) {
+            val (st, left) = openedBook(zoom)
+            val row = st.openRow!!
+            assertEquals("$zoom", st.fitWidthZoom(), st.viewToKeep().zoom, 1e-9)
+            turnCover(st)
+            assertEquals("$zoom", row, st.currentRow)
+            assertEquals("$zoom", st.fitWidthZoom(), st.zoom, 1e-9)
+            assertTrue("$zoom", st.fitWidthActive)
+            assertEquals("$zoom", 0.0, st.flipOffsetX, 0.0)
+            assertEquals("$zoom", left.zoom, st.zoom * zoom, 1e-6)
+        }
+    }
+
+    @Test fun thePageUnderTheCoverStaysPutAsItLands() {
+        val st = state(pages = 7)
+        st.viewportH = 500 // too low for the page, so where it was read to matters
+        st.viewingMode = ViewingMode.COVER
+        st.verticalScroll = false
+        st.relayout()
+        st.goToPage(3)
+        st.fitWidth()
+        st.scrollBy(0.0, 90.0)
+        val readTo = st.scrollY
+        st.pendingInitialView = InitialView.Restore(st.zoom, st.scrollX, st.scrollY)
+        st.openWithCover = true
+        st.establishInitialView()
+        st.flipOffsetX = 380.0
+        val row = st.linkedNeighbourRow()!!
+        val page = st.rowRanges()[row].first
+        val drawn = st.pageRects[page].top * st.zoom + st.origin().y + st.linkedNeighbourOffset(row).y
+        st.landFlip(row)
+        assertEquals(readTo, st.scrollY, 1e-6)
+        assertEquals(drawn, st.contentToViewport(Pt(0.0, st.pageRects[page].top)).y, 1e-6)
+    }
+
+    @Test fun aScreenTurnedRoundUnderTheCoverStillFitsThePage() {
+        val (st, _) = openedBook(zoom = 2.0)
+        st.viewportW = 1400
+        st.viewportH = 1000
+        st.reflowFitWidthForResize()
+        turnCover(st)
+        assertEquals(st.fitWidthZoom(), st.zoom, 1e-9)
+    }
+
+    @Test fun aSpreadLeftWholeOnALowScreenStaysWhole() {
+        val st = state(pages = 7)
+        st.viewportW = 1400
+        st.viewportH = 700
+        st.viewingMode = ViewingMode.COVER
+        st.verticalScroll = false
+        st.relayout()
+        st.goToPage(3)
+        st.fitHeight()
+        assertTrue(st.zoom < st.fitWidthZoom())
+        val whole = st.zoom
+        st.pendingInitialView = InitialView.Restore(st.zoom, st.scrollX, st.scrollY)
+        st.openWithCover = true
+        st.establishInitialView()
+        turnCover(st)
+        assertEquals(whole, st.zoom, 1e-9)
+        assertTrue(st.fitHeightActive)
+    }
+
+    @Test fun aNoteScrolledDownFitsTheWidthWhereItWasLeft() {
+        val st = state(pages = 9)
+        st.setView(st.fitWidthZoom() * 2.0, 0.0, 0.0)
+        st.goToPage(5)
+        st.pendingInitialView = InitialView.Restore(st.zoom, st.scrollX, st.scrollY)
+        st.openWithCover = true
+        st.establishInitialView()
+        assertEquals(st.fitWidthZoom(), st.zoom, 1e-9)
+        assertEquals(5, st.currentPageIndex())
+    }
+
+    @Test fun aTabShownAgainKeepsItsZoom() {
+        val (st, left) = openedBook(zoom = 2.0)
+        st.pendingInitialView = left // shown again, not opened
+        st.establishInitialView()
+        assertEquals(left.zoom, st.zoom, 1e-9)
+        assertEquals(null, st.openRow)
     }
 }
