@@ -268,20 +268,23 @@ private fun rememberCloudCover(entry: BrowseEntry): ImageBitmap? {
     return cover
 }
 
+/** Efnotes: the cover the file last stood as stays up until its picture is drawn; a read that fails (a save may be going out) is tried again. */
 @Composable
-private fun rememberFileThumb(editor: Editor, entry: BrowseEntry, whole: Boolean): ImageBitmap? = key(editor, editor.thumbnailVersion) {
+private fun rememberFileThumb(editor: Editor, entry: BrowseEntry, whole: Boolean): ImageBitmap? = key(editor, editor.thumbnailVersion, entry.documentUri) {
     val thumb by produceState<ImageBitmap?>(
-        if (whole) editor.cachedPageThumb(entry.documentUri, entry.name, entry.modified) else editor.cachedNoteTile(entry.documentUri, entry.name, entry.modified),
+        (if (whole) editor.cachedPageThumb(entry.documentUri, entry.name, entry.modified) else editor.cachedNoteTile(entry.documentUri, entry.name, entry.modified))
+            ?: editor.lastCover(entry.documentUri),
         entry.documentUri, entry.modified, whole,
     ) {
-        value = if (whole) {
-            editor.pageThumbnail(entry.documentUri, entry.name, entry.modified)
-        } else {
-            editor.tileThumbnail(entry.documentUri, entry.name, entry.modified)
-        }
+        if (value == null) value = editor.loadLastCover(entry.documentUri)
+        com.xnotes.core.util.drawnWithin(THUMB_RETRIES) {
+            if (whole) editor.pageThumbnail(entry.documentUri, entry.name, entry.modified) else editor.tileThumbnail(entry.documentUri, entry.name, entry.modified)
+        }?.let { value = it }
     }
     thumb
 }
+
+private val THUMB_RETRIES = longArrayOf(1_500L, 5_000L, 15_000L)
 
 /** Width over height of an A4 page upright, and of the landscape frame a canvas is drawn in. */
 internal const val A4_RATIO = 100f / 141f

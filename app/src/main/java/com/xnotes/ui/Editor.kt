@@ -614,6 +614,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private val noteThumbs = object : LruCache<String, ImageBitmap>(32 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
+    /** Efnotes: what each document last stood as in the library, kept past [thumbCache] so its cover stays up while the next is drawn. */
+    private val lastCovers = com.xnotes.core.util.LastPictures(java.io.File(appContext.filesDir, "note_covers"))
+    private val lastCoverThumbs = object : LruCache<String, ImageBitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
     /** App-tracked creation times for explorer ordering (SAF exposes only last-modified). */
     private val createdStore = com.xnotes.platform.CreationTimeStore(com.xnotes.platform.JsonStore.createdTimes(appContext))
     private val docMeta = com.xnotes.platform.DocMetaStore(com.xnotes.platform.JsonStore.docMeta(appContext))
@@ -4964,12 +4969,37 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun cachedPageThumb(uri: String, name: String, modified: Long): ImageBitmap? =
         synchronized(noteThumbs) { noteThumbs.get(pageThumbKey(thumbKey(uri, name, modified))) }
 
+    /** Efnotes: what the document at [uri] last stood as, already in memory: a stand-in until its picture is drawn. */
+    fun lastCover(uri: String): ImageBitmap? = synchronized(lastCoverThumbs) { lastCoverThumbs.get(documentKey(uri)) }
+
+    /** [lastCover], read back from disk when memory has none. */
+    suspend fun loadLastCover(uri: String): ImageBitmap? = lastCover(uri) ?: withContext(Dispatchers.IO) {
+        val key = documentKey(uri)
+        lastCovers.load(key) { com.xnotes.platform.NoteThumbnailCache.decode(it) }?.asImageBitmap()
+            ?.also { synchronized(lastCoverThumbs) { lastCoverThumbs.put(key, it) } }
+    }
+
+    /** Keep [picture] as what the document at [uri] last stood as; [drawn] when it is new, not read back from the cache. IO. */
+    private fun keepCover(uri: String, picture: ImageBitmap, drawn: Boolean) {
+        val key = documentKey(uri)
+        synchronized(lastCoverThumbs) { lastCoverThumbs.put(key, picture) }
+        if (drawn || !lastCovers.has(key)) lastCovers.store(key) { com.xnotes.platform.NoteThumbnailCache.encode(picture.asAndroidBitmap(), it) }
+    }
+
+    /** The document at [uri] is gone, or a new one takes its name: neither may stand as the old one did. */
+    private fun forgetCover(uri: String) {
+        val key = documentKey(uri)
+        synchronized(lastCoverThumbs) { lastCoverThumbs.remove(key) }
+        lastCovers.remove(key)
+    }
+
     /** Efnotes: the book [note] stands as in the library, if its picture has been drawn before; never draws one. The flag says it has no cover. */
     internal suspend fun shelfPicture(note: OpeningNote): Pair<ImageBitmap?, Boolean> = withContext(Dispatchers.IO) {
         val generation = thumbnailGeneration
         val modified = if (DocumentKind.ofName(note.name) == DocumentKind.PDF) stampOf(note.uri)?.modified ?: -1L else -1L
         val key = pageThumbKey(thumbKey(note.uri, note.name, modified))
         val picture = synchronized(noteThumbs) { noteThumbs.get(key) } ?: runCatching { thumbCache.load(key, generation)?.asImageBitmap() }.getOrNull()
+            ?: loadLastCover(note.uri)
         picture to (picture == null || docMeta.latest(documentKey(note.uri))?.bare == true)
     }
 
@@ -4986,6 +5016,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             delay(150)
             if (!isActive || !isCurrentThumbnail(generation)) return@withContext null
             synchronized(noteThumbs) { noteThumbs.get(key)?.let { return@withContext it } }
+            var drawn = false
             val bmp = thumbCache.load(key, generation) ?: run {
                 val u = android.net.Uri.parse(uri)
                 val rendered = if (DocumentKind.ofName(name) == DocumentKind.CANVAS) {
@@ -5006,9 +5037,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                         deleteImageTemps(doc)
                     }
                 } ?: return@withContext null
+                drawn = true
                 rendered.also { thumbCache.store(key, it, generation) }
             }
-            publishThumbnail(key, bmp, generation)
+            publishThumbnail(key, bmp, generation)?.also { keepCover(uri, it, drawn) }
         }
     }
 
@@ -5058,8 +5090,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /**
-     * Render the just-closed note's tile from the in-memory document and cache it (memory + disk), so
-     * the grid shows it instantly and current. Runs on the low-priority [thumbDispatcher]; identity-
+     * Render the just-closed note's tile and first page from the in-memory document and cache them (memory
+     * + disk), so the grid and Gallery show them instantly and current. Runs on the low-priority [thumbDispatcher]; identity-
      * guarded so that if the user has already opened another note (state.document changed) it bails
      * rather than caching the wrong pixels. Called from [goHome] — never during editing.
      */
@@ -5073,11 +5105,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val rotation = viewSettings.rotation
         withContext(thumbDispatcher) {
             if (state.document !== doc) return@withContext // a new note was opened; don't cache stale pixels
+            // Efnotes: the whole page first, which Gallery shows: drawn from the file it takes a big notebook seconds.
+            val pageKey = pageThumbKey(key)
+            val page = runCatching { renderDocPage(doc, 0, pageThumbPx, filter, rotation) }.getOrNull()
+            if (page != null) {
+                thumbCache.store(pageKey, page, generation)
+                publishThumbnail(pageKey, page, generation)?.let { keepCover(uri, it, drawn = true) }
+            } else {
+                // It is drawn from the file the next time it's shown.
+                synchronized(noteThumbs) { noteThumbs.remove(pageKey) }
+                thumbCache.remove(pageKey)
+            }
+            if (state.document !== doc) return@withContext
             val bmp = runCatching { renderDocThumbnailSquare(doc, tilePx, filter, rotation) }.getOrNull() ?: return@withContext
             thumbCache.store(key, bmp, generation)
-            // The whole-page tile is drawn again the next time it's shown.
-            synchronized(noteThumbs) { noteThumbs.remove(pageThumbKey(key)) }
-            thumbCache.remove(pageThumbKey(key))
             publishThumbnail(key, bmp, generation)
         }
     }
@@ -5284,6 +5325,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         docMeta.clear()
         synchronized(noteThumbs) { noteThumbs.evictAll() }
         thumbCache.prune(emptySet()) // every cached tile belonged to the released folder
+        synchronized(lastCoverThumbs) { lastCoverThumbs.evictAll() }
+        lastCovers.clear()
         com.xnotes.platform.sync.SyncEngine.rootChanged()
     }
 
@@ -5373,6 +5416,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val uri = runCatching {
             android.provider.DocumentsContract.createDocument(appContext.contentResolver, parent, mime, name)
         }.getOrNull() ?: return null
+        forgetCover(uri.toString())
         return runCatching {
             appContext.contentResolver.openOutputStream(uri, "wt")?.use { write(it) }
             uri.toString()
@@ -5895,6 +5939,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             pdfTails.remove(oldUri)?.let { pdfTails[newUri] = it }
             com.xnotes.platform.PdfExports.moved(oldUri, newUri, newName ?: queryDisplayName(android.net.Uri.parse(newUri)).orEmpty())
             invalidateThumb(oldUri)
+            synchronized(lastCoverThumbs) { lastCoverThumbs.remove(from)?.let { lastCoverThumbs.put(to, it) } }
+            lastCovers.move(from, to)
         }
         val tree = browseRoot?.let { android.net.Uri.parse(it) } ?: return
         fun follow(uri: String): String? {
@@ -5986,6 +6032,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         createdStore.removeMatching { it == keyPrefix || it.startsWith("$keyPrefix/") }
         docMeta.removeMatching { com.xnotes.core.util.DocKeys.within(it, keyPrefix) }
         invalidateThumb(docUri)
+        forgetCover(docUri)
         dropPinsWithin(docUri)
         dropRecentsWithin(docUri)
     }
