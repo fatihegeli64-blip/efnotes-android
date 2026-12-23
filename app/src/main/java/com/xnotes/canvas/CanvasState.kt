@@ -1504,18 +1504,29 @@ class CanvasState(
         pendingInitialView = null
         didInitialFit = true
         if (withCover && restored) fitOpenedPage()
-        // Efnotes: a notebook opens on its cover and stays there; turning the cover goes straight
-        // to the page it was left at (see [linkedNeighbourRow]).
+        // Efnotes: a notebook with a cover opens on it, and goes on from there straight to the page it
+        // was left at ([onOpenBook]; turned by hand it goes there too, see [linkedNeighbourRow]). One
+        // without a cover shows that page at once.
         val row = currentRow
-        if (withCover && restored && !verticalScroll && row > 0) {
+        if (withCover && restored && !verticalScroll && row > 0 && isCover(0)) {
             openView = snapshotView()
             openRow = row
             goToPage(0)
             // A cover wider than the pages behind it shows whole too: zoomed, a drag would pan it instead of turning it.
             val fit = fitWidthZoom()
             if (fit > 0.0 && zoom > fit) resetViewToFitWidth()
+            onOpenBook?.invoke(row)
         }
     }
+
+    /** Efnotes: whether page [i] is one of the book's covers: a page made as one, or in Cover view the page that stands alone at either end. */
+    fun isCover(i: Int): Boolean = document.pages.getOrNull(i)?.cover == true || (
+        viewingMode == ViewingMode.COVER &&
+            (i == 0 || (i == document.pages.lastIndex && rowRanges().lastOrNull()?.let { it.first == it.last } == true))
+        )
+
+    /** Efnotes: whether the book's first page lies shut on the desk as its cover, for its spreads to open from. */
+    fun opensOnCover(): Boolean = !verticalScroll && paired && isCover(0) && rowRanges().firstOrNull()?.let { it.first == it.last } == true
 
     /**
      * Efnotes: the page a notebook was left at, just restored, fits the screen's width again and keeps

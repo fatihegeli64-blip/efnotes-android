@@ -733,14 +733,7 @@ class CanvasView @JvmOverloads constructor(
         // A page alone is bound at its left, but the last of a book of spreads lies left of the spine.
         val bound = !st.paired || row == 0
         val it = half(pages.first, a, BookDepth.alone(n, pages.first, bound))
-        return Lie(x(if (bound) a.left else a.right), y, unit, h, if (bound) null else it, if (bound) it else null, st.paired && isCover(st, pages.first))
-    }
-
-    /** Whether page [i] is one of the book's covers: a page made as one, or in Cover view the page that stands alone at either end. */
-    private fun isCover(st: CanvasState, i: Int): Boolean {
-        val pages = st.document.pages
-        return pages.getOrNull(i)?.cover == true || (st.viewingMode == ViewingMode.COVER &&
-            (i == 0 || (i == pages.lastIndex && st.rowRanges().lastOrNull()?.let { it.first == it.last } == true)))
+        return Lie(x(if (bound) a.left else a.right), y, unit, h, if (bound) null else it, if (bound) it else null, st.paired && st.isCover(pages.first))
     }
 
     /** Stand [canvas] in [lie]'s book units, the spine at x 0 and the pages' top at y 0; [turn] -1 with left and right changed over. */
@@ -1099,6 +1092,81 @@ class CanvasView @JvmOverloads constructor(
         toUnits(canvas, shut, shut.turn)
         art.turn(canvas, block, cover, inside, turned, left, still, sinkEdge(st), sinkHair(st, shut))
         canvas.restore()
+    }
+
+    /**
+     * Efnotes: the book as it lies now, open or on its cover, to be drawn once it has left the canvas, and
+     * how it lies. [cover] is the picture of its outside, wanted when it lies open. Null where no book with a
+     * cover lies: a note scrolled down, shown page by page, or left on its back cover.
+     */
+    internal fun takeBook(cover: android.graphics.Bitmap?): Pair<LooseBook, BookPose>? {
+        val st = state ?: return null
+        if (!st.opensOnCover() || st.pageFlipAnimating || st.currentRow !in st.rowRanges().indices) return null
+        val origin = st.origin()
+        val lie = lie(st, st.currentRow, origin) ?: return null
+        val pose = BookPose(lie.spine, lie.top, lie.unit)
+        val n = st.document.pages.size
+        if (lie.shut) {
+            val page = lie.right ?: return null
+            val next = lie(st, 1, Pt.ZERO)
+            val face = LeafFace().cover(st, page, origin, lie, moving = false) ?: return null
+            val edge = edgeOf(st, page, 1, moving = false) ?: return null
+            return LooseBook(page.w, page.h, n, next?.left?.page ?: 1, face, null, null, page.w, page.h, edge, edge, st.palette.bookCover, st.palette.isDark) to pose
+        }
+        val front = st.pageRects.firstOrNull() ?: return null
+        val left = lie.left ?: return null
+        val right = lie.right ?: return null
+        val inner = LeafFace().of(st, left, origin, beside(lie, left, -1), lie) ?: return null
+        val still = LeafFace().of(st, right, origin, beside(lie, right, 1), lie) ?: return null
+        val turned = edgeOf(st, left, -1, moving = false) ?: return null
+        val rest = edgeOf(st, right, 1, moving = false) ?: return null
+        val content = lie.unit / st.zoom
+        val w = front.w / content
+        val h = front.h / content
+        val outside = cover?.let { LooseBook.coverOf(it, w, h, minOf(lie.unit, st.fitWidthZoom() * content)) }
+        return LooseBook(
+            w, h, n, left.page, outside, inner, still, right.w, right.h, turned, rest,
+            st.palette.bookCover, st.palette.isDark, sinkEdge(st), sinkHair(st, lie),
+        ) to pose
+    }
+
+    /**
+     * Efnotes: a picture of the pages on screen as they lie there, with their place in this view; at [scale]
+     * of their size. For a note that is no book with a cover, to be seen leaving.
+     */
+    internal fun takePages(scale: Float): Pair<android.graphics.Bitmap, RectF>? {
+        val seen = pagesPlace() ?: return null
+        return runCatching {
+            val b = android.graphics.Bitmap.createBitmap((seen.width() * scale).toInt().coerceAtLeast(1), (seen.height() * scale).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            c.scale(scale, scale)
+            c.translate(-seen.left, -seen.top)
+            draw(c)
+            b to seen
+        }.getOrNull()
+    }
+
+    /** Efnotes: where the pages on screen are seen in this view. */
+    internal fun pagesPlace(): RectF? {
+        val st = state ?: return null
+        val seen = RectF()
+        for (i in st.drawablePageRange()) {
+            val r = st.pageRects.getOrNull(i) ?: continue
+            val a = st.contentToViewport(Pt(r.left, r.top))
+            val b = st.contentToViewport(Pt(r.right, r.bottom))
+            val on = RectF(a.x.toFloat(), a.y.toFloat(), b.x.toFloat(), b.y.toFloat())
+            if (on.intersect(0f, 0f, width.toFloat(), height.toFloat())) seen.union(on)
+        }
+        return seen.takeIf { it.width() >= 8f && it.height() >= 8f }
+    }
+
+    /** Efnotes: whether the pages a book just opened is about to show are drawn already, those under its cover too. */
+    fun bookDrawn(): Boolean {
+        val st = state ?: return false
+        if (!isLaidOut || !st.didInitialFit) return false
+        val rows = st.rowRanges()
+        val shown = listOfNotNull(st.currentRow, st.openRow?.takeIf { st.currentRow == 0 }).flatMap { rows.getOrNull(it) ?: IntRange.EMPTY }
+        return shown.all { i -> st.document.pages.getOrNull(i)?.let { p -> !st.hasPageBackground(p) || st.hasBackgroundBuilt(p) } != false }
     }
 
     /** The book lying shut, the leaves it will open at already told apart from the rest: just as its cover begins to turn. */

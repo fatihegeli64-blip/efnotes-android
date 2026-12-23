@@ -125,6 +125,9 @@ class OpenTabs internal constructor(private val app: Editor) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val busy = Mutex()
 
+    /** Efnotes: the panes are being brought in line with the strip, a file read for one perhaps. */
+    internal val settling: Boolean get() = busy.isLocked
+
     init {
         app.onSetAside = ::setAside
         app.onShowing = ::showing
@@ -141,6 +144,7 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     private fun rest() {
         if (home && resting) return
+        app.stage.close()
         resting = true
         home = true
         homeEpoch++
@@ -227,7 +231,14 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     /** Home stays up while a file opened from it is read, and gives way once it shows. */
     private fun leaveHomeFor(id: Long) {
-        if (id in strip && paneOf(id) != null) home = false
+        // Sent Home meanwhile, it stays there.
+        if (!resting && id in strip && paneOf(id) != null) home = false
+        app.stage.answered(!home)
+    }
+
+    /** Efnotes: back to Home as its button goes there: every tab set aside, or with tabs off closed. */
+    fun leave() {
+        if (enabled) showHome() else closeAll()
     }
 
     /** Opens the file at [uri] in place of every tab, as with tabs off; the caller has asked about the ones on screen, and any other with unsaved edits stays. */
@@ -294,7 +305,9 @@ class OpenTabs internal constructor(private val app: Editor) {
             val tab = tabs[id] ?: continue
             tab.uri?.let { remember(it, tab.name) }
         }
-        change(strip.close(gone))
+        val next = strip.close(gone)
+        if (next.order.isEmpty()) app.stage.close()
+        change(next)
     }
 
     /** Shows tab [id], then hands [then] the pane it is in, as closing it does to ask first. */
@@ -460,6 +473,12 @@ class OpenTabs internal constructor(private val app: Editor) {
         heldPdfs.remove(id) // on screen the pane holds its PDF
         val parked = tab.parked
         if (parked != null) {
+            // Efnotes: sent back before its book reached the desk, it stays set aside.
+            if (pane === app && !app.stage.landing()) {
+                expecting.remove(pane.pane)
+                showHome()
+                return null
+            }
             tab.parked = null
             pane.unpark(parked)
         } else {

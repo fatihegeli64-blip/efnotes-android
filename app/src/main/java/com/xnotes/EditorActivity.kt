@@ -1286,6 +1286,7 @@ private fun EditorScreen(
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             CompositionLocalProvider(
                                 com.xnotes.ui.LocalClosePaneLabel provides if (tabs.enabled) R.string.tab_out_of_split else R.string.close_pane,
+                                com.xnotes.ui.LocalBarUp provides remember(editor) { { editor.stage.bar } },
                             ) { SplitHost(editor, actions) }
                         }
                     }
@@ -1302,6 +1303,8 @@ private fun EditorScreen(
                     }
                 }
             }
+            // A book on its way between the library and its pages, over both.
+            com.xnotes.ui.BookStageLayer(editor)
         }
     }
     // A PDF another app has written to since xnotes last did: which version it opens as is asked first.
@@ -1447,7 +1450,8 @@ private fun EditorScreen(
     LaunchedEffect(opening) {
         if (opening) { delay(160); showOpening = opening } else showOpening = false
     }
-    if (showOpening && opening) {
+    // A book taken off its shelf tells of the wait itself.
+    if (showOpening && opening && !editor.stage.opening) {
         com.xnotes.ui.OpeningDialog(if (editor.opening) editor else editor.secondary ?: editor, onCancel = {
             // Discard whichever pane's note is still being read when it returns.
             editor.cancelOpenInProgress()

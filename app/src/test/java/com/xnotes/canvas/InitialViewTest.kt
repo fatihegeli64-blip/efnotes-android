@@ -78,6 +78,37 @@ class InitialViewTest {
         assertEquals(st.scrollX, st.viewToKeep().scrollX, 1e-9)
     }
 
+    /** A note of facing pages left at row 3, its first page [bound] as a cover; how often its book was told to open. */
+    private fun openedFacing(bound: Boolean): Pair<CanvasState, List<Int>> {
+        val st = state(pages = 9)
+        st.document.pages[0].cover = bound
+        st.viewingMode = ViewingMode.DOUBLE
+        st.verticalScroll = false
+        st.relayout()
+        st.goToPage(st.rowRanges()[3].first)
+        st.fitWidth()
+        val told = ArrayList<Int>()
+        st.onOpenBook = { told.add(it) }
+        st.pendingInitialView = InitialView.Restore(st.zoom, st.scrollX, st.scrollY)
+        st.openWithCover = true
+        st.establishInitialView()
+        return st to told
+    }
+
+    @Test fun aBookOpensFromItsCoverOnThePageLeftAt() {
+        val (st, told) = openedFacing(bound = true)
+        assertEquals(0, st.currentRow)
+        assertEquals(listOf(3), told)
+        assertEquals(3, st.openRow)
+    }
+
+    @Test fun aNoteWithoutACoverOpensOnThePageLeftAt() {
+        val (st, told) = openedFacing(bound = false)
+        assertEquals(3, st.currentRow)
+        assertEquals(emptyList<Int>(), told)
+        assertEquals(null, st.openRow)
+    }
+
     @Test fun aNoteLeftZoomedInOpensOnAWholeCover() {
         val (st, left) = openedBook(zoom = 2.0)
         assertEquals(0, st.currentRow)
