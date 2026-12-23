@@ -132,17 +132,26 @@ class Ortak {
 
     /** Sayfanın genişliğe oturduğu yakınlığa tam olarak döner: önce belirgin yaklaşır, sonra çift dokunuşla çıkar. */
     void sigdir() {
+        StringBuilder iz = new StringBuilder();
         for (int i = 0; i < 5; i++) {
             yakin(); bekle(600);
+            int[] once = sayfaResmi();
+            long bas = simdi();
             s.ciftDokun(w / 2, h * .5f);
+            long dokunus = simdi() - bas;
             // Gösterge "… sığdır" diyorsa sayfa tam oturmuştur; sayı kalmışsa ya da gösterge kaçırıldıysa yeniden denenir.
             long son = simdi() + 1500;
             while (simdi() < son) {
                 bekle(100);
                 if (s.bul(x -> x.r.top > h * .8f && (x.yazi.contains("sığdır") || x.yazi.matches("Genişlik|Yükseklik"))) != null) { bekle(500); return; }
             }
+            // Gösterge hiç görülmediyse nedeni ayrılabilsin: dokunuş kaç ms sürdü, sayfa değişti mi, altta ne yazıyordu.
+            StringBuilder alt = new StringBuilder();
+            for (Surucu.Dugum x : s.ekran()) if (x.r.top > h * .8f && !x.isim().isEmpty()) alt.append(x.isim()).append(',');
+            iz.append(String.format(java.util.Locale.US, "[%d ms, fark %.2f, %s]", dokunus, Surucu.fark(once, sayfaResmi()), alt));
+            if (i == 0 || i == 4) s.resim("sigdir-" + i);
         }
-        s.not("sigdir-olmadi", acik);
+        s.not("sigdir-olmadi", acik + " " + iz);
     }
 
     /** Yan panel: sekmeleri çubuğun altındadır. Çubuktaki "Sayfalar" ile panelin aynı adlı sekmesi karıştırılmaz. */
