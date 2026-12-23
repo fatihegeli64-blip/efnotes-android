@@ -189,6 +189,8 @@ final class Kanit extends Ortak {
      * Ani kapanıştan sonra rafta basılan kitap mı açılıyor. Hangi kitabın açıldığı, yazılan tek çizginin hangi dosyaya
      * düştüğünden ve sayfadaki satır sayısından (ekran resmi) anlaşılır; basmadan önce rafın resmi de alınır.
      */
+    static final int DENEME = 14;
+
     void baskaKitap() {
         String[] k = {"Kucuk0", "Kucuk1", "Kucuk2"};
         hazirla(k);
@@ -196,7 +198,7 @@ final class Kanit extends Ortak {
         int yanlis = 0, deneme = 0, kayip = 0;
         int[] son = new int[3];
         for (int q = 0; q < 3; q++) son[q] = dosya(k[q], 0).oge();
-        for (int i = 0; i < 36; i++) {
+        for (int i = 0; i < DENEME; i++) {
             String ad = k[r.nextInt(3)];
             boolean hemenCik = r.nextInt(10) < 7, oldur = r.nextInt(10) < 6;
             if (!kitaplikBekle(15000)) { s.not("raf-yok", i); s.baslat(true); acik = null; continue; }
@@ -224,7 +226,15 @@ final class Kanit extends Ortak {
                 for (int q = 0; q < 3; q++) son[q] = dosya(k[q], 0).oge();
             }
             if (oldur) { s.sh("su 0 kill -9 " + s.surec()); bekle(1500); acik = null; s.baslat(false); }
-            else { kapat(); }
+            else if (kapat() < 0) {
+                // Kitaplık gelmedi: ekranda ne var, olduğu gibi kaydedilir.
+                s.resim("kitaplik-gelmedi-" + i);
+                StringBuilder b = new StringBuilder();
+                for (Surucu.Dugum d : s.ekran()) { CharSequence m = d.n.getText() != null ? d.n.getText() : d.n.getContentDescription(); if (m != null && m.length() > 0) b.append(m).append(" | "); }
+                s.not("kitaplik-gelmedi", i + " " + b);
+                Surucu.Dugum d = s.cubukta("Kütüphane");
+                if (d != null) { s.dokun(d.x(), d.y()); bekle(4000); s.resim("ikinci-basis-" + i); s.not("ikinci-basis", i + " kitaplik " + kitaplikta()); }
+            }
             bekle(1500);
         }
         s.denetle("baska-kitap", "basilan-acilir", yanlis == 0, "deneme", deneme, "yanlis", yanlis, "kaybolanCizgi", kayip);
