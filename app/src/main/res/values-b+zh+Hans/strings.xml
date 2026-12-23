@@ -587,6 +587,7 @@
     <string name="canvas_forked">此画布已在其他位置更改。你的编辑现已保存在“%1$s”中。</string>
     <string name="err_keep_one_page">笔记必须至少保留一页。</string>
     <string name="page_already_empty">该页面已经为空。</string>
+    <string name="page_added">已添加页面</string>
     <string name="pages_already_empty">这些页面已经为空。</string>
     <string name="err_helix_theme">不是可用的 Helix 主题（需要独立的 .toml 文件）。</string>
     <string name="err_store_theme">无法保存主题文件。</string>

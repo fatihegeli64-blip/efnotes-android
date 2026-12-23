@@ -8658,9 +8658,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /**
      * Append a blank page at the very end — used by the pull-past-the-end gesture. Stays at the
      * current scroll position so the user is not yanked to the new page; they can scroll to it.
+     * It says so, and takes it back if that was not meant, as long as nothing was done since.
      */
     fun addPageAtEnd() {
-        insertBlankPageAt(state.document.pages.size, state.document.pages.lastIndex)
+        val doc = state.document
+        insertBlankPageAt(doc.pages.size, doc.pages.lastIndex)
+        val added = history.nextUndo
+        say(appContext.getString(R.string.page_added), appContext.getString(R.string.undo) to {
+            if (state.document === doc && history.nextUndo === added) undo()
+        })
     }
 
     fun deleteCurrentPage() {

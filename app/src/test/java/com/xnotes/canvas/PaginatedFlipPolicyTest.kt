@@ -34,8 +34,8 @@ class PaginatedFlipPolicyTest {
     }
 
     @Test fun addPageRequiresMoreTravelThanOrdinaryNavigation() {
-        assertEquals(220.0, PaginatedFlipPolicy.addPageThreshold(1000, 2.0), 1e-9)
-        assertEquals(563.2, PaginatedFlipPolicy.addPageThreshold(2560, 2.0), 1e-9)
+        assertEquals(360.0, PaginatedFlipPolicy.addPageThreshold(1000, 2.0), 1e-9)
+        assertEquals(921.6, PaginatedFlipPolicy.addPageThreshold(2560, 2.0), 1e-9)
         assertTrue(PaginatedFlipPolicy.addPageThreshold(2560, 2.0) >
             PaginatedFlipPolicy.threshold(2560, 2.0))
     }

@@ -18,8 +18,11 @@ internal object PaginatedFlipPolicy {
     private const val REVERSE_VETO_DP_PER_SECOND = 170.0
     /** A flick counts only if the finger was still moving this recently when it lifted. */
     const val RELEASE_MOTION_MAX_AGE_MS = 180L
-    /** Creating a new page requires a longer pull than navigating to an existing one. */
-    const val ADD_PAGE_VIEWPORT_FRACTION = 0.22
+    /**
+     * Creating a new page requires a much longer pull than navigating to an existing one: some
+     * two fifths of the screen under the finger, which a swipe to the next leaf does not reach.
+     */
+    const val ADD_PAGE_VIEWPORT_FRACTION = 0.36
 
     fun addPageThreshold(viewportWidthPx: Int, density: Double): Double =
         max(threshold(viewportWidthPx, density), viewportWidthPx * ADD_PAGE_VIEWPORT_FRACTION)

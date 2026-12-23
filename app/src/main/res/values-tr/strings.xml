@@ -731,6 +731,7 @@
     <string name="canvas_forked">Bu tuval başka yerde değişti. Düzenlemelerin artık “%1$s” içinde.</string>
     <string name="err_keep_one_page">Defterde en az bir sayfa kalmalı.</string>
     <string name="page_already_empty">Bu sayfa zaten boş.</string>
+    <string name="page_added">Sayfa eklendi</string>
     <string name="pages_already_empty">Bu sayfalar zaten boş.</string>
     <string name="erase">Sayfaları temizle</string>
     <string name="rotate_ellipsis">Döndür…</string>
