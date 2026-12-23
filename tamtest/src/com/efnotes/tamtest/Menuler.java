@@ -23,7 +23,7 @@ final class Menuler extends Ortak {
 
     private List<Surucu.Dugum> yeniler() { List<Surucu.Dugum> y = new ArrayList<>(); for (Surucu.Dugum d : s.ekran()) if (!d.isim().isEmpty() && !taban.contains(d.isim()) && !(defterYeri && d.r.bottom < 125)) y.add(d); return y; }
 
-    private boolean acildiMi(long ms) { long son = simdi() + ms; do { List<Surucu.Dugum> y = yeniler(); if (y.size() >= 2) return true; for (Surucu.Dugum d : y) if (d.isaretlenir || d.isim().equals("Önceki araca dön")) return true; bekle(15); } while (simdi() < son); return false; }
+    private boolean acildiMi(long ms) { long son = simdi() + ms; do { List<Surucu.Dugum> y = yeniler(); if (y.size() >= 2) return true; for (Surucu.Dugum d : y) if (d.isaretlenir || d.isim().equals("Önceki araca dön") || defterYeri && d.isim().equals("Ayarlar")) return true; bekle(15); } while (simdi() < son); return false; }
 
     /** Pencerede klavye açıksa geri tuşu yalnız onu indirir; klavye menünün parçası sayılmasın. */
     private void klavyeyiKapat() { if (klavye()) { s.geri(); bekle(700); } }

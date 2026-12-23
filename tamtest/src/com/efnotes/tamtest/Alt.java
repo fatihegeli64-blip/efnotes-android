@@ -143,12 +143,24 @@ final class Alt extends Ortak {
         panel.run();
         for (String t : new String[]{"İçindekiler", "Yer imleri"}) { s.kareSifirla(); boolean v = s.dokunAd(t, 1500); bekle(700); s.dok("panel-" + t); s.denetle("alt", "panel-sekme-" + t, v && s.ayakta(t), "uiEn", s.kareOku().uiEn); }
         panel.run();
-        ileri(); bekle(900); geriSayfa(); bekle(900);
-        s.denetle("alt", "panel-acikken-sayfa-cevirme", s.var("Sayfa seçenekleri") && s.ayakta("panel"));
-        yakin(); bekle(700); s.resim("panel-yakin"); sigdir();
-        s.denetle("alt", "panel-acikken-yakinlastirma", s.var("Sayfa seçenekleri") && s.ayakta("panel"));
+        // Panel açıkken sayfaya ilk dokunuş yalnız paneli kapatır: çizgi, çevirme, yakınlık değişmez; sonraki dokunuş işini yapar.
+        Defter bos = dosya("Kucuk1", 2500);
+        yaz(1, w * .6f, h * .5f); bekle(900);
+        boolean kapandi = !panelAcik();
+        Defter ilk = dosya("Kucuk1", 3000);
+        s.denetle("alt", "panel-acikken-ilk-dokunus-yalniz-kapatir", kapandi && ilk.oge() == bos.oge(), "panelKapandi", kapandi, "eklenen", ilk.oge() - bos.oge());
+        yaz(1, w * .6f, h * .5f);
+        Defter iki = dosya("Kucuk1", 3000);
+        s.denetle("alt", "panel-kapaninca-yazar", iki.oge() == bos.oge() + 1, "eklenen", iki.oge() - bos.oge());
+        panel.run();
+        ileri(); bekle(1200);
+        s.denetle("alt", "panel-acikken-cevirme-yalniz-kapatir", !panelAcik() && s.ayakta("panel"));
+        panel.run();
+        yakin(); bekle(900); s.resim("panel-yakin"); boolean yk = !panelAcik(); sigdir();
+        s.denetle("alt", "panel-acikken-yakinlastirma-yalniz-kapatir", yk && s.ayakta("panel"));
+        panel.run();
         s.tus(KeyEvent.KEYCODE_HOME); bekle(900); s.baslat(false); bekle(1200);
-        s.denetle("alt", "panel-acikken-arka-plan", s.var("Sayfa seçenekleri") && defterde(), "sekme", s.var("İçindekiler"));
+        s.denetle("alt", "panel-acikken-arka-plan", panelAcik() && defterde());
         s.kaydir(w * .12f, h * .8f, w * .12f, h * .3f, 260); bekle(700); s.resim("panel-kaydi");
         s.denetle("alt", "panel-kaydirma", s.ayakta("panel") && defterde());
         // Panel kapalıyken arama açılıp kapatılınca ekran eski hâline dönmeli.
