@@ -185,6 +185,51 @@ final class Kanit extends Ortak {
         }
     }
 
+    /**
+     * Ani kapanıştan sonra rafta basılan kitap mı açılıyor. Hangi kitabın açıldığı, yazılan tek çizginin hangi dosyaya
+     * düştüğünden ve sayfadaki satır sayısından (ekran resmi) anlaşılır; basmadan önce rafın resmi de alınır.
+     */
+    void baskaKitap() {
+        String[] k = {"Kucuk0", "Kucuk1", "Kucuk2"};
+        hazirla(k);
+        java.util.Random r = new java.util.Random(29);
+        int yanlis = 0, deneme = 0, kayip = 0;
+        int[] son = new int[3];
+        for (int q = 0; q < 3; q++) son[q] = dosya(k[q], 0).oge();
+        for (int i = 0; i < 36; i++) {
+            String ad = k[r.nextInt(3)];
+            boolean hemenCik = r.nextInt(10) < 7, oldur = r.nextInt(10) < 6;
+            if (!kitaplikBekle(15000)) { s.not("raf-yok", i); s.baslat(true); acik = null; continue; }
+            bekle(1500);
+            s.resim("raf-" + i + "-" + ad);
+            String sira = String.join(",", sira(k));
+            if (ac(ad) < 0) { s.not("acilmadi", ad + i); s.baslat(true); acik = null; continue; }
+            bekle(1500);
+            s.resim("acilan-" + i + "-" + ad);
+            new Araclar(s).sec("Kalem");
+            yaz(1, w * .3f, h * .5f); bekle(3800);
+            int[] y = new int[3]; String artan = "";
+            for (int q = 0; q < 3; q++) { y[q] = dosya(k[q], 0).oge(); if (y[q] != son[q]) artan += k[q] + (y[q] > son[q] ? "+" : "") + (y[q] - son[q]) + " "; }
+            boolean dogru = artan.trim().equals(ad + "+1");
+            deneme++; if (!dogru) yanlis++;
+            for (int q = 0; q < 3; q++) if (y[q] < son[q]) kayip += son[q] - y[q] + (k[q].equals(ad) ? 1 : 0);
+            s.yaz(Surucu.j("tur", "baska-kitap", "i", i, "basilan", ad, "dogru", dogru, "dosyada", artan.trim(), "raf", sira, "sonra", (hemenCik ? "yaz-hemen-cik-don-yaz " : "") + (oldur ? "oldur" : "kapat")));
+            son = y;
+            if (hemenCik) {
+                yaz(1, w * .3f, h * .56f); bekle(100);
+                s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(3000);
+                s.baslat(false); bekle(1200);
+                new Araclar(s).sec("Kalem");
+                yaz(2, w * .3f, h * .6f); bekle(3800);
+                for (int q = 0; q < 3; q++) son[q] = dosya(k[q], 0).oge();
+            }
+            if (oldur) { s.sh("su 0 kill -9 " + s.surec()); bekle(1500); acik = null; s.baslat(false); }
+            else { kapat(); }
+            bekle(1500);
+        }
+        s.denetle("baska-kitap", "basilan-acilir", yanlis == 0, "deneme", deneme, "yanlis", yanlis, "kaybolanCizgi", kayip);
+    }
+
     private void yazKapat(String ad, int beklemeMs) {
         ac(ad); bekle(900);
         new Araclar(s).sec("Kalem");
