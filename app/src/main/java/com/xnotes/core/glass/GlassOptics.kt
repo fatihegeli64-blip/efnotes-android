@@ -2,6 +2,7 @@ package com.xnotes.core.glass
 
 import kotlin.math.asin
 import kotlin.math.atan
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
@@ -17,6 +18,12 @@ import kotlin.math.tan
 object GlassOptics {
     /** Refractive index of the glass; air is 1. */
     const val INDEX = 1.5
+
+    /** Efnotes: how large a surface [width] wide is drawn when it spans [across] of what is under it; 1 for one at rest, whatever the rounding. */
+    fun grownBy(across: Float, width: Float): Float {
+        val by = across / width
+        return if (!(by > 0f) || abs(by - 1f) < 0.002f) 1f else by
+    }
 
     /** The rim's height at [x] of the way in from the edge to the flat top, 0..1. */
     fun profile(x: Double): Double = (1.0 - (1.0 - x).pow(4)).pow(0.25)

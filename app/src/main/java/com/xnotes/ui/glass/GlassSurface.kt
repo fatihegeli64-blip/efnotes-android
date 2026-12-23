@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -38,6 +39,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.xnotes.core.glass.GlassOptics
 import com.xnotes.core.glass.GlassTuning
 import com.xnotes.ui.theme.LocalPalette
 import kotlin.math.ceil
@@ -109,9 +111,12 @@ internal fun Modifier.glass(
             val seen = backdrop != null && src != null && me != null && size.width >= 1f && size.height >= 1f
             if (seen) {
                 val at = src!!.localPositionOf(me!!, Offset.Zero)
+                // A menu growing out of its button is drawn small, and what is under it is not: undone here,
+                // or the glass would show the page from beside it, and past the screen's edge nothing.
+                val grown = GlassOptics.grownBy(src.localPositionOf(me, Offset(size.width, 0f)).x - at.x, size.width)
                 layer.renderEffect = place.effect(size, outline, sides, sheet, tuning, dark, this)
                 layer.record(IntSize(ceil(size.width).toInt(), ceil(size.height).toInt())) {
-                    translate(-at.x, -at.y) { drawLayer(backdrop!!.layer) }
+                    scale(1f / grown, Offset.Zero) { translate(-at.x, -at.y) { drawLayer(backdrop!!.layer) } }
                 }
                 clipPath(path) { drawLayer(layer) }
                 // Without the shader the tint cannot follow what is under it, so it takes the middle.

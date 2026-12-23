@@ -77,4 +77,16 @@ class GlassOpticsTest {
         val bgClear = GlassOptics.through(page, tint, clear.tintContrasting.toDouble())
         assertTrue("more clear trades contrast away", GlassOptics.contrast(icon, GlassOptics.luminance(bgClear[0], bgClear[1], bgClear[2])) < 3.0)
     }
+
+    @Test fun aSurfaceIsDrawnLargerOnlyWhileItGrows() {
+        assertEquals(1f, GlassOptics.grownBy(300f, 300f), 0f)
+        // Off by what rounding to whole pixels does: still at rest.
+        assertEquals(1f, GlassOptics.grownBy(300.4f, 300f), 0f)
+        assertEquals(0.55f, GlassOptics.grownBy(165f, 300f), 1e-4f)
+        assertEquals(1.2f, GlassOptics.grownBy(360f, 300f), 1e-4f)
+        // Not laid out yet, or folded to nothing.
+        assertEquals(1f, GlassOptics.grownBy(0f, 300f), 0f)
+        assertEquals(1f, GlassOptics.grownBy(0f, 0f), 0f)
+        assertEquals(1f, GlassOptics.grownBy(-40f, 300f), 0f)
+    }
 }
