@@ -56,10 +56,15 @@ import com.xnotes.canvas.LooseBook
 import com.xnotes.core.util.DocumentKind
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Palette
 import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
 import kotlin.math.PI
@@ -175,6 +180,8 @@ internal class Going(val slot: ShelfSlot, val opening: Boolean, val from: StageL
     var look by mutableStateOf(from)
     /** Where its cover lies on the desk, in the window. */
     var place by mutableStateOf(Rect.Zero)
+    /** Where it turned out its cover will lie, with it on its way already: [place] draws over to it. */
+    var aim: Rect? = null
     /** Where its place on the shelf is now; it may move while the book is away. */
     var home by mutableStateOf<Rect?>(slot.frame)
     /** How much of all this is still seen, the page itself taking over. */
@@ -191,6 +198,9 @@ internal class Going(val slot: ShelfSlot, val opening: Boolean, val from: StageL
     /** A note that is no book with a cover leaves as a picture of its pages. */
     var sheet: ImageBitmap? = null
 
+    /** What of it is still to be made, off the main thread, once it is on its way; what comes back is done on it. */
+    var making: (() -> (() -> Unit))? = null
+
     /** True once it lies on the desk, false when it was sent back before. */
     val landed = CompletableDeferred<Boolean>()
 
@@ -202,6 +212,41 @@ internal class Going(val slot: ShelfSlot, val opening: Boolean, val from: StageL
     var idle = 0f
     var onCover = true
     val plain: Boolean by lazy { slot.kind != CoverKind.BOOK && slot.picture?.let(::isPlainPicture) != false }
+}
+
+/**
+ * How well flights keep time. A device that comes late with one in five of the frames of two flights running has
+ * better things to do: [keeps] is false from then on, until the app is started again.
+ */
+internal class FlightPace {
+    private var frames = 0
+    private var late = 0
+    private var poor = 0
+
+    val keeps: Boolean get() = poor < POOR_MOST
+
+    /** A frame [ms] after the one before it. The first of a flight have the note or the library to put up, and do not count. */
+    fun frame(ms: Float) {
+        frames++
+        if (frames > SKIP && ms > LATE_MS) late++
+    }
+
+    /** The flight is over. One too short to tell by leaves things as they were. */
+    fun landed() {
+        val told = frames - SKIP
+        if (told >= FEWEST) poor = if (late * 5 > told) poor + 1 else 0
+        frames = 0
+        late = 0
+    }
+
+    private companion object {
+        const val SKIP = 3
+        const val FEWEST = 6
+        const val POOR_MOST = 2
+
+        /** More than two frames of the slowest screens. */
+        const val LATE_MS = 40f
+    }
 }
 
 /**
@@ -224,6 +269,9 @@ class BookStage internal constructor(private val app: Editor) {
     /** A book is on its way to be opened, or waits for its pages: nothing else need tell of the wait. */
     val opening: Boolean get() = going?.let { it.opening && !it.handed } == true
 
+    /** Whether this device keeps up with books flying; where it does not, notes open and close with nothing moving. */
+    private val pace = FlightPace()
+
     /** How much of the toolbar is up. */
     internal val bar: Float get() = going?.takeIf { it.opening }?.bar ?: 1f
 
@@ -236,19 +284,26 @@ class BookStage internal constructor(private val app: Editor) {
 
     /** Take the book in [slot] off its shelf, to be opened; the note is asked for by whoever calls this. */
     internal fun lift(slot: ShelfSlot) {
-        if (slot.frame == null || area.isEmpty) return
+        if (slot.frame == null || area.isEmpty || !pace.keeps) return
         val g = Going(slot, opening = true, StageLook.SHELF)
         val ratio = slot.picture?.let { it.width.toDouble() / it.height } ?: BOOK_RATIO.toDouble()
-        g.place = app.landingOf(slot.uri, ratio, slot.pages, slot.kind == CoverKind.BOOK, area.width.toInt(), area.height.toInt(), bars)
-            ?.translate(area.left, area.top) ?: middle(ratio.toFloat())
-        g.book = looseOf(slot, ratio, g.place.width)
+        g.place = middle(ratio.toFloat())
+        // The finger is answered at once: where it will lie and its cover are made out in its first few frames.
+        val lands = app.landingOf(slot.uri, ratio, slot.pages, slot.kind == CoverKind.BOOK, area.width.toInt(), area.height.toInt(), bars)
+        val desk = area
+        val near = g.place
+        val palette = app.palette
+        g.making = {
+            val place = lands()?.translate(desk.left, desk.top) ?: near
+            val book = looseOf(slot, ratio, place.width, palette);
+            { g.aim = place; g.book = book }
+        }
         going?.landed?.complete(false)
         going = g
     }
 
-    private fun looseOf(slot: ShelfSlot, ratio: Double, width: Float): LooseBook? {
+    private fun looseOf(slot: ShelfSlot, ratio: Double, width: Float, palette: Palette): LooseBook? {
         val picture = slot.picture?.takeIf { slot.kind == CoverKind.BOOK } ?: return null
-        val palette = app.palette
         return LooseBook.shut(picture.asAndroidBitmap(), ratio, slot.pages, width.toDouble(), if (palette.isDark) 0xFFD9D3C7.toInt() else 0xFFFAF6EC.toInt(), palette.bookCover, palette.isDark)
     }
 
@@ -288,7 +343,7 @@ class BookStage internal constructor(private val app: Editor) {
 
     /** The note on screen is about to leave it for the library: its book as it lies goes home over it. */
     internal fun close() {
-        if (area.isEmpty || !app.noteOpen || app.tabs.home) return
+        if (area.isEmpty || !app.noteOpen || app.tabs.home || !pace.keeps) return
         if (going?.opening == false) return
         val split = app.secondary?.noteOpen == true
         val uri = app.shownUri
@@ -296,13 +351,15 @@ class BookStage internal constructor(private val app: Editor) {
         app.commitText()
         val at = IntArray(2)
         app.view.getLocationInWindow(at)
-        val taken = if (split || app.canvasOpen) null else app.view.takeBook(slot.picture?.asAndroidBitmap())
+        val taken = if (split || app.canvasOpen) null else app.view.takeBook()
         val pages = if (split || app.canvasOpen || taken != null) null else app.view.takePages(PICTURE)
         val g = when {
             taken != null -> {
                 val (book, pose) = taken
                 Going(slot, opening = false, if (book.opens) StageLook.OPEN else StageLook.DESK).also {
                     it.book = book
+                    // Its cover is not seen before it has half shut.
+                    slot.picture?.asAndroidBitmap()?.let { face -> it.making = { book.dress(face, min(pose.unit, area.width / book.w)); { } } }
                     it.place = Rect(Offset(at[0] + pose.spine.toFloat(), at[1] + pose.top.toFloat()), Size((book.w * pose.unit).toFloat(), (book.h * pose.unit).toFloat()))
                 }
             }
@@ -319,7 +376,14 @@ class BookStage internal constructor(private val app: Editor) {
     }
 
     /** Runs [g]'s way to its end. */
-    internal suspend fun play(g: Going) {
+    internal suspend fun play(g: Going) = coroutineScope {
+        g.making?.let { make ->
+            g.making = null
+            launch {
+                val done = withContext(Dispatchers.Default) { runCatching(make).getOrNull() }
+                if (going === g) done?.invoke()
+            }
+        }
         val speed = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         var last = 0L
         var on = true
@@ -328,11 +392,13 @@ class BookStage internal constructor(private val app: Editor) {
                 val ms = if (last == 0L) 0f else (now - last) / 1e6f
                 last = now
                 g.real += ms
+                if (!g.opening || g.t < FLIGHT_MS) pace.frame(ms)
                 // A frame that came late slows the book rather than have it jump.
                 val step = if (speed <= 0f) 1e6f else min(ms, 34f) / speed
                 if (g.opening) open(g, step) else shut(g, step)
             }
         }
+        pace.landed()
         if (going === g) going = null
     }
 
@@ -341,6 +407,7 @@ class BookStage internal constructor(private val app: Editor) {
         g.t += step
         g.look = leavingShelf(g.t)
         if (g.t >= FLIGHT_MS) g.landed.complete(true)
+        g.aim?.let { g.place = if (g.look.go < 0.02f) it else nearer(g.place, it, step); if (g.place == it || g.handed) g.aim = null }
         if (!g.handed) {
             g.waiting = if (g.real < PATIENCE_MS) 0f else (g.waiting + step / 220f).coerceAtMost(1f)
             if (app.tabs.home && !app.opening && !app.tabs.settling) {
@@ -352,6 +419,7 @@ class BookStage internal constructor(private val app: Editor) {
             if (g.shown < 0f) g.shown = g.real
             g.frames++
             val lies = truePlace(g)
+            if (lies != null) g.aim = null
             if (lies != null) g.place = nearer(g.place, lies, step)
             val drawn = app.canvasOpen || app.view.bookDrawn()
             if (g.frames < 3 || (lies != null && g.place != lies) || (!drawn && g.real - g.shown < DRAWN_MS)) return true

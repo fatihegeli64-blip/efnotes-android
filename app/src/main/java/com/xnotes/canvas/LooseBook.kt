@@ -22,7 +22,7 @@ internal class LooseBook(
     val h: Double,
     private val pages: Int,
     private val first: Int,
-    private val cover: Bitmap?,
+    cover: Bitmap?,
     private val inner: Bitmap?,
     private val still: Bitmap?,
     private val stillW: Double,
@@ -34,6 +34,10 @@ internal class LooseBook(
     private val edge: Int = 0x2E000000,
     private val hair: Double = 0.6,
 ) {
+    /** Its outside; it may come while the book is on its way already ([dress]), as long as it lies open. */
+    @Volatile
+    private var cover: Bitmap? = cover
+
     private val art = BookArt()
     private val block = BookBlock()
     private val print = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -41,6 +45,11 @@ internal class LooseBook(
 
     /** Whether it can be drawn open, its pages known. */
     val opens: Boolean get() = still != null && inner != null
+
+    /** Print [picture] on its outside, at [px] pixels to a unit. Off the main thread, since it takes a while. */
+    fun dress(picture: Bitmap, px: Double) {
+        if (cover == null) cover = coverOf(picture, w, h, px)
+    }
 
     /** Draw it at [pose], [p] of the way open (0 shut, 1 open). The leaves keep the lines they have at [px] pixels to a unit, however it is scaled. */
     fun draw(c: Canvas, pose: BookPose, p: Double, px: Double) {

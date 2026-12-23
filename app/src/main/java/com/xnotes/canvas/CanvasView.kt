@@ -1096,10 +1096,10 @@ class CanvasView @JvmOverloads constructor(
 
     /**
      * Efnotes: the book as it lies now, open or on its cover, to be drawn once it has left the canvas, and
-     * how it lies. [cover] is the picture of its outside, wanted when it lies open. Null where no book with a
+     * how it lies. Lying open it has yet to be told its outside ([LooseBook.dress]). Null where no book with a
      * cover lies: a note scrolled down, shown page by page, or left on its back cover.
      */
-    internal fun takeBook(cover: android.graphics.Bitmap?): Pair<LooseBook, BookPose>? {
+    internal fun takeBook(): Pair<LooseBook, BookPose>? {
         val st = state ?: return null
         if (!st.opensOnCover() || st.pageFlipAnimating || st.currentRow !in st.rowRanges().indices) return null
         val origin = st.origin()
@@ -1109,25 +1109,46 @@ class CanvasView @JvmOverloads constructor(
         if (lie.shut) {
             val page = lie.right ?: return null
             val next = lie(st, 1, Pt.ZERO)
-            val face = LeafFace().cover(st, page, origin, lie, moving = false) ?: return null
+            // Drawn already for the page it lies on; the canvas goes on to other books with the one it has.
+            val face = frontFace.cover(st, page, origin, lie, moving = false)?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return null
             val edge = edgeOf(st, page, 1, moving = false) ?: return null
             return LooseBook(page.w, page.h, n, next?.left?.page ?: 1, face, null, null, page.w, page.h, edge, edge, st.palette.bookCover, st.palette.isDark) to pose
         }
         val front = st.pageRects.firstOrNull() ?: return null
         val left = lie.left ?: return null
         val right = lie.right ?: return null
-        val inner = LeafFace().of(st, left, origin, beside(lie, left, -1), lie) ?: return null
-        val still = LeafFace().of(st, right, origin, beside(lie, right, 1), lie) ?: return null
+        val inner = leafPicture(st, left, origin, beside(lie, left, -1), lie) ?: return null
+        val still = leafPicture(st, right, origin, beside(lie, right, 1), lie) ?: return null
         val turned = edgeOf(st, left, -1, moving = false) ?: return null
         val rest = edgeOf(st, right, 1, moving = false) ?: return null
         val content = lie.unit / st.zoom
         val w = front.w / content
         val h = front.h / content
-        val outside = cover?.let { LooseBook.coverOf(it, w, h, minOf(lie.unit, st.fitWidthZoom() * content)) }
         return LooseBook(
-            w, h, n, left.page, outside, inner, still, right.w, right.h, turned, rest,
+            w, h, n, left.page, null, inner, still, right.w, right.h, turned, rest,
             st.palette.bookCover, st.palette.isDark, sinkEdge(st), sinkHair(st, lie),
         ) to pose
+    }
+
+    /** The page of [half] as it lies at [at] in [lie], for a book leaving the canvas, which only the screen draws. */
+    private fun leafPicture(st: CanvasState, half: Half, origin: Pt, at: RectF, lie: Lie): android.graphics.Bitmap? {
+        if (at.width() < 2f || at.height() < 2f) return null
+        val k = minOf(1f, LEAF_MAX_PX / maxOf(at.width(), at.height()))
+        return picture((at.width() * k).toInt().coerceAtLeast(1), (at.height() * k).toInt().coerceAtLeast(1)) { c -> LeafFace().print(c, st, half, origin, at, lie, k) }
+    }
+
+    /**
+     * A picture [w] by [h] of what [draw] draws, null when it could not be made. The display's own processor
+     * paints it where it can: by hand two pages take long enough for the screen to be seen standing still.
+     */
+    private fun picture(w: Int, h: Int, draw: (Canvas) -> Unit): android.graphics.Bitmap? {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P && isHardwareAccelerated) runCatching {
+            val told = android.graphics.Picture()
+            draw(told.beginRecording(w, h))
+            told.endRecording()
+            android.graphics.Bitmap.createBitmap(told, w, h, android.graphics.Bitmap.Config.HARDWARE)
+        }.getOrNull()?.let { return it }
+        return runCatching { android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) } }.getOrNull()
     }
 
     /**
@@ -1137,12 +1158,12 @@ class CanvasView @JvmOverloads constructor(
     internal fun takePages(scale: Float): Pair<android.graphics.Bitmap, RectF>? {
         val seen = pagesPlace() ?: return null
         return runCatching {
-            val b = android.graphics.Bitmap.createBitmap((seen.width() * scale).toInt().coerceAtLeast(1), (seen.height() * scale).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
-            val c = Canvas(b)
-            c.scale(scale, scale)
-            c.translate(-seen.left, -seen.top)
-            draw(c)
-            b to seen
+            val b = picture((seen.width() * scale).toInt().coerceAtLeast(1), (seen.height() * scale).toInt().coerceAtLeast(1)) { c ->
+                c.scale(scale, scale)
+                c.translate(-seen.left, -seen.top)
+                draw(c)
+            }
+            b?.let { it to seen }
         }.getOrNull()
     }
 
@@ -1274,19 +1295,23 @@ class CanvasView @JvmOverloads constructor(
             val now = "${half?.page}|${st.zoom}|$flip|${half?.let { built(st, it.page) }}"
             if (key == now) return b
             val c = Canvas(b)
-            c.drawColor(st.palette.paper.toArgb())
             if (flip) c.scale(-1f, 1f, w / 2f, 0f)
-            c.scale(k, k)
-            c.translate(-at.left, -at.top)
-            if (half != null) {
-                if (runCatching { drawPagesAt(c, st, listOf(half.page), origin) }.isFailure) return null
-                // At the spine its top goes down with the page into the binding.
-                toUnits(c, lie)
-                c.translate(0f, half.y.toFloat())
-                art.cutTop(c, if (half === lie.right) 1 else -1, lie.dip)
-            }
+            if (runCatching { print(c, st, half, origin, at, lie, k) }.isFailure) return null
             key = now
             return b
+        }
+
+        /** Draws the page of [half] as [of] pictures it, [k] times its size. */
+        fun print(c: Canvas, st: CanvasState, half: Half?, origin: Pt, at: RectF, lie: Lie, k: Float) {
+            c.drawColor(st.palette.paper.toArgb())
+            c.scale(k, k)
+            c.translate(-at.left, -at.top)
+            if (half == null) return
+            drawPagesAt(c, st, listOf(half.page), origin)
+            // At the spine its top goes down with the page into the binding.
+            toUnits(c, lie)
+            c.translate(0f, half.y.toFloat())
+            art.cutTop(c, if (half === lie.right) 1 else -1, lie.dip)
         }
 
         /**

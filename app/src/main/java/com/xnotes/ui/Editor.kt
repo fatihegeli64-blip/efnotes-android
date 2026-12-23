@@ -11176,15 +11176,27 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /**
      * Efnotes: where the first page of the note at [uri] will lie once it is open, before it has been read, in a
      * desk [width] by [height] of which the toolbar covers [bars]: a [ratio] wide page of [pages], a cover if [bound].
+     * What it depends on is read here; the reckoning handed back may be done on any thread.
      */
-    internal fun landingOf(uri: String, ratio: Double, pages: Int, bound: Boolean, width: Int, height: Int, bars: FloatArray): androidx.compose.ui.geometry.Rect? = runCatching {
+    internal fun landingOf(uri: String, ratio: Double, pages: Int, bound: Boolean, width: Int, height: Int, bars: FloatArray): () -> androidx.compose.ui.geometry.Rect? {
         val vs = viewSettingsFor(uri)
+        val now = palette
+        val margin = state.sideMargin
+        val least = state.minZoom
+        val most = state.maxZoom
+        return { runCatching { landing(vs, now, margin, least, most, ratio, pages, bound, width, height, bars) }.getOrNull() }
+    }
+
+    private fun landing(
+        vs: com.xnotes.canvas.ViewSettings, palette: Palette, margin: Double, least: Double, most: Double,
+        ratio: Double, pages: Int, bound: Boolean, width: Int, height: Int, bars: FloatArray,
+    ): androidx.compose.ui.geometry.Rect {
         val doc = Document.blankPixels(pages.coerceIn(3, 1000), LANDING_PAGE, LANDING_PAGE / ratio)
         doc.pages[0].cover = bound
         val st = CanvasState(doc, AndroidSurfaceFactory(), palette)
-        st.sideMargin = state.sideMargin
-        st.minZoom = state.minZoom
-        st.maxZoom = state.maxZoom
+        st.sideMargin = margin
+        st.minZoom = least
+        st.maxZoom = most
         st.viewingMode = vs.mode
         st.verticalScroll = vs.verticalScroll
         st.viewportW = width
@@ -11197,8 +11209,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         st.resetViewToFitWidth()
         val r = st.pageRects.first()
         val a = st.contentToViewport(Pt(r.left, r.top))
-        androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(a.x.toFloat(), a.y.toFloat()), androidx.compose.ui.geometry.Size((r.w * st.zoom).toFloat(), (r.h * st.zoom).toFloat()))
-    }.getOrNull()
+        return androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(a.x.toFloat(), a.y.toFloat()), androidx.compose.ui.geometry.Size((r.w * st.zoom).toFloat(), (r.h * st.zoom).toFloat()))
+    }
 
     private var trayOrNull: Tray? = null
 
