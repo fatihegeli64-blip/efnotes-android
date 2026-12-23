@@ -1374,15 +1374,6 @@ private fun ExplorerSection(
         showPinned && pinnedUris.isNotEmpty() -> listed?.let { l -> pinnedRaw.filterNot { it.isDir } + l.filterNot { it.documentUri in pinnedUris } }
         else -> listed
     }
-    // Page counts, PDF flags and the created times files record fill in behind the listing, a few files at a time.
-    LaunchedEffect(source) {
-        val todo = source?.filter { !it.isDir && !it.cloud && editor.cachedMeta(it) == null && DocumentKind.isDocument(it.name) }
-        if (todo.isNullOrEmpty()) return@LaunchedEffect
-        for (chunk in todo.chunked(6)) {
-            withContext(Dispatchers.IO) { chunk.forEach { editor.docMetaFor(it) } }
-            metaTick++
-        }
-    }
     val kindOf: (BrowseEntry) -> EntryKind = { entryKind(it) }
     val withCreated: (BrowseEntry) -> BrowseEntry = { e -> editor.createdOf(e).let { if (it == e.created) e else e.copy(created = it) } }
     val arrange: (List<BrowseEntry>) -> List<BrowseEntry> = remember(view.sortKey, view.descending, view.folders, kindFilter, metaTick) {
@@ -1476,6 +1467,28 @@ private fun ExplorerSection(
     val scrollNow = rememberUpdatedState<ScrollableState>(
         when (layout) { ExplorerLayout.LIST -> listState; ExplorerLayout.GALLERY -> galleryState; ExplorerLayout.TIMELINE -> timelineState; else -> gridState },
     )
+    // Page counts, PDF flags and the created times files record fill in behind the listing, a few files at a
+    // time. Each telling lays the whole shelf out anew, so they are told together, and never while it moves.
+    LaunchedEffect(source) {
+        val todo = source?.filter { !it.isDir && !it.cloud && editor.cachedMeta(it) == null && DocumentKind.isDocument(it.name) }
+        if (todo.isNullOrEmpty()) return@LaunchedEffect
+        var told = 0L
+        var untold = false
+        try {
+            for (chunk in todo.chunked(6)) {
+                withContext(Dispatchers.IO) { chunk.forEach { editor.docMetaFor(it) } }
+                untold = true
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - told < META_TELLS_MS || scrollNow.value.isScrollInProgress) continue
+                metaTick++
+                told = now
+                untold = false
+            }
+            snapshotFlow { scrollNow.value.isScrollInProgress }.first { !it }
+        } finally {
+            if (untold) metaTick++
+        }
+    }
     fun toggleSelect(e: BrowseEntry) {
         val i = selection.indexOfFirst { it.documentUri == e.documentUri }
         if (i >= 0) selection.removeAt(i) else selection.add(e)
@@ -2761,6 +2774,9 @@ private fun NameDialog(
 }
 
 private const val PRESS_FILL_MS = 120L
+
+/** How often, at most, what is read of the files behind the shelf is told to it. */
+private const val META_TELLS_MS = 700L
 
 /** Line glyph above a label in a bordered box; fills with the selection container while pressed. Matches the About pane buttons. */
 @Composable

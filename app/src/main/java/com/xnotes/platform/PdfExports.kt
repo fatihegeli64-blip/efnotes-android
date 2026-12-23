@@ -123,10 +123,17 @@ object PdfExports {
     fun forget(listener: Listener) { listeners.remove(listener) }
 
     /** A document's identity: its provider and document id, so one file reached by two uris is one document. */
-    fun keyOf(uri: String): String = runCatching {
+    fun keyOf(uri: String): String = keys[uri] ?: runCatching {
         val u = Uri.parse(uri)
         "${u.authority}|${DocumentsContract.getDocumentId(u)}"
-    }.getOrDefault(uri)
+    }.getOrDefault(uri).also {
+        if (keys.size >= KEYS_KEPT) keys.clear()
+        keys[uri] = it
+    }
+
+    /** The identities worked out so far: the library asks for each of its files' several times over. */
+    private val keys = ConcurrentHashMap<String, String>()
+    private const val KEYS_KEPT = 4096
 
     /** Run [block] holding the lock of the file at [uri]. Everything that writes a PDF, or reads one whole, does. */
     fun <T> locked(uri: String, block: () -> T): T {
