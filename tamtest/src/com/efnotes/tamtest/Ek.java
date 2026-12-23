@@ -1,0 +1,480 @@
+package com.efnotes.tamtest;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.pdf.PdfDocument;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Envanterde olup öteki işlerin yalnız açıp geçtiği özellikler: sticker'ın kendisi, kilit, Boşluk, Alıntı, Cetvel, çubuğu katlama, resim ve PDF ekleme. */
+final class Ek extends Ortak {
+    Ek(Surucu s) { super(s); }
+
+    static final String K = "Kucuk0", B = "ek";
+    static final String STAMPS = "/data/user/0/" + Surucu.PKT + "/files/stamps";
+
+    private boolean de(String ad, boolean tamam, Object... ek) { return s.denetle(B, ad, tamam, ek); }
+
+    void kos() {
+        hazirla(K, "Kucuk1");
+        stickerKur();
+        bolum("sticker", this::sticker);
+        bolum("yakinda-sticker", this::yakinda);
+        bolum("bosluk", this::bosluk);
+        bolum("alinti", this::alinti);
+        bolum("cetvel", this::cetvel);
+        bolum("katla", this::katla);
+        bolum("resim", this::resimEkle);
+        bolum("pdf", this::pdf);
+        bolum("pdf-kaydet", this::pdfKaydet);
+    }
+
+    private void bolum(String ad, Runnable r) {
+        try { r.run(); de(ad + "-ayakta", s.ayakta(ad)); }
+        catch (RuntimeException e) { de(ad + "-surucu-hatasi", false, "hata", String.valueOf(e), "yer", e.getStackTrace().length > 0 ? e.getStackTrace()[0].toString() : ""); }
+        for (int i = 0; i < 4 && !s.sh("dumpsys window").contains("mFocusedApp=ActivityRecord{") ; i++) bekle(300);
+    }
+
+    // ---- hazırlık ----
+
+    /** Magenta bir sticker paketi: ekranda yeri rengiyle bulunur. */
+    private void stickerKur() {
+        s.sh("am force-stop " + Surucu.PKT);
+        for (int i = 0; i < 2; i++) {
+            Bitmap b = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888);
+            b.eraseColor(i == 0 ? Color.rgb(255, 0, 255) : Color.rgb(0, 200, 90));
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+            s.dosya("s-1-00" + i + ".png", o.toByteArray());
+        }
+        String c = "/data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName();
+        s.sh("su 0 mkdir -p " + STAMPS + "/Deneme");
+        for (int i = 0; i < 2; i++) s.sh("su 0 cp " + c + "/s-1-00" + i + ".png " + STAMPS + "/Deneme/s-1-00" + i + ".png");
+        String kim = s.sh("su 0 stat -c %u /data/user/0/" + Surucu.PKT + "/files").trim();
+        s.sh("su 0 chown -R " + kim + ":" + kim + " " + STAMPS);
+        s.sh("su 0 restorecon -R " + STAMPS);
+        s.not("sticker-kuruldu", s.sh("su 0 ls -laR " + STAMPS));
+        s.baslat(true);
+        kitaplikBekle(15000);
+        bekle(1000);
+    }
+
+    private JSONArray sayfalar(String ad) {
+        String dosya = ad + (ad.contains(".") ? "" : ".efnotes");
+        byte[] b = s.shHam(ad.contains(" ") ? "find " + Defter.KLASOR + " -maxdepth 1 -name " + dosya.replace(' ', '?') + " -exec cat {} +" : "cat " + Defter.KLASOR + dosya);
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(b))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) if (e.getName().equals("manifest.json")) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] t = new byte[65536];
+                for (int n; (n = z.read(t)) > 0; ) o.write(t, 0, n);
+                return new JSONObject(o.toString("UTF-8")).getJSONArray("pages");
+            }
+        } catch (Exception e) { s.not("dosya-okunamadi", e.toString()); }
+        return new JSONArray();
+    }
+
+    /** Defterdeki resimler: x, y, w, h, açı, kilit, sayfa. */
+    private List<double[]> resimler() {
+        bekle(2600);
+        List<double[]> l = new ArrayList<>();
+        JSONArray p = sayfalar(K);
+        for (int i = 0; i < p.length(); i++) {
+            JSONArray it = p.optJSONObject(i).optJSONArray("items");
+            for (int j = 0; it != null && j < it.length(); j++) {
+                JSONObject o = it.optJSONObject(j);
+                if (!"image".equals(o.optString("kind"))) continue;
+                JSONArray r = o.optJSONArray("rect");
+                l.add(new double[]{r.optDouble(0), r.optDouble(1), r.optDouble(2), r.optDouble(3), o.optDouble("angle", 0), o.optBoolean("locked") ? 1 : 0, i});
+            }
+        }
+        return l;
+    }
+
+    private static String yaz(double[] r) { return r == null ? "-" : String.format(java.util.Locale.US, "x%.0f y%.0f w%.0f h%.0f a%.2f k%.0f s%.0f", r[0], r[1], r[2], r[3], r[4], r[5], r[6]); }
+
+    private double[] son() { List<double[]> l = resimler(); return l.isEmpty() ? null : l.get(l.size() - 1); }
+
+    /** Ekrandaki magenta alanın çerçevesi (sürücü birimiyle); yoksa null. */
+    private Rect magenta() {
+        Bitmap b = s.tamResim();
+        if (b == null) return null;
+        int en = b.getWidth(), boy = b.getHeight(), x0 = en, x1 = -1, y0 = boy, y1 = -1;
+        int[] p = new int[en];
+        for (int y = Math.round(boy * .08f); y < boy; y++) {
+            b.getPixels(p, 0, en, 0, y, en, 1);
+            for (int x = 0; x < en; x++) if (Color.red(p[x]) > 225 && Color.green(p[x]) < 60 && Color.blue(p[x]) > 225) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        }
+        b.recycle();
+        float k = w / en;
+        return x1 < 0 ? null : new Rect(Math.round(x0 * k), Math.round(y0 * k), Math.round(x1 * k), Math.round(y1 * k));
+    }
+
+    private void defterAc() {
+        if (defterde() && K.equals(acik)) { if (s.menuAcik()) { s.geri(); bekle(500); } return; }
+        kitapligaDon(); ac(K); bekle(1500); panel(false);
+    }
+
+    /** Stickerlar › Benimkiler › Deneme › ilk sticker. */
+    private boolean stickerKoy() {
+        s.cubukta("Kalem");
+        s.dokunAd("Stickerlar", 1500); bekle(700);
+        if (!s.dokunAd("Benimkiler", 1500)) return false;
+        bekle(700);
+        s.dok("benimkiler");
+        if (!s.dokunAd("Deneme", 2000)) return false;
+        bekle(900);
+        s.dok("paket");
+        Surucu.Dugum d = hucre(0);
+        if (d == null) return false;
+        s.dokun(d.x(), d.y());
+        bekle(1500);
+        return true;
+    }
+
+    private Surucu.Dugum hucre(int i) {
+        List<Surucu.Dugum> l = s.hepsi(x -> x.tik && x.r.top > 125 && x.r.width() > 80 && x.r.width() < 125 && Math.abs(x.r.width() - x.r.height()) < 14);
+        return i < l.size() ? l.get(i) : null;
+    }
+
+    // ---- sticker ----
+
+    private void sticker() {
+        defterAc();
+        int once = resimler().size();
+        boolean kondu = stickerKoy();
+        s.resim("sticker-kondu");
+        double[] a = son();
+        Rect m = magenta();
+        de("sticker-eklenir", kondu && a != null && resimler().size() == once + 1 && m != null, "dosyada", yaz(a), "ekranda", String.valueOf(m));
+        if (a == null || m == null) return;
+        // Tek parmakla, üstünden tutup taşıma.
+        s.kareSifirla();
+        s.kaydir(m.centerX(), m.centerY(), m.centerX() - 150, m.centerY() + 200, 500); bekle(900);
+        Surucu.Kare kr = s.kareOku();
+        double[] b = son(); Rect m2 = magenta();
+        de("tek-parmakla-tasinir", b != null && m2 != null && Math.abs(m2.centerX() - m.centerX() + 150) < 40 && Math.abs(m2.centerY() - m.centerY() - 200) < 40 && Math.abs(b[2] - a[2]) < 1, "once", yaz(a), "sonra", yaz(b), "ekranKaymasi", m2 == null ? "-" : (m2.centerX() - m.centerX()) + "," + (m2.centerY() - m.centerY()), "uiEn", kr.uiEn);
+        if (b == null || m2 == null) return;
+        // İki parmakla büyütme.
+        s.kareSifirla();
+        s.kistir(m2.centerX(), m2.centerY(), 60, 120, 0, 0, 0, 0, 500); bekle(900);
+        kr = s.kareOku();
+        double[] c = son(); Rect m3 = magenta();
+        de("iki-parmakla-buyur", c != null && c[2] > b[2] * 1.6 && c[2] < b[2] * 2.4 && Math.abs(c[2] / c[3] - b[2] / b[3]) < .02, "once", yaz(b), "sonra", yaz(c), "uiEn", kr.uiEn);
+        s.resim("sticker-buyudu");
+        if (c == null || m3 == null) return;
+        // Döndürme: çeyrek tur, sonra tam tur.
+        s.kistir(m3.centerX(), m3.centerY(), 110, 110, 0, Math.PI / 2, 0, 0, 700); bekle(900);
+        double[] d = son();
+        de("ceyrek-tur-doner", d != null && Math.abs(fark(d[4] - c[4], Math.PI / 2)) < .15 && Math.abs(d[2] - c[2]) < c[2] * .1, "once", yaz(c), "sonra", yaz(d));
+        s.resim("sticker-dondu");
+        Rect m4 = magenta();
+        if (d == null || m4 == null) return;
+        s.kistir(m4.centerX(), m4.centerY(), 110, 110, 0, Math.PI * 2, 0, 0, 1600); bekle(900);
+        double[] e = son();
+        de("tam-tur-doner", e != null && Math.abs(fark(e[4], d[4])) < .2, "once", yaz(d), "sonra", yaz(e));
+        // Seçiliyken yanından tek parmakla taşıma: sayfa kaymamalı, sticker gitmeli.
+        Rect m5 = magenta();
+        int[] on = sayfaResmi();
+        s.kaydir(m5.right + 45, m5.centerY(), m5.right + 45, m5.centerY() + 160, 500); bekle(900);
+        double[] f = son(); Rect m6 = magenta();
+        de("yanindan-tasinir", f != null && e != null && m6 != null && Math.abs(m6.centerY() - m5.centerY() - 160) < 45, "once", yaz(e), "sonra", yaz(f), "ekran", String.valueOf(m5) + " → " + m6);
+        // Geri al: son adım tam olarak geri gelir; Yinele yeniden yapar.
+        s.dokunAd("Geri al", 1500); double[] g = son();
+        de("tasima-geri-al", ayni(g, e), "beklenen", yaz(e), "bulunan", yaz(g));
+        s.dokunAd("Yinele", 1500); double[] g2 = son();
+        de("tasima-yinele", ayni(g2, f), "beklenen", yaz(f), "bulunan", yaz(g2));
+        kilit();
+        // Kapatıp açınca aynı.
+        double[] h1 = son();
+        kapat(); bekle(1500); ac(K); bekle(1500);
+        double[] h2 = son();
+        de("kapatip-acinca-ayni", ayni(h1, h2), "once", yaz(h1), "sonra", yaz(h2));
+        // Favori: hücreye basılı tut.
+        s.dokunAd("Stickerlar", 1500); bekle(700); s.dokunAd("Benimkiler", 1500); bekle(700); s.dokunAd("Deneme", 1500); bekle(900);
+        Surucu.Dugum x = hucre(1);
+        if (x != null) { s.uzunBas(x.x(), x.y()); bekle(800); s.dok("sticker-uzun-basma"); s.dokunAd("Favorilere ekle", 1500); bekle(600); }
+        s.dokunAd("Geri", 1500); bekle(600); s.dokunAd("Geri", 1500); bekle(600); s.dokunAd("Favoriler", 1500); bekle(800);
+        s.dok("sticker-favoriler");
+        de("sticker-favori", hucre(0) != null);
+        for (int i = 0; i < 3 && s.menuAcik(); i++) { s.geri(); bekle(500); }
+    }
+
+    private static double fark(double a, double b) { double f = (a - b) % (2 * Math.PI); if (f > Math.PI) f -= 2 * Math.PI; if (f < -Math.PI) f += 2 * Math.PI; return f; }
+
+    private static boolean ayni(double[] a, double[] b) {
+        if (a == null || b == null) return false;
+        for (int i = 0; i < 4; i++) if (Math.abs(a[i] - b[i]) > .6) return false;
+        return Math.abs(fark(a[4], b[4])) < .01 && a[5] == b[5] && a[6] == b[6];
+    }
+
+    /** Seçim çubuğundaki Kilitle, çubuktaki Kilit: kilitliyken yerinden oynamaz, kilit açılınca oynar, kapanınca yine oynamaz. */
+    private void kilit() {
+        s.dok("secim-cubugu");
+        if (!s.dokunAd("Kilitle", 1500)) { Rect m = magenta(); if (m != null) { new Araclar(s).sec("Seç"); s.dokun(m.centerX(), m.centerY()); bekle(900); } s.dokunAd("Kilitle", 1500); }
+        bekle(700);
+        double[] a = son();
+        de("kilitlenir", a != null && a[5] == 1, "dosyada", yaz(a));
+        Rect m = magenta();
+        if (a == null || m == null) return;
+        s.kaydir(m.centerX(), m.centerY(), m.centerX(), m.centerY() - 160, 500); bekle(900);
+        de("kilitliyken-oynamaz", ayni(son(), a), "once", yaz(a), "sonra", yaz(son()));
+        sigdir();
+        s.cubukta("Kalem");
+        s.dokunAd("Kilit", 1500); bekle(800);
+        s.resim("kilit-acik");
+        m = magenta();
+        if (m == null) { de("kilit-acikken-oynar", false, "ekranda", "yok"); return; }
+        new Araclar(s).sec("Seç");
+        s.dokun(m.centerX(), m.centerY()); bekle(900);
+        s.kaydir(m.centerX(), m.centerY(), m.centerX(), m.centerY() - 160, 500); bekle(900);
+        double[] b = son();
+        de("kilit-acikken-oynar", b != null && Math.abs(b[1] - a[1]) > 100, "once", yaz(a), "sonra", yaz(b));
+        s.resim("kilit-acikken-tasindi");
+        s.cubukta("Kalem");
+        s.dokunAd("Kilit", 1500); bekle(800);
+        double[] c = son();
+        de("kilit-kapaninca-yeniden-kilitli", c != null && c[5] == 1, "dosyada", yaz(c));
+        // Kilit açıkken defter kapatılırsa dosyada kilitli kalmalı.
+        s.dokunAd("Kilit", 1500); bekle(800);
+        kapat(); bekle(2500);
+        double[] d = son();
+        de("kilit-acikken-kapatinca-kilitli-kalir", d != null && d[5] == 1, "dosyada", yaz(d));
+        ac(K); bekle(1500);
+    }
+
+    private void yakinda() {
+        kitapligaDon(); ac("Kucuk1"); bekle(1500); panel(false); kapat(); bekle(800);
+        defterAc();
+        ileri(); bekle(1500);
+        s.kistir(w * .75f, h * .5f, 110, 320, .3, .3, 0, 0, 320); bekle(1200);
+        boolean k = stickerKoy();
+        s.resim("yakinken-kondu");
+        Rect m = magenta();
+        de("yakinken-goruneni-ortalar", k && m != null && Math.abs(m.centerX() - w / 2) < w * .2 && Math.abs(m.centerY() - h / 2) < h * .15, "ekranda", String.valueOf(m));
+        boolean sil = s.dokunAd("Sil", 1500);
+        bekle(900);
+        de("secimden-silinir", sil && magenta() == null);
+        sigdir();
+    }
+
+    // ---- boşluk, alıntı, cetvel, katlama ----
+
+    /** Kalem çizgilerinin orta y'leri, sayfa sayfa sıralı. */
+    private List<Double> cizgiler(int sayfa) {
+        List<Double> l = new ArrayList<>();
+        JSONObject p = sayfalar(K).optJSONObject(sayfa);
+        JSONArray it = p == null ? null : p.optJSONArray("items");
+        for (int j = 0; it != null && j < it.length(); j++) {
+            JSONArray n = it.optJSONObject(j).optJSONArray("samples");
+            if (n == null) continue;
+            double t = 0;
+            for (int q = 0; q < n.length(); q++) t += n.optJSONArray(q).optDouble(1);
+            l.add(t / n.length());
+        }
+        return l;
+    }
+
+    private void bosluk() {
+        defterAc();
+        for (int i = 0; i < 2; i++) { ileri(); bekle(1300); }
+        sigdir();
+        new Araclar(s).sec("Kalem");
+        Defter o = dosya(K, 2600);
+        yaz(1, w * .3f, h * .46f); yaz(1, w * .3f, h * .56f);
+        Defter y = dosya(K, 2600);
+        int sf = -1;
+        for (int i = 0; i < Math.min(o.sayfalar.size(), y.sayfalar.size()); i++) if (o.sayfalar.get(i).iz.size() + 2 == y.sayfalar.get(i).iz.size()) sf = i;
+        if (sf < 0) { de("bosluk-hazirlik", false, "once", o.toString(), "sonra", y.toString()); return; }
+        List<Double> a = cizgiler(sf);
+        new Araclar(s).sec("Boşluk ekle");
+        s.kalem(new float[][]{{w * .3f, h * .51f}, {w * .3f, h * .58f}}, 700); bekle(1200);
+        s.dok("bosluk");
+        for (String n : new String[]{"Uygula", "Tamam", "Bitti"}) if (s.var(n)) { s.dokunAd(n, 800); bekle(600); }
+        bekle(2600);
+        List<Double> b = cizgiler(sf);
+        int n = a.size();
+        boolean esit = b.size() == n && n >= 2;
+        double ust = esit ? b.get(n - 2) - a.get(n - 2) : 0, alt = esit ? b.get(n - 1) - a.get(n - 1) : 0, bas = esit ? b.get(0) - a.get(0) : 0;
+        de("bosluk-altini-iter", esit && Math.abs(ust) < 1 && Math.abs(bas) < 1 && alt > 60, "ustteki", ust, "alttaki", alt, "ilk", bas, "sayi", n + "→" + b.size());
+        s.dokunAd("Geri al", 1500); bekle(2600);
+        List<Double> c = cizgiler(sf);
+        de("bosluk-geri-al", c.size() == n && Math.abs(c.get(n - 1) - a.get(n - 1)) < 1);
+        new Araclar(s).sec("Kalem");
+    }
+
+    private void alinti() {
+        defterAc();
+        new Araclar(s).sec("Alıntı al");
+        int once = resimler().size();
+        s.kalem(new float[][]{{w * .06f, h * .33f}, {w * .4f, h * .45f}}, 700); bekle(1200);
+        s.dok("alinti");
+        de("alinti-menusu", s.var("Çoğalt") || s.var("Resim olarak kopyala") || s.var("Paylaş"));
+        boolean c = s.dokunAd("Çoğalt", 1500);
+        double[] r = son();
+        de("alinti-resim-olur", c && resimler().size() == once + 1, "dosyada", yaz(r));
+        s.resim("alinti-cogaltildi");
+        s.dokunAd("Geri al", 1500);
+        de("alinti-geri-al", resimler().size() == once);
+        new Araclar(s).sec("Kalem");
+    }
+
+    private void cetvel() {
+        defterAc();
+        s.cubukta("Cetvel");
+        int[] a = sayfaResmi();
+        s.dokunAd("Cetvel", 1500); bekle(1000);
+        int[] b = sayfaResmi();
+        s.resim("cetvel");
+        de("cetvel-gorunur", Surucu.fark(a, b) > .5, "fark", Surucu.fark(a, b));
+        // Üstünden tek parmakla taşınır.
+        s.kaydir(w * .5f, h * .5f, w * .5f, h * .62f, 500); bekle(900);
+        int[] c = sayfaResmi();
+        de("cetvel-tasinir", Surucu.fark(b, c) > .3, "fark", Surucu.fark(b, c));
+        s.resim("cetvel-tasindi");
+        s.cubukta("Cetvel");
+        s.dokunAd("Cetvel", 1500); bekle(1000);
+        int[] d = sayfaResmi();
+        de("cetvel-kapaninca-ayni", Surucu.fark(a, d) < .3, "fark", Surucu.fark(a, d));
+        s.cubukta("Kalem");
+    }
+
+    private void katla() {
+        defterAc();
+        for (int i = 0; i < 5; i++) {
+            s.cubukta("Gizle");
+            boolean g = s.dokunAd("Gizle", 1500); bekle(1200);
+            boolean gitti = !s.var("Kement") && !s.var("Geri al");
+            if (i == 0) s.dok("katlandi");
+            // Kapsül çubuğun kenarında, ortadadır.
+            Surucu.Dugum k = s.bul(x -> x.tik && x.r.top < 160 && x.r.width() < 260);
+            if (k != null) s.dokun(k.x(), k.y()); else s.dokun(w / 2, 45);
+            bekle(1200);
+            boolean geldi = s.var("Kement") || s.var("Geri al") || s.var("Kütüphane");
+            de("cubuk-katlanir-acilir-" + i, g && gitti && geldi, "dugme", g, "gitti", gitti, "geldi", geldi);
+            if (!geldi) { s.dok("katli-kaldi"); kitapligaDon(); defterAc(); }
+        }
+        s.cubukta("Kalem");
+    }
+
+    // ---- dışarıdan resim ve PDF ----
+
+    private void resimEkle() {
+        String c = "/data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName();
+        s.sh("mkdir -p /sdcard/Pictures");
+        s.sh("su 0 cp " + c + "/s-1-000.png /data/media/0/Pictures/deneme.png");
+        s.sh("su 0 chown media_rw:media_rw /data/media/0/Pictures/deneme.png");
+        s.sh("content call --uri content://media --method scan_volume --arg external_primary");
+        bekle(2500);
+        defterAc();
+        int once = resimler().size();
+        s.cubukta("Ekle"); s.dokunAd("Ekle", 1500); bekle(700); s.dokunAd("Resim ekle…", 1500); bekle(4000);
+        s.dok("resim-secici");
+        Surucu.Dugum f = s.bul(x -> x.ad.contains("Photo taken") || x.ad.contains("Fotoğraf") && x.ad.contains("20"));
+        if (f == null) f = s.bul(x -> x.tik && x.r.top > h * .25f && x.r.width() > 150 && Math.abs(x.r.width() - x.r.height()) < 30);
+        if (f != null) { s.dokun(f.x(), f.y()); bekle(1800); }
+        for (String n : new String[]{"Add", "Done", "Ekle", "Bitti", "Select"}) { Surucu.Dugum d = s.bul(x -> x.yazi.startsWith(n) && x.r.top > h * .5f); if (d != null && !defterde()) { s.dokun(d.x(), d.y()); bekle(1500); } }
+        for (int i = 0; i < 4 && !defterde(); i++) { s.dok("resim-secici-kaldi"); s.geri(); bekle(1000); }
+        bekle(1500);
+        s.resim("resim-eklendi");
+        de("galeriden-resim", resimler().size() == once + 1, "once", once, "sonra", resimler().size());
+    }
+
+    /** Belge seçicide [ad] dosyasını bulup seçer. */
+    private boolean belge(String ad) {
+        for (int i = 0; i < 3; i++) {
+            Surucu.Dugum d = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazi.startsWith(ad)) return x; return null; }, 4000);
+            if (d != null) { s.dokun(d.x(), d.y()); bekle(2500); return true; }
+            Surucu.Dugum m = s.bul(x -> x.ad.contains("roots"));
+            if (m != null) { s.dokun(m.x(), m.y()); bekle(1200); }
+            Surucu.Dugum in = s.sonuncu("Downloads");
+            if (in != null) { s.dokun(in.x(), in.y()); bekle(1500); }
+        }
+        return false;
+    }
+
+    private void pdf() {
+        PdfDocument p = new PdfDocument();
+        Paint k = new Paint(Paint.ANTI_ALIAS_FLAG); k.setTextSize(28);
+        for (int i = 1; i <= 8; i++) {
+            PdfDocument.Page g = p.startPage(new PdfDocument.PageInfo.Builder(595, 842, i).create());
+            Canvas c = g.getCanvas();
+            for (int j = 0; j < 22; j++) c.drawText("Deneme sayfa " + i + " satır " + j, 50, 80 + j * 33, k);
+            p.finishPage(g);
+        }
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        try { p.writeTo(o); } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        s.dosya("Rapor8.pdf", o.toByteArray());
+        String c = "/data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName();
+        s.sh("su 0 mkdir -p /data/media/0/Download");
+        s.sh("su 0 cp " + c + "/Rapor8.pdf /data/media/0/Download/Rapor8.pdf");
+        s.sh("su 0 chown media_rw:media_rw /data/media/0/Download/Rapor8.pdf");
+        s.sh("content call --uri content://media --method scan_volume --arg external_primary");
+        bekle(2500);
+        kitapligaDon();
+        s.dokunAd("Yeni", 1500); bekle(900);
+        boolean m = s.dokunAd("PDF içe aktar", 1500); bekle(3000);
+        s.dok("pdf-secici");
+        boolean sec = belge("Rapor8");
+        for (String n : new String[]{"SELECT", "Select", "OPEN", "Open"}) { Surucu.Dugum d = s.bul(x -> x.yazi.equals(n)); if (d != null && !defterde() && !kitaplikta()) { s.dokun(d.x(), d.y()); bekle(2000); } }
+        bekle(3000);
+        s.dok("pdf-sonra");
+        if (!defterde()) { kitapligaDon(); bekle(1500); s.dok("pdf-kitaplikta"); }
+        boolean acildi = defterde() || ac("Rapor8") >= 0;
+        bekle(2500);
+        s.resim("pdf-acildi");
+        de("pdf-ice-aktarilir", m && sec && acildi, "menu", m, "secildi", sec, "acildi", acildi);
+        if (!acildi) return;
+        int[] a = sayfaResmi();
+        s.kareSifirla();
+        ileri(); bekle(2000);
+        Surucu.Kare kr = s.kareOku();
+        int[] b = sayfaResmi();
+        s.resim("pdf-cevrildi");
+        de("pdf-sayfasi-cevrilir", Surucu.fark(a, b) > .3, "fark", Surucu.fark(a, b), "uiEn", kr.uiEn);
+        s.kareSifirla(); yakin(); bekle(1500); kr = s.kareOku(); s.resim("pdf-yakin"); sigdir();
+        de("pdf-yakinlasir", s.ayakta("pdf"), "uiEn", kr.uiEn);
+        new Araclar(s).sec("Kalem");
+        yaz(3, w * .3f, h * .5f); bekle(2600);
+        String l = s.sh("ls -la " + Defter.KLASOR);
+        s.not("pdf-dosyalar", l);
+        kapat(); bekle(1500);
+        acik = null;
+    }
+
+    /** Defteri PDF olarak kaydet: dosya gerçekten oluşur ve sayfa sayısı tutar. */
+    private void pdfKaydet() {
+        kitapligaDon();
+        Surucu.Dugum d = kapak("Kucuk1");
+        s.uzunBas(d.x(), d.y() - 150); bekle(900);
+        if (!s.var("PDF olarak kaydet")) { s.dokunAd("Diğer", 1500); bekle(800); }
+        s.dok("pdf-kaydet-menu");
+        boolean m = s.dokunAd("PDF olarak kaydet", 1500); bekle(3500);
+        s.dok("pdf-kaydet-secici");
+        Surucu.Dugum k = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazi.equalsIgnoreCase("save") || x.yazi.equalsIgnoreCase("kaydet")) return x; return null; }, 4000);
+        if (k != null) { s.dokun(k.x(), k.y()); }
+        String son = "";
+        for (int i = 0; i < 20; i++) { bekle(1500); String l = s.sh("find /sdcard/Download /sdcard/Documents -name Kucuk1*.pdf -size +20k"); if (!l.trim().isEmpty() && l.equals(son)) break; son = l; }
+        String yol = son.trim().split("\n")[0];
+        int sayfa = 0;
+        if (!yol.isEmpty()) {
+            byte[] b = s.shHam("cat " + yol);
+            s.dosya("cikti.pdf", b);
+            try (android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(new File(s.cikti, "cikti.pdf"), android.os.ParcelFileDescriptor.MODE_READ_ONLY))) { sayfa = r.getPageCount(); }
+            catch (Exception e) { s.not("pdf-okunamadi", e.toString()); }
+            new File(s.cikti, "cikti.pdf").delete();
+        }
+        int bek = sayfalar("Kucuk1").length();
+        de("pdf-kaydedilir", m && sayfa == bek && bek > 0, "yol", yol, "sayfa", sayfa, "beklenen", bek);
+        for (int i = 0; i < 4 && !kitaplikta(); i++) { s.geri(); bekle(900); }
+    }
+}
