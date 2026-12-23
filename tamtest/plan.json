@@ -2,17 +2,16 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "altdefter",
-   "is": "altdefter",
-   "sure": "4500",
-   "ek": "",
-   "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
+   "ad": "kanit",
+   "is": "kanit",
+   "sure": "3600",
+   "ek": ""
   },
   {
-   "ad": "menudefter",
-   "is": "menudefter",
+   "ad": "siki-5",
+   "is": "sikirastgele",
    "sure": "5400",
-   "ek": ""
+   "ek": "-e tohum 5 -e adim 120"
   }
  ]
 }

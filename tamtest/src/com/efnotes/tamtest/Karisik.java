@@ -143,7 +143,13 @@ final class Karisik extends Ortak {
                 break;
             }
             case "panel": if (!panel(true)) s.not("panel-acilmadi", adimNo); bekle(r.nextInt(400)); if (!panel(false)) s.not("panel-kapanmadi", adimNo); break;
-            case "ayar-ici": s.dokunAd("Defter ayarları", 1500); bekle(500); s.geri(); bekle(500); break;
+            case "ayar-ici": {
+                boolean bas = s.dokunAd("Defter ayarları", 1500);
+                long t0 = simdi();
+                while (simdi() - t0 < 2500 && !s.menuAcik()) bekle(60);
+                if (s.menuAcik()) { s.geri(); bekle(500); } else { s.not("ayar-ici-acilmadi", adimNo + " basildi " + bas); s.resim("ayar-ici-acilmadi"); }
+                break;
+            }
             case "arka-plan": s.tus(KeyEvent.KEYCODE_HOME); bekle(500 + r.nextInt(900)); s.baslat(false); bekle(700); break;
             case "ekran-kapat": s.tus(KeyEvent.KEYCODE_SLEEP); bekle(700); s.tus(KeyEvent.KEYCODE_WAKEUP); s.sh("wm dismiss-keyguard"); bekle(900); break;
             case "kitaplik": dogrula("kapatmadan"); kapat(); bekle(400); break;
