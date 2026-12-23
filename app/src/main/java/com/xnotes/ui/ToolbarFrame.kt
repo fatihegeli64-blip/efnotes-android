@@ -69,6 +69,7 @@ import com.xnotes.settings.ToolbarPosition
 import com.xnotes.settings.ToolbarSize
 import com.xnotes.ui.glass.GlassSides
 import com.xnotes.ui.glass.glass
+import com.xnotes.ui.glass.leavesLetByTouches
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -210,7 +211,7 @@ internal fun ColumnScope.ToolbarAround(
             if (!look.floating) {
                 // The band lies over the canvas along its edge; read-only, it fades out over the pages it gave its room to.
                 val docked: @Composable BoxScope.() -> Unit = {
-                    if (own && barUp) Box(Modifier.align(edgeOf(position)).zIndex(1f).then(leaving)) {
+                    if (own && barUp) Box(Modifier.align(edgeOf(position)).zIndex(1f).then(leaving).leavesLetByTouches()) {
                         bar()
                         if (gone) TouchSink()
                     }
@@ -240,7 +241,7 @@ internal fun ColumnScope.ToolbarAround(
                 CompositionLocalProvider(LocalToolbarCover provides if (reading) readingCover else edgeCover(position, if (under && !hidden) clear else pillClear, stripCover)) {
                     Box(Modifier.fillMaxSize()) {
                         body {
-                            if (own && barUp && !fold.away) Box(Modifier.align(edgeOf(position)).padding(FLOAT_MARGIN).then(leaving)) {
+                            if (own && barUp && !fold.away) Box(Modifier.align(edgeOf(position)).padding(FLOAT_MARGIN).then(leaving).leavesLetByTouches()) {
                                 FoldingBar(fold, position, if (position == ToolbarPosition.BOTTOM) stripCover else 0.dp, bar)
                                 if (gone) TouchSink()
                             }
@@ -315,7 +316,7 @@ internal fun SplitToolbar(
         Box(modifier.fillMaxSize().onGloballyPositioned { move.area = it }) {
             if (barUp && !fold.away) {
                 val inset = if (look.floating) Modifier.padding(FLOAT_MARGIN) else Modifier.padding(bottom = if (position.vertical) rail else 0.dp)
-                Box(Modifier.align(edgeOf(position)).then(inset).then(leaving)) {
+                Box(Modifier.align(edgeOf(position)).then(inset).then(leaving).leavesLetByTouches()) {
                     FoldingBar(fold, position, 0.dp, bar)
                     if (reading) TouchSink()
                 }

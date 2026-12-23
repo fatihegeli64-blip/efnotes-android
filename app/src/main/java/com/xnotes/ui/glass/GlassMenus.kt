@@ -31,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -166,15 +167,22 @@ internal fun GlassMenu(
 /** How far a menu keeps in from the pane's edges. */
 private val EDGE = 8.dp
 
-/** Draws [menus] over the pane, each beside what opened it, closed by a touch outside it or Back. */
+/**
+ * Draws [menus] over the pane, each beside what opened it, closed by a touch outside it or Back.
+ * Over a page, a touch that [writes] there goes on to it as well, and [onWrite] hears when it
+ * went down, on the clock touches carry (see [PenPasses]).
+ */
 @Composable
-fun GlassMenuLayer(menus: GlassMenus) {
+fun GlassMenuLayer(menus: GlassMenus, writes: () -> Boolean = { false }, onWrite: (Long) -> Unit = {}) {
     val open = menus.open
     if (open.isEmpty()) return
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val top = open.lastOrNull { !it.leaving }
     BackHandler(enabled = top != null && !top.pinned) { top?.onDismiss?.invoke() }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { host = it }) {
+    val writing = rememberUpdatedState(writes)
+    val written = rememberUpdatedState(onWrite)
+    val passes = remember { PenPasses { writing.value() } }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { host = it }.then(passes.layer)) {
         for (entry in open) key(entry) {
             LaunchedEffect(entry.leaving) {
                 val out = entry.leaving
@@ -187,9 +195,17 @@ fun GlassMenuLayer(menus: GlassMenus) {
             entry.mark?.let { PressedMark(entry, it, host) }
             // A touch anywhere off the menu closes it and goes no further, as it would off a popup.
             if (!entry.pinned && !entry.leaving) Box(
-                Modifier.fillMaxSize().pointerInput(entry) {
+                Modifier.fillMaxSize().then(passes.scrim).pointerInput(entry) {
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false).consume()
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // On the button it came out of, going on would open it again.
+                        val onButton = entry.anchor?.let { a -> host?.takeIf { it.isAttached }?.localToWindow(down.position)?.let(a::contains) } == true
+                        if (writing.value() && !onButton) {
+                            Press.letByAt = down.uptimeMillis
+                            written.value(down.uptimeMillis)
+                        } else {
+                            down.consume()
+                        }
                         entry.onDismiss()
                     }
                 },

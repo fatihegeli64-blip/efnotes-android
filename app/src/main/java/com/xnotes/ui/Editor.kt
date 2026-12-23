@@ -687,6 +687,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     var tool by mutableStateOf(Tool.DEFAULT)
         private set
+    /** Efnotes: see [InteractionController.pressWrites] and [InteractionController.menuPutAway]. */
+    internal fun pressWrites(pen: Boolean): Boolean = controller.pressWrites(pen)
+    internal fun menuPutAway(at: Long) = controller.menuPutAway(at)
     var palette by mutableStateOf(state.palette)
         private set
     /** How round the chrome is, [Preferences.cornerStyle]. */

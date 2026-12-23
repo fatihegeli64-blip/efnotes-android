@@ -348,6 +348,15 @@ class InteractionController(
     /** This stroke began by dismissing an active selection; a bare tap then leaves no dot. */
     private var strokeDismissedSelection = false
 
+    /** Efnotes: when the touch that closed a menu over the page went down; the same touch writes there too. */
+    private var menuPutAwayAt = -1L
+
+    /** Efnotes: a menu over the page let the touch that went down [at] go on to it: it writes, unless it only taps. */
+    fun menuPutAway(at: Long) { menuPutAwayAt = at }
+
+    /** Efnotes: whether a press on the page now, made with the [pen] or a finger, would draw a line. */
+    fun pressWrites(pen: Boolean): Boolean = tool.isStroke && !readOnly && (pen || fingerDraws)
+
     /** Segments the current stroke left behind on pages it has already walked off, so the whole
      *  crossing lifts and re-lays as one undo step. Empty for a stroke that stayed on its page. */
     private val crossedSegments = mutableListOf<Command>()
@@ -1388,7 +1397,7 @@ class InteractionController(
         val pageIndex = state.pageIndexAtContent(content) ?: return
         // Reaching here with a live selection means the press landed off it (on it the stylus would
         // have grabbed it): dismiss it. A bare tap that only dismissed is dropped in endDraw.
-        strokeDismissedSelection = hasSelection
+        strokeDismissedSelection = hasSelection || timeMs == menuPutAwayAt
         if (hasSelection) clearSelection()
         // Capture content-px → dp scale now, so the speed pen judges gesture speed in
         // zoom- and density-independent dp regardless of how the stroke is later viewed.

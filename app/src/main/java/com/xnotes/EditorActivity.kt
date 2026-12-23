@@ -1,6 +1,7 @@
 package com.xnotes
 
 import com.xnotes.ui.glass.glassSource
+import com.xnotes.ui.glass.leavesLetByTouches
 import android.content.Context
 import android.content.Intent
 import android.hardware.display.DisplayManager
@@ -282,6 +283,9 @@ class EditorActivity : ComponentActivity() {
     // here, the last point they are intact, and dispatch normally. A no-op on every other device.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         StylusButtonLatch.clicks.onTouch(ev) // a side-button press with the pen tip down is a hold, never a click
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || standardPenAction(ev.actionMasked) == MotionEvent.ACTION_DOWN) {
+            com.xnotes.ui.glass.Press.pen = ev.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
+        }
         val standard = standardPenAction(ev.actionMasked)
         if (standard < 0 || ev.getToolType(0) != MotionEvent.TOOL_TYPE_STYLUS) {
             return eyedropperTouch.dispatch(ev, superTouch)
@@ -1711,7 +1715,11 @@ private fun SplitHost(editor: Editor, actions: PaneActions) {
                 modifier = Modifier.padding(top = FOCUS_LINE),
                 collapsedPill = if (editor.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill { editor.tray.barCollapsed = false } }) else null,
             )
-            com.xnotes.ui.glass.GlassMenuLayer(sharedMenus)
+            val under = editor.active
+            com.xnotes.ui.glass.GlassMenuLayer(sharedMenus, writes = { !under.canvasOpen && under.pressWrites(com.xnotes.ui.glass.Press.pen) }) { at ->
+                editor.menuPutAway(at)
+                second?.menuPutAway(at)
+            }
         }
     }
 }
@@ -1941,9 +1949,13 @@ private fun EditorPane(
                         page(Modifier.fillMaxWidth())
                         com.xnotes.ui.SidePanelSlide(editor.sidebarVisible) {
                             val clear = Modifier.padding(com.xnotes.ui.LocalToolbarCover.current)
-                            panel(if (floatingPanel) clear.padding(8.dp) else clear)
+                            panel((if (floatingPanel) clear.padding(8.dp) else clear).leavesLetByTouches())
                         }
-                        if (menus == null) com.xnotes.ui.glass.GlassMenuLayer(glassMenus)
+                        if (menus == null) com.xnotes.ui.glass.GlassMenuLayer(
+                            glassMenus,
+                            writes = { editor.pressWrites(com.xnotes.ui.glass.Press.pen) },
+                            onWrite = editor::menuPutAway,
+                        )
                     }
                 }
                 }
