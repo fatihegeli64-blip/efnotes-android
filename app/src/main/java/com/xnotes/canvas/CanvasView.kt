@@ -177,6 +177,7 @@ class CanvasView @JvmOverloads constructor(
 
     @Suppress("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        touched = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
         if (trackScrollbar(event)) return true
         if (trackFourFingerTap(event)) return true
         if (trackMultiFingerTap(event)) return true
@@ -428,11 +429,17 @@ class CanvasView @JvmOverloads constructor(
                 Thread(r, "xnotes-cache").apply { isDaemon = true }
             }
         }
+        if (asideExecutor?.isShutdown != false) {
+            asideExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "xnotes-aside").apply { isDaemon = true } }
+        }
         startDebugTick() // resume the HUD ticker if it was left enabled across a detach/reattach
     }
 
     override fun onDetachedFromWindow() {
         cacheExecutor?.shutdown()
+        asideExecutor?.shutdown()
+        mainHandler.removeCallbacks(leavesAhead)
+        faces.forget()
         mainHandler.removeCallbacks(debugTick)
         mainHandler.removeCallbacks(sharpDebounce)
         super.onDetachedFromWindow()
@@ -490,6 +497,18 @@ class CanvasView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
+        hurried = canvas.isHardwareAccelerated
+        try {
+            drawFrame(canvas)
+        } finally {
+            hurried = false
+        }
+    }
+
+    /** True while what is drawn is for the next frame on screen, which goes without what is not ready. */
+    private var hurried = false
+
+    private fun drawFrame(canvas: Canvas) {
         val st = state ?: return
         drawDesk(canvas, st)
         // Room made and its page's caches rebuilt to hold it: the page draws as any other again.
@@ -506,12 +525,13 @@ class CanvasView @JvmOverloads constructor(
             st.prefetchAndPrune()
             return
         }
+        // Another turn often follows the one just made: its leaves are wanted sooner than after a rest.
+        val turned = turning != null
+        turning = null
         // Efnotes: the book the row lies in. It stays put while a row is pulled at the note's ends, but
         // shut it goes with its cover.
         val pulled = !pinching && st.flipOffsetX != 0.0
         val lies = if (st.verticalScroll) null else lie(st, st.currentRow, st.origin())
-        if (lies?.shut != true) frontFace.forget()
-        backFace.forget()
         if (lies != null) drawBook(canvas, st, if (pulled && !lies.shut) lies.at(lies.spine + st.flipOffsetX) else lies, pinching)
 
         // On a shut book's cover the print goes on round the page: the page's own soft edge would draw a line there.
@@ -678,6 +698,11 @@ class CanvasView @JvmOverloads constructor(
 
         st.prefetchAndPrune()
 
+        if (lies != null && canvas.isHardwareAccelerated) {
+            mainHandler.removeCallbacks(leavesAhead)
+            mainHandler.postDelayed(leavesAhead, if (turned) 0L else LEAVES_AHEAD_MS)
+        }
+
         // Debug HUD on top, reading the just-pruned cache state (viewport space).
         debugOverlay.sampleFrame(System.nanoTime())
         debugOverlay.draw(r, st)
@@ -755,8 +780,37 @@ class CanvasView @JvmOverloads constructor(
         )
         canvas.save()
         toUnits(canvas, lie, lie.turn)
-        art.boardsAtRest(canvas, lying, lie.unit, moving)
+        val made = boardsFor(canvas, lying, lie.unit, moving)
+        if (made != null) art.layBoards(canvas, made) else art.boards(canvas, lying)
         canvas.restore()
+    }
+
+    private var boards: BookArt.Boards? = null
+    private var boardsAsked: String? = null
+
+    /**
+     * The picture there is of the boards of a book lying as [lying], or as good as: it is drawn again when the
+     * book lies otherwise, or, unless [moving], at another size, and the one before serves until that is done.
+     */
+    private fun boardsFor(on: Canvas, lying: BookArt.Lying, px: Double, moving: Boolean): BookArt.Boards? {
+        val has = boards
+        val key = art.boardsKey(lying, px)
+        if (has?.key == key) return has
+        fun take(new: BookArt.Boards) { boards?.recycle(); boards = new }
+        if (!on.isHardwareAccelerated) return if (moving && has != null && art.nearly(has, lying)) has else art.makeBoards(lying, px).also(::take)
+        if (!moving && boardsAsked != key) {
+            boardsAsked = key
+            val board = state?.palette?.bookCover ?: return has
+            val dark = state?.palette?.isDark == true
+            aside {
+                asideArt.ink(board, dark)
+                val new = runCatching { asideArt.makeBoards(lying, px).also { it.ready() } }.getOrNull()
+                mainHandler.post {
+                    if (new != null && boardsAsked == key) { take(new); requestRender() } else new?.recycle()
+                }
+            }
+        }
+        return has?.takeIf { art.nearly(it, lying) }
     }
 
     /** The leaves of [lie] showing past its pages, in those pages' own colours. */
@@ -825,9 +879,9 @@ class CanvasView @JvmOverloads constructor(
         val bound = if (side > 0) pr.left else pr.right
         fun across(from: Double, to: Double) = Rect.ltrb(minOf(from, to), pr.top, maxOf(from, to), pr.bottom)
         val band = 2.5 * content
-        val sides = sample(st, page, pr, across(outer - side * 5 * content, outer), 3, PageEdge.OUTER) ?: return seen?.edge
-        val foot = sample(st, page, pr, across(bound, bound + side * PageEdge.FOOT_REACH * content).let { Rect.ltrb(it.left, pr.bottom - band, it.right, pr.bottom) }, PageEdge.FOOT, 3) ?: return seen?.edge
-        val whole = sample(st, page, pr, Rect.ltrb(pr.left, pr.bottom - band, pr.right, pr.bottom), 32, 2) ?: return seen?.edge
+        val sides = sample(st, half.page, across(outer - side * 5 * content, outer), 3, PageEdge.OUTER)
+        val foot = sample(st, half.page, across(bound, bound + side * PageEdge.FOOT_REACH * content).let { Rect.ltrb(it.left, pr.bottom - band, it.right, pr.bottom) }, PageEdge.FOOT, 3)
+        val whole = sample(st, half.page, Rect.ltrb(pr.left, pr.bottom - band, pr.right, pr.bottom), 32, 2)
         val low = middle(whole)
         fun light(c: Int) = (c shr 16 and 0xFF) * 3 + (c shr 8 and 0xFF) * 6 + (c and 0xFF)
         val edge = PageEdge(
@@ -843,17 +897,11 @@ class CanvasView @JvmOverloads constructor(
         return edge
     }
 
-    /** The part [of] of page [page] (content space) as it is drawn now, in [cols] by [rows] pixels. */
-    private fun sample(st: CanvasState, page: Page, pr: Rect, of: Rect, cols: Int, rows: Int): IntArray? {
-        val b = runCatching { android.graphics.Bitmap.createBitmap(cols, rows, android.graphics.Bitmap.Config.ARGB_8888) }.getOrNull() ?: return null
-        val c = Canvas(b)
-        c.drawColor(st.paperColor(page).toArgb())
-        c.scale((cols / of.w).toFloat(), (rows / of.h).toFloat())
-        c.translate(-of.left.toFloat(), -of.top.toFloat())
-        val r = AndroidRenderer(c).apply { mathPace = MathRendering.Pace.LIVE }
-        val out = if (runCatching { drawPage(r, st, page, pr, of) }.isFailure) null else IntArray(cols * rows).also { b.getPixels(it, 0, cols, 0, 0, cols, rows) }
-        b.recycle()
-        return out
+    /** The colours of [cols] by [rows] points spread evenly over the part [of] of page [i] (content space), as its layers hold it. */
+    private fun sample(st: CanvasState, i: Int, of: Rect, cols: Int, rows: Int): IntArray {
+        val page = st.document.pages[i]
+        val at = List(cols * rows) { k -> st.toPageSpace(i, Pt(of.left + (k % cols + 0.5) * of.w / cols, of.top + (k / cols + 0.5) * of.h / rows)) }
+        return st.colorsAt(page, at, st.paperColor(page).toArgb())
     }
 
     /** The middle colour of [of], channel by channel: a line or a word at the edge leaves it as it is. */
@@ -949,14 +997,23 @@ class CanvasView @JvmOverloads constructor(
     private fun drawBookTurn(canvas: Canvas, st: CanvasState, toRow: Int) {
         val sign = if (st.flipOffsetX > 0.0) 1.0 else -1.0
         val forward = sign > 0
-        val travel = st.linkedPageTravel(toRow).coerceAtLeast(1.0)
-        val p = (kotlin.math.abs(st.flipOffsetX) / travel).coerceIn(0.0, 1.0)
-        val restFrom = st.origin() + Pt(st.flipOffsetX, 0.0)
-        val restTo = st.origin() + st.linkedNeighbourOffset(toRow) + Pt(st.flipOffsetX - travel * sign, 0.0)
-        val from = lie(st, st.currentRow, restFrom) ?: return
-        val to = lie(st, toRow, restTo) ?: return
+        val t = turnTo(st, toRow, forward) ?: return
+        val p = (kotlin.math.abs(st.flipOffsetX) / t.travel).coerceIn(0.0, 1.0)
+        val from = t.from
+        val to = t.to
+        val restFrom = t.fromAt
+        val restTo = t.toAt
+        // Its leaf not painted yet, the book lies still a moment longer: no frame waits for a picture.
+        val going = st.currentRow to toRow
+        if (turning?.first != going) turning = going to false
+        fun starts(ready: Boolean): Boolean {
+            if (turning?.second == true) return true
+            if (ready) turning = going to true else drawStill(canvas, st, from, restFrom)
+            return ready
+        }
         if (!st.paired) {
-            drawSheetTurn(canvas, st, from, restFrom, to, restTo, forward, p)
+            val (front, back) = sheetFaces(canvas, st, t)
+            if (starts(front.lifts && back?.bmp != null)) drawSheetTurn(canvas, st, from, restFrom, to, restTo, forward, p, front?.bmp ?: return, back?.bmp ?: return)
             return
         }
 
@@ -971,9 +1028,14 @@ class CanvasView @JvmOverloads constructor(
         val a = from.at(spine)
         val b = to.at(spine)
         if (a.shut || b.shut) {
-            if (a.shut) drawCoverTurn(canvas, st, a, fromOrigin, b, toOrigin, p) else drawCoverTurn(canvas, st, b, toOrigin, a, fromOrigin, 1.0 - p)
+            val (cover, inside) = coverFaces(canvas, st, t)
+            if (!starts(if (a.shut) cover?.bmp != null else inside.lifts)) return
+            if (a.shut) drawCoverTurn(canvas, st, a, fromOrigin, b, toOrigin, p, cover?.bmp, inside?.bmp)
+            else drawCoverTurn(canvas, st, b, toOrigin, a, fromOrigin, 1.0 - p, cover?.bmp, inside?.bmp)
             return
         }
+        val (face, reverse) = leafFaces(canvas, st, t)
+        if (!starts(face.lifts && reverse?.bmp != null)) return
 
         // What lies still: the near side of the row being left, the far side of the arriving one.
         val side = if (forward) 1 else -1
@@ -988,13 +1050,13 @@ class CanvasView @JvmOverloads constructor(
 
         // The leaves go from one side to the other with the leaf; their edges keep the colours of the
         // page that lay on them until the next one has come down on it.
-        fun under(x: Half?, y: Half?, late: Double): Half? {
+        fun lying(x: Half?, y: Half?, late: Double): Half? {
             val stack = (x?.stack ?: 0.0).let { it + ((y?.stack ?: 0.0) - it) * p }
             val shown = (if (p < late) x ?: y else y ?: x) ?: return null
             return shown.over(stack)
         }
-        val near = under(stillFrom, back, 0.85)
-        val far = under(front, stillTo, 0.15)
+        val near = lying(stillFrom, back, 0.85)
+        val far = lying(front, stillTo, 0.15)
         val lies = a.with(if (forward) near else far, if (forward) far else near)
         // A last page left alone has no board beside it: that one comes and goes with the leaf over it.
         val whole = a.alone == null && b.alone == null
@@ -1005,14 +1067,14 @@ class CanvasView @JvmOverloads constructor(
         drawPagesAt(canvas, st, listOfNotNull(stillTo?.page), toOrigin)
         if (whole) drawSinks(canvas, st, lies)
 
-        val face = frontFace.of(st, front, fromOrigin, frontAt, a) ?: return
-        val reverse = backFace.of(st, back, toOrigin, backAt, b) ?: return
+        val print = face?.bmp ?: return
+        val under = reverse?.bmp ?: return
         val pages = RectF(frontAt).apply { union(backAt) }
         val colour = sheetColour(st, front ?: back, side)
         if (!whole) {
             // Its shade falls on the desk there, and fades on it.
             pages.inset(-pages.height() * 0.1f, -pages.height() * 0.1f)
-            drawCurl(canvas, st, face, reverse, frontAt, side, p, pages, null, lies.unit.toFloat(), colour)
+            drawCurl(canvas, st, print, under, frontAt, side, p, pages, null, lies.unit.toFloat(), colour)
             return
         }
         val foot = (lies.top + (lies.h + maxOf(lies.left?.stack ?: 0.0, lies.right?.stack ?: 0.0) * BookDepth.FALL + BookDepth.SQUARE) * lies.unit).toFloat()
@@ -1020,7 +1082,7 @@ class CanvasView @JvmOverloads constructor(
             (spine - ((lies.left?.let { it.w + it.stack } ?: 0.0) + BookDepth.SQUARE) * lies.unit).toFloat(), pages.top,
             (spine + ((lies.right?.let { it.w + it.stack } ?: 0.0) + BookDepth.SQUARE) * lies.unit).toFloat(), foot,
         )
-        drawCurl(canvas, st, face, reverse, frontAt, side, p, pages, board, lies.unit.toFloat(), colour)
+        drawCurl(canvas, st, print, under, frontAt, side, p, pages, board, lies.unit.toFloat(), colour)
     }
 
     /** The colour of the paper [half] is printed on. */
@@ -1057,19 +1119,16 @@ class CanvasView @JvmOverloads constructor(
      * its row at [openAt], [p] of the way; shutting it is the same played back. A back cover is the
      * front of the book looked at from behind.
      */
-    private fun drawCoverTurn(canvas: Canvas, st: CanvasState, shut: Lie, shutAt: Pt, open: Lie, openAt: Pt, p: Double) {
-        if (coverIsOld) {
-            frontFace.forget()
-            coverIsOld = false
-        }
+    private fun drawCoverTurn(
+        canvas: Canvas, st: CanvasState, shut: Lie, shutAt: Pt, open: Lie, openAt: Pt, p: Double,
+        cover: android.graphics.Bitmap?, inside: android.graphics.Bitmap?,
+    ) {
         val turn = shut.turn
         val page = shut.alone ?: return
         val inner = (if (turn > 0) open.left else open.right) ?: open.alone ?: return
         val rest = (if (turn > 0) open.right else open.left)?.takeIf { it !== inner }
         val n = st.document.pages.size
         block.set(p, page.w, page.h, n, if (turn > 0) inner.page else n - 1 - inner.page)
-        val cover = frontFace.cover(st, page, shutAt, shut, moving = false)
-        val inside = if (block.showsCover) null else backFace.of(st, inner, openAt, beside(open, inner, -turn), open, flip = turn < 0)
         val still: ((Canvas) -> Unit)? = rest?.let { r ->
             { c ->
                 c.save()
@@ -1110,7 +1169,7 @@ class CanvasView @JvmOverloads constructor(
             val page = lie.right ?: return null
             val next = lie(st, 1, Pt.ZERO)
             // Drawn already for the page it lies on; the canvas goes on to other books with the one it has.
-            val face = frontFace.cover(st, page, origin, lie, moving = false)?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return null
+            val face = coverFace(null, st, page, origin, lie, moving = false)?.bmp ?: return null
             val edge = edgeOf(st, page, 1, moving = false) ?: return null
             return LooseBook(page.w, page.h, n, next?.left?.page ?: 1, face, null, null, page.w, page.h, edge, edge, st.palette.bookCover, st.palette.isDark) to pose
         }
@@ -1133,8 +1192,10 @@ class CanvasView @JvmOverloads constructor(
     /** The page of [half] as it lies at [at] in [lie], for a book leaving the canvas, which only the screen draws. */
     private fun leafPicture(st: CanvasState, half: Half, origin: Pt, at: RectF, lie: Lie): android.graphics.Bitmap? {
         if (at.width() < 2f || at.height() < 2f) return null
-        val k = minOf(1f, LEAF_MAX_PX / maxOf(at.width(), at.height()))
-        return picture((at.width() * k).toInt().coerceAtLeast(1), (at.height() * k).toInt().coerceAtLeast(1)) { c -> LeafFace().print(c, st, half, origin, at, lie, k) }
+        // The leaf it would turn on may be painted already.
+        val leaf = leaf(st, half, origin, at, lie, false)
+        faces.exact(leaf)?.let { return it.lend() }
+        return picture(leaf.w, leaf.h, leaf.draw)
     }
 
     /**
@@ -1187,7 +1248,9 @@ class CanvasView @JvmOverloads constructor(
         if (!isLaidOut || !st.didInitialFit) return false
         val rows = st.rowRanges()
         val shown = listOfNotNull(st.currentRow, st.openRow?.takeIf { st.currentRow == 0 }).flatMap { rows.getOrNull(it) ?: IntRange.EMPTY }
-        return shown.all { i -> st.document.pages.getOrNull(i)?.let { p -> !st.hasPageBackground(p) || st.hasBackgroundBuilt(p) } != false }
+        // The outside of its cover goes round the page, which the page alone would not show missing.
+        if (isHardwareAccelerated && st.currentRow == 0 && lie(st, 0, st.origin())?.shut == true && !faces.knows("cover|${st.document.pages.first().uid}|1")) return false
+        return shown.all { i -> st.document.pages.getOrNull(i)?.let { p -> (!st.hasPageBackground(p) || st.hasBackgroundBuilt(p)) && st.highlightersBuilt(p) } != false }
     }
 
     /** The book lying shut, the leaves it will open at already told apart from the rest: just as its cover begins to turn. */
@@ -1201,12 +1264,8 @@ class CanvasView @JvmOverloads constructor(
         val n = st.document.pages.size
         block.set(0.0, page.w, page.h, n, if (lie.turn > 0) inner.page else n - 1 - inner.page)
         val origin = Pt(lie.spine - (st.pageRects[page.page].let { if (lie.turn > 0) it.left else it.right }) * st.zoom, lie.top - st.pageRects[page.page].top * st.zoom)
-        turnCover(canvas, st, lie, frontFace.cover(st, page, origin, lie, moving), null, inner, rest, null)
-        coverIsOld = true
+        turnCover(canvas, st, lie, coverFace(canvas, st, page, origin, lie, moving)?.bmp, null, inner, rest, null)
     }
-
-    /** The cover's picture was made for the book at rest, before what may have been drawn on it since. */
-    private var coverIsOld = false
 
     /** The fold of a shut book's cover, over the page printed on it. */
     private fun drawJoint(canvas: Canvas, lie: Lie) {
@@ -1222,7 +1281,10 @@ class CanvasView @JvmOverloads constructor(
      * off the next one; going back, the page before comes over again onto this one. With no page of its
      * own beside it, the sheet's back shows its print through, and it fades as it leaves the desk.
      */
-    private fun drawSheetTurn(canvas: Canvas, st: CanvasState, from: Lie, fromAt: Pt, to: Lie, toAt: Pt, forward: Boolean, p: Double) {
+    private fun drawSheetTurn(
+        canvas: Canvas, st: CanvasState, from: Lie, fromAt: Pt, to: Lie, toAt: Pt, forward: Boolean, p: Double,
+        front: android.graphics.Bitmap, back: android.graphics.Bitmap,
+    ) {
         val leaf = if (forward) from else to
         val under = if (forward) to else from
         val gone = if (forward) p else 1.0 - p
@@ -1234,8 +1296,6 @@ class CanvasView @JvmOverloads constructor(
         drawBoards(canvas, st, lies, moving = true)
         drawLeaves(canvas, st, lies)
         drawPagesAt(canvas, st, listOf(below.page), if (forward) toAt else fromAt)
-        val front = frontFace.of(st, page, if (forward) fromAt else toAt, lr, leaf) ?: return
-        val back = backFace.reverseOf(front, st.palette.paper.toArgb()) ?: return
         val over = RectF(lr).apply { union(ur); left -= lr.width() }
         val stack = lies.right!!.stack
         val board = RectF(
@@ -1248,11 +1308,8 @@ class CanvasView @JvmOverloads constructor(
         )
     }
 
-    private val frontFace = LeafFace()
-    private val backFace = LeafFace()
     private val curl = LeafCurl()
     private val meshPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val castPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val leafEdgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val leafEdge = android.graphics.Path()
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -1260,104 +1317,277 @@ class CanvasView @JvmOverloads constructor(
     private val bendShadow = SoftShadow()
     private val leafShadow = SoftShadow()
 
-    /**
-     * One side of a turning leaf, drawn once into a bitmap and reused frame to frame while the same
-     * pages turn at the same zoom: the mesh then only moves pixels. It is drawn again when a layer of
-     * its pages that was still being built lands, and dropped with the turn.
-     */
-    private inner class LeafFace {
-        private var bmp: android.graphics.Bitmap? = null
-        private var key: String? = null
+    // ---- pictures of pages, for the leaves and covers that turn ----
 
-        fun forget() { key = null }
+    private var asideExecutor: ExecutorService? = null
 
-        private fun sized(w: Int, h: Int): android.graphics.Bitmap? {
-            bmp?.let { if (!it.isRecycled && it.width == w && it.height == h) return it }
-            bmp?.recycle()
-            bmp = runCatching { android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888) }.getOrNull()
-            key = null
-            return bmp
+    /** Runs what paints a picture off the main thread, whose wait would be a screen standing still. */
+    internal var aside: (() -> Unit) -> Unit = { work -> asideExecutor?.takeIf { !it.isShutdown }?.execute(work) ?: work() }
+
+    /** Draws for [aside] alone: a [BookArt] serves one thread. */
+    private val asideArt = BookArt()
+
+    /** The turn being drawn, from row to row, and whether its leaf has lifted; null at rest. */
+    private var turning: Pair<Pair<Int, Int>, Boolean>? = null
+
+    /** Whether a finger or the pen is on the page. */
+    private var touched = false
+
+    /** A picture to be painted: whose it is ([role]), what tells it from others of the same ([key]), and what is on it. */
+    private class Told(val role: String, val key: String, val w: Int, val h: Int, val finish: ((android.graphics.Bitmap) -> Unit)? = null, val draw: (Canvas) -> Unit)
+
+    /** What there is of a picture asked for: none if it could not be painted, and [now] false while a newer one is on its way. */
+    private class Face(val bmp: android.graphics.Bitmap?, val now: Boolean)
+
+    /** Whether a leaf may lift with it: it shows its page as that lies there. */
+    private val Face?.lifts: Boolean get() = this != null && now && bmp != null
+
+    private class Painted(val key: String, val bmp: android.graphics.Bitmap?) {
+        var lent = false
+            private set
+
+        fun renamed(key: String) = Painted(key, bmp).also { it.lent = lent }
+
+        /** The picture, to be kept by another for as long as it likes. */
+        fun lend(): android.graphics.Bitmap? = bmp.also { lent = true }
+    }
+
+    /** The pictures painted lately, one of each role. */
+    private inner class Faces {
+        private val made = LinkedHashMap<String, Painted>(16, 0.75f, true)
+        private val making = HashMap<String, String>()
+
+        fun knows(role: String): Boolean = role in made
+
+        fun exact(t: Told): Painted? = made[t.role]?.takeIf { it.key == t.key && it.bmp != null }
+
+        fun last(role: String): Painted? = made[role]
+
+        /** The picture [t] tells of, or the last there was of its role while it is painted; null when there is none yet. */
+        fun ask(t: Told): Face? {
+            val has = made[t.role]
+            if (has?.key != t.key && making[t.role] != t.key) {
+                making[t.role] = t.key
+                val told = android.graphics.Picture()
+                val ok = runCatching { t.draw(told.beginRecording(t.w, t.h)); told.endRecording() }.isSuccess
+                aside {
+                    val b = if (ok) paint(told, t) else null
+                    mainHandler.post {
+                        if (making[t.role] == t.key) making.remove(t.role)
+                        put(t.role, Painted(t.key, b))
+                        requestRender()
+                    }
+                }
+            }
+            return has?.let { Face(it.bmp, it.key == t.key) }
         }
 
-        private fun built(st: CanvasState, i: Int): String =
-            st.document.pages.getOrNull(i)?.let { "${st.hasInkBuilt(it)}${st.hasBackgroundBuilt(it)}" } ?: ""
+        private fun put(role: String, new: Painted) {
+            // Where it could not be painted again, the one there was goes on.
+            val old = made[role]
+            made[role] = if (new.bmp == null && old?.bmp != null) old.renamed(new.key) else new.also { drop(old) }
+            while (made.size > KEPT) drop(made.remove(made.keys.first()))
+        }
 
-        /**
-         * The page of [half] as it lies at [at] in [lie], its row at [origin]; plain paper when nothing is
-         * printed there. [flip] changes left and right over.
-         */
-        fun of(st: CanvasState, half: Half?, origin: Pt, at: RectF, lie: Lie, flip: Boolean = false): android.graphics.Bitmap? {
-            if (at.width() < 2f || at.height() < 2f) return null
-            val k = minOf(1f, LEAF_MAX_PX / maxOf(at.width(), at.height()))
-            val w = (at.width() * k).toInt().coerceAtLeast(1)
-            val h = (at.height() * k).toInt().coerceAtLeast(1)
-            val b = sized(w, h) ?: return null
-            val now = "${half?.page}|${st.zoom}|$flip|${half?.let { built(st, it.page) }}"
-            if (key == now) return b
-            val c = Canvas(b)
+        private fun drop(old: Painted?) {
+            if (old != null && !old.lent) old.bmp?.recycle()
+        }
+
+        fun forget() {
+            made.values.forEach(::drop)
+            made.clear()
+            making.clear()
+        }
+    }
+
+    private val faces = Faces()
+
+    /** Paint what [told] recorded: by the display's own processor where it can, on any thread. */
+    private fun paint(told: android.graphics.Picture, t: Told): android.graphics.Bitmap? {
+        if (t.finish == null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) runCatching {
+            android.graphics.Bitmap.createBitmap(told, t.w, t.h, android.graphics.Bitmap.Config.HARDWARE)
+        }.getOrNull()?.let { return it }
+        return byHand(t) { it.drawPicture(told) }?.also { it.prepareToDraw() }
+    }
+
+    private fun byHand(t: Told, draw: (Canvas) -> Unit): android.graphics.Bitmap? = runCatching {
+        android.graphics.Bitmap.createBitmap(t.w, t.h, android.graphics.Bitmap.Config.ARGB_8888).also { draw(Canvas(it)); t.finish?.invoke(it) }
+    }.getOrNull()
+
+    /** The picture [t] tells of for [on]: the screen is never kept waiting for it, any other canvas gets it at once. */
+    private fun face(on: Canvas, t: Told): Face? = if (on.isHardwareAccelerated) faces.ask(t) else Face(byHand(t, t.draw), true)
+
+    /** Tells what page [i] looks like from what it did: what its layers hold, and what goes over them live. */
+    private fun look(st: CanvasState, i: Int): String {
+        val page = st.document.pages[i]
+        var h = st.paperColor(page).toArgb()
+        fun add(v: Int) { h = h * 31 + v }
+        for (layer in st.layersOf(page)) for (band in layer.bands) add((band?.surface as? com.xnotes.platform.AndroidRasterSurface)?.bitmap?.takeIf { !it.isRecycled }?.generationId ?: 0)
+        for (item in page.items) if (item is Stroke && item.isHighlighterInk()) {
+            add(System.identityHashCode(item)); add(st.highlighterStamp(item)); add(item.bounds().hashCode()); add(item.renderColor.hashCode()); add(if (st.isLiftedItem(item)) 1 else 0)
+        }
+        add(System.identityHashCode(st.fade))
+        return "$h|${st.zoom}|${st.pageBorders}|${st.flowLifted}|${page.items.size}"
+    }
+
+    /** One side of a leaf the size of [at]: the page of [half] as it lies there in [lie], its row at [origin], or plain paper. [flip] changes left and right over. */
+    private fun leaf(st: CanvasState, half: Half?, origin: Pt, at: RectF, lie: Lie, flip: Boolean): Told {
+        val k = minOf(1f, LEAF_MAX_PX / maxOf(at.width(), at.height(), 1f))
+        // To the nearest pixel below, and never one less for a hair missing where the book lies elsewhere.
+        val w = (at.width() * k + 0.01f).toInt().coerceAtLeast(1)
+        val h = (at.height() * k + 0.01f).toInt().coerceAtLeast(1)
+        val paper = st.palette.paper.toArgb()
+        if (half == null) return Told("plain", "$w|$h|$paper", w, h) { it.drawColor(paper) }
+        val right = half === lie.right
+        return Told("leaf|${st.document.pages[half.page].uid}|$right|$flip", look(st, half.page) + "|${Math.round(lie.dip * 100)}", w, h) { c ->
             if (flip) c.scale(-1f, 1f, w / 2f, 0f)
-            if (runCatching { print(c, st, half, origin, at, lie, k) }.isFailure) return null
-            key = now
-            return b
+            print(c, st, half, origin, at, lie, k)
         }
+    }
 
-        /** Draws the page of [half] as [of] pictures it, [k] times its size. */
-        fun print(c: Canvas, st: CanvasState, half: Half?, origin: Pt, at: RectF, lie: Lie, k: Float) {
-            c.drawColor(st.palette.paper.toArgb())
-            c.scale(k, k)
-            c.translate(-at.left, -at.top)
-            if (half == null) return
-            drawPagesAt(c, st, listOf(half.page), origin)
-            // At the spine its top goes down with the page into the binding.
-            toUnits(c, lie)
-            c.translate(0f, half.y.toFloat())
-            art.cutTop(c, if (half === lie.right) 1 else -1, lie.dip)
-        }
+    /** Draws the page of [half] as [leaf] pictures it, [k] times its size. */
+    private fun print(c: Canvas, st: CanvasState, half: Half, origin: Pt, at: RectF, lie: Lie, k: Float) {
+        c.drawColor(st.palette.paper.toArgb())
+        c.scale(k, k)
+        c.translate(-at.left, -at.top)
+        drawPagesAt(c, st, listOf(half.page), origin)
+        // At the spine its top goes down with the page into the binding.
+        toUnits(c, lie)
+        c.translate(0f, half.y.toFloat())
+        art.cutTop(c, if (half === lie.right) 1 else -1, lie.dip)
+    }
 
-        /**
-         * The outside of the book's cover: the page of [half] printed on it and carried on round the edge
-         * of its board, with that fold it opens at. It reads from the spine out, a back cover's too.
-         */
-        fun cover(st: CanvasState, half: Half, origin: Pt, lie: Lie, moving: Boolean): android.graphics.Bitmap? {
-            val pr = st.pageRects.getOrNull(half.page) ?: return null
-            val now = "cover|${half.page}|${st.zoom}|${built(st, half.page)}"
-            bmp?.let { if (!it.isRecycled && key != null && (key == now || (moving && key!!.startsWith("cover|${half.page}|")))) return it }
-            val top = -BookBlock.COVER_TOP
-            val wide = half.w + BookDepth.SQUARE
-            val high = half.h + top + BookDepth.SQUARE - 0.4
-            val px = minOf(lie.unit, LEAF_MAX_PX / maxOf(wide, high))
-            val b = sized((wide * px).toInt().coerceAtLeast(2), (high * px).toInt().coerceAtLeast(2)) ?: return null
-            val c = Canvas(b)
-            c.drawColor(st.paperColor(st.document.pages[half.page]).toArgb())
+    /** The other side of a sheet printed on one side only, page [i]: its own paper, the print of [front] faint through it. */
+    private fun through(front: Told, st: CanvasState, i: Int) = Told("through|" + front.role, front.key, front.w, front.h) { c ->
+        c.drawColor(bare(st, i) or (0xFF shl 24))
+        c.saveLayerAlpha(0f, 0f, front.w.toFloat(), front.h.toFloat(), 26)
+        c.scale(-1f, 1f, front.w / 2f, 0f)
+        front.draw(c)
+        c.restore()
+    }
+
+    /**
+     * The outside of the book's cover: the page of [half] printed on it and carried on round the edge
+     * of its board, with that fold it opens at. It reads from the spine out, a back cover's too.
+     */
+    private fun coverFace(on: Canvas?, st: CanvasState, half: Half, origin: Pt, lie: Lie, moving: Boolean): Face? {
+        val pr = st.pageRects.getOrNull(half.page) ?: return null
+        val page = st.document.pages[half.page]
+        val role = "cover|${page.uid}|${lie.turn}"
+        // A pinch draws the one there is larger or smaller.
+        if (moving && on?.isHardwareAccelerated == true) faces.last(role)?.let { return Face(it.bmp, true) }
+        val top = -BookBlock.COVER_TOP
+        val wide = half.w + BookDepth.SQUARE
+        val high = half.h + top + BookDepth.SQUARE - 0.4
+        val px = minOf(lie.unit, LEAF_MAX_PX / maxOf(wide, high))
+        val paper = st.paperColor(page).toArgb()
+        val board = st.palette.bookCover
+        val dark = st.palette.isDark
+        val by = if (on?.isHardwareAccelerated == true) asideArt else art
+        val told = Told(
+            role, look(st, half.page), (wide * px).toInt().coerceAtLeast(2), (high * px).toInt().coerceAtLeast(2),
+            finish = { b ->
+                by.ink(board, dark)
+                by.carryOn(b, Canvas(b), half.w * px, top * px, (top + half.h) * px, px)
+            },
+        ) { c ->
+            c.drawColor(paper)
             c.save()
             c.translate(0f, (top * px).toFloat())
             c.scale((px / lie.unit * lie.turn).toFloat(), (px / lie.unit).toFloat())
             c.translate(-lie.spine.toFloat(), -(origin.y + pr.top * st.zoom).toFloat())
-            val drawn = runCatching { drawPagesAt(c, st, listOf(half.page), origin, borders = false) }.isSuccess
+            drawPagesAt(c, st, listOf(half.page), origin, borders = false)
             c.restore()
-            if (!drawn) return null
-            art.carryOn(b, c, half.w * px, top * px, (top + half.h) * px, px)
-            key = now
-            return b
         }
+        return if (on == null) faces.exact(told)?.let { Face(it.lend(), true) } ?: Face(byHand(told, told.draw), true) else face(on, told)
+    }
 
-        /** The other side of a sheet printed on one side only: its own paper, the print faint through it. */
-        fun reverseOf(front: android.graphics.Bitmap, paper: Int): android.graphics.Bitmap? {
-            val b = sized(front.width, front.height) ?: return null
-            val now = "reverse|${front.generationId}"
-            if (key == now) return b
-            // The sheet's own colour, taken where a page is likeliest to be bare.
-            val spots = listOf(0.03f to 0.02f, 0.5f to 0.015f, 0.97f to 0.02f, 0.03f to 0.98f, 0.5f to 0.985f, 0.97f to 0.98f, 0.5f to 0.5f)
-            val bare = spots.map { (x, y) -> front.getPixel((x * front.width).toInt(), (y * front.height).toInt()) }
-                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.takeIf { it.value >= 3 }?.key ?: paper
-            val c = Canvas(b)
-            c.drawColor(bare or (0xFF shl 24))
-            c.scale(-1f, 1f, b.width / 2f, 0f)
-            castPaint.alpha = 26
-            c.drawBitmap(front, 0f, 0f, castPaint)
-            key = now
-            return b
+    /** A turn from the row at hand to another: both as they lie in the book at rest, and how far the finger goes. */
+    private class Turn(val from: Lie, val fromAt: Pt, val to: Lie, val toAt: Pt, val forward: Boolean, val travel: Double)
+
+    private fun turnTo(st: CanvasState, toRow: Int, forward: Boolean): Turn? {
+        val travel = st.linkedPageTravel(toRow).coerceAtLeast(1.0)
+        val fromAt = st.origin() + Pt(st.flipOffsetX, 0.0)
+        val toAt = fromAt + st.linkedNeighbourOffset(toRow) - Pt(if (forward) travel else -travel, 0.0)
+        return Turn(lie(st, st.currentRow, fromAt) ?: return null, fromAt, lie(st, toRow, toAt) ?: return null, toAt, forward, travel)
+    }
+
+    /** The two sides of the leaf [t] turns, for [on]. */
+    private fun leafFaces(on: Canvas, st: CanvasState, t: Turn): Pair<Face?, Face?> {
+        val side = if (t.forward) 1 else -1
+        val front = if (t.forward) t.from.right else t.from.left
+        val back = if (t.forward) t.to.left else t.to.right
+        val any = front ?: back ?: return null to null
+        return face(on, leaf(st, front, t.fromAt, beside(t.from, any, side), t.from, false)) to
+            face(on, leaf(st, back, t.toAt, beside(t.to, any, -side), t.to, false))
+    }
+
+    /** The outside of the cover [t] turns and the page inside it, for [on]. */
+    private fun coverFaces(on: Canvas, st: CanvasState, t: Turn): Pair<Face?, Face?> {
+        val shut = if (t.from.shut) t.from else t.to
+        val open = if (t.from.shut) t.to else t.from
+        val page = shut.alone ?: return null to null
+        val inner = (if (shut.turn > 0) open.left else open.right) ?: open.alone
+        return coverFace(on, st, page, if (t.from.shut) t.fromAt else t.toAt, shut, moving = false) to
+            inner?.let { face(on, leaf(st, it, if (t.from.shut) t.toAt else t.fromAt, beside(open, it, -shut.turn), open, shut.turn < 0)) }
+    }
+
+    /** The two sides of the lone sheet [t] turns, for [on]. */
+    private fun sheetFaces(on: Canvas, st: CanvasState, t: Turn): Pair<Face?, Face?> {
+        val lie = if (t.forward) t.from else t.to
+        val page = lie.right ?: return null to null
+        val front = leaf(st, page, if (t.forward) t.fromAt else t.toAt, beside(lie, page, 1), lie, false)
+        return face(on, front) to face(on, through(front, st, page.page))
+    }
+
+    /** The colour of the paper page [i] is printed on, taken where a page is likeliest to be bare; the note's own where those differ. */
+    private fun bare(st: CanvasState, i: Int): Int {
+        val pr = st.pageRects[i]
+        return BARE_SPOTS.map { (x, y) -> sample(st, i, Rect(pr.left + x * pr.w, pr.top + y * pr.h, 1.0, 1.0), 1, 1).first() }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.takeIf { it.value >= 3 }?.key ?: st.palette.paper.toArgb()
+    }
+
+    /** The book at hand as it lies, for the frames before a leaf of it lifts. */
+    private fun drawStill(canvas: Canvas, st: CanvasState, lie: Lie, origin: Pt) {
+        if (lie.shut) {
+            drawShut(canvas, st, lie, moving = true)
+            val page = lie.alone ?: return
+            canvas.save()
+            canvas.clipRect(beside(lie, page, lie.turn).apply { inset(BookArt.SOFT.toFloat(), BookArt.SOFT.toFloat()) })
+            drawPagesAt(canvas, st, listOf(page.page), origin, borders = false)
+            canvas.restore()
+            drawJoint(canvas, lie)
+            return
         }
+        drawBoards(canvas, st, lie, moving = true)
+        drawLeaves(canvas, st, lie, moving = true)
+        drawPagesAt(canvas, st, listOfNotNull(lie.left?.page, lie.right?.page), origin)
+        drawSinks(canvas, st, lie, moving = true)
+    }
+
+    /** Has the leaves painted that may turn next, on and back, once the book has lain still a while. */
+    private val leavesAhead = Runnable {
+        val st = state ?: return@Runnable
+        if (touched || st.verticalScroll || st.zoomingInProgress || st.flipOffsetX != 0.0 || st.pageFlipAnimating || st.roomView != null) return@Runnable
+        // Zoomed in no page turns under the finger, and its picture would be a large one.
+        if (st.isPastResolutionCap()) return@Runnable
+        hurried = true
+        for (forward in booleanArrayOf(true, false)) {
+            val t = st.rowTurnedTo(forward)?.let { turnTo(st, it, forward) } ?: continue
+            when {
+                !st.paired -> sheetFaces(screen, st, t)
+                t.from.shut || t.to.shut -> coverFaces(screen, st, t)
+                else -> leafFaces(screen, st, t)
+            }
+            // The leaves under those pages take their colours from them, too.
+            if (!t.to.shut) for (side in SIDES) (if (side > 0) t.to.right else t.to.left)?.let { leavesOf(st, it, side, t.to.unit, moving = false) }
+        }
+        hurried = false
+    }
+
+    /** Stands for the screen where a picture is asked for ahead of the frame that shows it. */
+    private val screen = object : Canvas() {
+        override fun isHardwareAccelerated() = true
     }
 
     /**
@@ -1536,6 +1766,8 @@ class CanvasView @JvmOverloads constructor(
 
     /** A page's highlights over the finished page, where they meet [seen] (page space). */
     private fun drawHighlighters(r: AndroidRenderer, st: CanvasState, page: Page, pr: Rect, seen: Rect) {
+        if (page.items.none { it.isHighlighterInk() }) return
+        val lastTape = page.items.indexOfLast { it is TapeItem && !it.peeled }
         r.withSave {
             r.clipRect(pr)
             r.translate(pr.left, pr.top)
@@ -1546,10 +1778,10 @@ class CanvasView @JvmOverloads constructor(
                 ) {
                     // Blit the pre-rendered opaque ribbon at the ink's alpha and blend,
                     // instead of re-tessellating the ribbon every frame.
-                    val hc = st.highlighterCacheFor(item, page)
+                    val hc = st.highlighterCacheFor(item, page, wait = !hurried) ?: continue
                     val faint = if (st.fade?.fades(item) == true) com.xnotes.core.audio.InkFade.ALPHA else 1.0
                     // Composited over the finished page, so tape laid over it has to be cut out by hand.
-                    val covers = coveringTapes(st, page.items, k, item.bounds())
+                    val covers = if (k < lastTape) coveringTapes(st, page.items, k, item.bounds()) else null
                     r.withSave {
                         if (covers != null) r.clipOutPolygons(covers)
                         r.drawRasterBlended(hc.surface, hc.cover, item.renderColor.a / 255.0 * faint, item.blendMode)
@@ -1568,7 +1800,7 @@ class CanvasView @JvmOverloads constructor(
             st.applyPageTransform(r, page)
             for (item in page.items) {
                 if (item !is Stroke || !item.isHighlighterInk() || st.isLiftedItem(item)) continue
-                val hc = st.highlighterCacheFor(item, page)
+                val hc = st.highlighterCacheFor(item, page, wait = !hurried) ?: continue
                 val faint = if (st.fade?.fades(item) == true) com.xnotes.core.audio.InkFade.ALPHA else 1.0
                 val alpha = item.renderColor.a / 255.0 * faint
                 r.withSave {
@@ -1798,6 +2030,14 @@ class CanvasView @JvmOverloads constructor(
 
 /** Efnotes: a turning leaf's bitmap is at most this long (px). */
 private const val LEAF_MAX_PX = 1800f
+
+private val BARE_SPOTS = listOf(0.03 to 0.02, 0.5 to 0.015, 0.97 to 0.02, 0.03 to 0.98, 0.5 to 0.985, 0.97 to 0.98, 0.5 to 0.5)
+
+/** How many pictures of pages are kept: the two leaves that may turn next, the cover, and one to spare. */
+private const val KEPT = 6
+
+/** How long the book lies still before the leaves that may turn next are painted: longer than between two words. */
+private const val LEAVES_AHEAD_MS = 600L
 
 /** Efnotes: where down its free edge a leaf is taken when no finger holds it. */
 private const val DEFAULT_GRIP = 0.85

@@ -212,7 +212,7 @@ internal class BookArt {
     private class LeavesKey(val edge: PageEdge, val depth: Int, val rows: Int)
 
     private val made = object : LinkedHashMap<LeavesKey, Leaves>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<LeavesKey, Leaves>) = size > 10
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<LeavesKey, Leaves>) = size > 20
     }
 
     /** The leaves showing [stack] units past the page whose edge is [edge], for a screen of [px] pixels to a unit. */
@@ -222,22 +222,24 @@ internal class BookArt {
         made.entries.firstOrNull { it.key.edge === edge && it.key.depth == depth && it.key.rows == rows }?.let { return made[it.key]!! }
         val n = PageEdge.OUTER
         val warm = Tint(edge.paper)
+        // Worked out once for each depth: a turn asks for new ones as its leaves go from side to side.
+        val deep = DoubleArray(depth) { stack * it / (depth - 1.0) }
+        val sway = DoubleArray(depth) { 0.2 * sin(PI * it / (depth - 1.0)) }
+        val light = DoubleArray(depth) { edgeLight(it / (depth - 1.0), stack) }
         val sides = IntArray(depth * rows)
         for (j in 0 until rows) {
-            val v = h * j / rows
+            val wave = wave(h * j / rows)
             val under = edge.outer[(j * n / rows).coerceIn(0, n - 1)]
-            for (i in 0 until depth) {
-                val q = i / (depth - 1.0)
-                val l = lineAt(q * stack + wave(v) * 0.2 * sin(PI * q))
-                sides[j * depth + i] = warm.leaf(under, 0.5, l * edgeLight(q, stack))
-            }
+            for (i in 0 until depth) sides[j * depth + i] = warm.leaf(under, 0.5, lineAt(deep[i] + wave * sway[i]) * light[i])
         }
         val cols = 128
         val feet = IntArray(cols * depth)
-        for (j in 0 until depth) for (i in 0 until cols) {
-            val q = j / (depth - 1.0)
-            val l = 1.0 - (1.0 - lineAt(q * stack + wave(BookDepth.PAGE * i / cols + 90) * 0.2 * sin(PI * q))) * 0.85
-            feet[j * cols + i] = warm.leaf(edge.footColor, 0.3, l * 0.885 * edgeLight(q, stack))
+        for (i in 0 until cols) {
+            val wave = wave(BookDepth.PAGE * i / cols + 90)
+            for (j in 0 until depth) {
+                val l = 1.0 - (1.0 - lineAt(deep[j] + wave * sway[j])) * 0.85
+                feet[j * cols + i] = warm.leaf(edge.footColor, 0.3, l * 0.885 * light[j])
+            }
         }
         return Leaves(
             Bitmap.createBitmap(sides, depth, rows, Bitmap.Config.ARGB_8888),
@@ -263,9 +265,10 @@ internal class BookArt {
 
         fun leaf(page: Int, share: Double, light: Double): Int {
             var out = 0xFF
+            val at = (light * WARM_STEPS).toInt().coerceIn(0, WARM_STEPS)
             for (k in 0..2) {
                 val own = (page shr (16 - 8 * k) and 0xFF) / 255.0
-                val v = (base[k] * (1 - share) + own * share) * light * WARMTH[k].pow(4 * (1 - light))
+                val v = (base[k] * (1 - share) + own * share) * light * WARMER[k][at]
                 out = (out shl 8) or (v * 255).toInt().coerceIn(0, 255)
             }
             return out
@@ -717,63 +720,76 @@ internal class BookArt {
         val left: Double, val right: Double, val from: Double, val to: Double,
     )
 
-    private class Strip(val bmp: Bitmap, val x: Double, val y: Double)
+    internal class Strip(val bmp: Bitmap, val x: Double, val y: Double)
 
-    private var strips: List<Strip> = emptyList()
-    private var stripKey: String? = null
-    private var stripScale = 1.0
+    /** The boards of a book at rest as they were drawn: a picture of all that shows round its pages, [scale] pixels to a unit. */
+    class Boards internal constructor(internal val key: String, internal val lying: Lying, internal val look: Long, internal val scale: Double, private val strips: List<Strip>) {
+        fun recycle() = strips.forEach { it.bmp.recycle() }
 
-    fun forgetBoards() {
-        for (s in strips) s.bmp.recycle()
-        strips = emptyList()
-        stripKey = null
+        /** Give them to the display ahead of the frame that shows them. */
+        fun ready() = strips.forEach { it.bmp.prepareToDraw() }
+
+        internal fun lay(c: Canvas, box: RectF, paint: Paint) {
+            val s = 1.0 / scale
+            for (strip in strips) {
+                box.set(strip.x.toFloat(), strip.y.toFloat(), (strip.x + strip.bmp.width * s).toFloat(), (strip.y + strip.bmp.height * s).toFloat())
+                c.drawBitmap(strip.bmp, null, box, paint)
+            }
+        }
     }
 
-    /**
-     * The boards of a book at rest, [px] pixels to a unit, laid from a picture of all that shows round
-     * the pages. It is drawn again when the book lies otherwise, or, unless [moving], at another size.
-     */
-    fun boardsAtRest(c: Canvas, b: Lying, px: Double, moving: Boolean) {
+    private val look: Long get() = (board.hashCode().toLong() shl 1) or (if (dark) 1L else 0L)
+
+    /** Tells the boards of a book lying as [b], drawn [px] pixels to a unit, from others. */
+    fun boardsKey(b: Lying, px: Double): String {
         // Half a pixel is as fine as a change shows: a turned leaf seldom makes one.
         val fine = px * 2
         fun q(v: Double) = Math.round(v * fine)
-        val shape = "${q(b.l)},${q(b.r)},${q(b.h)},${q(b.left)},${q(b.right)},${b.from < 0},${b.to > 0},$board,$dark"
-        val key = if (moving) stripKey else "$shape@${(px * 1000).toInt()}"
-        if (key == null || key != stripKey || strips.isEmpty()) {
-            val whole = max(b.r - b.l, b.h) + 2 * MARGIN
-            val scale = min(px, STRIP_MAX / whole)
-            forgetBoards()
-            stripScale = scale
-            val x0 = b.l - MARGIN
-            val x1 = b.r + MARGIN
-            val y0 = BookBlock.COVER_TOP - MARGIN
-            val y1 = b.h + max(b.left, b.right) + BookDepth.SQUARE + BookDepth.BOARD + MARGIN
-            val inL = b.from + 1.0
-            val inR = b.to - 1.0
-            val inT = 6.0
-            val inB = b.h - 1.0
-            strips = listOf(
-                doubleArrayOf(x0, y0, x1, inT), doubleArrayOf(x0, inB, x1, y1),
-                doubleArrayOf(x0, inT, inL, inB), doubleArrayOf(inR, inT, x1, inB),
-            ).mapNotNull { (l, t, r, f) ->
-                val wide = ceil((r - l) * scale).toInt()
-                val high = ceil((f - t) * scale).toInt()
-                if (wide < 1 || high < 1) return@mapNotNull null
-                val bmp = runCatching { Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return@mapNotNull null
-                val into = Canvas(bmp)
-                into.scale(scale.toFloat(), scale.toFloat())
-                into.translate(-l.toFloat(), -t.toFloat())
-                boards(into, b.l, b.r, b.h, b.left, b.right, b.from >= 0.0, ROUND, b.from, b.to)
-                Strip(bmp, l, t)
-            }
-            stripKey = "$shape@${(px * 1000).toInt()}"
-        }
-        val s = 1.0 / stripScale
-        for (strip in strips) {
-            box.set(strip.x.toFloat(), strip.y.toFloat(), (strip.x + strip.bmp.width * s).toFloat(), (strip.y + strip.bmp.height * s).toFloat())
-            c.drawBitmap(strip.bmp, null, box, flat)
-        }
+        return "${q(b.l)},${q(b.r)},${q(b.h)},${q(b.left)},${q(b.right)},${b.from < 0},${b.to > 0},$look@${(px * 1000).toInt()}"
     }
+
+    /** Whether [made], drawn for a book lying otherwise or at another size, serves for one lying as [b] a moment longer. */
+    fun nearly(made: Boards, b: Lying): Boolean {
+        val a = made.lying
+        fun near(x: Double, y: Double) = abs(x - y) < 2.5
+        return made.look == look && (a.from < 0) == (b.from < 0) && (a.to > 0) == (b.to > 0) &&
+            near(a.l, b.l) && near(a.r, b.r) && near(a.h, b.h) && near(a.left, b.left) && near(a.right, b.right)
+    }
+
+    /** Draw the boards of a book lying as [b] once, [px] pixels to a unit. Their soft shadows take long: not for the main thread. */
+    fun makeBoards(b: Lying, px: Double): Boards {
+        val whole = max(b.r - b.l, b.h) + 2 * MARGIN
+        val scale = min(px, STRIP_MAX / whole)
+        val x0 = b.l - MARGIN
+        val x1 = b.r + MARGIN
+        val y0 = BookBlock.COVER_TOP - MARGIN
+        val y1 = b.h + max(b.left, b.right) + BookDepth.SQUARE + BookDepth.BOARD + MARGIN
+        val inL = b.from + 1.0
+        val inR = b.to - 1.0
+        val inT = 6.0
+        val inB = b.h - 1.0
+        val strips = listOf(
+            doubleArrayOf(x0, y0, x1, inT), doubleArrayOf(x0, inB, x1, y1),
+            doubleArrayOf(x0, inT, inL, inB), doubleArrayOf(inR, inT, x1, inB),
+        ).mapNotNull { (l, t, r, f) ->
+            val wide = ceil((r - l) * scale).toInt()
+            val high = ceil((f - t) * scale).toInt()
+            if (wide < 1 || high < 1) return@mapNotNull null
+            val bmp = runCatching { Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return@mapNotNull null
+            val into = Canvas(bmp)
+            into.scale(scale.toFloat(), scale.toFloat())
+            into.translate(-l.toFloat(), -t.toFloat())
+            boards(into, b)
+            Strip(bmp, l, t)
+        }
+        return Boards(boardsKey(b, px), b, look, scale, strips)
+    }
+
+    /** The boards of a book lying as [b], drawn as they stand rather than from a picture. */
+    fun boards(c: Canvas, b: Lying) = boards(c, b.l, b.r, b.h, b.left, b.right, b.from >= 0.0, ROUND, b.from, b.to)
+
+    /** Lay [made] under the pages. */
+    fun layBoards(c: Canvas, made: Boards) = made.lay(c, box, flat)
 
     private val flat = Paint(Paint.FILTER_BITMAP_FLAG)
 
@@ -798,6 +814,10 @@ internal class BookArt {
 
         private val CREAM = doubleArrayOf(1.0, 250 / 255.0, 240 / 255.0)
         private val WARMTH = doubleArrayOf(1.0, 0.985, 0.945)
+
+        /** What the shade takes of each channel, by how much light is left: [WARMTH] raised to four times what is gone. */
+        private const val WARM_STEPS = 1024
+        private val WARMER = Array(3) { k -> DoubleArray(WARM_STEPS + 1) { WARMTH[k].pow(4 * (1.0 - it.toDouble() / WARM_STEPS)) } }
 
         /** The leaves' two shadows on the board: how far they fall, how soft and how dark. */
         private val ON_BOARD = listOf(Triple(0.6f to 1.2f, 1.0, 0.42), Triple(1.4f to 3.2f, 3.4, 0.34))
@@ -885,6 +905,6 @@ internal class SoftShadow {
     }
 
     private companion object {
-        const val LONGEST = 260f
+        const val LONGEST = 150f
     }
 }

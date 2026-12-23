@@ -27,6 +27,7 @@ import com.xnotes.core.tools.Tool
 import com.xnotes.ui.theme.Palette
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -311,10 +312,15 @@ class CanvasState(
         flipTargetRow?.let { t ->
             if (t in rowRanges().indices && (t > currentRow) == (flipOffsetX > 0.0) && t != currentRow) return t
         }
+        return rowTurnedTo(forward = flipOffsetX > 0.0)
+    }
+
+    /** The row a turn from the one at hand goes to, on or back; null at the note's ends. */
+    fun rowTurnedTo(forward: Boolean): Int? {
         // Efnotes: turning the cover of a book just opened reveals the page it was left at.
         val resume = openRow
-        if (resume != null && currentRow == 0 && flipOffsetX > 0.0 && resume in rowRanges().indices) return resume
-        val target = currentRow + if (flipOffsetX > 0.0) 1 else -1
+        if (resume != null && currentRow == 0 && forward && resume in rowRanges().indices) return resume
+        val target = currentRow + if (forward) 1 else -1
         return target.takeIf { it in rowRanges().indices }
     }
 
@@ -753,6 +759,22 @@ class CanvasState(
      */
     private val hlCaches = HashMap<Stroke, HighlighterCacheEntry>()
 
+    /** Highlighters the frame at hand went without, or drew at another size, by the page they are on. */
+    private val hlLacking = LinkedHashMap<Stroke, Page>()
+
+    /** Whether a batch of them is being rendered off the main thread. */
+    private var hlMaking = false
+    private var hlGen = 0
+
+    /** What rendering highlighters on the main thread has taken of the frame at hand, in ns. */
+    private var hlSpent = 0L
+
+    /** The pages, at the zoom, whose highlighters were last found all rendered ahead. */
+    private var hlAhead: Pair<Set<Page>, Double>? = null
+
+    /** The pages the highlighter bitmaps were last pruned to. */
+    private var hlKept: Set<Page>? = null
+
     /**
      * Pages whose strokes have built ribbon geometry ([Stroke.geometry]), so eviction can walk only
      * the pages that leave the band instead of the whole document every frame.
@@ -834,8 +856,19 @@ class CanvasState(
      */
     fun rowRanges(): List<IntRange> {
         val n = document.pages.size
+        val mode = spreadMode
+        if (n == rowsOf && mode == rowsIn) return rowsMade
+        return rowsFor(n, mode).also { rowsMade = it; rowsOf = n; rowsIn = mode }
+    }
+
+    // The rows as last asked for: a frame asks many times over.
+    private var rowsMade: List<IntRange> = emptyList()
+    private var rowsOf = 0
+    private var rowsIn: ViewingMode? = null
+
+    private fun rowsFor(n: Int, mode: ViewingMode): List<IntRange> {
         if (n == 0) return emptyList()
-        return when (spreadMode) {
+        return when (mode) {
             ViewingMode.SINGLE -> (0 until n).map { it..it }
             ViewingMode.DOUBLE -> (0 until n step 2).map { it..min(it + 1, n - 1) }
             ViewingMode.COVER -> buildList {
@@ -1787,19 +1820,136 @@ class CanvasState(
      * resolution moves — rebuilt on zoom-settle, while mid-pinch the stale-resolution bitmap is
      * blitted scaled (like the page caches). The caller composites it with the stroke's alpha and
      * MULTIPLY so it darkens against the live page; see [CanvasView].
+     *
+     * A frame for the screen does not [wait]: past [HL_FRAME_NS] it goes on with what there is, or
+     * null, and the rest are rendered off the main thread to land in the frames after it.
      */
-    fun highlighterCacheFor(stroke: Stroke, page: Page): HighlighterCacheEntry {
+    fun highlighterCacheFor(stroke: Stroke, page: Page, wait: Boolean = true): HighlighterCacheEntry? {
         val res = clampedRes(page)
-        val g = stroke.geometry()
-        val opaque = stroke.renderColor.withAlpha(255)
         val existing = hlCaches[stroke]
-        if (existing != null && existing.geom === g && existing.opaque == opaque && existing.cuts === stroke.cuts &&
-            (zoomingInProgress || abs(existing.res - res) < 1e-6)
-        ) {
-            return existing
+        val shows = existing != null && existing.shows(stroke)
+        if (shows && (zoomingInProgress || abs(existing!!.res - res) < 1e-6)) return existing
+        if (!wait && (shows || hlSpent >= HL_FRAME_NS)) {
+            hlLacking[stroke] = page
+            // One moved since would show where it was; one of another colour or size holds its place.
+            return existing?.takeIf { it.cover == stroke.bounds().outset(HL_PAD) }
         }
+        val from = System.nanoTime()
         existing?.surface?.recycle()
-        return buildHighlighter(stroke, res, g, opaque).also { hlCaches[stroke] = it }
+        return buildHighlighter(stroke, res, stroke.geometry(), stroke.renderColor.withAlpha(255)).also {
+            hlCaches[stroke] = it
+            hlSpent += System.nanoTime() - from
+        }
+    }
+
+    /** Whether this was rendered from [stroke] as it now is, whatever the resolution. */
+    private fun HighlighterCacheEntry.shows(stroke: Stroke): Boolean =
+        geom === stroke.geometry() && opaque == stroke.renderColor.withAlpha(255) && cuts === stroke.cuts
+
+    /** Tells the bitmap [stroke] is drawn from now from any other; 0 while there is none. */
+    fun highlighterStamp(stroke: Stroke): Int = hlCaches[stroke]?.let(System::identityHashCode) ?: 0
+
+    /** Whether every highlighter of [page] has a bitmap to be drawn from. */
+    fun highlightersBuilt(page: Page): Boolean = page.items.all { it !is Stroke || !it.isHighlighterInk() || isLiftedItem(it) || it in hlCaches }
+
+    private class HlWant(val stroke: Stroke, val page: Page, val res: Double, val opaque: Rgba)
+
+    /**
+     * Render off the main thread, a batch at a time, the highlighters the last frame lacked, then
+     * those of the pages a turn or a scroll brings next, so their first frame finds them ready.
+     */
+    private fun makeHighlighters() {
+        if (hlMaking) return
+        if (!zoomingInProgress && hlLacking.isEmpty()) wantHighlightersAhead()
+        if (hlLacking.isEmpty()) return
+        val batch = hlLacking.entries.take(HL_BATCH).map { (stroke, page) -> HlWant(stroke, page, clampedRes(page), stroke.renderColor.withAlpha(255)) }
+        hlLacking.clear() // the next frame tells what it still lacks
+        hlMaking = true
+        val gen = hlGen
+        runAsync {
+            val made = batch.map { w ->
+                runCatching { buildHighlighter(w.stroke, w.res, w.stroke.geometry(), w.opaque).also { it.surface.ready() } }.getOrNull()
+            }
+            postToMain {
+                hlMaking = false
+                var landed = false
+                for ((w, entry) in batch.zip(made)) {
+                    if (entry == null) continue
+                    if (gen != hlGen || w.page !in near || !entry.shows(w.stroke)) {
+                        entry.surface.recycle()
+                        continue
+                    }
+                    hlCaches.put(w.stroke, entry)?.surface?.recycle()
+                    landed = true
+                }
+                if (landed) onCacheReady?.invoke()
+            }
+        }
+    }
+
+    private fun wantHighlightersAhead() {
+        val all = near to zoom
+        if (hlAhead == all) return
+        if (hlCaches.values.sumOf { it.surface.width * it.surface.height * 4L } >= HL_AHEAD_BYTES) return
+        for (page in near) {
+            val res = clampedRes(page)
+            for (item in page.items) {
+                if (item !is Stroke || !item.isHighlighterInk() || isLiftedItem(item)) continue
+                val has = hlCaches[item]
+                if (has != null && abs(has.res - res) < 1e-6) continue
+                hlLacking[item] = page
+                if (hlLacking.size >= HL_BATCH) return
+            }
+        }
+        if (hlLacking.isEmpty()) hlAhead = all
+    }
+
+    /**
+     * The colours [page] shows at the page-space points [at] over [paper], read from the bands of its
+     * layers that are built: what goes live over them is not told, and nothing is drawn. Points close
+     * together in a row or a column cost little more than one.
+     */
+    fun colorsAt(page: Page, at: List<Pt>, paper: Int): IntArray {
+        val out = IntArray(at.size) { paper }
+        val us = IntArray(at.size)
+        val vs = IntArray(at.size)
+        for (store in arrayOf(bg, ink)) {
+            val layer = drawable(store, page) ?: continue
+            val g = layer.grid
+            for (k in layer.bands.indices) {
+                val surface = layer.bands[k]?.surface ?: continue
+                val src = g.source(k)
+                var l = Int.MAX_VALUE
+                var t = Int.MAX_VALUE
+                var r = -1
+                var b = -1
+                for ((i, p) in at.withIndex()) {
+                    val x = floor((p.x - g.cover.left) * g.res).toInt()
+                    val y = floor((p.y - g.cover.top) * g.res).toInt()
+                    us[i] = -1
+                    if ((if (g.sideways) x else y) !in g.from(k) until g.to(k)) continue
+                    us[i] = (if (g.sideways) x - g.from(k) + src.left.toInt() else x).coerceIn(0, surface.width - 1)
+                    vs[i] = (if (g.sideways) y else y - g.from(k) + src.top.toInt()).coerceIn(0, surface.height - 1)
+                    l = min(l, us[i])
+                    r = max(r, us[i])
+                    t = min(t, vs[i])
+                    b = max(b, vs[i])
+                }
+                if (r < 0) continue
+                val w = r - l + 1
+                val px = surface.colors(l, t, w, b - t + 1) ?: continue
+                for (i in at.indices) if (us[i] >= 0) out[i] = over(px[(vs[i] - t) * w + us[i] - l], out[i])
+            }
+        }
+        return out
+    }
+
+    /** Colour [top] (unpremultiplied ARGB) laid over the opaque [under]. */
+    private fun over(top: Int, under: Int): Int {
+        val a = top ushr 24
+        if (a == 0) return under
+        fun mix(shift: Int) = ((top shr shift and 0xFF) * a + (under shr shift and 0xFF) * (255 - a) + 127) / 255
+        return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
     }
 
     private fun buildHighlighter(stroke: Stroke, res: Double, g: StrokeGeometry, opaque: Rgba): HighlighterCacheEntry {
@@ -2123,6 +2273,9 @@ class CanvasState(
         unbaked.clear()
         for (entry in hlCaches.values) entry.surface.recycle()
         hlCaches.clear()
+        hlLacking.clear()
+        hlAhead = null
+        hlGen++
         wetInk.clear()
         ink.gen++
         bg.gen++
@@ -2245,6 +2398,9 @@ class CanvasState(
         bg.gen++
     }
 
+    /** Every layer there is of [page], those a zoom left behind too: what a frame drawing it now may show. */
+    fun layersOf(page: Page): List<PageLayer> = stores.flatMap { listOfNotNull(it.now[page], it.before[page]) }
+
     /** [page]'s ink layer as it stands, built or not. */
     fun inkLayer(page: Page): PageLayer? = ink.now[page]
 
@@ -2336,9 +2492,11 @@ class CanvasState(
      * is cached but builds nothing ahead.
      */
     fun prefetchAndPrune() {
+        hlSpent = 0L
         wanted = plan() ?: return
-        near = wanted.mapTo(HashSet()) { it.page }
+        near = wanted.mapTo(LinkedHashSet()) { it.page } // nearest the screen first
         prune()
+        makeHighlighters()
         if (!zoomingInProgress) {
             pump()
             prefetchMath?.let { fetch -> for (page in near) fetch(page, zoom) }
@@ -2398,7 +2556,8 @@ class CanvasState(
                 total -= s.bytes
             }
         }
-        if (hlCaches.isNotEmpty()) {
+        if (hlCaches.isNotEmpty() && hlKept != near) {
+            hlKept = near
             val keep = HashSet<Stroke>()
             for (p in near) for (it in p.items) if (it is Stroke && it.tool == Tool.HIGHLIGHTER) keep.add(it)
             val each = hlCaches.entries.iterator()
@@ -2788,6 +2947,15 @@ class CanvasState(
 
         /** Padding (content px) around a highlighter's bounds in its cached bitmap, for AA edges. */
         const val HL_PAD = 2.0
+
+        /** What rendering highlighters may take of a frame for the screen before the rest are left to come after it. */
+        const val HL_FRAME_NS = 2_000_000L
+
+        /** Highlighters rendered off the main thread at a time. */
+        const val HL_BATCH = 48
+
+        /** The most their bitmaps may hold for more to be rendered ahead of the pages they are on. */
+        const val HL_AHEAD_BYTES = 48L shl 20
 
         /** Padding (content px) around a replayed or repaired dirty rect, for AA edges. */
         const val SHARP_EDIT_PAD = 2.0
