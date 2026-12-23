@@ -94,7 +94,7 @@ internal fun MenuHost(modifier: Modifier = Modifier, mark: Shape? = null, conten
     CompositionLocalProvider(LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalMenuMark provides mark) {
         Box(modifier) {
             content()
-            Box(Modifier.matchParentSize().imePadding()) { GlassMenuLayer(menus) }
+            GlassMenuLayer(menus, Modifier.matchParentSize().imePadding())
         }
     }
 }
@@ -173,16 +173,26 @@ private val EDGE = 8.dp
  * went down, on the clock touches carry (see [PenPasses]).
  */
 @Composable
-fun GlassMenuLayer(menus: GlassMenus, writes: () -> Boolean = { false }, onWrite: (Long) -> Unit = {}) {
+fun GlassMenuLayer(menus: GlassMenus, modifier: Modifier = Modifier, writes: () -> Boolean = { false }, onWrite: (Long) -> Unit = {}) {
     val open = menus.open
-    if (open.isEmpty()) return
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val top = open.lastOrNull { !it.leaving }
-    BackHandler(enabled = top != null && !top.pinned) { top?.onDismiss?.invoke() }
     val writing = rememberUpdatedState(writes)
     val written = rememberUpdatedState(onWrite)
-    val passes = remember { PenPasses { writing.value() } }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { host = it }.then(passes.layer)) {
+    val passes = remember(menus) {
+        fun top() = menus.open.lastOrNull { !it.leaving }?.takeIf { !it.pinned }
+        PenPasses({ top() != null }, { writing.value() }) { down, passes ->
+            val entry = top() ?: return@PenPasses
+            // On the button it came out of, going on would open it again.
+            val onButton = entry.anchor?.let { a -> host?.takeIf { it.isAttached }?.localToWindow(down.position)?.let(a::contains) } == true
+            if (passes) Press.letByAt = down.uptimeMillis
+            if (passes && !onButton) written.value(down.uptimeMillis) else down.consume()
+            entry.onDismiss()
+        }
+    }
+    Box(modifier.fillMaxSize().onGloballyPositioned { host = it }.then(passes.layer)) {
+        val top = open.lastOrNull { !it.leaving }
+        if (open.isNotEmpty()) BackHandler(enabled = top != null && !top.pinned) { top?.onDismiss?.invoke() }
+        val first = open.firstOrNull { !it.leaving }
         for (entry in open) key(entry) {
             LaunchedEffect(entry.leaving) {
                 val out = entry.leaving
@@ -193,24 +203,17 @@ fun GlassMenuLayer(menus: GlassMenus, writes: () -> Boolean = { false }, onWrite
                 if (out) menus.open.remove(entry)
             }
             entry.mark?.let { PressedMark(entry, it, host) }
-            // A touch anywhere off the menu closes it and goes no further, as it would off a popup.
-            if (!entry.pinned && !entry.leaving) Box(
-                Modifier.fillMaxSize().then(passes.scrim).pointerInput(entry) {
+            // A touch off a menu closes it and goes no further, as it would off a popup: not to a menu
+            // under it either.
+            if (entry !== first && !entry.pinned && !entry.leaving) Box(
+                Modifier.fillMaxSize().then(passes.menu).pointerInput(entry) {
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        // On the button it came out of, going on would open it again.
-                        val onButton = entry.anchor?.let { a -> host?.takeIf { it.isAttached }?.localToWindow(down.position)?.let(a::contains) } == true
-                        if (writing.value() && !onButton) {
-                            Press.letByAt = down.uptimeMillis
-                            written.value(down.uptimeMillis)
-                        } else {
-                            down.consume()
-                        }
+                        awaitFirstDown(requireUnconsumed = false).consume()
                         entry.onDismiss()
                     }
                 },
             )
-            GlassMenuSheet(entry, host)
+            GlassMenuSheet(entry, host, passes.menu)
         }
     }
 }
@@ -239,7 +242,7 @@ private fun PressedMark(entry: GlassMenuEntry, shape: Shape, host: LayoutCoordin
 private val MARK_MOST = 76.dp
 
 @Composable
-private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?) {
+private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touch: Modifier) {
     val locals = entry.locals ?: return
     val shape = MaterialTheme.shapes.large
     val density = LocalDensity.current
@@ -261,7 +264,7 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?) {
                     }
                     .then(sheet)
                     .clip(shape)
-                    .then(if (entry.leaving) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+                    .then(if (entry.leaving) Modifier else touch)
                     // What it is about may be gone by the time it goes back, so it leaves as a picture.
                     .keepsake(entry.leaving),
             ) {
