@@ -31,6 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -228,13 +232,14 @@ private fun Swatch(color: Rgba, selected: Boolean, label: String?, mark: Boolean
         Box(
             Modifier.size(26.dp).clip(CircleShape).background(color.toComposeColor())
                 .border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), CircleShape)
-                .clickable(onClick = onClick),
+                .then(if (label == null) Modifier.saysColour(color.toComposeColor(), selected) else Modifier.semantics { contentDescription = label; this.selected = selected })
+                .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             if (mark) {
                 Icon(
                     XnotesIcons.link,
-                    contentDescription = label,
+                    contentDescription = null,
                     tint = (if (color.luminance() > 0.55) Rgba(0, 0, 0) else Rgba(255, 255, 255)).toComposeColor(),
                     modifier = Modifier.size(14.dp),
                 )

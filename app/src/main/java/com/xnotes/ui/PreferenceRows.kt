@@ -243,13 +243,21 @@ internal fun PrefRow(
     role: Role? = null,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    /** How a row that [switches] stands; [onClick] flips it. */
+    checked: Boolean? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = if (icon != null) 66.dp else 56.dp)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = role, onClick = onClick) else Modifier)
+            .then(
+                when {
+                    onClick == null -> Modifier
+                    checked != null -> Modifier.switches(checked, enabled) { onClick() }
+                    else -> Modifier.clickable(enabled = enabled, role = role, onClick = onClick)
+                },
+            )
             .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -406,13 +414,13 @@ internal fun switchItem(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) = PrefItem(title, desc, inset = insetOf(icon)) {
-    PrefRow(onClick = { onChange(!checked) }, role = Role.Switch, enabled = enabled, icon = icon) {
+    PrefRow(onClick = { onChange(!checked) }, enabled = enabled, icon = icon, checked = checked) {
         PrefLabel(title, desc, info, enabled, Modifier.weight(1f))
         if (picture != null) {
             picture()
             Spacer(Modifier.width(14.dp))
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        RowSwitch(checked, enabled)
     }
 }
 

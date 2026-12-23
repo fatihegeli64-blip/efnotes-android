@@ -629,11 +629,11 @@ private fun Picker(label: String, value: String, items: @Composable (close: () -
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Switch) { onChange(!checked) }.padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().height(48.dp).clip(MaterialTheme.shapes.small).switches(checked, onChange = onChange).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = LocalPalette.current.text.toComposeColor(), fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        RowSwitch(checked)
     }
 }
 

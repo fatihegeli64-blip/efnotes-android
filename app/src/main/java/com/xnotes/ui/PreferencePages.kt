@@ -344,9 +344,9 @@ private fun glassItem(p: Preferences, update: (Preferences) -> Unit): PrefItem {
     return PrefItem(title, desc, words = strength) {
         val palette = LocalPalette.current
         val dim = palette.textDim.toComposeColor()
-        PrefRow(onClick = { update(p.copy(liquidGlass = !p.liquidGlass)) }, role = Role.Switch) {
+        PrefRow(onClick = { update(p.copy(liquidGlass = !p.liquidGlass)) }, checked = p.liquidGlass) {
             PrefLabel(title, desc, stringResource(R.string.pref_glass_info), modifier = Modifier.weight(1f))
-            Switch(checked = p.liquidGlass, onCheckedChange = { update(p.copy(liquidGlass = it)) })
+            RowSwitch(p.liquidGlass)
         }
         if (p.liquidGlass) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,5 +1,7 @@
 package com.xnotes.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.xnotes.ui.glass.glass
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -574,10 +576,10 @@ internal fun PopupTitle(text: String) {
 
 @Composable
 internal fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(220.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(220.dp).switches(checked, enabled, onChange)) {
         val palette = LocalPalette.current
         Text(label, color = (if (enabled) palette.text else palette.textDim).toComposeColor(), fontSize = 12.sp)
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        RowSwitch(checked, enabled)
     }
 }
 
@@ -642,7 +644,8 @@ internal fun KindChip(icon: ImageVector, label: String, selected: Boolean, onCli
                 .clip(MaterialTheme.shapes.small)
                 .background(if (selected) palette.selectionBackground.toComposeColor() else palette.surface.toComposeColor())
                 .border(1.dp, if (selected) palette.accent.toComposeColor() else palette.border.toComposeColor(), MaterialTheme.shapes.small)
-                .clickable(onClick = onClick)
+                .semantics { this.selected = selected }
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(8.dp),
         ) {
             Icon(
@@ -839,6 +842,7 @@ internal fun ChoiceMenuItem(
     DropdownMenuItem(
         text = { text(fg) },
         onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected },
         trailingIcon = trailingIcon?.let { icon -> { icon(fg) } },
         selected = selected,
     )
@@ -852,7 +856,8 @@ internal fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .clip(MaterialTheme.shapes.small)
             .background(if (selected) palette.selectionBackground.toComposeColor() else palette.surface.toComposeColor())
             .border(1.dp, if (selected) palette.accent.toComposeColor() else palette.border.toComposeColor(), MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Text(

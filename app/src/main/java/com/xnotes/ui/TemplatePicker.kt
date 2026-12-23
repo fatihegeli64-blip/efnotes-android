@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -199,7 +201,8 @@ private fun GridCell(label: String, selected: Boolean, thumbH: Dp, onClick: () -
         Modifier
             .width(GRID_TILE_W)
             .clip(MaterialTheme.shapes.extraSmall)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .semantics { this.selected = selected }
+            .combinedClickable(role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick, onLongClick = onLongClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val ring = RoundedCornerShape(6.dp)

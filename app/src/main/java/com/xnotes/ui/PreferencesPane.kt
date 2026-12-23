@@ -319,15 +319,11 @@ private fun SearchResults(s: PrefsState, query: String) {
 @Composable
 internal fun ColorDot(color: Color, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val label = Rgba.toHex(Rgba.fromArgb(color.toArgb()))
     Box(
         Modifier
             .size(30.dp)
             .alpha(if (enabled) 1f else 0.4f)
-            .semantics {
-                this.selected = selected
-                contentDescription = label
-            }
+            .saysColour(color, selected)
             .then(if (selected) Modifier.border(2.dp, palette.accent.toComposeColor(), CircleShape) else Modifier)
             .padding(4.dp)
             .clip(CircleShape)

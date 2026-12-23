@@ -307,7 +307,7 @@ private fun BarIcon(
         else -> palette.textDim.toComposeColor()
     }
     Tooltip(contentDescription, shortcut = shortcut) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp).marked(active)) {
             Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(22.dp))
         }
     }

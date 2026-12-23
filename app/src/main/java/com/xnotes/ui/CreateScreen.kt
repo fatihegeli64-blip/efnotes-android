@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
@@ -84,6 +85,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -264,7 +266,7 @@ internal fun HeroSheet(layout: CreateLayout, label: String, selected: Boolean = 
     Column(
         Modifier
             .clip(MaterialTheme.shapes.small)
-            .then(if (onClick == null) Modifier else Modifier.semantics { this.selected = selected }.clickable(onClick = onClick))
+            .then(if (onClick == null) Modifier else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick))
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -618,12 +620,13 @@ private fun Tile(t: PageTile, aspect: Float, modifier: Modifier) {
                 .clip(MaterialTheme.shapes.small)
                 .then(
                     if (t.many) Modifier.toggleable(t.on, role = Role.Checkbox) { t.onClick() }
-                    else Modifier.semantics { selected = t.on }.combinedClickable(onClick = t.onClick, onLongClick = t.onRemove?.let { { menu = true } }),
+                    else Modifier.semantics { selected = t.on }.combinedClickable(role = Role.RadioButton, onClick = t.onClick, onLongClick = t.onRemove?.let { { menu = true } }),
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // The ring sits outside the picture, so the picture keeps one size and is never drawn again for a pick.
-            Box(Modifier.fillMaxWidth().border(2.dp, if (t.on) accent else Color.Transparent, RoundedCornerShape(8.dp)).padding(5.dp)) {
+            // Its picture shows what the name under it says, so it is not read out as well.
+            Box(Modifier.clearAndSetSemantics { }.fillMaxWidth().border(2.dp, if (t.on) accent else Color.Transparent, RoundedCornerShape(8.dp)).padding(5.dp)) {
                 BoxWithConstraints(
                     Modifier
                         .fillMaxWidth()

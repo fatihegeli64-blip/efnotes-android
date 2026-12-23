@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -40,6 +43,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -279,6 +283,7 @@ internal fun RoundButton(icon: ImageVector, label: String, size: Dp = 44.dp, ena
                 .size(size)
                 .clip(CircleShape)
                 .background(if (selected) palette.selectionBackground.toComposeColor() else if (LocalOnDesk.current || LocalOnGreySheet.current) cardFill() else panelColors().raised)
+                .marked(selected)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -303,6 +308,7 @@ internal fun PanelChip(text: String, selected: Boolean = false, icon: ImageVecto
             .clip(shape)
             .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().well)
             .border(1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), shape)
+            .marked(selected)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -342,6 +348,7 @@ internal fun PanelSegmented(
     Row(
         Modifier
             .fillMaxWidth()
+            .selectableGroup()
             .clip(outer)
             .background(panelColors().well)
             .border(1.dp, palette.border.toComposeColor(), outer)
@@ -360,7 +367,7 @@ internal fun PanelSegmented(
                     .weight(weight(i))
                     .height(height)
                     .clip(inner)
-                    .clickable(role = Role.Tab) { onSelect(i) }
+                    .selectable(on, role = Role.Tab) { onSelect(i) }
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) { segment(i, on) }
@@ -396,7 +403,7 @@ internal fun PanelSwitch(label: String, checked: Boolean, enabled: Boolean = tru
         Modifier
             .fillMaxWidth()
             .heightIn(min = if (note != null) 58.dp else 52.dp)
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
+            .switches(checked, enabled, onChange)
             .padding(start = if (icon != null) 14.dp else 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -408,7 +415,7 @@ internal fun PanelSwitch(label: String, checked: Boolean, enabled: Boolean = tru
             Text(label, color = (if (enabled) palette.text else palette.textDim).toComposeColor(), fontSize = 14.sp)
             if (note != null) Text(note, color = palette.textDim.toComposeColor(), fontSize = 12.sp, letterSpacing = 0.sp)
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        RowSwitch(checked, enabled)
     }
 }
 
@@ -446,10 +453,10 @@ internal fun CardDivider(start: Dp = 16.dp) {
 @Composable
 internal fun PanelCheck(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().offset(x = (-10).dp).clickable(role = Role.Checkbox) { onChange(!checked) },
+        Modifier.fillMaxWidth().offset(x = (-10).dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.minimumInteractiveComponentSize())
         Text(label, color = LocalPalette.current.text.toComposeColor(), fontSize = 13.sp)
     }
 }
@@ -562,7 +569,7 @@ internal fun ZoomLockButton(locked: Boolean, onToggle: () -> Unit) {
                 .clip(shape)
                 .background(if (locked) palette.selectionBackground.toComposeColor() else panelColors().well)
                 .border(1.dp, (if (locked) palette.accent else palette.border).toComposeColor(), shape)
-                .clickable(role = Role.Switch, onClick = onToggle),
+                .clickable(role = Role.Button, onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

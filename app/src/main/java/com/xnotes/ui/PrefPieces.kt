@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -157,7 +158,7 @@ internal fun CheckPill(label: String, on: Boolean, icon: ImageVector? = null, he
         Modifier.height(height).clip(CircleShape)
             .then(if (on) Modifier.background(softAccent()) else Modifier)
             .border(1.dp, if (on) palette.accent.toComposeColor().copy(alpha = 0.35f) else palette.border.toComposeColor(), CircleShape)
-            .clickable(role = Role.Checkbox, onClick = onClick)
+            .toggleable(on, role = Role.Checkbox) { onClick() }
             .padding(start = if (tight) 9.dp else if (icon != null || on) 10.dp else 13.dp, end = if (tight) 10.dp else if (icon != null && on) 11.dp else 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 6.dp),

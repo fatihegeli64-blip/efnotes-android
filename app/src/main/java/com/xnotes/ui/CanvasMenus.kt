@@ -40,7 +40,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -492,11 +494,13 @@ class ShapeCount(val n: Int, val range: IntRange, val kind: com.xnotes.core.shap
 @Composable
 private fun MatchDot(outline: Rgba, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    Tooltip(stringResource(R.string.fill_match_outline)) {
+    val name = stringResource(R.string.fill_match_outline)
+    Tooltip(name) {
         Box(
             Modifier.size(28.dp).clip(CircleShape).background(outline.toComposeColor())
                 .border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), CircleShape)
-                .clickable(onClick = onClick),
+                .semantics { contentDescription = name; this.selected = selected }
+                .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             val tint = if (outline.luminance() > 0.55) Rgba(0, 0, 0) else Rgba(255, 255, 255)
@@ -891,7 +895,8 @@ private fun MarkupDot(color: Color, active: Boolean, onClick: () -> Unit) {
             .padding(5.dp)
             .clip(CircleShape)
             .background(color)
-            .clickable(onClick = onClick),
+            .saysColour(color, active)
+            .clickable(role = Role.Button, onClick = onClick),
     )
 }
 

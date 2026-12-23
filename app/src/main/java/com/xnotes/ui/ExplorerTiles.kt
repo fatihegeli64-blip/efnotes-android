@@ -612,6 +612,7 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     Column(
         Modifier
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
@@ -679,6 +680,7 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
                 onLongClick = { b.host.onLongClick(e) },
             )
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .padding(start = 12.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -717,6 +719,7 @@ internal fun FolderCardTile(b: ExplorerBody, e: BrowseEntry) {
     Column(
         Modifier
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .registered(b, e)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -768,6 +771,7 @@ internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean) {
             .fillMaxWidth()
             .height(if (compact) 40.dp else 56.dp)
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .background(if (selected) palette.selectionBackground.toComposeColor() else Color.Transparent)
             .registered(b, e)
             .combinedClickable(
@@ -842,6 +846,7 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry) {
         Modifier
             .fillMaxWidth()
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
@@ -873,6 +878,7 @@ internal fun TimelineCard(b: ExplorerBody, e: BrowseEntry, side: Dp) {
         Modifier
             .width(side)
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { b.host.onClick(e) }
             .registered(b, e),
         verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -929,6 +935,7 @@ internal fun GalleryFolderChip(b: ExplorerBody, e: BrowseEntry) {
                 onLongClick = { b.host.onLongClick(e) },
             )
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1054,6 +1061,7 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         Modifier
             .width(width)
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { b.host.onClick(e) }
             .registered(b, e),
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -1123,6 +1131,7 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, gallery: Boolean = f
         Modifier
             .fillMaxWidth()
             .alpha(b.dim(e))
+            .marked(b.host.isSelected(e))
             .scale(pulse.value)
             .registered(b, e)
             .combinedClickable(

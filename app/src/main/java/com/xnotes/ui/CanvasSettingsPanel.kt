@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -238,7 +239,7 @@ private fun PatternCard(p: PagePattern, bg: CanvasBackground, selected: Boolean,
             .clip(shape)
             .background(if (selected) palette.selectionBackground.toComposeColor() else panelColors().card)
             .border(1.5.dp, if (selected) palette.accent.toComposeColor() else Color.Transparent, shape)
-            .clickable(role = Role.RadioButton, onClick = onClick),
+            .selectable(selected, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -50,6 +50,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1064,14 +1066,14 @@ private fun LimitRow(label: String, enabled: Boolean, value: Int, onToggle: (Boo
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(36.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button) { onValue(value - 10) }, contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.minus, null, tint = tint, modifier = Modifier.size(16.dp))
+                Icon(XnotesIcons.minus, stringResource(R.string.decrease), tint = tint, modifier = Modifier.size(16.dp))
             }
             Text(percentText(value), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(60.dp))
             Box(Modifier.width(36.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button) { onValue(value + 10) }, contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.plus, null, tint = tint, modifier = Modifier.size(16.dp))
+                Icon(XnotesIcons.plus, stringResource(R.string.increase), tint = tint, modifier = Modifier.size(16.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = enabled, onCheckedChange = onToggle)
+        Switch(checked = enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = label })
     }
 }

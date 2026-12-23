@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.ui.theme.toComposeColor
@@ -55,6 +59,7 @@ internal fun EfnotesInkGrid(
     onPick: (com.xnotes.core.model.Rgba) -> Unit,
 ) {
     var pickerOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val own = androidx.compose.ui.res.stringResource(R.string.material_custom_colour)
     val ring = com.xnotes.ui.theme.LocalPalette.current.accent.toComposeColor()
     val cells = EFNOTES_INKS.map<com.xnotes.core.model.Rgba, com.xnotes.core.model.Rgba?> { it } + null
     androidx.compose.foundation.layout.Column(
@@ -83,6 +88,7 @@ internal fun EfnotesInkGrid(
                                     ),
                                 ),
                             )
+                            .then(if (c != null) Modifier.saysColour(c.toComposeColor(), on) else Modifier.semantics { contentDescription = own; this.selected = custom })
                             .clickable(role = androidx.compose.ui.semantics.Role.Button) { if (c != null) onPick(c) else pickerOpen = true },
                     )
                 }

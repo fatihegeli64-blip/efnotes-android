@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -140,7 +141,7 @@ internal fun MenuSwitch(label: String, checked: Boolean, enabled: Boolean = true
         Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
+            .switches(checked, enabled, onChange)
             .padding(start = ROW_START, end = ROW_END),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -158,7 +159,7 @@ internal fun MenuSwitch(label: String, checked: Boolean, enabled: Boolean = true
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        RowSwitch(checked, enabled)
     }
 }
 
@@ -419,7 +420,7 @@ internal fun MenuTile(icon: ImageVector, label: String, selected: Boolean, size:
                 .size(size)
                 .clip(MaterialTheme.shapes.small)
                 .background(if (selected) palette.selectionBackground.toComposeColor() else Color.Transparent)
-                .clickable(role = Role.RadioButton, onClick = onClick),
+                .selectable(selected, role = Role.RadioButton, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

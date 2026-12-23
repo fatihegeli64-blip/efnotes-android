@@ -453,6 +453,7 @@ private fun TimerPopover(tray: Tray, onDismiss: () -> Unit) {
                         .height(32.dp)
                         .clip(MaterialTheme.shapes.small)
                         .background(if (on) palette.selectionBackground.toComposeColor() else panelColors().card)
+                        .marked(on)
                         .clickable(role = Role.Button) { tray.setTimer(m * MINUTE_MS) },
                     contentAlignment = Alignment.Center,
                 ) {

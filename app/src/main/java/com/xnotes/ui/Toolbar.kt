@@ -1,6 +1,9 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.xnotes.ui.glass.glassHere
 import com.xnotes.ui.glass.drawGlassBead
 import androidx.compose.animation.core.Animatable
@@ -419,7 +422,7 @@ internal fun ToolbarIcon(
     val press by animateFloatAsState(if (pressed) 0.85f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "toolPress")
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
-            Modifier.size(bar.button).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            Modifier.size(bar.button).marked(active).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -445,6 +448,9 @@ internal fun penTurn(edge: ToolbarPosition): Float = when (edge) {
     ToolbarPosition.RIGHT -> -90f
 }
 
+/** The air between two pens, half of it either side: a finger's room, for a pen itself is only half as wide as one. */
+private val PEN_GAP = 10.dp
+
 /**
  * Efnotes pen: the picture lies across the bar with its tip toward the page, its back hidden past
  * the bar's own edge; the armed pen slides out so more of it shows. Each pen takes only its own
@@ -467,8 +473,9 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
             Modifier
-                .then(if (bar.vertical) Modifier.size(bar.thickness, w + 6.dp) else Modifier.size(w + 6.dp, bar.thickness))
+                .then(if (bar.vertical) Modifier.size(bar.thickness, w + PEN_GAP) else Modifier.size(w + PEN_GAP, bar.thickness))
                 .clipToBounds()
+                .semantics { selected = active }
                 .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -522,6 +529,7 @@ private fun LabeledToolButton(icon: ImageVector, contentDescription: String, lab
             Modifier
                 // A rail has less length to spend than a bar has, so its buttons sit a little closer.
                 .then(if (bar.vertical) Modifier.size(bar.thickness - 6.dp, bar.button - 2.dp) else Modifier.height(bar.button).widthIn(min = bar.button))
+                .marked(active)
                 .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -591,7 +599,8 @@ internal fun Swatch(
             .padding(4.dp)
             .clip(CircleShape)
             .background(color)
-            .clickable(onClick = onClick),
+            .saysColour(color, active)
+            .clickable(role = Role.Button, onClick = onClick),
     )
 }
 
@@ -738,9 +747,11 @@ private fun StickerGrid(editor: Editor, files: List<java.io.File>, empty: String
 private fun StickerCell(editor: Editor, file: java.io.File, size: androidx.compose.ui.unit.Dp, onInsert: () -> Unit) {
     val palette = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
+    val name = stringResource(R.string.sticker)
     Box(
         Modifier.size(size).clip(MaterialTheme.shapes.small).background(panelColors().card)
-            .combinedClickable(onClick = onInsert, onLongClick = { menu = true }),
+            .semantics { contentDescription = name }
+            .combinedClickable(role = Role.Button, onClick = onInsert, onLongClick = { menu = true }),
         contentAlignment = Alignment.Center,
     ) {
         StickerThumb(file, size - 10.dp)
