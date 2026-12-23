@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
 class LocalTree(context: Context, val root: String) {
 
     private val resolver = context.contentResolver
+    private val journal = com.xnotes.core.util.SaveJournal.of(context.filesDir)
     val tree: Uri = Uri.parse(root)
     val rootId: String = DocumentsContract.getTreeDocumentId(tree)
 
@@ -228,7 +229,9 @@ class LocalTree(context: Context, val root: String) {
     /** Puts [from]'s bytes in place of the file at [path]. */
     fun overwrite(path: String, from: File): Boolean {
         val uri = uriOf(path) ?: return false
-        return runCatching { com.xnotes.core.util.copyOver(from, COPY_BUFFER) { resolver.openOutputStream(Uri.parse(uri), "wt") } }.getOrDefault(false)
+        return runCatching {
+            journal.put(uri, from, asOf = 0L) { bytes -> com.xnotes.core.util.copyOver(bytes, COPY_BUFFER) { resolver.openOutputStream(Uri.parse(uri), "wt") } }
+        }.getOrDefault(false)
     }
 
     /** Moves the item at [from] to [to], renaming and changing folder as needed; its new uri, or null. */

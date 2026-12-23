@@ -1,5 +1,6 @@
 package com.xnotes.format
 
+import com.xnotes.core.util.layDown
 import com.xnotes.core.FakeImageCodec
 import com.xnotes.core.FakeTextMeasurer
 import com.xnotes.core.geometry.Rect
@@ -245,5 +246,38 @@ class ZipTailTest {
 
         assertTrue(known.sameAs(directoryOf(zipOf("ink", at))))
         assertFalse(known.sameAs(directoryOf(zipOf("ink", at + 60_000L))))
+    }
+
+    /** The editor makes the new end up in a file of its own first, and then lays it over the old one. */
+    @Test fun anEndMadeUpAheadIsTheSameAsOneSplicedInPlace() {
+        val image = imageFile(ByteArray(300_000) { (it % 249).toByte() })
+        for (strokes in intArrayOf(1, 60)) {
+            val inPlace = File.createTempFile("note", ".xnote").apply { deleteOnExit() }
+            write(docWith(strokes = 20, image = image), inPlace)
+            val laid = File.createTempFile("note", ".xnote").apply { deleteOnExit() }
+            inPlace.copyTo(laid, overwrite = true)
+            val assets = codec.imageAssets(docWith(strokes, image))
+            val dir = directoryOf(laid)
+            val ordered = dir.entries.sortedBy { it.localOffset }
+            val tailStart = ordered[assets.size].localOffset
+            val tmp = File.createTempFile("tail", ".zip").apply { deleteOnExit() }
+            FileOutputStream(tmp).use { out ->
+                ZipOutputStream(out).use { zos ->
+                    zos.setLevel(Deflater.BEST_SPEED)
+                    codec.writeTail(zos, docWith(strokes, image), assets)
+                }
+            }
+            val end = File.createTempFile("end", ".tmp").apply { deleteOnExit() }
+            FileInputStream(tmp).use { tail ->
+                val tailDir = ZipTail.read(tail.channel)!!
+                val keep = ordered.subList(0, assets.size)
+                val length = RandomAccessFile(inPlace, "rw").use { ZipTail.splice(it.channel, tailStart, keep, tail.channel, tailDir) }
+                assertEquals(length, RandomAccessFile(end, "rw").use { ZipTail.splice(it.channel, tailStart, keep, tail.channel, tailDir, ahead = tailStart) })
+                assertEquals(length - tailStart, end.length())
+            }
+            RandomAccessFile(laid, "rw").use { to -> FileInputStream(end).use { to.channel.layDown(tailStart, it.channel) } }
+            assertArrayEquals(inPlace.readBytes(), laid.readBytes())
+            assertEquals(strokes + 1, readBack(laid).pages[0].items.size)
+        }
     }
 }

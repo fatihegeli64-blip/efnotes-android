@@ -27,7 +27,8 @@ class CanvasSessionStore(private val dir: File, private val codec: CanvasCodec, 
     /** Whether a canvas session exists, so the host knows which editor to restore into. */
     fun exists(): Boolean = docFile.exists()
 
-    fun save(document: InfiniteDocument, writeDocument: Boolean) {
+    /** [awaits] is when a save still under way took its edits, 0 with none; see [SessionAge]. */
+    fun save(document: InfiniteDocument, writeDocument: Boolean, awaits: Long = 0L) {
         runCatching {
             dir.mkdirs()
             if (writeDocument || !docFile.exists()) {
@@ -42,6 +43,7 @@ class CanvasSessionStore(private val dir: File, private val codec: CanvasCodec, 
             document.path?.let { json.put("path", it) }
             document.displayName?.let { json.put("display_name", it) }
             json.put("dirty", document.dirty)
+            SessionAge.write(json, document.takenAt, awaits)
             meta.write(json)
         }
     }

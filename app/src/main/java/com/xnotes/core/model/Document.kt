@@ -56,6 +56,9 @@ class Document(
     /** Transient: set by the codec when legacy ink was compacted at load (debug overlay readout). */
     var compactedOnLoad = false
 
+    /** Efnotes, transient: when [snapshot] took this copy (epoch ms), 0 for a document in use. */
+    var takenAt = 0L
+
     /** Derived: the storage display name (or path) base name without extension, or "Untitled". */
     val title: String
         get() = displayName?.let { Paths.stem(it) }

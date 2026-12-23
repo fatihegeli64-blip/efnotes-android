@@ -32,7 +32,7 @@ import java.util.zip.ZipEntry
  * **The file is briefly not a valid zip**, between the first byte of the new tail and the last byte
  * of the end record. That window is the size of the manifest, tens of milliseconds. The path this
  * replaces has the same exposure for far longer: it truncates the destination and then spends over
- * a second refilling it.
+ * a second refilling it. Either way [com.xnotes.core.util.SaveJournal] holds the bytes until they are in.
  */
 internal object ZipTail {
 
@@ -134,6 +134,9 @@ internal object ZipTail {
      * then a new end record. [keep] must be exactly the entries of [dest] that live before
      * [tailStart]; their records are reused untouched because their positions have not moved.
      *
+     * With [ahead], [dest] is to hold only what follows that many bytes of the whole file, for the
+     * new end to be made up in a file of its own first; at [tailStart] it holds just that end.
+     *
      * Returns the file's new length, or -1 when the result would not fit a plain zip's 32-bit
      * offsets, in which case nothing has been written.
      */
@@ -143,6 +146,7 @@ internal object ZipTail {
         keep: List<Entry>,
         tail: FileChannel,
         tailDir: Directory,
+        ahead: Long = 0L,
     ): Long {
         val dataLen = tailDir.offset // the tail zip's entries end where its directory begins
         var cdLen = 0L
@@ -155,17 +159,17 @@ internal object ZipTail {
         var pos = tailStart
         var read = 0L
         while (read < dataLen) {
-            val n = tail.transferTo(read, dataLen - read, WritableAt(dest, pos))
+            val n = tail.transferTo(read, dataLen - read, WritableAt(dest, pos - ahead))
             if (n <= 0L) return -1
             read += n
             pos += n
         }
-        for (e in keep) pos += writeAt(dest, pos, e.record)
+        for (e in keep) pos += writeAt(dest, pos - ahead, e.record)
         for (e in tailDir.entries) {
             // The only thing in a directory record that moved: where its local header now starts.
             val moved = e.record.copyOf()
             putU32(moved, 42, e.localOffset + tailStart)
-            pos += writeAt(dest, pos, moved)
+            pos += writeAt(dest, pos - ahead, moved)
         }
         val end = ByteArray(EOCD_LEN)
         putU32(end, 0, EOCD_SIG.toLong())
@@ -173,8 +177,8 @@ internal object ZipTail {
         putU16(end, 10, keep.size + tailDir.entries.size) // entries in total
         putU32(end, 12, cdLen)
         putU32(end, 16, cdAt)
-        pos += writeAt(dest, pos, end)
-        dest.truncate(pos)
+        pos += writeAt(dest, pos - ahead, end)
+        dest.truncate(pos - ahead)
         return pos
     }
 

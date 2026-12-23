@@ -119,6 +119,7 @@ import com.xnotes.core.tools.ToolbarLayout
 import com.xnotes.core.util.DocumentKind
 import com.xnotes.core.util.FileStamp
 import com.xnotes.core.util.NameTemplate
+import com.xnotes.core.util.layDown
 import com.xnotes.format.DocumentCodec
 import com.xnotes.format.FileWindow
 import com.xnotes.format.SvgColors
@@ -604,6 +605,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private val canvasSession = com.xnotes.platform.CanvasSessionStore(sessionDir, canvasCodec, imageDir)
     private val viewStates = com.xnotes.platform.ViewStateStore(com.xnotes.platform.JsonStore.viewStates(appContext))
     private var lastSessionContentVersion = -1
+
+    /** Efnotes: what saves are putting into their files, for the next launch to finish should this one end first. */
+    private val saveJournal = com.xnotes.core.util.SaveJournal.of(appContext.filesDir)
+
+    /** Efnotes: when the note's and the canvas's saves under way took their edits, 0 with none. */
+    private var noteOut = 0L
+    private var canvasOut = 0L
 
     /** Efnotes: whether the session on disk still holds edits its file lacks, and its writes, one after another. */
     private val saveLedger = com.xnotes.core.util.SaveLedger()
@@ -1160,11 +1168,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 try {
                     java.io.FileOutputStream(tmp).use { canvasCodec.write(doc, it) }
                     // Opening the canvas truncates it, so the temp is opened first; see [copyOver].
-                    val copied = com.xnotes.core.util.copyOver(tmp, copyBuffer) {
-                        appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
+                    val entries = entriesIn(tmp)
+                    val copied = saveJournal.put(uri, tmp, doc.takenAt) { bytes ->
+                        com.xnotes.core.util.copyOver(bytes, copyBuffer) {
+                            appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
+                        }
                     }
                     if (!copied) return@runCatching false
-                    rememberStamp(uri, entriesIn(tmp))
+                    rememberStamp(uri, entries)
                     true
                 } finally {
                     tmp.delete()
@@ -1198,6 +1209,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         onDone: (() -> Unit)? = null,
     ) {
         val snapshot = doc.snapshotForWrite()
+        canvasOut = snapshot.takenAt
         canvasPace.saved()
         val wasDirty = doc.dirty
         doc.dirty = false // the snapshot holds these edits; see [startNoteWrite]
@@ -3502,7 +3514,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             canvasSession.clear()
             return
         }
-        canvasSession.save(canvas.document, writeDocument = true)
+        canvasSession.save(canvas.document, writeDocument = true, awaits = if (canvasWriteJob?.isActive == true) canvasOut else 0L)
     }
 
     /** Persist the working session (open document + zoom/scroll) so the next launch
@@ -3528,7 +3540,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val locked = zoomLocked
         val vo = noteViewOverrides
         saveLedger.sessionWritten(state.document, snapshot.dirty)
-        inSessionOrder { session.save(snapshot, zoom, sx, sy, locked, vo, writeDocument = contentChanged) }
+        // A save begun a moment ago has marked the note clean already; until it lands its edits are here alone.
+        val awaits = if (noteWriteJob?.isActive == true) noteOut else 0L
+        inSessionOrder { session.save(snapshot, zoom, sx, sy, locked, vo, writeDocument = contentChanged, awaits = awaits) }
     }
 
     /** Runs [write] on the session's files off the main thread, after the writes asked for before it. */
@@ -3558,8 +3572,24 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val dir = tabSessionDir(id)
             val held = listOf("document.xnote", "canvas.xcanvas").map { java.io.File(dir, it) }.firstOrNull { it.exists() }
                 ?: return@withContext true
-            autosaves(uri) && (stampOf(uri)?.modified ?: -1L) > held.lastModified()
+            if (!autosaves(uri)) return@withContext false
+            val sidecar = com.xnotes.platform.JsonStore(java.io.File(dir, if (held.name == "document.xnote") "session.json" else "canvas-session.json")).read()
+            com.xnotes.platform.SessionAge.outdated(sidecar, saveJournal.landed(uri))
+                ?: stampOf(uri).let { it != null && it.size != 0L && it.modified > held.lastModified() }
         }
+
+    /** Efnotes: at launch, finishes the saves the last run's end cut off, before anything reads their files. */
+    suspend fun finishCutSaves() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        for (cut in saveJournal.cuts()) runCatching {
+            // As in [entriesOf], the streams built on the provider's descriptor are never closed.
+            appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(cut.uri), "rw")?.use { pfd ->
+                saveJournal.finish(cut, java.io.FileInputStream(pfd.fileDescriptor).channel, java.io.FileOutputStream(pfd.fileDescriptor).channel)
+            }
+        }
+    }
+
+    /** Efnotes: the last run's sessions have been gone through, so which of its saves landed is no longer asked. */
+    internal fun forgetLanded() = saveJournal.forgetLanded()
 
     /** What the last run left on screen, as its session's sidecar tells it, and the files that hold it. */
     private class LeftSession(val uri: String?, val name: String?, val dirty: Boolean, val files: List<String>)
@@ -3572,8 +3602,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     suspend fun adoptLaunchSession(adopt: (uri: String?, name: String?) -> Long) {
         val left = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             fun read(sidecar: String, nameKey: String, files: List<String>): LeftSession {
-                val m = com.xnotes.platform.JsonStore(java.io.File(sessionDir, sidecar)).read()
-                return LeftSession(m.optString("path").ifEmpty { null }, m.optString(nameKey).ifEmpty { null }, m.optBoolean("dirty", false), files)
+                val store = com.xnotes.platform.JsonStore(java.io.File(sessionDir, sidecar))
+                val m = store.read()
+                val uri = m.optString("path").ifEmpty { null }
+                var dirty = m.optBoolean("dirty", false)
+                if (!dirty && uri != null && com.xnotes.platform.SessionAge.saveMissing(m, saveJournal.landed(uri))) {
+                    dirty = true
+                    store.write(m.put("dirty", true))
+                }
+                return LeftSession(uri, m.optString(nameKey).ifEmpty { null }, dirty, files)
             }
             when {
                 java.io.File(sessionDir, "canvas.xcanvas").exists() ->
@@ -6683,7 +6720,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** [writeNoteSafely]'s work. */
     private fun writeNoteSafelyNow(uri: String, doc: Document): Boolean {
         // A bundle's bytes must never land in a PDF.
-        if (isPdfFile(uri)) return com.xnotes.platform.PdfExports.locked(uri) { writePdf(uri, doc) }
+        if (isPdfFile(uri)) return com.xnotes.platform.PdfExports.locked(uri) { writePdf(uri, doc) }.also { if (it) saveJournal.landed(uri, doc.takenAt) }
         // Replace only the manifest when everything ahead of it is already right. A splice that
         // fails part way leaves a file that is not a valid zip, and falling through to the full
         // rewrite below is what puts it right, so this must stay ordered this way.
@@ -6696,8 +6733,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 java.io.FileOutputStream(tmp).use { codec.write(doc, it, timing = timing) }
                 val copyStart = System.nanoTime()
                 // Opening the note truncates it, so the temp is opened first; see [copyOver].
-                val copied = com.xnotes.core.util.copyOver(tmp, copyBuffer) {
-                    appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
+                val entries = entriesIn(tmp)
+                val copied = saveJournal.put(uri, tmp, doc.takenAt) { bytes ->
+                    com.xnotes.core.util.copyOver(bytes, copyBuffer) {
+                        appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
+                    }
                 }
                 if (!copied) return@runCatching false
                 state.lastSaveEncodeMs = msBetween(encodeStart, copyStart) // all four for the debug overlay
@@ -6708,7 +6748,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 state.lastSaveManifestBytes = timing.manifestBytes
                 state.lastSaveBytes = tmp.length() // live file size for the debug overlay
                 // The stamp is read back from the provider; the directory is the temp's, whose bytes the file now is.
-                rememberStamp(uri, entriesIn(tmp))
+                rememberStamp(uri, entries)
                 true
             } finally {
                 tmp.delete()
@@ -6743,29 +6783,33 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val encodeStart = System.nanoTime()
         val timing = com.xnotes.format.DocumentCodec.WriteTiming()
         val tmp = tailZip(doc, assets, audio, timing)
+        val end = java.io.File.createTempFile("end", ".tmp", saveTmpDir)
         try {
             val spliceStart = System.nanoTime()
             var entries: com.xnotes.format.ZipTail.Directory? = null
+            // The new end is made up whole in a file of ours, for the journal to hold while it goes over the old one.
             val length = java.io.FileInputStream(tmp).use { tail ->
                 val tailDir = com.xnotes.format.ZipTail.read(tail.channel)
                     ?: return@runCatching false
-                // As in [entriesOf], the streams built on the provider's descriptor are never closed.
-                appContext.contentResolver.openFileDescriptor(target, "rw")?.use { pfd ->
-                    val written = com.xnotes.format.ZipTail.splice(
-                        java.io.FileOutputStream(pfd.fileDescriptor).channel,
-                        tailStart,
-                        keep,
-                        tail.channel,
-                        tailDir,
-                    )
-                    // The directory the file now ends in, read while its descriptor is still open.
-                    if (written >= 0L) entries = runCatching {
-                        com.xnotes.format.ZipTail.read(java.io.FileInputStream(pfd.fileDescriptor).channel)
-                    }.getOrNull()
-                    written
-                } ?: -1L
+                java.io.RandomAccessFile(end, "rw").use {
+                    com.xnotes.format.ZipTail.splice(it.channel, tailStart, keep, tail.channel, tailDir, ahead = tailStart)
+                }
             }
             if (length < 0L) return@runCatching false
+            // As in [entriesOf], the streams built on the provider's descriptor are never closed.
+            val written = appContext.contentResolver.openFileDescriptor(target, "rw")?.use { pfd ->
+                val out = java.io.FileOutputStream(pfd.fileDescriptor).channel
+                saveJournal.put(uri, end, doc.takenAt, at = tailStart, was = out.size()) { bytes ->
+                    java.io.FileInputStream(bytes).use { out.layDown(tailStart, it.channel) }
+                    true
+                }.also {
+                    // The directory the file now ends in, read while its descriptor is still open.
+                    if (it) entries = runCatching {
+                        com.xnotes.format.ZipTail.read(java.io.FileInputStream(pfd.fileDescriptor).channel)
+                    }.getOrNull()
+                }
+            } ?: false
+            if (!written) return@runCatching false
             state.lastSaveEncodeMs = msBetween(encodeStart, spliceStart) // all six for the overlay
             state.lastSaveCopyMs = msSince(spliceStart)
             state.lastSaveManifestMs = msBetween(encodeStart, spliceStart)
@@ -6777,6 +6821,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             true
         } finally {
             tmp.delete()
+            end.delete()
         }
     }.getOrDefault(false)
 
@@ -7047,6 +7092,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     ) {
         val doc = state.document
         val taken = saveLedger.snapshot()
+        noteOut = snapshot.takenAt
         notePace.saved()
         // Clean from here, not once the bytes land: [snapshot] already holds these edits, so an edit
         // arriving mid-write has to mark the document again and be carried by the next autosave.

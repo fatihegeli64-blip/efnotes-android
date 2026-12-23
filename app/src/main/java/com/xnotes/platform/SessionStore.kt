@@ -37,7 +37,8 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
     /**
      * Save [document] and view state. Pass [writeDocument] = false to refresh only
      * the (cheap) view-state sidecar when the document content hasn't changed since
-     * the last save — avoiding re-serializing a large note on every pause.
+     * the last save — avoiding re-serializing a large note on every pause. [awaits] is when a save
+     * still under way took its edits, 0 with none: this session holds them too, see [SessionAge].
      */
     fun save(
         document: Document,
@@ -47,6 +48,7 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
         zoomLocked: Boolean,
         viewOverrides: NoteViewOverrides,
         writeDocument: Boolean,
+        awaits: Long = 0L,
     ) {
         runCatching {
             dir.mkdirs()
@@ -66,6 +68,7 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
                 .put("zoomLocked", zoomLocked)
             document.path?.let { m.put("path", it) }
             document.displayName?.let { m.put("displayName", it) }
+            SessionAge.write(m, document.takenAt, awaits)
             meta.write(ViewOverridesJson.writeNote(m, viewOverrides))
         }
     }

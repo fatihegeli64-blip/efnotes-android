@@ -57,6 +57,10 @@ class InfiniteDocument(
     var created: Long? = null,
 ) {
 
+    /** Efnotes, transient: when [snapshotForWrite] took this copy (epoch ms), 0 for a canvas in use. */
+    var takenAt = 0L
+        private set
+
     /** Something that must be patched when the item list changes: the GL geometry store. */
     interface Listener {
         fun onItemAdded(item: CanvasItem) {}
@@ -113,6 +117,7 @@ class InfiniteDocument(
     fun snapshotForWrite(): InfiniteDocument {
         val copy = InfiniteDocument(dpi, path, displayName, dirty, background, waypoints.toMutableList(), lastView, created)
         copy.backing.addAll(backing)
+        copy.takenAt = System.currentTimeMillis()
         return copy
     }
 

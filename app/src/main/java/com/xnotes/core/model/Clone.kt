@@ -116,4 +116,4 @@ fun Document.snapshot(): Document = Document(
     templates = templates,
     templatePackages = templatePackages,
     newPageSize = newPageSize,
-)
+).also { it.takenAt = System.currentTimeMillis() }
