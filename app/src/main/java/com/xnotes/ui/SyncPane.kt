@@ -136,7 +136,7 @@ private const val BLOCK_ROWS = 8
  * While a note covers it ([live] false) it holds still, so nothing under the note recomposes or animates.
  */
 @Composable
-internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -> Unit, live: Boolean = true) {
+internal fun SyncPane(editor: Editor, onClose: () -> Unit, live: Boolean = true) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val s by remember(live) { if (live) SyncEngine.state else emptyFlow<SyncEngine.State>() }.collectAsState(SyncEngine.state.value)
@@ -155,13 +155,13 @@ internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () ->
     LaunchedEffect(s.connected) { if (!s.connected) view = null }
     LaunchedEffect(s.questions.isEmpty()) { if (s.questions.isEmpty() && view == SyncView.NEEDS_YOU) view = SyncView.CHANGES }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= TWO_PANES
         val shown = view ?: if (wide) SyncView.CHANGES else null
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth()) {
             ScreenHeader(
                 stringResource(R.string.sync),
-                leading = if (sidebarOpen) null else ({ HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar) }),
+                leading = { WindowClose(onClose) },
                 beside = { AboutSync() },
             ) {
                 if (s.connected) {
@@ -171,7 +171,7 @@ internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () ->
                 }
             }
             if (!s.connected) {
-                NotConnected(s, connect, Modifier.weight(1f).fillMaxWidth())
+                NotConnected(s, connect, Modifier.fillMaxWidth().heightIn(min = 320.dp))
             } else {
                 // Worked out again when a list changes, not on every step of a transfer.
                 val rows = remember(s.queue, s.waiting, s.behind, s.transfers.keys) { queueRows(s) }
@@ -179,16 +179,16 @@ internal fun SyncPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () ->
                 val page = @Composable { v: SyncView, onBack: (() -> Unit)?, modifier: Modifier ->
                     SyncPage(editor, s, prefs, rows, v, onBack, open, { deleting = it }, connect, modifier)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
+                Box(Modifier.weight(1f, fill = false).fillMaxWidth().padding(top = 4.dp)) {
                     when {
                         wide -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             SyncFront(s, prefs, rows, shown, live, Modifier.width(RAIL_WIDTH).fillMaxHeight(), open)
                             page(shown ?: SyncView.CHANGES, null, Modifier.weight(1f).fillMaxHeight())
                         }
-                        shown == null -> SyncFront(s, prefs, rows, null, live, Modifier.fillMaxSize(), open)
+                        shown == null -> SyncFront(s, prefs, rows, null, live, Modifier.fillMaxWidth(), open)
                         else -> {
                             BackHandler { view = null }
-                            page(shown, { view = null }, Modifier.fillMaxSize())
+                            page(shown, { view = null }, Modifier.fillMaxWidth().padding(bottom = 16.dp))
                         }
                     }
                 }
@@ -675,20 +675,20 @@ private fun SyncPage(
 ) {
     BoxWithConstraints(modifier.clip(MaterialTheme.shapes.large).background(cardFill())) {
         val table = maxWidth >= TABLE_WIDTH
-        Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
             val list = view.list
             when {
                 view == SyncView.CHANGES -> ChangesPage(s, prefs, rows, table, onBack, onOpen, onConnect)
                 view == SyncView.NEEDS_YOU -> {
                     PageHead(stringResource(R.string.sync_state_needs_you), stringResource(R.string.sync_needs_you_sub), table, onBack)
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
                         items(s.questions.distinctBy { SyncPaths.key(it.path) }, key = { "q:${SyncPaths.key(it.path)}" }) { r -> QuestionRow(editor, r, table) }
                     }
                 }
                 list != null -> {
                     val paths = remember(list, s.synced, s.driveOnly, s.ignored) { listedPaths(s, list) }
                     PageHead(listTitle(list), listSub(list), table, onBack)
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
                         if (paths.isEmpty()) item(key = "empty") { EmptyRow(stringResource(R.string.sync_list_empty)) }
                         items(paths, key = { "l:${SyncPaths.key(it)}" }) { path ->
                             ListRow(editor, list, path, SyncIgnore.lineFor(path, false) in s.ignoreLines, table, onDelete)
@@ -743,7 +743,7 @@ private fun ColumnScope.ChangesPage(
         OutlineButton(XnotesIcons.pull, stringResource(R.string.sync_pull_only), enabled = !busy(s)) { SyncEngine.run(Direction.PULL) }
     }
     val running = s.transfers.values.sortedBy { it.path.lowercase() }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
         s.trouble?.let { t -> item(key = "trouble") { Trouble(t, onConnect) } }
         if (s.syncthing) item(key = "syncthing") { Banner(stringResource(R.string.sync_syncthing), danger = false) }
         // Each way: what moves now, what this pass moves next, and what waits and why.
@@ -809,7 +809,7 @@ private fun ColumnScope.RecentPage(s: SyncEngine.State, table: Boolean, onBack: 
     PageHead(stringResource(R.string.sync_recent), stringResource(R.string.sync_recent_sub), table, onBack) {
         if (s.log.isNotEmpty()) OutlineButton(null, stringResource(R.string.sync_clear)) { SyncEngine.clearLog() }
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
         if (blocks.isEmpty()) item { EmptyRow(stringResource(R.string.sync_log_empty)) }
         blocks.forEachIndexed { i, b ->
             val id = b.startedAt
@@ -899,7 +899,7 @@ private fun PathChip(path: String) {
 @Composable
 private fun ColumnScope.SettingsPage(editor: Editor, s: SyncEngine.State, prefs: Preferences, table: Boolean, onBack: (() -> Unit)?) {
     PageHead(stringResource(R.string.sync_settings), stringResource(R.string.sync_settings_sub), table, onBack)
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+    Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         Figure(stringResource(R.string.sync_account)) {
             Text(s.email.ifEmpty { stringResource(R.string.sync_drive) }, color = LocalPalette.current.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

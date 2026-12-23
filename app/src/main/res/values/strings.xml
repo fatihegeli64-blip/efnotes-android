@@ -448,7 +448,6 @@
     <string name="add_section">Add section</string>
 
     <!-- Preferences -->
-    <string name="back_to_home">Back to home</string>
     <string name="show_sidebar">Open the left menu</string>
     <string name="preferences">Settings</string>
     <string name="use_default">Use the default</string>
@@ -514,7 +513,6 @@
     <string name="tray_went_off">%1$s went off</string>
     <string name="tray_cell">%1$s, %2$s</string>
     <string name="tray_battery">Battery %1$d%%</string>
-    <string name="tray_close_preferences">Close Settings</string>
     <string name="pref_filename_template_help">YYYY YY MM DD HH mm ss expand to the creation date and time. # becomes the number that keeps the name free in its folder.</string>
     <string name="pref_tab_memory_help">Tabs you are not looking at keep their undo while they fit. Past this, the least recently used are unloaded and open again from their file.</string>
 
@@ -654,7 +652,6 @@
     <string name="move_to_folder">Move to folder</string>
     <string name="move_here">Move here</string>
     <string name="preview">Preview</string>
-    <string name="move_to_folder_ellipsis">Move to folder…</string>
     <string name="name_colour_ellipsis">Name colour…</string>
     <string name="err_open_folder">Couldn’t open that folder.</string>
     <string name="moved_one_to_trash">Moved “%1$s” to Trash</string>

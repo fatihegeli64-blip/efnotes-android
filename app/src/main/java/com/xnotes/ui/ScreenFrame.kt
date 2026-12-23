@@ -42,8 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -51,8 +49,8 @@ import com.xnotes.ui.theme.toComposeColor
 
 /*
  * Efnotes: the frame every screen shares, so no page brings a header, a button or a coloured row of
- * its own. Pages of Home (the library, Trash, Cloud, Settings, About) wear a [ScreenHeader], and so do
- * the ones that make a notebook, planner or journal ([CreatePage]) and a sticker's ([TaskScreen]). A
+ * its own. The library, the windows over it (Trash, Cloud, Settings, About: [FloatWindow]), the ones that
+ * make a notebook, planner or journal ([CreatePage]) and a sticker's ([TaskScreen]) all wear a [ScreenHeader]. A
  * control sits in the well with a hairline round it: [RowButton], a picker, a stepper or a field.
  *
  * The app's text comes in these sizes: 22 a screen's title, 18 a page's, 16 a dialog's, 15 a field or
@@ -172,15 +170,6 @@ internal fun BarButton(
     }
 }
 
-/** A task's window: the whole screen, the system bars hidden when the app hides them. */
-@Composable
-internal fun TaskWindow(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        MatchActivityWindow()
-        content()
-    }
-}
-
 /** A [TaskWindow] on the desk, under the header every such window has: Back, its [title] in the middle, its [actions]. */
 @Composable
 internal fun TaskScreen(
@@ -190,7 +179,7 @@ internal fun TaskScreen(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.(gutter: Dp) -> Unit,
 ) {
-    TaskWindow(onDismiss) {
+    TaskWindow(onDismiss, whole = true, closeEnabled = closeEnabled) { close ->
         CompositionLocalProvider(LocalOnDesk provides true) {
             Surface(Modifier.fillMaxSize(), color = LocalPalette.current.desk.toComposeColor()) {
                 BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
@@ -199,7 +188,7 @@ internal fun TaskScreen(
                         Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
                             ScreenHeader(
                                 title,
-                                leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.cancel)) { if (closeEnabled) onDismiss() } },
+                                leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.cancel), onClick = close) },
                                 trailing = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = actions) },
                             )
                         }

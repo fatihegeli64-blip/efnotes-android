@@ -116,11 +116,11 @@ import com.xnotes.ui.theme.toComposeColor
 /** The cover colours the web app offers. */
 internal val COVER_COLORS: List<Rgba> = listOf(0x7A2A4E, 0x3D6FB6, 0x3E8E5A, 0xD9893A, 0x6A4FD8, 0x4A5160).map { Rgba.fromArgb(it or (0xFF shl 24)) }
 
-/** How a [CreatePage] lies on its screen: in two columns when [split]; [columns] page pictures in a row. */
-internal class CreateLayout(val split: Boolean, val roomy: Boolean, val columns: Int, val gutter: Dp, val height: Dp) {
+/** How a [CreatePage] lies in its window: in two columns when [split]; [columns] page pictures in a row. [snug], the fields beside the pictures need part of their room. */
+internal class CreateLayout(val split: Boolean, val roomy: Boolean, snug: Boolean, val columns: Int, val gutter: Dp, val height: Dp) {
     /** The most room one of the two pictures of the [HeroCard] takes. */
-    val sheetW: Dp = if (split || roomy) 142.dp else 108.dp
-    val sheetH: Dp = if (split || roomy) 201.dp else 153.dp
+    val sheetW: Dp = if (snug) 112.dp else if (split || roomy) 142.dp else 108.dp
+    val sheetH: Dp = if (snug) 159.dp else if (split || roomy) 201.dp else 153.dp
 }
 
 /** The settings' column beside the pictures on a wide screen lying flat. */
@@ -186,12 +186,12 @@ internal fun CreatePage(
                 val split = maxWidth >= 960.dp && maxWidth > maxHeight
                 val gutter = if (maxWidth >= 600.dp) 24.dp else 16.dp
                 val room = maxWidth - gutter * 2 - (if (split) CREATE_PANE + gutter else 0.dp) - TILE_CARD_EDGE * 2
-                val layout = CreateLayout(split, !split && maxWidth >= 640.dp, (room / 124.dp).toInt().coerceIn(3, 8), gutter, maxHeight)
+                val layout = CreateLayout(split, !split && maxWidth >= 600.dp, !split && maxWidth in 600.dp..720.dp, (room / 124.dp).toInt().coerceIn(3, 8), gutter, maxHeight)
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
                         ScreenHeader(
                             title,
-                            leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.close_new_note), onClick = onClose) },
+                            leading = { HeaderButton(XnotesIcons.close, stringResource(R.string.close_new_note), onClick = onClose) },
                             trailing = { action() },
                         )
                     }

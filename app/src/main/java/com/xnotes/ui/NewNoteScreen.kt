@@ -169,7 +169,7 @@ internal fun NewNoteScreen(
     onClose: () -> Unit,
     coverEdit: CoverEdit? = null,
 ) {
-    TaskWindow(onClose) {
+    TaskWindow(onClose) { close ->
         val palette = LocalPalette.current
         val panel = panelColors()
         val text = palette.text.toComposeColor()
@@ -605,7 +605,7 @@ internal fun NewNoteScreen(
         val list = rememberLazyListState()
         CreatePage(
             title = stringResource(if (!coverOnly) R.string.new_note_menu else if (coverEdit?.current == null) R.string.add_cover else R.string.change_cover_title),
-            onClose = onClose,
+            onClose = close,
             action = {
                 // While the note is written the button spins; create() ignores another tap.
                 BarButton(

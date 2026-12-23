@@ -59,7 +59,6 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
     val spec = set.copy(name = name.text)
     val pages = remember(set) { PlannerPdf.pageCount(set) }
     val days = remember(set) { PlannerPdf.dayCount(set) }
-    val leave = { if (busy == null) onDismiss() }
 
     // A page to add or leave out, by its picture.
     @Composable
@@ -85,10 +84,10 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
         )
     }
 
-    TaskWindow(leave) {
+    TaskWindow(onDismiss, closeEnabled = busy == null) { close ->
         CreatePage(
             title = stringResource(if (planner) R.string.planner_title else R.string.diary_title),
-            onClose = leave,
+            onClose = close,
             action = {
                 BarButton(
                     if (busy != null) stringResource(R.string.planner_making, (busy * 100).toInt()) else stringResource(R.string.create),

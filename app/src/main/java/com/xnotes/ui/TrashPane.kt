@@ -9,18 +9,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -64,7 +57,7 @@ import java.time.ZoneId
  * go back to their folder on Restore; Empty trash and Delete permanently remove them.
  */
 @Composable
-internal fun TrashPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -> Unit, onOpenPreferences: () -> Unit) {
+internal fun TrashPane(editor: Editor, onClose: () -> Unit, onOpenPreferences: () -> Unit) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val root = editor.browseRoot
@@ -89,17 +82,17 @@ internal fun TrashPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -
     val zone = ZoneId.systemDefault()
     val shown = items.orEmpty().filter { query.isBlank() || it.entry.name.contains(query.trim(), ignoreCase = true) }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val density = LocalDensity.current
             var emptyWidth by remember { mutableStateOf(0.dp) }
-            // Open, the search covers the title: it gets what the menu button and Empty trash leave, up to 300dp.
-            val searchRoom = maxWidth - emptyWidth - 12.dp - (if (sidebarOpen) 0.dp else 48.dp)
+            // Open, the search covers the title: it gets what Close and Empty trash leave, up to 300dp.
+            val searchRoom = maxWidth - emptyWidth - 12.dp - 48.dp
             // On a narrow screen the title keeps its room and Empty trash is its icon alone.
             val labelled = maxWidth >= 840.dp
             ScreenHeader(
                 stringResource(R.string.trash),
-                leading = if (sidebarOpen) null else ({ HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar) }),
+                leading = { WindowClose(onClose) },
             ) {
                 ExplorerSearchField(query, { query = it }, expandedWidth = searchRoom.coerceIn(40.dp, 300.dp))
                 Spacer(Modifier.width(if (labelled) 12.dp else 4.dp))
@@ -133,15 +126,15 @@ internal fun TrashPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -
             )
         }
         Spacer(Modifier.height(10.dp))
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             val wide = maxWidth >= 720.dp
             val list = items
             when {
-                root == null -> EmptyPane(stringResource(R.string.trash_no_root))
-                list == null -> EmptyPane(stringResource(R.string.loading))
-                list.isEmpty() -> EmptyPane(stringResource(R.string.trash_empty), EmptyArt.TRASH)
-                shown.isEmpty() -> EmptyPane(stringResource(R.string.trash_no_match, query.trim()))
-                else -> Column(Modifier.fillMaxSize()) {
+                root == null -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.trash_no_root)) }
+                list == null -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.loading)) }
+                list.isEmpty() -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.trash_empty), EmptyArt.TRASH) }
+                shown.isEmpty() -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.trash_no_match, query.trim())) }
+                else -> Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().height(36.dp).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         TrashHead(stringResource(R.string.sort_name), Modifier.weight(1f).padding(start = 54.dp))
                         if (wide) {
@@ -152,9 +145,7 @@ internal fun TrashPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -
                         Spacer(Modifier.width(150.dp))
                     }
                     Hairline()
-                    // The keyboard slides over the rows; its height joins the end padding so the last ones scroll clear.
-                    val endPad = WindowInsets.ime.exclude(WindowInsets.systemBars).add(WindowInsets(bottom = 16.dp)).asPaddingValues()
-                    LazyColumn(Modifier.weight(1f), contentPadding = endPad) {
+                    LazyColumn(Modifier.weight(1f, fill = false)) {
                         items(shown, key = { it.wrapperDocId }) { item ->
                             TrashRow(
                                 editor, item, wide, rootName ?: stringResource(R.string.the_top_folder), now, clock24, zone, prefs.trashDays,
@@ -174,7 +165,7 @@ internal fun TrashPane(editor: Editor, sidebarOpen: Boolean, onShowSidebar: () -
                     }
                     Text(
                         stringResource(R.string.restore_hint, rootName ?: stringResource(R.string.the_top_folder)),
-                        color = palette.textDim.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp, top = 10.dp),
+                        color = palette.textDim.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 16.dp),
                     )
                 }
             }

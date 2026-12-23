@@ -3,7 +3,8 @@ package com.xnotes.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -78,6 +78,7 @@ import com.xnotes.settings.Preferences
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 
@@ -151,8 +152,6 @@ internal class PrefsState(
 }
 
 /** Two panes side by side from this width; below it the list and a page take turns. */
-private val TWO_PANES = 720.dp
-
 /** How wide a page's cards grow, so a row never stretches across a wide screen. */
 private val PAGE_MAX = 720.dp
 
@@ -164,15 +163,11 @@ private val PAGE_MAX = 720.dp
 @Composable
 fun PreferencesPane(
     editor: Editor,
-    compact: Boolean,
-    sidebarOpen: Boolean,
-    onShowSidebar: () -> Unit,
-    onBackToHome: () -> Unit,
+    onClose: () -> Unit,
     onImportCodeTheme: () -> Unit = {},
     onImportFont: () -> Unit = {},
     onBackup: (export: Boolean) -> Unit = {},
     onOpenSync: () -> Unit = {},
-    onClose: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     var category by rememberSaveable { mutableStateOf<PrefCategory?>(null) }
@@ -189,78 +184,42 @@ fun PreferencesPane(
     // Follow changes made outside the pane too, such as the code theme a picker brings back.
     LaunchedEffect(editor.prefsVersion) { s.prefs = editor.preferences }
 
-    // The leading button of the header: close the sheet, back to Home, or bring the sidebar back.
-    val leading: (@Composable () -> Unit)? = when {
-        onClose != null -> { { HeaderButton(XnotesIcons.close, stringResource(R.string.tray_close_preferences), onClick = onClose) } }
-        compact -> { { HeaderButton(XnotesIcons.prev, stringResource(R.string.back_to_home), onClick = onBackToHome) } }
-        !sidebarOpen -> { { HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar) } }
-        else -> null
-    }
+    val leading = @Composable { WindowClose(onClose) }
 
-    BoxWithConstraints(
-        Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
-    ) {
-        val wide = maxWidth >= TWO_PANES
+    Box(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
         BackHandler(enabled = query.isNotEmpty()) { query = "" }
-        BackHandler(enabled = query.isEmpty() && (sub != null || (!wide && category != null))) {
-            if (sub != null) sub = null else category = null
-        }
-        if (wide) {
-            val shown = category ?: PrefCategory.APPEARANCE
-            Column(Modifier.fillMaxSize()) {
-            ScreenHeader(stringResource(R.string.preferences), leading)
-            Row(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
-                Column(Modifier.width(280.dp).fillMaxHeight()) {
+        BackHandler(enabled = query.isEmpty() && category != null) { if (sub != null) sub = null else category = null }
+        // Each screen keeps the page it shows while it slides away, so the list never flashes into a leaving page.
+        val screen = if (query.isNotBlank() || category == null) null to null else category to sub
+        fun depth(at: Pair<PrefCategory?, PrefSub?>) = when { at.first == null -> 0; at.second == null -> 1; else -> 2 }
+        AnimatedContent(
+            targetState = screen,
+            transitionSpec = {
+                val dir = if (depth(targetState) >= depth(initialState)) 1 else -1
+                // The window sizes itself to the page, so the pages take their own size at once.
+                (slideInHorizontally(Motion.medium()) { w -> dir * w / 6 } + fadeIn(Motion.medium())) togetherWith
+                    (slideOutHorizontally(Motion.medium()) { w -> -dir * w / 6 } + fadeOut(Motion.small())) using SizeTransform(clip = false) { _, _ -> snap() }
+            },
+            label = "prefsPage",
+        ) { (c, p) ->
+            if (c == null) {
+                Column(Modifier.fillMaxWidth()) {
+                    ScreenHeader(stringResource(R.string.preferences), leading)
                     SearchField(query) { query = it }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        PrefCategory.entries.forEach { c ->
-                            Command(c.icon, stringResource(c.title), selected = query.isEmpty() && c == shown, inset = 0.dp) { s.open(c, null) }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                    }
-                }
-                Spacer(Modifier.width(24.dp))
-                Box(Modifier.weight(1f).fillMaxHeight()) {
                     if (query.isNotBlank()) {
                         PrefScroll("search") { SearchResults(s, query.trim()) }
                     } else {
-                        PageContent(s, shown, sub, onBack = { sub = null }.takeIf { sub != null })
-                    }
-                }
-            }
-            }
-        } else {
-            // Each screen keeps the page it shows while it slides away, so the list never flashes into a leaving page.
-            val screen = if (query.isNotBlank() || category == null) null to null else category to sub
-            fun depth(at: Pair<PrefCategory?, PrefSub?>) = when { at.first == null -> 0; at.second == null -> 1; else -> 2 }
-            AnimatedContent(
-                targetState = screen,
-                transitionSpec = {
-                    val dir = if (depth(targetState) >= depth(initialState)) 1 else -1
-                    (slideInHorizontally(tween(220)) { w -> dir * w / 6 } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(220)) { w -> -dir * w / 6 } + fadeOut(tween(110)))
-                },
-                label = "prefsPage",
-            ) { (c, p) ->
-                if (c == null) {
-                    Column(Modifier.fillMaxSize()) {
-                        ScreenHeader(stringResource(R.string.preferences), leading)
-                        SearchField(query) { query = it }
-                        if (query.isNotBlank()) {
-                            PrefScroll("search") { SearchResults(s, query.trim()) }
-                        } else {
-                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                                PREF_PARTS.forEachIndexed { i, (name, cats) ->
-                                    PrefCaption(stringResource(name), top = if (i == 0) 10.dp else 20.dp)
-                                    PrefCard(cats.map { cat -> navItem(stringResource(cat.title), stringResource(cat.subtitle), cat.icon) { s.open(cat, null) } })
-                                }
-                                Spacer(Modifier.height(24.dp))
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                            PREF_PARTS.forEachIndexed { i, (name, cats) ->
+                                PrefCaption(stringResource(name), top = if (i == 0) 10.dp else 20.dp)
+                                PrefCard(cats.map { cat -> navItem(stringResource(cat.title), stringResource(cat.subtitle), cat.icon) { s.open(cat, null) } })
                             }
+                            Spacer(Modifier.height(24.dp))
                         }
                     }
-                } else {
-                    PageContent(s, c, p, onBack = { if (sub != null) sub = null else category = null })
                 }
+            } else {
+                PageContent(s, c, p, onBack = { if (sub != null) sub = null else category = null })
             }
         }
     }
@@ -297,15 +256,15 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 /** A page's scrolling column, its cards held to [PAGE_MAX]; [id] gives each page its own scroll. */
 @Composable
 private fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val narrow = maxWidth < 520.dp
         val scroll = key(id) { rememberScrollState() }
         CompositionLocalProvider(LocalPrefNarrow provides narrow) {
             Column(
                 // Ending at the keyboard's edge scrolls a focused field up out from under it.
-                Modifier.fillMaxSize().imePadding().verticalScroll(scroll),
+                Modifier.fillMaxWidth().imePadding().verticalScroll(scroll),
             ) {
-                Column(Modifier.widthIn(max = PAGE_MAX).fillMaxWidth().padding(bottom = 48.dp), content = content)
+                Column(Modifier.widthIn(max = PAGE_MAX).fillMaxWidth().padding(bottom = 24.dp), content = content)
             }
         }
     }

@@ -434,7 +434,6 @@
     <string name="drop_here">Buraya bırak</string>
     <string name="delete_section">Bölümü sil</string>
     <string name="add_section">Bölüm ekle</string>
-    <string name="back_to_home">Kütüphaneye dön</string>
     <string name="show_sidebar">Sol menüyü aç</string>
     <string name="preferences">Ayarlar</string>
     <string name="use_default">Varsayılanı kullan</string>
@@ -500,7 +499,6 @@
     <string name="tray_went_off">%1$s çaldı</string>
     <string name="tray_cell">%1$s, %2$s</string>
     <string name="tray_battery">Pil %%%1$d</string>
-    <string name="tray_close_preferences">Ayarları kapat</string>
     <string name="pref_filename_template_help">YYYY YY MM DD HH mm ss oluşturma tarih ve saatine dönüşür. # klasörde adı boş tutan sayıya dönüşür.</string>
     <string name="pref_tab_memory_help">Bakmadığın sekmeler sığdığı sürece geri alma geçmişini tutar. Bunu aşınca en az kullanılanlar kapatılır ve dosyasından yeniden açılır.</string>
     <string name="collapse_sidebar">Sol menüyü kapat</string>
@@ -634,7 +632,6 @@
     <string name="move_to_folder">Klasöre taşı</string>
     <string name="move_here">Buraya taşı</string>
     <string name="preview">Önizleme</string>
-    <string name="move_to_folder_ellipsis">Klasöre taşı…</string>
     <string name="name_colour_ellipsis">Renge ad ver…</string>
     <string name="err_open_folder">Bu klasör açılamadı.</string>
     <string name="moved_one_to_trash">“%1$s” çöp kutusuna taşındı</string>

@@ -971,6 +971,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var treeVersion by mutableStateOf(0)
         private set
 
+    /** Efnotes: something was changed beside the explorer, in a window over it: it lists its folder again. */
+    internal fun listAgain() { treeVersion++ }
+
     /** Bumped on every preferences change so open panes refresh (e.g. after an .scm import). */
     var prefsVersion by mutableStateOf(0)
         private set

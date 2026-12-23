@@ -1291,16 +1291,14 @@ private fun EditorScreen(
                         }
                     }
                     if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.TabDragLayer(editor, tabBar)
-                    if (editor.tray.preferencesOpen) {
-                        com.xnotes.ui.PreferencesSheet(
-                            editor,
-                            top = if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.STRIP_H else 0.dp,
-                            onImportCodeTheme = importCodeTheme,
-                            onImportFont = importFont,
-                            onBackup = backup,
-                            onOpenSync = { backstageView = com.xnotes.ui.BackstageView.SYNC; goHome() },
-                        )
-                    }
+                    com.xnotes.ui.PreferencesSheet(
+                        editor,
+                        top = if (com.xnotes.ui.stripShown(tabs, editor.tray)) com.xnotes.ui.STRIP_H else 0.dp,
+                        onImportCodeTheme = importCodeTheme,
+                        onImportFont = importFont,
+                        onBackup = backup,
+                        onOpenSync = { backstageView = com.xnotes.ui.BackstageView.SYNC; goHome() },
+                    )
                 }
             }
             // A book on its way between the library and its pages, over both.

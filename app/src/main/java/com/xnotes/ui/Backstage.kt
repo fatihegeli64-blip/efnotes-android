@@ -1,10 +1,14 @@
 package com.xnotes.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -439,7 +443,6 @@ private fun BackstageContent(
     BackHandler {
         when {
             drawerOpen -> dismissDrawer()
-            // Preferences, About, Trash and Sync are sub-pages of Home: back lands on Home rather than leaving the app.
             view != BackstageView.HOME -> selectView(BackstageView.HOME)
             createMode != CreateMode.NONE -> createMode = CreateMode.NONE
             else -> onExitApp()
@@ -450,9 +453,10 @@ private fun BackstageContent(
     if (compact || EFNOTES_DRAWER_ONLY) {
         Box(Modifier.fillMaxSize().efnotesDesk(palette)) {
             BackstageMain(
-                Modifier.fillMaxSize().comesNear(editor.stage), editor, view, compact, drawerOpen, { animateClose = true; drawerOpen = true }, { selectView(BackstageView.HOME) },
-                calls, createMode, { createMode = it }, onImportCodeTheme, onImportFont, onBackup, link, { selectView(BackstageView.PREFERENCES) }, { selectView(BackstageView.SYNC) },
+                Modifier.fillMaxSize().comesNear(editor.stage), editor, drawerOpen, { animateClose = true; drawerOpen = true },
+                calls, createMode, { createMode = it }, link,
             )
+            LibraryWindows(editor, view, selectView, onImportCodeTheme, onImportFont, onBackup)
             AnimatedVisibility(
                 visible = drawerOpen,
                 enter = fadeIn(animationSpec = tween(SIDEBAR_ANIM_MS)),
@@ -488,8 +492,7 @@ private fun BackstageContent(
                     val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
                     layout(constraints.maxWidth, placeable.height) { placeable.place(inset, 0) }
                 },
-                editor, view, compact, true, { setRailed(false) }, { selectView(BackstageView.HOME) },
-                calls, createMode, { createMode = it }, onImportCodeTheme, onImportFont, onBackup, link, { selectView(BackstageView.PREFERENCES) }, { selectView(BackstageView.SYNC) },
+                editor, true, { setRailed(false) }, calls, createMode, { createMode = it }, link,
             )
             // Both stay composed so a fold never pays to build one; only the current one is measured and placed.
             Layout(
@@ -510,6 +513,7 @@ private fun BackstageContent(
                 val shown = measurables[if (railed) 0 else 1].measure(Constraints(maxHeight = constraints.maxHeight, minHeight = constraints.maxHeight))
                 layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
             }
+            LibraryWindows(editor, view, selectView, onImportCodeTheme, onImportFont, onBackup)
         }
     }
 }
@@ -681,35 +685,49 @@ private fun BackstageRail(modifier: Modifier, nav: SidebarNav, onExpand: () -> U
 private fun BackstageMain(
     modifier: Modifier,
     editor: Editor,
-    view: BackstageView,
-    compact: Boolean,
     sidebarOpen: Boolean,
     onShowSidebar: () -> Unit,
-    onBackToHome: () -> Unit,
     calls: ExplorerCalls,
     createMode: CreateMode,
     onCreateMode: (CreateMode) -> Unit,
+    link: ExplorerLink,
+) {
+    CompositionLocalProvider(LocalOnDesk provides true) {
+        Box(modifier.padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp, bottom = 12.dp)) {
+            HomePane(editor, calls, createMode, onCreateMode, sidebarOpen, onShowSidebar, link)
+        }
+    }
+}
+
+/** Efnotes: Settings, Cloud, Trash and About, each in a window over the library while [view] is on it. */
+@Composable
+private fun LibraryWindows(
+    editor: Editor,
+    view: BackstageView,
+    onSelectView: (BackstageView) -> Unit,
     onImportCodeTheme: () -> Unit,
     onImportFont: () -> Unit,
     onBackup: (Boolean) -> Unit,
-    link: ExplorerLink,
-    onOpenPreferences: () -> Unit,
-    onOpenSync: () -> Unit,
 ) {
-    Column(modifier) {
-        CompositionLocalProvider(LocalOnDesk provides true) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp, bottom = 12.dp)) {
-            when (view) {
-                BackstageView.HOME -> HomePane(editor, calls, createMode, onCreateMode, sidebarOpen, onShowSidebar, link)
-                BackstageView.PREFERENCES -> PreferencesPane(editor, compact, sidebarOpen, onShowSidebar, onBackToHome, onImportCodeTheme, onImportFont, onBackup, onOpenSync)
-                BackstageView.TRASH -> TrashPane(editor, sidebarOpen, onShowSidebar, onOpenPreferences)
-                BackstageView.SYNC -> SyncPane(editor, sidebarOpen, onShowSidebar, live = !editor.homeCovered)
-                BackstageView.ABOUT -> AboutPane {
-                    if (compact) HeaderButton(XnotesIcons.prev, stringResource(R.string.back_to_home), onClick = onBackToHome)
-                    else if (!sidebarOpen) HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), onClick = onShowSidebar)
-                }
+    val close = { onSelectView(BackstageView.HOME) }
+    // Closing, the window still shows what it held.
+    var held by remember { mutableStateOf(view) }
+    if (view != BackstageView.HOME && held != view) held = view
+    // What was put back or brought in from a window stands in the library behind it.
+    LaunchedEffect(view) { if (view == BackstageView.HOME && held != BackstageView.HOME) editor.listAgain() }
+    FloatWindow(view != BackstageView.HOME, close) {
+        AnimatedContent(
+            held,
+            transitionSpec = { fadeIn(Motion.medium()) togetherWith fadeOut(Motion.small(out = true)) using SizeTransform(clip = false) { _, _ -> snap() } },
+            label = "libraryWindow",
+        ) { v ->
+            when (v) {
+                BackstageView.HOME -> Unit
+                BackstageView.PREFERENCES -> PreferencesPane(editor, close, onImportCodeTheme, onImportFont, onBackup, onOpenSync = { onSelectView(BackstageView.SYNC) })
+                BackstageView.TRASH -> TrashPane(editor, close, onOpenPreferences = { onSelectView(BackstageView.PREFERENCES) })
+                BackstageView.SYNC -> SyncPane(editor, close, live = !editor.homeCovered)
+                BackstageView.ABOUT -> AboutPane(close)
             }
-        }
         }
     }
 }
@@ -2286,7 +2304,7 @@ private fun ExplorerSection(
             },
         )
     }
-    // A new note gets the full-screen New note; it opens once it is made.
+    // A new note gets the New note window; it opens once it is made.
     if (createMode == CreateMode.FILE && pendingImport == null && !editor.importing) {
         var busy by remember { mutableStateOf(false) }
         NewNoteScreen(

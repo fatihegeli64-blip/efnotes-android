@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -71,7 +70,7 @@ private const val MIN_FILL_MS = 120L
  * pre-filled (app version + device + OS for bug reports). Back from here returns to Home.
  */
 @Composable
-fun AboutPane(leading: (@Composable () -> Unit)? = null) {
+fun AboutPane(onClose: () -> Unit) {
     val palette = LocalPalette.current
     val ctx = LocalContext.current
 
@@ -92,10 +91,10 @@ fun AboutPane(leading: (@Composable () -> Unit)? = null) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-    ScreenHeader(stringResource(R.string.about), leading)
+    Column(Modifier.fillMaxWidth()) {
+    ScreenHeader(stringResource(R.string.about), leading = { WindowClose(onClose) })
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(

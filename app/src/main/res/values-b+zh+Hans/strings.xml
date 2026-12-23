@@ -332,7 +332,6 @@
     <string name="add_section">添加分组</string>
 
     <!-- Preferences -->
-    <string name="back_to_home">返回首页</string>
     <string name="show_sidebar">打开左侧菜单</string>
     <string name="preferences">偏好设置</string>
     <string name="pref_start_fullscreen">启动时全屏</string>
@@ -454,7 +453,6 @@
     <string name="move_to_folder">移动到文件夹</string>
     <string name="move_here">移到此处</string>
     <string name="preview">预览</string>
-    <string name="move_to_folder_ellipsis">移动到文件夹…</string>
     <string name="name_colour_ellipsis">为颜色命名…</string>
     <string name="err_open_folder">无法打开该文件夹。</string>
     <string name="moved_one_to_trash">已将“%1$s”移到回收站</string>
