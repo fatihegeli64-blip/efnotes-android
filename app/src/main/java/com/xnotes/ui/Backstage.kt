@@ -1,6 +1,7 @@
 package com.xnotes.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,7 +18,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
@@ -98,7 +98,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -271,8 +274,8 @@ fun Backstage(
 /** Width at or above which the sidebar is a persistent pane rather than a drawer. */
 private const val COMPACT_WIDTH_DP = 600
 
-/** Open/close animation duration for the sidebar drawer/pane and its scrim. */
-private const val SIDEBAR_ANIM_MS = 150
+/** How far the library gives way to the drawer that comes over it. */
+private val DRAWER_PUSH = 26.dp
 
 private val SIDEBAR_WIDTH = 264.dp
 private val RAIL_WIDTH = 80.dp
@@ -352,16 +355,12 @@ private fun BackstageContent(
     var drawerOpen by remember { mutableStateOf(false) }
     val railed = editor.backstageRail
     val prefs = remember(editor.prefsVersion) { editor.preferences }
-    // Close animates only on a true dismiss (scrim, back); a command swaps the pane already composed
-    // underneath, so it closes instantly.
-    var animateClose by remember { mutableStateOf(true) }
-    val dismissDrawer = { animateClose = true; drawerOpen = false }
+    val dismissDrawer = { drawerOpen = false }
     val setRailed: (Boolean) -> Unit = { editor.showRail(it) }
 
     val selectView: (BackstageView) -> Unit = { v ->
         if (v == BackstageView.HOME) createMode = CreateMode.NONE
         onSelectView(v)
-        animateClose = false
         drawerOpen = false
     }
     // A sidebar pick the explorer has yet to act on, and the folder or colour filter it is showing.
@@ -451,29 +450,27 @@ private fun BackstageContent(
 
     // Efnotes: no sidebar strip on any screen; the ☰ button opens the menu over the library, as on a phone.
     if (compact || EFNOTES_DRAWER_ONLY) {
+        // The drawer, the shade it casts and the library giving way to it all move by this alone.
+        val out = animateFloatAsState(if (drawerOpen) 1f else 0f, tween(if (drawerOpen) Motion.MEDIUM else 220, easing = Motion.curve), label = "drawer")
+        val drawn by remember { derivedStateOf { out.value > 0f } }
         Box(Modifier.fillMaxSize().efnotesDesk(palette)) {
             BackstageMain(
-                Modifier.fillMaxSize().comesNear(editor.stage), editor, drawerOpen, { animateClose = true; drawerOpen = true },
+                Modifier.fillMaxSize().comesNear(editor.stage).graphicsLayer { translationX = DRAWER_PUSH.toPx() * out.value }, editor, drawerOpen, { drawerOpen = true },
                 calls, createMode, { createMode = it }, link,
             )
             LibraryWindows(editor, view, selectView, onImportCodeTheme, onImportFont, onBackup)
-            AnimatedVisibility(
-                visible = drawerOpen,
-                enter = fadeIn(animationSpec = tween(SIDEBAR_ANIM_MS)),
-                exit = if (animateClose) fadeOut(animationSpec = tween(SIDEBAR_ANIM_MS)) else ExitTransition.None,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Box(Modifier.fillMaxSize().background(palette.materialColors.scrim.withAlpha(82).toComposeColor()).clickable { dismissDrawer() })
-            }
-            AnimatedVisibility(
-                visible = drawerOpen,
-                enter = slideInHorizontally(animationSpec = tween(SIDEBAR_ANIM_MS), initialOffsetX = { -it }),
-                exit = if (animateClose) slideOutHorizontally(animationSpec = tween(SIDEBAR_ANIM_MS), targetOffsetX = { -it }) else ExitTransition.None,
-            ) {
+            if (drawn || drawerOpen) {
+                val shade = palette.materialColors.scrim.toComposeColor()
+                Box(
+                    Modifier.fillMaxSize().drawBehind { drawRect(shade, alpha = 0.32f * out.value) }
+                        // On its way out it leaves the library to the finger.
+                        .then(if (drawerOpen) Modifier.clickable(remember { MutableInteractionSource() }, null) { dismissDrawer() } else Modifier),
+                )
                 // Flush with the screen's edge, so only its open side is rounded.
                 val shape = MaterialTheme.shapes.large.copy(topStart = CornerSize(0.dp), bottomStart = CornerSize(0.dp))
                 BackstageSidebar(
-                    Modifier.width(DRAWER_WIDTH).background(palette.menuBg.toComposeColor(), shape).clip(shape).padding(vertical = SHEET_MARGIN),
+                    Modifier.graphicsLayer { translationX = -(size.width + SHEET_MARGIN.toPx()) * (1f - out.value) }
+                        .width(DRAWER_WIDTH).background(palette.menuBg.toComposeColor(), shape).clip(shape).padding(vertical = SHEET_MARGIN),
                     nav, dismissDrawer,
                 )
             }
@@ -482,7 +479,7 @@ private fun BackstageContent(
         // Expanding pushes the explorer along with the panel; collapsing hands it the room at once and the panel
         // folds away over it, as the old sidebar did, since resizing the grid on every frame is what a fold costs.
         // The width is read only in layout, so neither direction recomposes anything.
-        val width = animateDpAsState(if (railed) RAIL_WIDTH else SIDEBAR_WIDTH, tween(SIDEBAR_ANIM_MS), label = "sidebarWidth")
+        val width = animateDpAsState(if (railed) RAIL_WIDTH else SIDEBAR_WIDTH, Motion.small(), label = "sidebarWidth")
         Box(Modifier.fillMaxSize().background(palette.desk.toComposeColor())) {
             // A navigation surface is always on screen here, so the panes never need their own menu button.
             BackstageMain(
@@ -517,6 +514,9 @@ private fun BackstageContent(
         }
     }
 }
+
+/** The name in the middle of the library's header. */
+private enum class HeadTitle { NONE, LIBRARY, FAVOURITES, FOLDERS }
 
 /** Efnotes: what the drawer's own entries show in place of a folder: every favourite, or the library's folders alone. */
 private enum class LibraryShelf { FAVOURITES, FOLDERS }
@@ -738,11 +738,13 @@ private fun LibraryWindows(
 @Composable
 private fun Modifier.sidebarRow(selected: Boolean, inset: Dp = ROW_INSET): Modifier {
     val shape = MaterialTheme.shapes.large.nested(ROW_INSET, LocalDensity.current)
+    val lit = animateFloatAsState(if (selected) 1f else 0f, Motion.small(), label = "row")
+    val fill = LocalPalette.current.selectionBackground.toComposeColor()
     return fillMaxWidth()
         .padding(horizontal = inset, vertical = 2.dp)
         .height(44.dp)
         .clip(shape)
-        .then(if (selected) Modifier.background(LocalPalette.current.selectionBackground.toComposeColor()) else Modifier)
+        .drawBehind { drawRect(fill, alpha = lit.value) }
 }
 
 /** Content padding inside a sidebar row's pill, wider on the text side (see the menus' rows). */
@@ -768,12 +770,14 @@ internal fun Command(
             .padding(SIDEBAR_ROW_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (selected) palette.selectionForeground.toComposeColor() else navInk()
+        // The ink turns with the row's own light, so it is never white on white.
+        val tint by animateColorAsState(if (selected) palette.selectionForeground.toComposeColor() else navInk(), Motion.small(), label = "rowMark")
+        val ink by animateColorAsState(if (selected) palette.selectionForeground.toComposeColor() else palette.text.toComposeColor(), Motion.small(), label = "rowInk")
         if (mark != null) mark(tint) else Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Text(
             label,
-            color = if (selected) palette.selectionForeground.toComposeColor() else palette.text.toComposeColor(),
+            color = ink,
             fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             modifier = Modifier.weight(1f),
@@ -1199,8 +1203,8 @@ private fun ExplorerSection(
     LaunchedEffect(nav) {
         val target = nav ?: return@LaunchedEffect
         val color = target.color
-        shelf = target.shelf
         if (target.shelf != null) {
+            shelf = target.shelf
             stack.clear()
             opError = null
             colorFilter = null
@@ -1208,9 +1212,11 @@ private fun ExplorerSection(
         } else if (target.recent) {
             showRecent = true
             colorFilter = null
+            shelf = null
         } else if (color != null) {
             colorFilter = color
             showRecent = false
+            shelf = null
         } else {
             val folderUri = target.folderUri
             val chain = if (folderUri == null) emptyList() else withContext(Dispatchers.IO) { editor.folderChain(root, folderUri) }
@@ -1223,6 +1229,7 @@ private fun ExplorerSection(
             }
             colorFilter = null
             showRecent = false
+            shelf = null
         }
         selection.clear()
         columnsPick = null
@@ -1281,9 +1288,12 @@ private fun ExplorerSection(
 
     // Listing. Re-keyed on each return to Home so coming back from the editor re-queries the folder, picking up
     // the just-closed note's new mtime (its tile refreshes) and any newly created/discovered items.
-    val entries by produceState(editor.cachedChildren(root, currentDocId), root, currentDocId, refreshKey, editor.tabs.homeEpoch, editor.treeVersion) {
-        value = withContext(Dispatchers.IO) { editor.browseChildren(root, currentDocId) }
+    // It says whose it is, so the shelf turns to a folder just opened only once there is something to put on it.
+    val listing by produceState(editor.cachedChildren(root, currentDocId)?.let { currentDocId to it }, root, currentDocId, refreshKey, editor.tabs.homeEpoch, editor.treeVersion) {
+        if (value?.first != currentDocId) editor.cachedChildren(root, currentDocId)?.let { value = currentDocId to it }
+        value = currentDocId to withContext(Dispatchers.IO) { editor.browseChildren(root, currentDocId) }
     }
+    val entries = listing?.second
     // Notes only on Google Drive, and the folders holding them, join the folder's own, dimmed, until they
     // are here. Only what the listing needs is read, so a transfer's progress never recomposes the explorer.
     val syncConnected by remember { com.xnotes.platform.sync.SyncEngine.state.map { it.connected }.distinctUntilChanged().flowOn(Dispatchers.Default) }
@@ -1433,9 +1443,29 @@ private fun ExplorerSection(
     val window = windowSize()
     LaunchedEffect(window, currentDocId) { held = null }
     val haptics = LocalHapticFeedback.current
-    val gridState = rememberLazyGridState()
-    val galleryState = rememberLazyGridState()
-    val listState = rememberLazyListState()
+    // Each place keeps how far it was scrolled, so coming back out of a folder finds the shelf as it was left.
+    val kept = Triple(rememberLazyGridState(), rememberLazyGridState(), rememberLazyListState())
+    val places = remember(root) { HashMap<String, ShelfPlace>() }
+    val placeId = when {
+        showRecent -> "recent"
+        colorFilter != null -> "colour:$colorFilter"
+        shelf != null -> "shelf:$shelf"
+        // Its columns already hold every folder on the way, so they are one place.
+        layout == ExplorerLayout.COLUMNS -> "columns"
+        else -> "folder:$currentDocId"
+    }
+    val shownPlace = remember(root) { arrayOfNulls<ShelfPage>(1) }
+    val place = remember(root, placeId) {
+        val chain = stack.map { it.first }
+        val before = shownPlace[0]
+        // One opened anew starts at its top; the shelves around it are left as they were.
+        if (before == null) ShelfPlace(kept.first, kept.second, kept.third).also { places[placeId] = it }
+        else if (before.chain != null && before.chain.size > chain.size && before.chain.subList(0, chain.size) == chain) places.getOrPut(placeId) { ShelfPlace() }
+        else ShelfPlace().also { places[placeId] = it }
+    }
+    val gridState = place.grid
+    val galleryState = place.gallery
+    val listState = place.list
     val timelineState = rememberLazyListState()
     val scrollNow = rememberUpdatedState<ScrollableState>(
         when (layout) { ExplorerLayout.LIST -> listState; ExplorerLayout.GALLERY -> galleryState; ExplorerLayout.TIMELINE -> timelineState; else -> gridState },
@@ -1570,6 +1600,7 @@ private fun ExplorerSection(
         }
     }
     fun syncPathOf(e: BrowseEntry): String? = com.xnotes.platform.sync.SyncEngine.pathOf(e.documentUri)
+    val goingIn = remember(root) { HashSet<String>() }
     val host = remember(root) {
         TileHost(
             isSelected = { e -> selection.any { it.documentUri == e.documentUri } },
@@ -1582,7 +1613,8 @@ private fun ExplorerSection(
             onPulseDone = { e -> if (pulseUri == e.documentUri) pulseUri = null },
             onClick = { e ->
                 opError = null
-                when {
+                // One on its way back into its folder is no longer there to be opened.
+                if (e.documentUri !in goingIn) when {
                     e.cloud -> if (selection.isEmpty()) { if (e.isDir) openCloudFolder(e) else fetchCloud(e, open = true) }
                     selection.isNotEmpty() -> toggleSelect(e)
                     e.isDir -> openFolder(e)
@@ -1603,9 +1635,12 @@ private fun ExplorerSection(
             },
             onPlaced = { e, c ->
                 // A folder only on Drive takes no drop: nothing moves into it before it is here.
-                if (!e.isDir) { if (c == null) onShelf.remove(e.documentUri) else onShelf[e.documentUri] = e }
-                val spots = if (!e.isDir) fileSpots else if (e.cloud) null else folderSpots
-                if (spots != null) { if (c == null) spots.remove(e.documentUri) else spots[e.documentUri] = c }
+                if (!e.isDir) { onShelf[e.documentUri] = e; fileSpots[e.documentUri] = c } else if (!e.cloud) folderSpots[e.documentUri] = c
+            },
+            onGone = { e, c ->
+                val spots = if (e.isDir) folderSpots else fileSpots
+                // One on its way into its folder may stand on the outer shelf already, among the favourites.
+                if (spots[e.documentUri] === c) { spots.remove(e.documentUri); if (!e.isDir) onShelf.remove(e.documentUri) }
             },
             menu = EntryActions(
                 rename = { renaming = it },
@@ -1844,6 +1879,22 @@ private fun ExplorerSection(
         }
     }
 
+    // What is on the shelf now. A folder just opened keeps the shelf before it up until its own items are read.
+    val waiting = placeId.startsWith("folder:") && layout != ExplorerLayout.TIMELINE && listing?.first != currentDocId
+    val page = shownPlace[0]?.takeIf { waiting && it.still } ?: ShelfPage(
+        placeId, if (placeId.startsWith("folder:")) stack.map { it.first } else null, place, layout, view, body, empty, shelves,
+    )
+    val turning = remember(root, page.id) {
+        val before = shownPlace[0]
+        if (before == null || before.id == page.id) null else turnOf(before, page, folderSpots, editor::browseDocId)
+    }
+    SideEffect { shownPlace[0] = page }
+    LaunchedEffect(turning) {
+        val t = turning ?: return@LaunchedEffect
+        if (t.turn.way == TurnWay.OUT_OF) goingIn.addAll(t.before.uris() - page.uris().toSet())
+        try { t.turn.run() } finally { goingIn.clear() }
+    }
+
     val pinchable = layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.TIMELINE
     val filesNow = rememberUpdatedState(arranged.orEmpty())
     val pinnedNow = rememberUpdatedState(pinned)
@@ -1990,26 +2041,29 @@ private fun ExplorerSection(
                 )
             })
             val gridTop: (LazyGridScope.() -> Unit)? = shelfBlock?.let { c -> { item(key = "shelves", span = { GridItemSpan(maxLineSpan) }, contentType = "shelves") { c() } } }
-            when {
-                empty != null && !shelves -> Column(Modifier.fillMaxSize()) {
+            // The place being left stands beside the one shown until the turn between them is done.
+            val going = turning?.takeIf { !it.turn.over && it.before.id != page.id }?.before
+            for (p in listOfNotNull(going, page)) key(p.id) { ShelfLeaf(turning?.turn, p, leaving = p === going) { when {
+                p.empty != null && !p.shelves -> Column(Modifier.fillMaxSize()) {
                     Spacer(Modifier.height(EXPLORER_HEADER))
                     chipRow(48.dp)
-                    EmptyPane(empty.text, empty.art, if (!empty.offersCreate) null else { {
+                    EmptyPane(p.empty.text, p.empty.art, if (!p.empty.offersCreate) null else { {
                         PrimaryButton(XnotesIcons.notebook, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
                         PrimaryButton(XnotesIcons.canvas, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
                         PrimaryButton(XnotesIcons.importDoc, stringResource(R.string.import_pdf), onClick = calls.importPdf)
                     } })
                 }
-                layout == ExplorerLayout.GRID -> GridBody(body, gridState, gridColumns(screenWidthDp, view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
-                layout == ExplorerLayout.GALLERY -> GalleryBody(body, galleryState, galleryColumns(railedWidth, view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
-                layout == ExplorerLayout.LIST -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                p.layout == ExplorerLayout.GRID -> GridBody(p.body, p.place.grid, gridColumns(screenWidthDp, p.view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
+                p.layout == ExplorerLayout.GALLERY -> GalleryBody(p.body, p.place.gallery, galleryColumns(railedWidth, p.view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
+                p.layout == ExplorerLayout.LIST -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     ListBody(
-                        body, listState, wide = maxWidth >= LIST_WIDE,
+                        p.body, p.place.list, wide = maxWidth >= LIST_WIDE,
                         onSort = if (showRecent) null else ({ k -> setView(if (view.sortKey == k) view.copy(descending = !view.descending) else view.copy(sortKey = k, descending = k != ExplorerSortKey.NAME)) }),
                         chips = chipRow,
                         top = shelfBlock?.let { c -> { item(key = "shelves", contentType = "shelves") { c() } } }, modifier = Modifier.fillMaxSize(),
                     )
                 }
+                p !== page -> Unit
                 layout == ExplorerLayout.TIMELINE -> TimelineBody(body, arranged.orEmpty().filterNot { it.isDir }, shownMonth, { timelineMonth = it }, timelineState, chipRow, Modifier.fillMaxSize())
                 // Each column scrolls on its own, so here the chip row stays put under the header.
                 else -> Column(Modifier.fillMaxSize()) {
@@ -2036,7 +2090,7 @@ private fun ExplorerSection(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-            }
+            } } }
             if (syncConnected) {
                 PullToRefreshDefaults.Indicator(
                     state = pullState,
@@ -2084,24 +2138,32 @@ private fun ExplorerSection(
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.in_every_folder), color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1)
                                 ExplorerIcon(XnotesIcons.close, stringResource(R.string.clear_colour_filter), palette.textDim.toComposeColor()) { colorFilter = null; selection.clear() }
-                            } else if (stack.isEmpty()) {
-                                // Efnotes: the library's name is drawn centred over the whole header, below.
-                            } else Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                            }
+                            // Efnotes: at the top the library's name is drawn centred over the whole header, below; the way
+                            // down to a folder comes in from the left as one enters, and stays whole while it goes.
+                            val way = remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+                            if (stack.isNotEmpty()) way.value = stack.toList()
+                            val aside18 = with(density) { 18.dp.roundToPx() }
+                            androidx.compose.animation.AnimatedVisibility(
+                                stack.isNotEmpty() && !showRecent && filter == null,
+                                enter = fadeIn(tween(180, 100, LinearEasing)) + slideInHorizontally(tween(Motion.MEDIUM, 100, Motion.curve)) { -aside18 },
+                                exit = fadeOut(tween(Motion.SMALL, easing = LinearEasing)) + slideOutHorizontally(Motion.medium(out = true)) { -aside18 },
+                            ) { Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     XnotesIcons.home, stringResource(R.string.top_folder),
-                                    tint = (if (stack.isEmpty()) palette.accent else palette.textDim).toComposeColor(),
+                                    tint = palette.textDim.toComposeColor(),
                                     modifier = Modifier.size(18.dp).clip(MaterialTheme.shapes.extraSmall).clickable { stack.clear(); clearUp() },
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Crumb(rootName ?: stringResource(R.string.folder), current = stack.isEmpty()) { stack.clear(); clearUp() }
-                                stack.forEachIndexed { i, (_, name) ->
+                                Crumb(rootName ?: stringResource(R.string.folder), current = false) { stack.clear(); clearUp() }
+                                way.value.forEachIndexed { i, (_, name) ->
                                     Text("/", color = palette.textDim.toComposeColor(), fontSize = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
-                                    Crumb(name, current = i == stack.lastIndex) {
+                                    Crumb(name, current = i == way.value.lastIndex) {
                                         while (stack.size > i + 1) stack.removeAt(stack.lastIndex)
                                         clearUp()
                                     }
                                 }
-                            }
+                            } }
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -2136,12 +2198,21 @@ private fun ExplorerSection(
                     }
                 }
                 // Efnotes: the name sits in the middle of the screen, not of the room the buttons leave.
-                if (stack.isEmpty() && !showRecent && colorFilter == null && !searchOpen) {
-                    val middle = Modifier.align(Alignment.Center).then(aside)
-                    when (shelf) {
-                        LibraryShelf.FAVOURITES -> ScreenTitle(stringResource(R.string.favourites), middle)
-                        LibraryShelf.FOLDERS -> ScreenTitle(stringResource(R.string.folders), middle)
-                        null -> EfnotesTitle(middle)
+                AnimatedContent(
+                    if (stack.isNotEmpty() || showRecent || colorFilter != null || searchOpen) HeadTitle.NONE else when (shelf) {
+                        LibraryShelf.FAVOURITES -> HeadTitle.FAVOURITES
+                        LibraryShelf.FOLDERS -> HeadTitle.FOLDERS
+                        null -> HeadTitle.LIBRARY
+                    },
+                    Modifier.align(Alignment.Center).then(aside),
+                    transitionSpec = { fadeIn(tween(180, 90, LinearEasing)) togetherWith fadeOut(tween(Motion.SMALL, easing = LinearEasing)) using SizeTransform(clip = false) { _, _ -> snap() } },
+                    contentAlignment = Alignment.Center, label = "title",
+                ) { t ->
+                    when (t) {
+                        HeadTitle.NONE -> Unit
+                        HeadTitle.LIBRARY -> EfnotesTitle()
+                        HeadTitle.FAVOURITES -> ScreenTitle(stringResource(R.string.favourites))
+                        HeadTitle.FOLDERS -> ScreenTitle(stringResource(R.string.folders))
                     }
                 }
                 // Registered with the picks, after the search field's, so Back clears them first.
@@ -2739,6 +2810,75 @@ private fun PrimaryButton(icon: ImageVector, label: String, modifier: Modifier =
 }
 
 /** What an empty explorer body says, the picture above it, and whether it offers to make something. */
+/**
+ * A place of the library as it was last drawn, for it to be drawn the same while it goes. [chain] is the folders
+ * down to it, null where it is none.
+ */
+private class ShelfPage(
+    val id: String, val chain: List<String>?, val place: ShelfPlace, val layout: ExplorerLayout, val view: ExplorerView,
+    val body: ExplorerBody, val empty: EmptyState?, val shelves: Boolean,
+) {
+    /** Whether it can be drawn again from this alone. */
+    val still: Boolean get() = layout != ExplorerLayout.TIMELINE && layout != ExplorerLayout.COLUMNS
+    val covers: Boolean get() = layout.showsCovers && empty == null
+
+    fun uris(): List<String> = body.folders.map { it.documentUri } + body.groups.flatMap { g -> g.items.map { it.documentUri } }
+}
+
+private class Turning(val turn: ShelfTurn, val before: ShelfPage)
+
+/** The turn from [before] to [now]. [folders] is where each folder shown stands, [docId] a folder's name in a chain. */
+private fun turnOf(before: ShelfPage, now: ShelfPage, folders: Map<String, LayoutCoordinates>, docId: (String) -> String): Turning {
+    val way = turnWay(before.chain, now.chain, before.covers && now.covers)
+    before.place.turn = null
+    if (way == TurnWay.ASIDE) return Turning(ShelfTurn(way, emptyMap()) { null }, before)
+    val into = way == TurnWay.INTO
+    val inner = if (into) now else before
+    val outer = if (into) before else now
+    val door = inner.chain!![outer.chain!!.size]
+    // Going back out, the outer shelf has yet to be laid out, so its folder is looked for as the turn goes.
+    var stands: LayoutCoordinates? = null
+    val folder = {
+        val c = stands?.takeIf { it.isAttached } ?: folders.entries.firstOrNull { runCatching { docId(it.key) }.getOrNull() == door }?.value.also { stands = it }
+        c?.coverFrame(outer.layout, outer.view)
+    }
+    val from = if (into) folder() else null
+    val shown = if (into) inner.uris() else Snapshot.withoutReadObservation {
+        val state = if (inner.layout == ExplorerLayout.GALLERY) inner.place.gallery else inner.place.grid
+        val known = inner.uris().toSet()
+        state.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.takeIf(known::contains) }
+    }
+    val turn = ShelfTurn(way, shown.withIndex().associate { (i, uri) -> uri to i }) { if (into) from else folder() }
+    inner.place.turn = turn
+    return Turning(turn, before)
+}
+
+/** One place of the library, taking its part in [turn]: the one [leaving], or the one that comes. */
+@Composable
+private fun ShelfLeaf(turn: ShelfTurn?, page: ShelfPage, leaving: Boolean, content: @Composable () -> Unit) {
+    val into = turn?.way == TurnWay.INTO
+    val out = turn?.way == TurnWay.OUT_OF
+    CompositionLocalProvider(LocalShelfPlace provides page.place) {
+        Box(
+            Modifier.fillMaxSize()
+                // Notes go back into their folder over the shelf it stands on; anything else that goes, goes behind.
+                .zIndex(if (!leaving) 0f else if (out) 1f else -1f)
+                .then(if (leaving) Modifier.letsTouchesBy().clearAndSetSemantics {} else Modifier)
+                .graphicsLayer {
+                    if (turn == null) return@graphicsLayer
+                    with(turn) {
+                        when {
+                            if (leaving) into else out -> outer()
+                            into || out -> Unit
+                            leaving -> going()
+                            else -> arriving()
+                        }
+                    }
+                },
+        ) { content() }
+    }
+}
+
 private class EmptyState(val text: String, val art: EmptyArt? = null, val offersCreate: Boolean = false)
 
 /** An empty body: a picture, what is (not) here, and ways to fill it; scrolls when the window is short. */

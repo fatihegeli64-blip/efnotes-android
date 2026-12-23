@@ -113,7 +113,9 @@ internal class TileHost(
     val onPulseDone: (BrowseEntry) -> Unit,
     val onClick: (BrowseEntry) -> Unit,
     val onLongClick: (BrowseEntry) -> Unit,
-    val onPlaced: (BrowseEntry, LayoutCoordinates?) -> Unit,
+    val onPlaced: (BrowseEntry, LayoutCoordinates) -> Unit,
+    /** The tile that stood at these coordinates has gone; the entry may stand elsewhere already. */
+    val onGone: (BrowseEntry, LayoutCoordinates) -> Unit,
     val menu: EntryActions,
     /** How much of an entry's cover shows on the shelf: none of one a held finger has lifted off it. */
     val presence: (BrowseEntry) -> Float = { 1f },
@@ -547,11 +549,12 @@ internal fun EntryMenuFor(b: ExplorerBody, e: BrowseEntry, expanded: Boolean, on
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) { EntryMenuRows(b, e, onDismiss, named = false) }
 }
 
-/** Keeps a tile's coordinates registered for hit-testing a drag, and drops them when it leaves. */
+/** Keeps a tile's coordinates registered for hit-testing a drag, and drops them when it leaves. What it holds comes out of its folder. */
 @Composable
 private fun Modifier.registered(b: ExplorerBody, e: BrowseEntry): Modifier {
-    DisposableEffect(e.documentUri) { onDispose { b.host.onPlaced(e, null) } }
-    return this.onPlaced { b.host.onPlaced(e, it) }
+    val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    DisposableEffect(e.documentUri) { onDispose { here[0]?.let { b.host.onGone(e, it) } } }
+    return this.onPlaced { here[0] = it; b.host.onPlaced(e, it) }.outOfFolder(e.documentUri, here)
 }
 
 /** What sync says of [e] before its name, where a row or a chip has no thumbnail to carry it: the badge's marks, smaller. */
