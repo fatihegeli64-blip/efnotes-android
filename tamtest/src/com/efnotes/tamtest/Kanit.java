@@ -10,6 +10,81 @@ final class Kanit extends Ortak {
         sayfa();
     }
 
+    /**
+     * Yazılıp kapatılan defter rafta başa geçer. Geçiş kaç ms sonra oluyor ve o arada gördüğü kapağa basan kullanıcı
+     * istediği defteri mi açıyor: hangi defterin açıldığı, içine yazılan tek çizginin hangi dosyaya düştüğünden anlaşılır.
+     */
+    void raf() {
+        String[] k = {"Kucuk0", "Kucuk1", "Kucuk2"};
+        hazirla(k);
+        for (int i = 0; i < 8; i++) {
+            String son = sira(k)[2];
+            ac(son); bekle(900);
+            new Araclar(s).sec("Kalem");
+            yaz(1, w * .3f, h * .5f); bekle(300);
+            s.dokunAd("Kütüphane", 1500);
+            long t0 = 0, degisti = 0;
+            String once = "";
+            long bitis = simdi() + 9000;
+            while (simdi() < bitis) {
+                String y = yerler(k);
+                if (y.isEmpty()) { bekle(20); continue; }
+                if (t0 == 0) t0 = simdi();
+                if (!once.isEmpty() && !y.equals(once)) degisti = simdi() - t0;
+                once = y;
+                bekle(20);
+            }
+            s.yaz(Surucu.j("tur", "raf", "i", i, "kitap", son, "sonDegisimMs", degisti, "sira", String.join(",", sira(k))));
+        }
+        int yanlis = 0, deneme = 0;
+        for (int ms : new int[]{0, 300, 600, 1000, 2000}) for (int i = 0; i < 4; i++) {
+            String[] o = sira(k);
+            ac(o[2]); bekle(900);
+            new Araclar(s).sec("Kalem");
+            yaz(1, w * .3f, h * .5f); bekle(300);
+            s.dokunAd("Kütüphane", 1500);
+            if (!kitaplikBekle(8000)) continue;
+            bekle(ms);
+            // Kullanıcının o an gördüğü en baştaki kitap; görüp basması arasında 250 ms.
+            String[] g = sira(k);
+            Surucu.Dugum d = s.bul(g[0]);
+            if (d == null) continue;
+            bekle(250);
+            int[] on = {0, 0, 0};
+            s.dokun(d.x(), d.y() - 150);
+            if (!defterBekle(20000)) continue;
+            bekle(1500);
+            for (int q = 0; q < 3; q++) on[q] = dosya(k[q], 0).oge();
+            new Araclar(s).sec("Kalem");
+            yaz(1, w * .3f, h * .6f);
+            bekle(3200);
+            String acilan = "?";
+            for (int q = 0; q < 3; q++) if (dosya(k[q], 0).oge() > on[q]) acilan = k[q];
+            deneme++;
+            if (!acilan.equals(g[0])) yanlis++;
+            s.yaz(Surucu.j("tur", "raf-basis", "beklemeMs", ms, "istenen", g[0], "acilan", acilan));
+            acik = acilan;
+            kapat(); bekle(2500);
+        }
+        s.denetle("kanit", "kapatip-hemen-basinca-dogru-kitap", yanlis == 0, "deneme", deneme, "yanlis", yanlis);
+    }
+
+    private String yerler(String[] k) {
+        java.util.List<Surucu.Dugum> l = s.ekran();
+        if (!kitaplikMi(l)) return "";
+        StringBuilder b = new StringBuilder();
+        for (String a : k) { Surucu.Dugum d = Surucu.bul(l, a); b.append(a).append(d == null ? "-" : d.r.left / 60 + "/" + d.r.top / 60).append(' '); }
+        return b.toString();
+    }
+
+    /** Raftaki kitaplar, soldan sağa ve yukarıdan aşağı. */
+    private String[] sira(String[] k) {
+        java.util.List<Surucu.Dugum> l = s.ekran();
+        String[] o = k.clone();
+        java.util.Arrays.sort(o, java.util.Comparator.comparingInt(a -> { Surucu.Dugum d = Surucu.bul(l, a); return d == null ? 1 << 30 : d.r.top / 60 * 10000 + d.r.left; }));
+        return o;
+    }
+
     /** Üç çizgi, en alttaki silinip geri alınır: ögeler aynı kalmalı, sıraları da. */
     private void katman() {
         Araclar a = new Araclar(s);

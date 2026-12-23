@@ -102,6 +102,8 @@ class Ortak {
     long ac(String ad) {
         Surucu.Dugum d = kapak(ad);
         if (d == null) { s.not("kapak-yok", ad); return -1; }
+        // Kitaplık kapanan defteri sonradan başa alır: kapak yerine oturmadan basılırsa oraya kayan başka kitap açılır.
+        for (int i = 0; i < 12; i++) { bekle(300); Surucu.Dugum y = kapak(ad); if (y == null) break; boolean ayni = y.r.equals(d.r); d = y; if (ayni) break; }
         long t = simdi();
         s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
         if (!defterBekle(20000)) return -1;
