@@ -1,0 +1,495 @@
+package com.efnotes.tamtest;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.graphics.Bitmap;
+import android.graphics.Point;
+import android.graphics.Rect;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Predicate;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Ekranı okur, parmak ve kalem hareketi üretir, kare ve bellek ölçer, sonuçları satır satır yazar. */
+final class Surucu {
+    static final String PKT = "com.efnotes.defter";
+    static final String GIRIS = PKT + "/com.xnotes.MainActivity";
+    static final String KOK = "/data/media/0/Android/data/" + PKT + "/files";
+
+    final UiAutomation ui;
+    final File cikti;
+    final int en, boy;
+    final float yog;
+    private final PrintWriter rapor;
+    private int basarili, basarisiz, resimNo;
+    /** Son bilinen süreç; değiştiyse uygulama çökmüş ya da öldürülmüştür. */
+    String pid = "";
+
+    Surucu(Instrumentation in, Bundle args) throws Exception {
+        ui = in.getUiAutomation();
+        AccessibilityServiceInfo i = ui.getServiceInfo();
+        i.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        ui.setServiceInfo(i);
+        cikti = new File(in.getContext().getExternalFilesDir(null), args.getString("is", "kesif"));
+        cikti.mkdirs();
+        rapor = new PrintWriter(new java.io.OutputStreamWriter(new FileOutputStream(new File(cikti, "rapor.jsonl"), true), StandardCharsets.UTF_8), true);
+        String[] wm = sh("wm size").trim().split("\\s+");
+        String[] wh = wm[wm.length - 1].split("x");
+        en = Integer.parseInt(wh[0]);
+        boy = Integer.parseInt(wh[1]);
+        yog = in.getContext().getResources().getDisplayMetrics().density;
+    }
+
+    // ---- kabuk ----
+
+    byte[] shHam(String cmd) {
+        try (ParcelFileDescriptor p = ui.executeShellCommand(cmd); InputStream is = new ParcelFileDescriptor.AutoCloseInputStream(p)) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] b = new byte[65536];
+            int n;
+            while ((n = is.read(b)) > 0) o.write(b, 0, n);
+            return o.toByteArray();
+        } catch (Exception e) {
+            return new byte[0];
+        }
+    }
+
+    String sh(String cmd) { return new String(shHam(cmd), StandardCharsets.UTF_8); }
+
+    // ---- rapor ----
+
+    void yaz(JSONObject o) {
+        try { o.put("t", SystemClock.uptimeMillis()); } catch (JSONException ignored) { }
+        rapor.println(o);
+        Log.i("TAMTEST", o.toString());
+    }
+
+    static JSONObject j(Object... kv) {
+        JSONObject o = new JSONObject();
+        try {
+            for (int i = 0; i + 1 < kv.length; i += 2) {
+                Object v = kv[i + 1];
+                if (v instanceof Double && (((Double) v).isNaN() || ((Double) v).isInfinite())) v = null;
+                if (v instanceof Double) v = Math.round((Double) v * 100) / 100.0;
+                o.put((String) kv[i], v);
+            }
+        } catch (JSONException e) { throw new RuntimeException(e); }
+        return o;
+    }
+
+    void not(String ad, Object deger) { yaz(j("tur", "not", "ad", ad, "deger", deger)); }
+
+    /** Bir denetimin sonucu. Başarısızsa ekranın resmi de saklanır. */
+    boolean denetle(String bolum, String ad, boolean tamam, Object... ek) {
+        JSONObject o = j(ek);
+        try {
+            o.put("tur", "denetim").put("bolum", bolum).put("ad", ad).put("tamam", tamam);
+            if (tamam) basarili++; else {
+                basarisiz++;
+                if (basarisiz < 60) o.put("resim", resim("HATA-" + ad));
+            }
+        } catch (JSONException ignored) { }
+        yaz(o);
+        return tamam;
+    }
+
+    String ozet() { return basarili + " basarili, " + basarisiz + " basarisiz"; }
+
+    void kapat() { not("ozet", ozet()); rapor.close(); }
+
+    // ---- ekranı okuma ----
+
+    static final class Dugum {
+        String yazi = "", ad = "", sinif = "";
+        Rect r = new Rect();
+        boolean tik, secili, isaretli, isaretlenir, acik, kayar, yazilir, basili;
+        int derin, pencere;
+        AccessibilityNodeInfo n;
+
+        int x() { return r.centerX(); }
+        int y() { return r.centerY(); }
+        String isim() { return !ad.isEmpty() ? ad : yazi; }
+        @Override public String toString() {
+            return String.format(Locale.ROOT, "%s w%d [%s] \"%s\" {%s}%s%s%s%s%s%s", r.toShortString(), pencere, sinif.replaceAll(".*\\.", ""), yazi.replace('\n', '/'), ad.replace('\n', '/'),
+                tik ? " tik" : "", secili ? " SECILI" : "", isaretlenir ? (isaretli ? " ACIK" : " KAPALI") : "", acik ? "" : " devredisi", kayar ? " kayar" : "", yazilir ? " yazilir" : "");
+        }
+    }
+
+    List<Dugum> ekran() {
+        if (Build.VERSION.SDK_INT >= 34) ui.clearCache();
+        List<Dugum> l = new ArrayList<>();
+        List<AccessibilityWindowInfo> ws = ui.getWindows();
+        for (int w = 0; w < ws.size(); w++) {
+            AccessibilityWindowInfo wi = ws.get(w);
+            if (wi.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
+            AccessibilityNodeInfo k = wi.getRoot();
+            if (k != null) gez(k, l, 0, w);
+        }
+        return l;
+    }
+
+    private void gez(AccessibilityNodeInfo n, List<Dugum> l, int derin, int w) {
+        if (n == null || derin > 60) return;
+        if (!n.isVisibleToUser()) return;
+        Dugum d = new Dugum();
+        d.n = n;
+        d.yazi = n.getText() == null ? "" : n.getText().toString();
+        d.ad = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+        d.sinif = n.getClassName() == null ? "" : n.getClassName().toString();
+        n.getBoundsInScreen(d.r);
+        d.tik = n.isClickable();
+        d.secili = n.isSelected();
+        d.isaretlenir = n.isCheckable();
+        d.isaretli = n.isChecked();
+        d.acik = n.isEnabled();
+        d.kayar = n.isScrollable();
+        d.yazilir = n.isEditable();
+        d.derin = derin;
+        d.pencere = w;
+        l.add(d);
+        for (int i = 0; i < n.getChildCount(); i++) gez(n.getChild(i), l, derin + 1, w);
+    }
+
+    static boolean uyar(Dugum d, String ad) { return d.yazi.equals(ad) || d.ad.equals(ad); }
+
+    static boolean uyarGevsek(Dugum d, String ad) {
+        return d.yazi.startsWith(ad + ",") || d.yazi.startsWith(ad + "\n") || d.ad.startsWith(ad + ",") || (", " + d.yazi + ",").contains(", " + ad + ",") || (", " + d.ad + ",").contains(", " + ad + ",");
+    }
+
+    Dugum bul(String ad) { return bul(ekran(), ad); }
+
+    static Dugum bul(List<Dugum> l, String ad) {
+        for (Dugum d : l) if (uyar(d, ad) && d.r.width() > 0) return d;
+        for (Dugum d : l) if (uyarGevsek(d, ad) && d.r.width() > 0) return d;
+        return null;
+    }
+
+    Dugum bul(Predicate<Dugum> p) { for (Dugum d : ekran()) if (p.test(d)) return d; return null; }
+
+    List<Dugum> hepsi(Predicate<Dugum> p) { List<Dugum> o = new ArrayList<>(); for (Dugum d : ekran()) if (p.test(d)) o.add(d); return o; }
+
+    boolean var(String ad) { return bul(ad) != null; }
+
+    Dugum bekle(String ad, long ms) { return bekle(l -> bul(l, ad), ms); }
+
+    interface Ara { Dugum bul(List<Dugum> l); }
+
+    Dugum bekle(Ara a, long ms) {
+        long son = SystemClock.uptimeMillis() + ms;
+        do {
+            Dugum d = a.bul(ekran());
+            if (d != null) return d;
+            SystemClock.sleep(25);
+        } while (SystemClock.uptimeMillis() < son);
+        return null;
+    }
+
+    boolean yokOlana(String ad, long ms) {
+        long son = SystemClock.uptimeMillis() + ms;
+        do { if (bul(ad) == null) return true; SystemClock.sleep(25); } while (SystemClock.uptimeMillis() < son);
+        return false;
+    }
+
+    /** Ekranda hareket bitene kadar bekler: iki resim aynı kalınca. */
+    long durul(long enCok) {
+        long bas = SystemClock.uptimeMillis();
+        int[] once = null;
+        while (SystemClock.uptimeMillis() - bas < enCok) {
+            int[] simdi = kucuk(24, 40);
+            if (once != null && fark(once, simdi) < 0.4) return SystemClock.uptimeMillis() - bas;
+            once = simdi;
+            SystemClock.sleep(60);
+        }
+        return -1;
+    }
+
+    void dok(String ad) {
+        StringBuilder b = new StringBuilder();
+        for (Dugum d : ekran()) {
+            if (d.yazi.isEmpty() && d.ad.isEmpty() && !d.tik && !d.kayar && !d.yazilir && !d.isaretlenir) continue;
+            for (int i = 0; i < Math.min(d.derin, 14); i++) b.append(' ');
+            b.append(d).append('\n');
+        }
+        dosya(String.format(Locale.ROOT, "%03d-%s.txt", resimNo, temiz(ad)), b.toString().getBytes(StandardCharsets.UTF_8));
+        resim(ad);
+    }
+
+    static String temiz(String s) { String t = s.replaceAll("[^A-Za-z0-9ğüşıöçĞÜŞİÖÇ._-]+", "_"); return t.length() > 60 ? t.substring(0, 60) : t; }
+
+    void dosya(String ad, byte[] b) { try (FileOutputStream o = new FileOutputStream(new File(cikti, ad))) { o.write(b); } catch (Exception ignored) { } }
+
+    String resim(String ad) {
+        String f = String.format(Locale.ROOT, "%03d-%s.jpg", resimNo++, temiz(ad));
+        Bitmap b = ui.takeScreenshot();
+        if (b == null) return "";
+        try (FileOutputStream o = new FileOutputStream(new File(cikti, f))) {
+            Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false);
+            y.compress(Bitmap.CompressFormat.JPEG, 82, o);
+            y.recycle();
+        } catch (Exception ignored) { }
+        b.recycle();
+        return f;
+    }
+
+    Bitmap tamResim() {
+        Bitmap b = ui.takeScreenshot();
+        if (b == null) return null;
+        Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false);
+        b.recycle();
+        return y;
+    }
+
+    int[] kucuk(int w, int h) {
+        Bitmap b = ui.takeScreenshot();
+        if (b == null) return new int[w * h];
+        Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false);
+        Bitmap k = Bitmap.createScaledBitmap(y, w * 4, h * 4, true);
+        int[] p = new int[w * h * 16];
+        k.getPixels(p, 0, w * 4, 0, 0, w * 4, h * 4);
+        b.recycle(); y.recycle(); k.recycle();
+        return p;
+    }
+
+    static double fark(int[] a, int[] b) {
+        long t = 0;
+        for (int i = 0; i < a.length; i++) {
+            t += Math.abs((a[i] >> 16 & 255) - (b[i] >> 16 & 255)) + Math.abs((a[i] >> 8 & 255) - (b[i] >> 8 & 255)) + Math.abs((a[i] & 255) - (b[i] & 255));
+        }
+        return t / 3.0 / a.length;
+    }
+
+    // ---- parmak ve kalem ----
+
+    static final int PARMAK = MotionEvent.TOOL_TYPE_FINGER, KALEM = MotionEvent.TOOL_TYPE_STYLUS, SILGI = MotionEvent.TOOL_TYPE_ERASER;
+
+    private MotionEvent olay(long bas, int eylem, float[][] p, int arac, float basinc) {
+        MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[p.length];
+        MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[p.length];
+        for (int i = 0; i < p.length; i++) {
+            pp[i] = new MotionEvent.PointerProperties();
+            pp[i].id = i;
+            pp[i].toolType = arac;
+            pc[i] = new MotionEvent.PointerCoords();
+            pc[i].x = p[i][0];
+            pc[i].y = p[i][1];
+            pc[i].pressure = basinc;
+            pc[i].size = 0.05f;
+        }
+        int kaynak = arac == PARMAK ? InputDevice.SOURCE_TOUCHSCREEN : InputDevice.SOURCE_STYLUS | InputDevice.SOURCE_TOUCHSCREEN;
+        return MotionEvent.obtain(bas, SystemClock.uptimeMillis(), eylem, p.length, pp, pc, 0, 0, 1f, 1f, 0, 0, kaynak, 0);
+    }
+
+    private void ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) {
+        MotionEvent e = olay(bas, eylem, p, arac, basinc);
+        ui.injectInputEvent(e, bekle);
+        e.recycle();
+    }
+
+    void dokun(float x, float y) { basKaldir(x, y, 45, PARMAK); }
+
+    void basKaldir(float x, float y, long ms, int arac) {
+        long t = SystemClock.uptimeMillis();
+        float[][] p = {{x, y}};
+        ver(t, MotionEvent.ACTION_DOWN, p, arac, 0.6f, true);
+        SystemClock.sleep(ms);
+        ver(t, MotionEvent.ACTION_UP, p, arac, 0f, true);
+    }
+
+    void uzunBas(float x, float y) { basKaldir(x, y, 750, PARMAK); }
+
+    void ciftDokun(float x, float y) { basKaldir(x, y, 30, PARMAK); SystemClock.sleep(70); basKaldir(x, y, 30, PARMAK); }
+
+    /** Noktalardan geçen tek hareket; ms toplam süre, sonunda tut kadar bekler. */
+    void yol(float[][] n, long ms, int arac, long tut) {
+        long t = SystemClock.uptimeMillis();
+        ver(t, MotionEvent.ACTION_DOWN, new float[][]{n[0]}, arac, 0.35f, true);
+        int adim = (int) Math.max(2, ms / 8);
+        for (int i = 1; i <= adim; i++) {
+            float k = i / (float) adim * (n.length - 1);
+            int a = Math.min((int) k, n.length - 2);
+            float f = k - a;
+            float[][] p = {{n[a][0] + (n[a + 1][0] - n[a][0]) * f, n[a][1] + (n[a + 1][1] - n[a][1]) * f}};
+            long hedef = t + i * ms / adim;
+            long kal = hedef - SystemClock.uptimeMillis();
+            if (kal > 0) SystemClock.sleep(kal);
+            ver(t, MotionEvent.ACTION_MOVE, p, arac, 0.35f + 0.4f * (float) Math.sin(Math.PI * i / adim), false);
+        }
+        if (tut > 0) SystemClock.sleep(tut);
+        ver(t, MotionEvent.ACTION_UP, new float[][]{n[n.length - 1]}, arac, 0f, true);
+    }
+
+    void kaydir(float x1, float y1, float x2, float y2, long ms) { yol(new float[][]{{x1, y1}, {x2, y2}}, ms, PARMAK, 0); }
+
+    void kalem(float[][] n, long ms) { yol(n, ms, KALEM, 0); }
+
+    /** İki parmak: aralık r1'den r2'ye, aci1'den aci2'ye; orta nokta (dx,dy) kadar kayar. */
+    void kistir(float cx, float cy, float r1, float r2, double aci1, double aci2, float dx, float dy, long ms) {
+        long t = SystemClock.uptimeMillis();
+        float[][] p = iki(cx, cy, r1, aci1);
+        ver(t, MotionEvent.ACTION_DOWN, new float[][]{p[0]}, PARMAK, 0.6f, true);
+        ver(t, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), p, PARMAK, 0.6f, true);
+        int adim = (int) Math.max(2, ms / 8);
+        for (int i = 1; i <= adim; i++) {
+            float k = i / (float) adim;
+            p = iki(cx + dx * k, cy + dy * k, r1 + (r2 - r1) * k, aci1 + (aci2 - aci1) * k);
+            long kal = t + i * ms / adim - SystemClock.uptimeMillis();
+            if (kal > 0) SystemClock.sleep(kal);
+            ver(t, MotionEvent.ACTION_MOVE, p, PARMAK, 0.6f, false);
+        }
+        SystemClock.sleep(40);
+        ver(t, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), p, PARMAK, 0.6f, true);
+        ver(t, MotionEvent.ACTION_UP, new float[][]{p[0]}, PARMAK, 0f, true);
+    }
+
+    private static float[][] iki(float cx, float cy, float r, double a) {
+        float x = (float) (Math.cos(a) * r), y = (float) (Math.sin(a) * r);
+        return new float[][]{{cx - x, cy - y}, {cx + x, cy + y}};
+    }
+
+    void tus(int kod) {
+        long t = SystemClock.uptimeMillis();
+        ui.injectInputEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, kod, 0), true);
+        ui.injectInputEvent(new KeyEvent(t, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, kod, 0), true);
+    }
+
+    void geri() { tus(KeyEvent.KEYCODE_BACK); }
+
+    boolean dokunAd(String ad, long bekleMs) {
+        Dugum d = bekle(ad, bekleMs);
+        if (d == null) { not("bulunamadi", ad); return false; }
+        dokun(d.x(), d.y());
+        return true;
+    }
+
+    boolean yaziGir(Dugum d, String metin) {
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, metin);
+        d.n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        return d.n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+    }
+
+    // ---- kare, bellek, süreç ----
+
+    static final class Kare {
+        int kare, yavas16, yavas33, yavas100;
+        double uiOrt, uiEn, uiP95, tumOrt, fps, enUzunAra;
+        JSONObject json() { return j("kare", kare, "uiOrt", uiOrt, "uiP95", uiP95, "uiEn", uiEn, "ui16ustu", yavas16, "ui33ustu", yavas33, "ui100ustu", yavas100, "fpsYazilimGpu", fps, "enUzunAra", enUzunAra); }
+    }
+
+    void kareSifirla() { sh("dumpsys gfxinfo " + PKT + " reset"); }
+
+    /** Son sıfırlamadan beri çizilen kareler (en çok son 120): ana iş parçacığının kare başına işi. */
+    Kare kareOku() {
+        List<Double> uis = new ArrayList<>(), tum = new ArrayList<>();
+        List<Long> vs = new ArrayList<>();
+        Set<Long> gorulen = new HashSet<>();
+        String[] bas = null;
+        boolean ic = false;
+        for (String s : sh("dumpsys gfxinfo " + PKT + " framestats").split("\n")) {
+            s = s.trim();
+            if (s.startsWith("---PROFILEDATA---")) { ic = !ic; bas = null; continue; }
+            if (!ic) continue;
+            String[] c = s.split(",");
+            if (bas == null) { bas = c; continue; }
+            long hedef = al(bas, c, "IntendedVsync"), giris = al(bas, c, "HandleInputStart"), sync = al(bas, c, "SyncQueued"), bitis = al(bas, c, "FrameCompleted"), bayrak = al(bas, c, "Flags");
+            if (giris <= 0 || sync <= giris || (bayrak & 1) != 0 && bayrak != 1) continue;
+            if (!gorulen.add(hedef * 31 + giris)) continue;
+            uis.add((sync - giris) / 1e6);
+            if (bitis > giris) tum.add((bitis - giris) / 1e6);
+            vs.add(bitis);
+        }
+        Kare k = new Kare();
+        k.kare = uis.size();
+        if (k.kare == 0) return k;
+        for (double u : uis) { k.uiOrt += u / k.kare; k.uiEn = Math.max(k.uiEn, u); if (u > 16.7) k.yavas16++; if (u > 33.4) k.yavas33++; if (u > 100) k.yavas100++; }
+        List<Double> sirali = new ArrayList<>(uis);
+        java.util.Collections.sort(sirali);
+        k.uiP95 = sirali.get(Math.min(k.kare - 1, (int) (k.kare * 0.95)));
+        for (double u : tum) k.tumOrt += u / tum.size();
+        java.util.Collections.sort(vs);
+        double hareket = 0;
+        int say = 0;
+        for (int i = 1; i < vs.size(); i++) {
+            double ara = (vs.get(i) - vs.get(i - 1)) / 1e6;
+            if (ara > 0 && ara < 700) { hareket += ara; say++; k.enUzunAra = Math.max(k.enUzunAra, ara); }
+        }
+        if (hareket > 0) k.fps = say * 1000.0 / hareket;
+        return k;
+    }
+
+    private static long al(String[] bas, String[] c, String ad) {
+        for (int i = 0; i < bas.length && i < c.length; i++) if (bas[i].equals(ad)) try { return Long.parseLong(c[i].trim()); } catch (NumberFormatException e) { return 0; }
+        return 0;
+    }
+
+    /** Uygulamanın o anki belleği (KB) ve elinde tuttuğu pencere, görünüm, dosya, iş parçacığı sayıları. */
+    JSONObject bellek() {
+        String m = sh("dumpsys meminfo " + PKT);
+        JSONObject o = new JSONObject();
+        try {
+            o.put("pss", sayi(m, "TOTAL PSS:\\s+(\\d+)"));
+            o.put("java", sayi(m, "Java Heap:\\s+(\\d+)"));
+            o.put("yerel", sayi(m, "Native Heap:\\s+(\\d+)"));
+            o.put("grafik", sayi(m, "Graphics:\\s+(\\d+)"));
+            o.put("gorunum", sayi(m, "\\bViews:\\s+(\\d+)"));
+            o.put("pencere", sayi(m, "ViewRootImpl:\\s+(\\d+)"));
+            o.put("etkinlik", sayi(m, "Activities:\\s+(\\d+)"));
+            String p = surec();
+            if (!p.isEmpty()) {
+                o.put("tanitici", sh("su 0 ls /proc/" + p + "/fd").split("\n").length);
+                o.put("izlek", sayi(sh("cat /proc/" + p + "/status"), "Threads:\\s+(\\d+)"));
+            }
+        } catch (JSONException ignored) { }
+        return o;
+    }
+
+    static long sayi(String m, String re) {
+        java.util.regex.Matcher x = java.util.regex.Pattern.compile(re).matcher(m);
+        return x.find() ? Long.parseLong(x.group(1)) : -1;
+    }
+
+    String surec() { return sh("pidof " + PKT).trim(); }
+
+    /** Uygulama hâlâ aynı süreçte mi; değilse çökmüştür. */
+    boolean ayakta(String nerede) {
+        String p = surec();
+        if (p.equals(pid) && !p.isEmpty()) return true;
+        denetle("kararlilik", "surec-" + nerede, false, "onceki", pid, "simdiki", p);
+        if (p.isEmpty()) baslat(false); else pid = p;
+        return false;
+    }
+
+    /** Uygulamayı öne getirir; soguk ise önce kapatır. Süreyi ActivityManager'dan döndürür. */
+    long baslat(boolean soguk) {
+        if (soguk) { sh("am force-stop " + PKT); SystemClock.sleep(400); }
+        String s = sh("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n " + GIRIS);
+        pid = surec();
+        return sayi(s, "TotalTime:\\s+(\\d+)");
+    }
+
+    Point orta() { return new Point(en / 2, boy / 2); }
+
+    static String dizi(Object[] o) { return Arrays.toString(o); }
+}
