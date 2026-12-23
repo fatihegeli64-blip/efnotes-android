@@ -3923,30 +3923,33 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** The tab the panel goes back to when search closes. */
     private var tabBeforeSearch = SidePanelTab.PAGES
 
+    /** Whether the panel was out before search opened it: closing search puts away one it brought out itself. */
+    private var panelBeforeSearch = false
+
     /** Whether the side panel is showing search instead of its tabs. */
     val searchOpen: Boolean get() = sidebarVisible && sidePanelTab == SidePanelTab.SEARCH
 
     /** Shows the side panel's search with its field focused (Ctrl+F, the toolbar's Search). */
     fun openSearch() {
-        if (sidePanelTab != SidePanelTab.SEARCH) tabBeforeSearch = if (sidebarVisible) sidePanelTab else SidePanelTab.PAGES
+        if (!searchOpen) {
+            tabBeforeSearch = if (sidebarVisible) sidePanelTab else SidePanelTab.PAGES
+            panelBeforeSearch = sidebarVisible
+        }
         sidePanelTab = SidePanelTab.SEARCH
         sidebarVisible = true
         searchFocusTick++
     }
 
-    /** Search gives the panel back to its tabs, where it was before. */
+    /** Search gives the panel back as it found it: on the tab it showed, or put away when search brought it out. */
     fun closeSearch() {
-        if (sidePanelTab == SidePanelTab.SEARCH) sidePanelTab = tabBeforeSearch
+        if (sidePanelTab != SidePanelTab.SEARCH) return
+        // Put away, it goes as it stands: its tabs would only flash by.
+        if (panelBeforeSearch) sidePanelTab = tabBeforeSearch else sidebarVisible = false
     }
 
-    /** The toolbar's Search: opens search, or puts the panel away when search is what it shows. */
+    /** The toolbar's Search: opens search, or closes it when it is what the panel shows. */
     fun toggleSearch() {
-        if (searchOpen) {
-            sidebarVisible = false
-            sidePanelTab = tabBeforeSearch
-        } else {
-            openSearch()
-        }
+        if (searchOpen) closeSearch() else openSearch()
     }
 
     // --- search (the side panel's Search tab) ---
