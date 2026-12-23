@@ -338,7 +338,9 @@ internal fun EntryMenuRows(b: ExplorerBody, e: BrowseEntry, onDismiss: () -> Uni
                 .togetherWith(slideOutHorizontally(Motion.medium()) { if (deeper) -it / 4 else it / 4 } + fadeOut(Motion.small()))
         },
         label = "entryMenu",
-    ) { p -> Column { EntryMenuPage(b, e, p, { page = it }, onDismiss, named = true) } }
+    ) { p ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalPageShown provides (p == page)) { Column { EntryMenuPage(b, e, p, { page = it }, onDismiss, named = true) } }
+    }
 }
 
 @Composable

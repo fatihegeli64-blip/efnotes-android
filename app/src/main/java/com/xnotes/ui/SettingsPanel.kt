@@ -156,6 +156,13 @@ internal fun SettingsButton(name: String, open: Boolean, onOpen: (Boolean) -> Un
     }
 }
 
+/** Whether the page this is read on is the one shown, not one on its way out: only that one answers Back. */
+internal val LocalPageShown = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** Back on a menu's sub-page goes where its own arrow does, a page up, and leaves the menu open. */
+@Composable
+internal fun PageBack(onBack: () -> Unit) = BackHandler(enabled = LocalPageShown.current, onBack = onBack)
+
 /** Shows [page]; a deeper one (by [depth]) slides in from the end and Back slides it out again. */
 @Composable
 internal fun <P> PanelPages(page: P, depth: (P) -> Int, content: @Composable ColumnScope.(P) -> Unit) {
@@ -168,7 +175,9 @@ internal fun <P> PanelPages(page: P, depth: (P) -> Int, content: @Composable Col
                 SizeTransform { _, _ -> tween(PAGE_MS) }
         },
         label = "settingsPage",
-    ) { p -> Column(Modifier.fillMaxWidth()) { content(p) } }
+    ) { p ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalPageShown provides (p == page)) { Column(Modifier.fillMaxWidth()) { content(p) } }
+    }
 }
 
 /** A block of related controls: a card on the panel, or a rounder one on the desk. */
@@ -198,6 +207,7 @@ internal fun PanelGap() {
 @Composable
 internal fun PanelHeader(title: String, onBack: (() -> Unit)? = null, onReset: (() -> Unit)? = null) {
     val palette = LocalPalette.current
+    if (onBack != null) PageBack(onBack)
     Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) RoundButton(XnotesIcons.prev, stringResource(R.string.back), 38.dp, onClick = onBack)
         Text(

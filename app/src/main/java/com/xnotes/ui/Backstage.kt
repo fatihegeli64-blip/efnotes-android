@@ -442,6 +442,7 @@ private fun BackstageContent(
     // explorer's own (more-nested) handler before this one ever sees the press.
     BackHandler {
         when {
+            editor.stage.backWhileOpening() -> Unit // a book just tapped is put back
             drawerOpen -> dismissDrawer()
             view != BackstageView.HOME -> selectView(BackstageView.HOME)
             createMode != CreateMode.NONE -> createMode = CreateMode.NONE

@@ -333,6 +333,19 @@ class BookStage internal constructor(private val app: Editor) {
         app.tabs.leave()
     }
 
+    /**
+     * Back was pressed on the library: true when a note was on its way out of it, which is called off
+     * instead of leaving the app. The library hears of it for the moment between the tap and the
+     * book, or the note, having the screen and a Back of its own.
+     */
+    internal fun backWhileOpening(): Boolean {
+        if (opening) { turnBack(); return true }
+        if (!app.opening && !app.tabs.settling && app.tabs.home) return false
+        app.cancelOpenInProgress()
+        app.tabs.leave()
+        return true
+    }
+
     private fun giveBack(g: Going) {
         val back = Going(g.slot, opening = false, g.look.copy(press = 0f))
         back.place = g.place

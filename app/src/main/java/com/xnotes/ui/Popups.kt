@@ -799,6 +799,7 @@ internal val MENU_ICON = 20.dp
 /** The first row of a menu's sub-page: its [label], and the way back to the rows it came from. */
 @Composable
 internal fun MenuBack(label: String, onBack: () -> Unit) {
+    PageBack(onBack)
     DropdownMenuItem(
         text = { Text(label, fontWeight = FontWeight.Medium) },
         onClick = onBack,
