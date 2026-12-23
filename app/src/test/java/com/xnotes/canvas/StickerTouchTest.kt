@@ -78,7 +78,7 @@ class StickerTouchTest {
 
     @Test
     fun oneFingerJustBesideDragsItToo() {
-        for (tool in listOf(Tool.SELECT, Tool.LASSO, Tool.PEN, Tool.HIGHLIGHTER, Tool.ERASER)) {
+        for (tool in listOf(Tool.SELECT, Tool.LASSO, Tool.PEN, Tool.HIGHLIGHTER, Tool.ERASER, Tool.PAN)) {
             sticker.rect = rect0
             ctrl.setTool(tool)
             ctrl.selectPlaced(0, listOf(sticker))
@@ -87,6 +87,23 @@ class StickerTouchTest {
             assertPageStill()
             assertSelected()
         }
+    }
+
+    /** As a sticker is put on the page the Pan tool is usually the one armed. */
+    @Test
+    fun withPanArmedAPressOnItIsTheStickers() {
+        for (pen in listOf(false, true)) {
+            sticker.rect = rect0
+            ctrl.setTool(Tool.PAN)
+            ctrl.selectPlaced(0, listOf(sticker))
+            touch.wait(1_000).press(0, at(450.0, 680.0), pen).drag(0 to at(550.0, 630.0)).lift(0)
+            assertEquals(500.0, sticker.rect.left, 1e-3)
+            assertPageStill()
+            assertSelected()
+        }
+        touch.wait(1_000).press(0, at(850.0, 1000.0)).drag(0 to at(850.0, 900.0)).lift(0)
+        assertEquals("off it the page still scrolls", scroll0 + 100.0, st.scrollY, 1.0)
+        assertEquals(500.0, sticker.rect.left, 1e-3)
     }
 
     @Test

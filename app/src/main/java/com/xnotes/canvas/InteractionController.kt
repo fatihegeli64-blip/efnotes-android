@@ -922,11 +922,12 @@ class InteractionController(
             // While something is selected, the stylus grabs that selection (resize on a handle,
             // move on the body) instead of inking through it, matching the finger. Off the
             // selection a pen or tape draws and dismisses it (see beginDraw); the Shape tool only dismisses.
-            hasSelection && drawingIsStylus && (tool.isStroke || tool == Tool.SHAPE || tool == Tool.TAPE) &&
+            hasSelection && drawingIsStylus && (tool.isStroke || tool == Tool.SHAPE || tool == Tool.TAPE || tool == Tool.PAN) &&
                 drawingGrabsSelection(content) -> Tool.SELECT
             // A finger may grab/resize the ACTIVE selection even when finger-draw is off;
-            // off the selection it still pans.
-            toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool.fingerPansWhenOff &&
+            // off the selection it still pans. With Pan armed, too: a sticker just put on the page is
+            // selected, and the finger that lands on it means the sticker, not the page under it.
+            toolType == MotionEvent.TOOL_TYPE_FINGER && (tool == Tool.PAN || (!fingerDraws && tool.fingerPansWhenOff)) &&
                 (fingerHitsSelection(content) || fingerBesideStickers(content)) -> Tool.SELECT
             // Likewise a frozen capture: a finger on a handle or inside it adjusts it.
             toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool == Tool.SCREENSHOT &&

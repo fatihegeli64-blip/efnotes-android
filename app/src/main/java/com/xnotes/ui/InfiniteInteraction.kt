@@ -517,7 +517,7 @@ class InfiniteInteraction(
             else -> null
         }
         val at = viewport.viewportToContent(Pt(vx, vy))
-        val drawing = (tool.isStroke || tool == Tool.SHAPE || tool == Tool.TAPE) && toolType != MotionEvent.TOOL_TYPE_FINGER
+        val drawing = (tool.isStroke || tool == Tool.SHAPE || tool == Tool.TAPE || tool == Tool.PAN) && toolType != MotionEvent.TOOL_TYPE_FINGER
         // Taken before a draft is finished below, since that selects its polygon.
         val selected = hasSelection()
         // With a connector armed, a press on a point it can glue to starts one, or only dismisses what is selected.
@@ -538,7 +538,7 @@ class InfiniteInteraction(
             // and a finger may grab it even with finger-draw off. Both are the paged canvas's
             // rules; without them a selection could only be handled by a stylus.
             onSelection && drawing -> Tool.SELECT
-            toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool.fingerPansWhenOff &&
+            toolType == MotionEvent.TOOL_TYPE_FINGER && (tool == Tool.PAN || (!fingerDraws && tool.fingerPansWhenOff)) &&
                 onSelection -> Tool.SELECT
             toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool.fingerPansWhenOff -> Tool.PAN
             else -> tool
