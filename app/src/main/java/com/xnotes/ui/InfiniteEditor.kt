@@ -311,7 +311,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         view.hover = { interaction.onHover(it) }
         view.afterLayout = { applyInitialView() }
         view.onContextReady = { renderFailure = view.failure }
-        pad.onSurfaceLost = { endFrontInk(); settleHeld() }
+        pad.onSurfaceLost = { wetBackToScene(); settleHeld() }
         view.minimapVisible = minimapVisible
         view.scene = scene
         // Decoding reads a file and can take tens of milliseconds, so it never runs on the render
@@ -1372,6 +1372,10 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
             frontDecided = false
             runPoints = WET_RUN_POINTS
         }
+        if (frontInk && pad.stalled) {
+            wetBackToScene()
+            pad.heal()
+        }
         val bounds = stroke.paintBounds()
         val settled = ribbon.settledCount
         if (settled - wetMeshed >= runPoints) {
@@ -1532,6 +1536,21 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         settleHeld()
         view.setUnbufferedStylus(false)
         pad.endStroke()
+    }
+
+    /**
+     * Take the stroke under the pen off the pad and into the scene, from its first point.
+     *
+     * For a pad that has gone quiet or lost its surface: what it had is on no other surface, so the
+     * runs already handed over are meshed again. The route stays decided, so the stroke ends here.
+     */
+    private fun wetBackToScene() {
+        if (!frontInk) return
+        endFrontInk()
+        wetMeshed = 0
+        wetArc = 0.0
+        runPoints = WET_RUN_POINTS
+        scene.setWetParts(emptyList(), Rect(0.0, 0.0, 0.0, 0.0))
     }
 
     private fun forgetWetStroke() {

@@ -80,6 +80,12 @@ class FrontInk(
     /** Whether this stroke's route has been chosen. */
     private var decided = false
 
+    /** A stroke the pad went quiet on. It stays on the canvas to its end, whatever becomes of the pad. */
+    private var refused: Stroke? = null
+
+    /** Looks at the pad once a stroke has been on it for a moment, for a pen that is down but not moving. */
+    private val watch = Runnable { owner?.let { if (live && pad.stalled) fallBack(it) } }
+
     /** Whether the pad is painting the stroke under the pen. */
     var live = false
         private set
@@ -144,6 +150,7 @@ class FrontInk(
             owner = stroke
         }
         if (!decided) decide(stroke, pageIndex)
+        if (live && pad.stalled) fallBack(stroke)
         if (!live) return
 
         val settled = ribbon.settledCount
@@ -170,6 +177,21 @@ class FrontInk(
     fun surfaceLost() {
         abandon()
         settle()
+    }
+
+    /**
+     * Give [stroke] back to the canvas while the pen is still down, because the pad has gone quiet.
+     *
+     * The canvas has been leaving this ink out for the pad to show. Without this the stroke would be
+     * on no surface at all until the pen lifts, and so would every one after it.
+     */
+    private fun fallBack(stroke: Stroke) {
+        abandon()
+        owner = stroke
+        decided = true
+        refused = stroke
+        pad.heal()
+        view.requestRender()
     }
 
     /** Give the pad back with nothing to hand over: a stroke abandoned, snapped to a shape, or gone. */
@@ -199,6 +221,8 @@ class FrontInk(
      */
     private fun decide(stroke: Stroke, pageIndex: Int) {
         decided = true
+        if (stroke === refused) return
+        refused = null
         // Turned off for this device, so there is no pad to consult and nothing to time against it.
         if (!pad.frontBuffering) return
         if (ItemMesher.passFor(stroke) != InkPass.OPAQUE) return
@@ -312,6 +336,8 @@ class FrontInk(
         // and rebuild, and its extent is the size of everything that present does.
         runPoints = FRONT_RUN_POINTS
         view.setUnbufferedStylus(true)
+        handler.removeCallbacks(watch)
+        handler.postDelayed(watch, GlWetPad.WATCH_MS)
         return true
     }
 
@@ -388,7 +414,12 @@ class FrontInk(
                 handler.removeCallbacks(timeout)
                 if (gen != handoffGen) return@request
                 if (result != PixelCopy.SUCCESS) return@request finish()
-                pad.coverWith(shot, box) { if (gen == handoffGen) finish() }
+                // The pad's thread gets as long again, since one that never answers holds the stroke.
+                handler.postDelayed(timeout, CAPTURE_TIMEOUT_MS)
+                pad.coverWith(shot, box) {
+                    handler.removeCallbacks(timeout)
+                    if (gen == handoffGen) finish()
+                }
             }, handler)
         } catch (e: IllegalArgumentException) {
             handler.removeCallbacks(timeout)

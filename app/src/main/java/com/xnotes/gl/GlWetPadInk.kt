@@ -133,6 +133,11 @@ class GlWetPadInk {
     var why = ""
         private set
 
+    /** Whether that was for want of something the pad needs, rather than for want of ink. */
+    @Volatile
+    var failed = false
+        private set
+
     // --- main thread ---
 
     /**
@@ -252,7 +257,9 @@ class GlWetPadInk {
      * standard as the ink it will become.
      */
     fun draw(surfaceW: Int, surfaceH: Int, samples: Int): Boolean {
+        failed = false
         val s = session ?: run { why = "no session"; return false }
+        failed = true
         val program = ink ?: run { why = "no shader"; return false }
         if (program.contextGen != contextGen) { why = "stale shader"; return false }
         if (s !== current) startSession(s)
@@ -265,13 +272,17 @@ class GlWetPadInk {
 
         drain(s)
         damage.clampTo(s.clip.left, s.clip.top, s.clip.right, s.clip.bottom)
-        if (damage.isEmpty) { why = "no damage, runs=${runPieces.size} tail=${tailPieces.size}"; return false }
+        if (damage.isEmpty) {
+            why = "no damage, runs=${runPieces.size} tail=${tailPieces.size}"
+            failed = false
+            return false
+        }
 
         val dw = damage.width
         val dh = damage.height
         peakW = max(peakW, bucket(dw))
         peakH = max(peakH, bucket(dh))
-        if (!ensureScratch(max(peakW, floorW), max(peakH, floorH), samples)) return false
+        if (!ensureScratch(max(peakW, floorW), max(peakH, floorH), samples)) { why = "no scratch target"; return false }
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, scratchFbo)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
@@ -327,6 +338,7 @@ class GlWetPadInk {
         boxRight = strokeBox.right
         boxBottom = strokeBox.bottom
         damage.clear()
+        failed = false
         return true
     }
 
