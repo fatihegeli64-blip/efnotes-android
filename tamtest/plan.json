@@ -2,10 +2,11 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "sigdir",
-   "is": "senaryo",
+   "ad": "ekkanit",
+   "is": "ekkanit",
    "sure": "3000",
-   "ek": "-e tur 9 -e tohum 101"
+   "ek": "",
+   "ekran": "1200 1920 270"
   }
  ]
 }

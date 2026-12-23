@@ -39,6 +39,86 @@ final class Ek extends Ortak {
         bolum("pdf-kaydet", this::pdfKaydet);
     }
 
+    /** Yalnız iki soru: seçili sticker hangi araçta parmakla tutulur, Kilitle tek başına dosyaya iner mi. */
+    void kanit() {
+        hazirla(K, "Kucuk1");
+        stickerKur();
+        bolum("tutma", this::tutma);
+        bolum("kilit", this::kilitKaydi);
+    }
+
+    private void tutma() {
+        for (String arac : new String[]{"Kaydır", "Kalem", "Kaydır", "Kalem"}) {
+            defterAc();
+            new Araclar(s).sec(arac);
+            int n = resimler().size();
+            if (!stickerKoy()) { de("kondu-" + arac, false); continue; }
+            Rect m = magenta(); double[] a = son();
+            if (m == null || a == null || resimler().size() != n + 1) { de("kondu-" + arac, false, "ekranda", String.valueOf(m)); continue; }
+            s.resim("tutma-" + arac);
+            s.kaydir(m.centerX(), m.centerY(), m.centerX() - 60, m.centerY() + 150, 500); bekle(900);
+            double[] b = son(); Rect m2 = magenta();
+            de("govdeden-tasinir-" + arac, b != null && Math.abs(b[1] - a[1]) > 80, "secili", s.var("Kilitle"), "once", yaz(a), "sonra", yaz(b));
+            if (m2 == null) continue;
+            s.kaydir(m2.right, m2.bottom, m2.right + 70, m2.bottom + 47, 500); bekle(900);
+            double[] c = son(); Rect m3 = magenta();
+            de("koseden-buyur-" + arac, c != null && c[2] > b[2] * 1.2, "secili", s.var("Kilitle"), "once", yaz(b), "sonra", yaz(c));
+            if (m3 == null) continue;
+            s.kaydir(m3.left + m3.width() * .25f, m3.bottom + 24, m3.left + m3.width() * .25f, m3.bottom - 126, 500); bekle(900);
+            double[] d = son();
+            de("yanindan-tasinir-" + arac, d != null && Math.abs(d[1] - c[1]) > 80 && Math.abs(d[2] - c[2]) < 2, "secili", s.var("Kilitle"), "once", yaz(c), "sonra", yaz(d));
+            s.resim("tutma-son-" + arac);
+            Rect m4 = magenta();
+            if (!s.var("Kilitle") && m4 != null) sec(m4, "Kalem");
+            s.dokunAd("Sil", 1500); bekle(700);
+            if (resimler().size() != n) s.not("silinmedi", arac);
+        }
+    }
+
+    private boolean kilitli(String ne) {
+        Rect m = magenta();
+        if (m == null) { s.not("sticker-ekranda-yok", ne); return false; }
+        s.uzunBas(m.centerX(), m.centerY()); bekle(900);
+        boolean k = s.var("Kilidi aç");
+        s.dok("uzun-basma-" + ne);
+        s.geri(); bekle(600);
+        if (kitaplikta()) { acik = null; ac(K); bekle(1500); }
+        else if (s.var("Kilitle")) { s.dokun(w * .8f, h * .7f); bekle(600); }
+        return k;
+    }
+
+    private void kilitKaydi() {
+        for (int i = 0; i < 3; i++) {
+            defterAc();
+            new Araclar(s).sec("Kalem");
+            int n = resimler().size();
+            if (!stickerKoy()) { de("kondu-kilit-" + i, false); continue; }
+            bekle(3000);
+            Rect m = magenta();
+            if (!s.var("Kilitle")) sec(m, "Kalem");
+            boolean bas = s.dokunAd("Kilitle", 1500);
+            bekle(4000);
+            double[] a = son();
+            boolean ekran = kilitli("kilitledikten-sonra-" + i);
+            de("kilitlenince-dosyaya-iner-" + i, a != null && a[5] == 1, "basildi", bas, "uygulamadaKilitli", ekran, "dosyada", yaz(a));
+            if (i == 2) { // Ardından başka bir düzenleme olursa kilit de onunla iner mi?
+                new Araclar(s).sec("Kalem");
+                s.kalem(new float[][]{{w * .3f, h * .68f}, {w * .36f, h * .69f}, {w * .42f, h * .68f}}, 200); bekle(3000);
+                s.yaz(Surucu.j("tur", "kilit-ardindan-yazi", "dosyada", yaz(son())));
+            }
+            kapat(); bekle(2500);
+            double[] b = son();
+            s.baslat(true); acik = null; kitaplikBekle(15000); bekle(1500);
+            ac(K); bekle(1500);
+            boolean sonra = kilitli("yeniden-acinca-" + i);
+            de("yeniden-acinca-kilitli-" + i, sonra && b != null && b[5] == 1, "kapatincaDosyada", yaz(b), "acincaKilitli", sonra);
+            if (sonra) { Rect q = magenta(); if (q != null) { s.uzunBas(q.centerX(), q.centerY()); bekle(900); s.dokunAd("Kilidi aç", 1500); bekle(700); } }
+            Rect q = magenta();
+            if (q != null) { sec(q, "Kalem"); s.dokunAd("Sil", 1500); bekle(700); }
+            if (resimler().size() != n) s.not("silinmedi", "kilit-" + i);
+        }
+    }
+
     private void bolum(String ad, Runnable r) {
         try { r.run(); de(ad + "-ayakta", s.ayakta(ad)); }
         catch (RuntimeException e) { de(ad + "-surucu-hatasi", false, "hata", String.valueOf(e), "yer", e.getStackTrace().length > 0 ? e.getStackTrace()[0].toString() : ""); }
