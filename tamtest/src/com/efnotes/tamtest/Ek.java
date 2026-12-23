@@ -150,6 +150,7 @@ final class Ek extends Ortak {
 
     private void sticker() {
         defterAc();
+        new Araclar(s).sec("Kalem");
         int once = resimler().size();
         boolean kondu = stickerKoy();
         s.resim("sticker-kondu");
@@ -164,6 +165,20 @@ final class Ek extends Ortak {
         double[] b = son(); Rect m2 = magenta();
         de("tek-parmakla-tasinir", b != null && m2 != null && Math.abs(m2.centerX() - m.centerX() + 150) < 40 && Math.abs(m2.centerY() - m.centerY() - 200) < 40 && Math.abs(b[2] - a[2]) < 1, "once", yaz(a), "sonra", yaz(b), "ekranKaymasi", m2 == null ? "-" : (m2.centerX() - m.centerX()) + "," + (m2.centerY() - m.centerY()), "uiEn", kr.uiEn);
         if (b == null || m2 == null) return;
+        // Uygulama Kaydır aracıyla açılır: aynı hareket o araç eldeyken de sticker'ı taşımalı, iki parmak da çalışmalı.
+        for (String arac : new String[]{"Kaydır", "Fosforlu kalem", "Silgi", "Kalem"}) {
+            Rect q0 = magenta();
+            if (q0 == null) break;
+            sec(q0, arac);
+            double[] k0 = son(); q0 = magenta();
+            boolean secili = s.var("Kilitle");
+            int yon = q0.centerY() > h * .55f ? -110 : 110;
+            s.kaydir(q0.centerX(), q0.centerY(), q0.centerX(), q0.centerY() + yon, 500); bekle(900);
+            double[] k1 = son(); Rect q1 = magenta();
+            de("tek-parmakla-tasinir-" + arac, secili && k0 != null && k1 != null && Math.abs(k1[1] - k0[1]) > 60, "secili", secili, "once", yaz(k0), "sonra", yaz(k1), "ekran", q0 + " → " + q1);
+        }
+        m2 = magenta(); b = son();
+        sec(m2, "Kalem");
         // İki parmakla büyütme.
         s.kareSifirla();
         s.kistir(m2.centerX(), m2.centerY(), 60, 120, 0, 0, 0, 0, 500); bekle(900);
@@ -193,6 +208,7 @@ final class Ek extends Ortak {
         de("tasima-geri-al", ayni(g, e), "beklenen", yaz(e), "bulunan", yaz(g));
         s.dokunAd("Yinele", 1500); double[] g2 = son();
         de("tasima-yinele", ayni(g2, f), "beklenen", yaz(f), "bulunan", yaz(g2));
+        parmaklaSecim();
         kilit();
         // Kapatıp açınca aynı.
         double[] h1 = son();
@@ -209,6 +225,19 @@ final class Ek extends Ortak {
         for (int i = 0; i < 3 && s.menuAcik(); i++) { s.geri(); bekle(500); }
     }
 
+    /** Sticker'ı kalemle seçer, sonra [arac] eldeyken seçili bırakır; araç değişince seçim düşerse uzun basarak yeniden seçer. */
+    private void sec(Rect m, String arac) {
+        if (new Araclar(s).sec(arac) == null) s.not("arac-yok", arac);
+        bekle(400);
+        if (s.var("Kilitle")) return;
+        s.uzunBas(m.centerX(), m.centerY()); bekle(900);
+        if (s.var("Kilitle")) return;
+        s.not("uzun-basma-secmedi", arac);
+        new Araclar(s).sec("Seç");
+        s.basKaldir(m.centerX(), m.centerY(), 45, Surucu.KALEM); bekle(900);
+        if (!arac.equals("Seç")) new Araclar(s).sec(arac);
+    }
+
     private static double fark(double a, double b) { double f = (a - b) % (2 * Math.PI); if (f > Math.PI) f -= 2 * Math.PI; if (f < -Math.PI) f += 2 * Math.PI; return f; }
 
     private static boolean ayni(double[] a, double[] b) {
@@ -220,7 +249,8 @@ final class Ek extends Ortak {
     /** Seçim çubuğundaki Kilitle, çubuktaki Kilit: kilitliyken yerinden oynamaz, kilit açılınca oynar, kapanınca yine oynamaz. */
     private void kilit() {
         s.dok("secim-cubugu");
-        if (!s.dokunAd("Kilitle", 1500)) { Rect m = magenta(); if (m != null) { new Araclar(s).sec("Seç"); s.dokun(m.centerX(), m.centerY()); bekle(900); } s.dokunAd("Kilitle", 1500); }
+        if (!s.var("Kilitle")) sec(magenta(), "Kalem");
+        s.dokunAd("Kilitle", 1500);
         bekle(700);
         double[] a = son();
         de("kilitlenir", a != null && a[5] == 1, "dosyada", yaz(a));
@@ -234,8 +264,7 @@ final class Ek extends Ortak {
         s.resim("kilit-acik");
         m = magenta();
         if (m == null) { de("kilit-acikken-oynar", false, "ekranda", "yok"); return; }
-        new Araclar(s).sec("Seç");
-        s.dokun(m.centerX(), m.centerY()); bekle(900);
+        sec(m, "Kalem");
         s.kaydir(m.centerX(), m.centerY(), m.centerX(), m.centerY() - 160, 500); bekle(900);
         double[] b = son();
         de("kilit-acikken-oynar", b != null && Math.abs(b[1] - a[1]) > 100, "once", yaz(a), "sonra", yaz(b));
@@ -250,6 +279,24 @@ final class Ek extends Ortak {
         double[] d = son();
         de("kilit-acikken-kapatinca-kilitli-kalir", d != null && d[5] == 1, "dosyada", yaz(d));
         ac(K); bekle(1500);
+    }
+
+    /** Kısa ve uzun basma, araç araç: sticker'ı parmakla seçmenin hangi yolla olduğu. Yargı değil, kayıt. */
+    private void parmaklaSecim() {
+        for (String arac : new String[]{"Kalem", "Kaydır"}) {
+            Rect m = magenta();
+            if (m == null) return;
+            new Araclar(s).sec(arac);
+            s.dokun(w * .8f, h * .7f); bekle(700);
+            boolean bos = !s.var("Kilitle");
+            s.dokun(m.centerX(), m.centerY()); bekle(900);
+            boolean kisa = s.var("Kilitle");
+            s.dokun(w * .8f, h * .7f); bekle(700);
+            s.uzunBas(m.centerX(), m.centerY()); bekle(900);
+            boolean uzun = s.var("Kilitle") || s.var("Kilidi aç");
+            s.yaz(Surucu.j("tur", "parmakla-secim", "arac", arac, "bosken", bos, "kisa", kisa, "uzun", uzun));
+            s.dokun(w * .8f, h * .7f); bekle(700);
+        }
     }
 
     private void yakinda() {
@@ -337,7 +384,7 @@ final class Ek extends Ortak {
         s.resim("cetvel");
         de("cetvel-gorunur", Surucu.fark(a, b) > .5, "fark", Surucu.fark(a, b));
         // Üstünden tek parmakla taşınır.
-        s.kaydir(w * .5f, h * .5f, w * .5f, h * .62f, 500); bekle(900);
+        s.kaydir(w * .35f, h * .45f, w * .35f, h * .6f, 500); bekle(900);
         int[] c = sayfaResmi();
         de("cetvel-tasinir", Surucu.fark(b, c) > .3, "fark", Surucu.fark(b, c));
         s.resim("cetvel-tasindi");
@@ -426,7 +473,12 @@ final class Ek extends Ortak {
         s.dok("pdf-secici");
         boolean sec = belge("Rapor8");
         for (String n : new String[]{"SELECT", "Select", "OPEN", "Open"}) { Surucu.Dugum d = s.bul(x -> x.yazi.equals(n)); if (d != null && !defterde() && !kitaplikta()) { s.dokun(d.x(), d.y()); bekle(2000); } }
-        bekle(3000);
+        bekle(2000);
+        s.dok("pdf-sorusu");
+        // "Rapor8": PDF olarak tutulur; adı sorulan pencere yanıtlanmadan bir şey olmaz.
+        boolean tut = s.dokunAd("PDF olarak tut", 3000);
+        s.not("pdf-olarak-tut", tut);
+        bekle(4000);
         s.dok("pdf-sonra");
         if (!defterde()) { kitapligaDon(); bekle(1500); s.dok("pdf-kitaplikta"); }
         boolean acildi = defterde() || ac("Rapor8") >= 0;
