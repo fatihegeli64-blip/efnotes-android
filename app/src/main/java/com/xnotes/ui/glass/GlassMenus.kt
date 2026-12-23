@@ -250,7 +250,7 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?) {
     val sheet = if (glassy) Modifier.glass(shape, sheet = true) else Modifier.shadow(6.dp, shape).background(entry.container, shape).border(1.dp, edge, shape)
     CompositionLocalProvider(locals) {
         CompositionLocalProvider(LocalOnGlass provides glassy) {
-            Column(
+            Box(
                 Modifier
                     .placeBy(entry, host, density.run { EDGE.roundToPx() }, rtl)
                     .graphicsLayer {
@@ -263,13 +263,18 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?) {
                     .clip(shape)
                     .then(if (entry.leaving) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
                     // What it is about may be gone by the time it goes back, so it leaves as a picture.
-                    .keepsake(entry.leaving)
-                    .then(entry.modifier)
-                    // As material's dropdown does: as wide as the widest row, so rows that fill the width stop there.
-                    .width(IntrinsicSize.Max)
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 8.dp),
-            ) { if (!entry.leaving) entry.content(this) }
+                    .keepsake(entry.leaving),
+            ) {
+                // All of it goes at once, the column that scrolls included: left behind without its rows
+                // that would draw itself again, empty, in the picture kept of it.
+                if (!entry.leaving) Column(
+                    entry.modifier
+                        // As material's dropdown does: as wide as the widest row, so rows that fill the width stop there.
+                        .width(IntrinsicSize.Max)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 8.dp),
+                ) { entry.content(this) }
+            }
         }
     }
 }
