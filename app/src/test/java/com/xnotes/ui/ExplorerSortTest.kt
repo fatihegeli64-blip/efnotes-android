@@ -104,4 +104,20 @@ class ExplorerSortTest {
             order(ExplorerSortKey.NAME, descending = false, *items),
         )
     }
+
+    /** A note left a moment ago stands first though its file still tells of the save before. */
+    @Test
+    fun aNoteWhoseSaveIsOnItsWayCountsAsWrittenNow() {
+        val items = listOf(
+            entry("a", isDir = false, modified = 20),
+            entry("b", isDir = false, modified = 30),
+            entry("c", isDir = false, modified = 10),
+        )
+        fun order(sent: Map<String, Long>) =
+            items.sortedWith(explorerComparator(ExplorerSortKey.MODIFIED, true, modifiedOf = writtenBy(sent)) { it.created }).map { it.name }
+        assertEquals(listOf("b", "a", "c"), order(emptyMap()))
+        assertEquals(listOf("c", "b", "a"), order(mapOf("uri:c" to 40L)))
+        // Once the file tells of a later one, that counts.
+        assertEquals(listOf("b", "a", "c"), order(mapOf("uri:c" to 5L)))
+    }
 }

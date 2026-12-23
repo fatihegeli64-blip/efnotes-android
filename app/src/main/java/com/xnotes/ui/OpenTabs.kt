@@ -145,6 +145,8 @@ class OpenTabs internal constructor(private val app: Editor) {
     private fun rest() {
         if (home && resting) return
         app.stage.close()
+        app.leavingForHome()
+        app.secondary?.leavingForHome()
         resting = true
         home = true
         homeEpoch++

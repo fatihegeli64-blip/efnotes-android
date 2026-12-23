@@ -88,6 +88,7 @@ internal fun groupEntries(
     now: Long,
     zone: ZoneId,
     weekStart: DayOfWeek = DayOfWeek.MONDAY,
+    modifiedOf: (BrowseEntry) -> Long = { it.modified },
 ): List<EntryGroup> {
     if (items.isEmpty()) return emptyList()
     return when (by) {
@@ -96,7 +97,7 @@ internal fun groupEntries(
             val byCreated = sortKey == ExplorerSortKey.CREATED
             val buckets = LinkedHashMap<String, Pair<DateBucket, MutableList<BrowseEntry>>>()
             for (e in items) {
-                val b = dateBucket(w, if (byCreated) e.created else e.modified, now, zone, weekStart)
+                val b = dateBucket(w, if (byCreated) e.created else modifiedOf(e), now, zone, weekStart)
                 buckets.getOrPut(b.label) { b to ArrayList() }.second.add(e)
             }
             val oldestFirst = !descending && (sortKey == ExplorerSortKey.MODIFIED || byCreated)

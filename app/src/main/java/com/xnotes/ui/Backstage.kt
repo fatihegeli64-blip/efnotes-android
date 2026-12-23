@@ -1376,11 +1376,14 @@ private fun ExplorerSection(
     }
     val kindOf: (BrowseEntry) -> EntryKind = { entryKind(it) }
     val withCreated: (BrowseEntry) -> BrowseEntry = { e -> editor.createdOf(e).let { if (it == e.created) e else e.copy(created = it) } }
-    val arrange: (List<BrowseEntry>) -> List<BrowseEntry> = remember(view.sortKey, view.descending, view.folders, kindFilter, metaTick) {
+    // A note just left has its save still on its way: it takes its new place at once, not under the finger a moment later.
+    val sent = remember(editor.tabs.homeEpoch, editor.treeVersion, entries) { editor.sentToFile }
+    val writtenAt = remember(sent) { writtenBy(sent) }
+    val arrange: (List<BrowseEntry>) -> List<BrowseEntry> = remember(view.sortKey, view.descending, view.folders, kindFilter, metaTick, writtenAt) {
         { list ->
             list.filter { e -> if (e.isDir) view.folders != FolderPlacement.HIDDEN && kindFilter == null else kindFilter == null || kindOf(e) == kindFilter }
                 .map(withCreated)
-                .sortedWith(explorerComparator(view.sortKey, view.descending, foldersFirst = view.folders != FolderPlacement.MIXED) { it.created })
+                .sortedWith(explorerComparator(view.sortKey, view.descending, foldersFirst = view.folders != FolderPlacement.MIXED, modifiedOf = writtenAt) { it.created })
         }
     }
     // Recent keeps the order things were opened in.
@@ -1405,11 +1408,11 @@ private fun ExplorerSection(
     }
     val pool = remember(arranged, view.folders, shelf) { if (shelf == LibraryShelf.FOLDERS) emptyList() else if (view.folders == FolderPlacement.MIXED) arranged.orEmpty() else arranged.orEmpty().filterNot { it.isDir } }
     val colorNames = editor.colorNames
-    val groups = remember(pool, view.groupBy, view.sortKey, view.descending, colorNames, metaTick, showRecent, pinnedUris) {
+    val groups = remember(pool, view.groupBy, view.sortKey, view.descending, colorNames, metaTick, showRecent, pinnedUris, writtenAt) {
         groupEntries(
             words,
             pool, if (showRecent) GroupBy.NONE else view.groupBy, view.sortKey, view.descending, kindOf, { colorNames[it] }, now, ZoneId.systemDefault(),
-            WeekFields.of(java.util.Locale.getDefault()).firstDayOfWeek,
+            WeekFields.of(java.util.Locale.getDefault()).firstDayOfWeek, writtenAt,
         ).let { gs ->
             // Efnotes: favourites first within each group, the rest in the order chosen.
             if (pinnedUris.isEmpty()) gs else gs.map { g -> EntryGroup(g.key, g.label, g.items.sortedBy { if (it.documentUri in pinnedUris) 0 else 1 }, g.color) }

@@ -988,6 +988,24 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var treeVersion by mutableStateOf(0)
         private set
 
+    /**
+     * Efnotes: when each file was last sent to be written, by its URI. The shelf goes by it where the file
+     * itself is still older, so a note just written in stands first as soon as the shelf is seen, and not
+     * once its save has landed, with a finger maybe on its way to the book that stood there.
+     */
+    internal var sentToFile: Map<String, Long> = emptyMap()
+        private set
+
+    private fun sent(uri: String) { app.sentToFile += uri to System.currentTimeMillis() }
+
+    /** The document on screen is about to be left: one with edits has a save coming. */
+    internal fun leavingForHome() {
+        if (!holding) return
+        val canvas = canvasOpen
+        val uri = (if (canvas) canvasAutosaveUri else autosaveUri) ?: return
+        if (if (canvas) infiniteOrNull?.document?.dirty == true else state.document.dirty) sent(uri)
+    }
+
     /** Efnotes: something was changed beside the explorer, in a window over it: it lists its folder again. */
     internal fun listAgain() { treeVersion++ }
 
@@ -1211,6 +1229,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val snapshot = doc.snapshotForWrite()
         canvasOut = snapshot.takenAt
         canvasPace.saved()
+        sent(uri)
         val wasDirty = doc.dirty
         doc.dirty = false // the snapshot holds these edits; see [startNoteWrite]
         canvasWriteJob = autosaveScope.launch {
@@ -1223,6 +1242,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 app.tabsOrNull?.saved(res.uri)
                 listAfterSave()
             } else if (wasDirty) {
+                app.sentToFile -= uri
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
             }
             onDone?.invoke()
@@ -7094,6 +7114,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val taken = saveLedger.snapshot()
         noteOut = snapshot.takenAt
         notePace.saved()
+        sent(uri)
         // Clean from here, not once the bytes land: [snapshot] already holds these edits, so an edit
         // arriving mid-write has to mark the document again and be carried by the next autosave.
         // Clearing the flag afterwards instead would swallow that edit until something else set it.
@@ -7114,6 +7135,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 listAfterSave()
                 com.xnotes.platform.PdfExports.kick() // nothing to do while the note is on screen, which holds its file
             } else if (wasDirty) {
+                app.sentToFile -= uri
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
                 if (state.document === doc) dirty = true
             }
