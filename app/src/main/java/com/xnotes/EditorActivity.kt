@@ -1455,10 +1455,13 @@ private fun EditorScreen(
     }
     // A book taken off its shelf tells of the wait itself.
     if (showOpening && opening && !editor.stage.opening) {
+        val fromHome = remember { editor.tabs.home }
         com.xnotes.ui.OpeningDialog(if (editor.opening) editor else editor.secondary ?: editor, onCancel = {
             // Discard whichever pane's note is still being read when it returns.
             editor.cancelOpenInProgress()
             editor.secondary?.cancelOpenInProgress()
+            // Asked for a moment too late for that, one opened from Home goes back there all the same.
+            if (fromHome) editor.tabs.leave()
             showOpening = false // dismiss at once; opening clears as the reads unwind
         })
     }
