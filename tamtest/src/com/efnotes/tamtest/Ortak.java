@@ -60,7 +60,7 @@ class Ortak {
 
     static boolean kitaplikMi(List<Surucu.Dugum> l) { return Surucu.bul(l, "Yeni") != null && !cubukVar(l); }
 
-    static boolean defterMi(List<Surucu.Dugum> l) { return cubukVar(l) && Surucu.bul(l, "Yeni") == null; }
+    static boolean defterMi(List<Surucu.Dugum> l) { return cubukVar(l) && Surucu.bul(l, "Yeni") == null && Surucu.bul(l, "Oluştur") == null; }
 
     private static boolean cubukVar(List<Surucu.Dugum> l) { return Surucu.bul(l, "Sayfalar") != null || Surucu.bul(l, "Geri al") != null && Surucu.bul(l, "Yinele") != null || Surucu.bul(l, "Kement") != null; }
 

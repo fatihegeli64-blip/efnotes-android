@@ -22,7 +22,14 @@ final class Navigasyon extends Ortak {
 
     private void yeniden(String ad) { if (!kitaplikta()) kitapligaDon(); s.dokunAd("Yeni", 2500); bekle(300); s.dokunAd(ad, 2500); }
 
-    private void defterden(String ad) { if (!defterde()) { tumu(); ac("Kucuk1"); bekle(500); } s.dokunAd(ad, 2500); }
+    /** Sayfalar paneli defter kapanıp açılınca açık gelir; açık olana bir daha basmak onu kapatır. */
+    private void defterden(String yer, String ad) {
+        if (!defterde()) { tumu(); ac("Kucuk1"); bekle(900); }
+        if (!var(yerler.get(yer), 600)) s.dokunAd(ad, 2500);
+    }
+
+    /** Panel sonraki denemeye açık kalmasın. */
+    private void paneliKapat() { if (defterde() && var(yerler.get("Defter › Sayfalar"), 300)) { s.dokunAd("Sayfalar", 1500); bekle(700); } }
 
     void kur() {
         yerler.put("Kitaplık", new Yer(this::tumu, "Kucuk1"));
@@ -34,10 +41,10 @@ final class Navigasyon extends Ortak {
         yerler.put("Yeni defter", new Yer(() -> yeniden("Yeni defter"), "Oluşturmadan kapat", "Oluştur"));
         yerler.put("Yeni ajanda", new Yer(() -> yeniden("Ajanda"), "Yan sekmeler", "Oluştur"));
         yerler.put("Yeni günlük", new Yer(() -> yeniden("Günlük"), "Sayfa tarzı", "Oluştur"));
-        yerler.put("Defter", new Yer(() -> { if (!defterde()) { tumu(); ac("Kucuk1"); } }, "Sayfalar"));
-        yerler.put("Defter › Sayfalar", new Yer(() -> defterden("Sayfalar"), "Sayfa seçenekleri"));
-        yerler.put("Defter › Ayarlar", new Yer(() -> defterden("Defter ayarları"), "Defter ayarları"));
-        yerler.put("Defter › Stickerlar", new Yer(() -> defterden("Stickerlar"), "Benimkiler", "Son kullanılanlar", "Favoriler"));
+        yerler.put("Defter", new Yer(() -> { if (!defterde()) { tumu(); ac("Kucuk1"); } }, "Sayfalar", "Geri al", "Defter ayarları"));
+        yerler.put("Defter › Sayfalar", new Yer(() -> defterden("Defter › Sayfalar", "Sayfalar"), "Sayfa seçenekleri"));
+        yerler.put("Defter › Ayarlar", new Yer(() -> defterden("Defter › Ayarlar", "Defter ayarları"), "Yakınlaştırma sınırı", "Salt okunur"));
+        yerler.put("Defter › Stickerlar", new Yer(() -> defterden("Defter › Stickerlar", "Stickerlar"), "Benimkiler", "Son kullanılanlar"));
     }
 
     private boolean var(Yer y, long ms) { return s.bekle(l -> { for (String i : y.iz) { Surucu.Dugum d = Surucu.bul(l, i); if (d != null) return d; } return null; }, ms) != null; }
@@ -48,6 +55,7 @@ final class Navigasyon extends Ortak {
         int gecis = 0, hata = 0;
         List<Double> sure = new ArrayList<>();
         for (String a : yerler.keySet()) for (String b : yerler.keySet()) {
+            paneliKapat();
             kitapligaDon();
             yerler.get(a).git.git();
             if (!var(yerler.get(a), 5000)) { s.denetle("navigasyon", a + "-acilmadi", false); continue; }
@@ -55,7 +63,7 @@ final class Navigasyon extends Ortak {
             long t = simdi();
             // Pencere açıkken başka yere gitmenin kullanıcı yolu geri tuşudur; defterden defter içi yerlere doğrudan gidilir.
             boolean defterIci = b.startsWith("Defter") && defterde();
-            if (!defterIci && !kitaplikta()) kitapligaDon();
+            if (!defterIci) { paneliKapat(); if (!kitaplikta()) kitapligaDon(); }
             yerler.get(b).git.git();
             boolean ok = var(yerler.get(b), 6000);
             sure.add((double) (simdi() - t));
@@ -73,7 +81,8 @@ final class Navigasyon extends Ortak {
             bekle(900);
             s.geri();
             bekle(1100);
-            boolean ust = a.startsWith("Defter ›") ? defterde() : kitaplikta();
+            // Yan panel menü değil bölmedir: geri tuşu defteri kapatır, panel bir sonraki açılışta yerindedir.
+            boolean ust = a.equals("Defter › Sayfalar") ? kitaplikta() || defterde() : a.startsWith("Defter ›") ? defterde() : kitaplikta();
             s.denetle("navigasyon", "geri-tusu-" + a, ust && s.ayakta(a), "yer", kitaplikta() ? "kitaplik" : defterde() ? "defter" : "belirsiz");
         }
         // Geçiş bitmeden yeni geçiş ve üst üste geri.

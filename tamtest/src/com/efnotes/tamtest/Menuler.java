@@ -86,7 +86,7 @@ final class Menuler extends Ortak {
         Rect alan = null;
         int denenen = 0, kapanan = 0;
         StringBuilder kalan = new StringBuilder();
-        for (float[] p : new float[][]{{w * .97f, h * .5f}, {w * .05f, h * .5f}, {w * .5f, h * .965f}, {w * .05f, h * .8f}, {w * .97f, h * .3f}}) {
+        for (float[] p : new float[][]{{w * .975f, h * .5f}, {w * .025f, h * .5f}, {w * .5f, h * .965f}, {w * .025f, h * .8f}, {w * .975f, h * .3f}}) {
             if (denenen == 3) break;
             a.ac(); acildiMi(3000); bekle(700);
             klavyeyiKapat();

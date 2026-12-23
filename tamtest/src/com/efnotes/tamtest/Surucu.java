@@ -186,6 +186,22 @@ final class Surucu {
 
     /** 48 dp, tasarım ölçüsünde. */
     static final int DOKUNMA = 80;
+    /**
+     * Çubuk tam başta ve varsayılan düzendeyken kalemlerin gerçek ortası. Üst üste binen dokunma alanlarının açıkta
+     * kalan yanı çubuk kayıp dönünce değişebildiği için orta, okunan sınırlardan çıkarılamaz.
+     */
+    static final java.util.Map<String, Integer> KALEM_ORTA = new java.util.HashMap<>();
+    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {258, 294, 330, 368, 406, 450}; for (int i = 0; i < a.length; i++) KALEM_ORTA.put(a[i], x[i]); }
+
+    private Dugum kalem(List<Dugum> l, Dugum d) {
+        Integer x = d == null ? null : KALEM_ORTA.get(d.ad);
+        Dugum sy = null;
+        for (Dugum q : l) if (q.yazi.equals("Sayfalar") && q.r.top < 125) sy = q;
+        if (x == null || sy == null || Math.abs(sy.r.left - 148) > 3 || d.r.top > 60) return d;
+        if (d.x() != x) not("kalem-siniri", d.ad + " " + d.r.toShortString() + " okunan orta " + d.x() + " gerçek " + x);
+        d.orta = x;
+        return d;
+    }
     static final java.util.Set<String> KALEMLER = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"));
 
     /** Çubuktaki düğmelerin altında yazan kısa adlar; ekranı okuyan servis yalnız bunları görür. */
@@ -234,7 +250,7 @@ final class Surucu {
     Dugum cubukta(String ad) {
         List<Dugum> l = ekran();
         Dugum d = tam(l, ad);
-        if (d != null && !kaydi) return d;
+        if (d != null && !kaydi) return kalem(l, d);
         if (d != null && !KALEMLER.contains(ad)) { cubukDurul(); return tam(ekran(), ad); }
         if (bul(l, "Kütüphane") == null && bul(l, "Geri al") == null && bul(l, "Kement") == null) return null;
         for (int yon = 0; yon < 2; yon++) for (int i = 0; i < 4; i++) {
@@ -253,8 +269,9 @@ final class Surucu {
             if (kalem) { if (fark(r0, r1) > .15) continue; kaydi = false; }
             String yer = "";
             for (int k = 0; k < 20; k++) { String y2 = yerler(); if (y2.equals(yer)) break; yer = y2; SystemClock.sleep(220); }
-            d = tam(ekran(), ad);
-            if (d != null) return d;
+            l = ekran();
+            d = tam(l, ad);
+            if (d != null) return kalem(l, d);
             if (once.equals(adlar())) break;
         }
         return null;

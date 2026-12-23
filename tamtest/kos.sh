@@ -30,7 +30,8 @@ hw.ramSize=$BELLEK
 hw.keyboard=yes
 disk.dataPartition.size=4G
 X
-emulator -avd tam -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics $EMU_EK -camera-back none -camera-front none > "$C/emulator.log" 2>&1 &
+case "$EMU_EK" in *-camera-back*) KAMERA="";; *) KAMERA="-camera-back none -camera-front none";; esac
+emulator -avd tam -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics $EMU_EK $KAMERA > "$C/emulator.log" 2>&1 &
 EMU=$!
 olmadi() { de "emülatör açılmadı: $1"; tail -40 "$C/emulator.log"; cat "$A"; df -h / /dev/shm; free -m; ls -la /dev/kvm; exit 4; }
 de "emülatör başladı"

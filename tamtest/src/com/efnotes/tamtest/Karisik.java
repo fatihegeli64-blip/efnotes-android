@@ -24,7 +24,7 @@ final class Karisik extends Ortak {
     final Map<String, Beklenen> model = new HashMap<>();
     final Map<String, Integer> sayac = new java.util.TreeMap<>();
     boolean siki;
-    static final java.util.Set<String> YAZANLAR = new java.util.HashSet<>(java.util.Arrays.asList("yaz", "fosfor", "geri-al", "yinele", "arac", "menu", "kaydir", "uzak"));
+    static final java.util.Set<String> YAZANLAR = new java.util.HashSet<>(java.util.Arrays.asList("yaz", "fosfor", "geri-al", "yinele", "arac", "menu", "kaydir", "uzak", "yakin", "ileri", "geri", "panel", "ayar-ici"));
     int adimNo, uyusmaz, yakinlik;
     final List<Double> ui = new ArrayList<>();
     /** Uyuşmazlık çıkarsa neyin ardından çıktığı görülsün. */
@@ -122,7 +122,7 @@ final class Karisik extends Ortak {
                 if (a.sayfaAc("Dokunma ve tuşlar")) {
                     Surucu.Dugum d = s.bekle("Fırlatınca kaymaya devam et", 1500);
                     java.util.TreeMap<String, String> o = a.oku();
-                    if (d != null) { s.dokun(d.r.left + 100, d.y()); bekle(800); s.denetle("karisik", "ayar-degisti-" + adimNo, !Ayarlar.farklar(o, a.oku()).isEmpty()); }
+                    if (d != null) { s.dokun(d.r.left + 100, d.y()); bekle(800); java.util.TreeMap<String, String> y = a.oku(); s.denetle("karisik", "ayar-degisti-" + adimNo, !Ayarlar.farklar(o, y).isEmpty(), "degisen", String.valueOf(Ayarlar.farklar(o, y))); }
                 }
                 kitapligaDon();
                 break;
@@ -131,7 +131,8 @@ final class Karisik extends Ortak {
             default: throw new IllegalArgumentException(is);
         }
         // Sıkı kip: fark hangi adımda doğuyorsa orada görülsün.
-        if (siki && acik != null && YAZANLAR.contains(is)) dogrula("adim-" + is);
+        // Kayıt 1,2 sn duraklamadan sonra iner: erken okunan eski dosya yanıltmasın diye önce o süre geçer.
+        if (siki && acik != null && YAZANLAR.contains(is)) { bekle(2200); dogrula("adim-" + is); }
         if (!s.ayakta(is)) { if (b() != null) { b().geri.clear(); b().ileri.clear(); } acik = null; yakinlik = 0; kitaplikBekle(15000); }
         // Beklenen yerde miyiz?
         List<Surucu.Dugum> l = s.ekran();
@@ -213,6 +214,46 @@ final class Karisik extends Ortak {
     static final String[] AGIRLIK = {"ileri", "ileri", "ileri", "geri", "geri", "hizli-cevir", "yakin", "yakin", "uzak", "uzak", "kaydir", "yaz", "yaz", "yaz", "yaz", "fosfor", "geri-al", "geri-al", "yinele", "arac", "menu", "menu", "panel", "ayar-ici", "arka-plan", "ekran-kapat", "kitaplik", "kitaplik-kaydir", "ac", "ayar", "yeniden"};
 
     /** Tohumu belli rastgele kullanıcı; her on adımda bir içerik dosyadan doğrulanır. */
+    /**
+     * Geri al her zaman son yazılanı geri almalı. Yazıdan sonra yalnız bakma adımları (menü, çevirme, uzaklaştırma, kaydırma)
+     * yapılır; her adımdan sonra dosya ve ekran kaydedilir ki geçmişe başka bir adım giriyorsa hangisi olduğu görülsün.
+     */
+    void geriAl() {
+        hazirla(KITAP);
+        String[] m = {"Silgi", "Silgi", "Kalem", "Stickerlar", "Ekle", ""};
+        for (int t = 0; t < m.length; t++) {
+            String on = "gerial-" + t + (m[t].isEmpty() ? "-menusuz" : "-" + m[t]);
+            ac("Kucuk0"); bekle(1500);
+            Defter bas = dosya("Kucuk0", 1500);
+            kalemSec("Kalem");
+            yaz(2, w * .09f, h * .58f); yaz(6, w * .09f, h * .51f);
+            Defter yazili = dosya("Kucuk0", 4200);
+            s.denetle("gerial", on + "-yazildi", yazili.oge() - bas.oge() == 8, "eklenen", yazili.oge() - bas.oge());
+            s.resim(on + "-0-yazildi");
+            if (!m[t].isEmpty()) {
+                s.dokunAd(m[t], 1200); bekle(350);
+                if (!s.menuAcik()) { s.dokunAd(m[t], 800); bekle(400); }
+                s.resim(on + "-1-menu");
+                if (s.menuAcik()) { s.geri(); bekle(450); }
+                adimda(on + "-1-menu", yazili);
+            }
+            ileri(); bekle(700); adimda(on + "-2-ileri", yazili);
+            uzak(); bekle(700); adimda(on + "-3-uzak", yazili);
+            s.kaydir(w * .5f, h * .6f, w * .5f - 46, h * .42f, 220); bekle(350); adimda(on + "-4-kaydir", yazili);
+            s.dokunAd("Geri al", 1500);
+            Defter g = dosya("Kucuk0", 4200);
+            s.resim(on + "-5-geri-al");
+            s.denetle("gerial", on + "-geri-al-son-yaziyi-alir", yazili.oge() - g.oge() == 1, "alinan", yazili.oge() - g.oge(), "sayfa", g.sayfalar.size());
+            sigdir(); kapat(); bekle(900);
+        }
+    }
+
+    private void adimda(String ne, Defter yazili) {
+        Defter d = dosya("Kucuk0", 3800);
+        s.resim(ne);
+        s.denetle("gerial", ne + "-dosya-degismez", d.farkliSayfa(yazili) == 0 && d.sayfalar.size() == yazili.sayfalar.size(), "fark", d.oge() - yazili.oge(), "sayfa", d.sayfalar.size());
+    }
+
     void rastgele(long tohum, int adimSayisi) {
         r = new java.util.Random(tohum);
         hazirla(KITAP);

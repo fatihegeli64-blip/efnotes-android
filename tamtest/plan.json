@@ -2,16 +2,16 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "siki-5",
-   "is": "sikirastgele",
-   "sure": "3600",
-   "ek": "-e tohum 5 -e adim 120"
+   "ad": "gerial",
+   "is": "gerial",
+   "sure": "4500",
+   "ek": ""
   },
   {
-   "ad": "siki-77",
+   "ad": "siki-5",
    "is": "sikirastgele",
-   "sure": "3600",
-   "ek": "-e tohum 77 -e adim 120"
+   "sure": "5400",
+   "ek": "-e tohum 5 -e adim 120"
   },
   {
    "ad": "araclar",
@@ -20,28 +20,35 @@
    "ek": ""
   },
   {
+   "ad": "menudefter",
+   "is": "menudefter",
+   "sure": "5400",
+   "ek": ""
+  },
+  {
+   "ad": "navigasyon",
+   "is": "navigasyon",
+   "sure": "7200",
+   "ek": ""
+  },
+  {
+   "ad": "altdefter",
+   "is": "altdefter",
+   "sure": "4500",
+   "ek": "",
+   "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
+  },
+  {
    "ad": "altkitaplik",
    "is": "altkitaplik",
    "sure": "4500",
    "ek": ""
   },
   {
-   "ad": "ayar-cubuk",
-   "is": "ayarlar",
+   "ad": "menukitaplik",
+   "is": "menukitaplik",
    "sure": "4500",
-   "ek": "-e sayfa Araç_çubuğu,Kalem"
-  },
-  {
-   "ad": "ayar-yeni",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Yeni_defterler,Metin_ve_kod"
-  },
-  {
-   "ad": "ayar-dosya",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"
+   "ek": ""
   }
  ]
 }

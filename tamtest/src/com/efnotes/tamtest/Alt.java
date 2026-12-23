@@ -63,17 +63,19 @@ final class Alt extends Ortak {
     private void incele(String ad) {
         s.dok("alt-" + ad);
         int tasan = 0, kucuk = 0, dok = 0;
-        StringBuilder kim = new StringBuilder();
+        StringBuilder kim = new StringBuilder(), tasanlar = new StringBuilder();
         for (Surucu.Dugum d : s.ekran()) {
             if (taban.contains(d.isim()) && !d.isim().isEmpty()) continue;
-            if (d.r.left < -1 || d.r.right > w + 1 || d.r.top < -1 || d.r.bottom > h + 1) tasan++;
+            // Adsız ve dokunulmayan düğümler çizim tuvalleridir; pencerenin parçası değildir.
+            if (d.isim().isEmpty() && !d.tik) continue;
+            if (d.r.left < -1 || d.r.right > w + 1 || d.r.top < -1 || d.r.bottom > h + 1) { tasan++; tasanlar.append(d.isim()).append(' ').append(d.r.toShortString()).append("; "); }
             if (d.tik && d.acik) {
                 dok++;
                 float en = d.r.width() / s.yog, boy = d.r.height() / s.yog;
                 if (Math.min(en, boy) < 32) { kucuk++; if (kim.length() < 300) kim.append(d.isim()).append(' ').append(Math.round(en)).append('x').append(Math.round(boy)).append("; "); }
             }
         }
-        s.denetle("alt", ad + "-tasmiyor", tasan == 0, "tasan", tasan);
+        s.denetle("alt", ad + "-tasmiyor", tasan == 0, "tasan", tasan, "kim", tasanlar.toString());
         s.yaz(Surucu.j("tur", "dokunma-alani", "menu", ad, "dokunulur", dok, "32dpAlti", kucuk, "kim", kim.toString()));
     }
 
@@ -102,17 +104,40 @@ final class Alt extends Ortak {
 
     private void defterTaban() {
         for (int i = 0; i < 4 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); }
-        if (s.var("Sayfa seçenekleri")) { s.dokunAd("Sayfalar", 1000); bekle(700); }
+        paneliKapat();
         if (!defterde()) { kitapligaDon(); ac("Kucuk1"); bekle(1500); ileri(); bekle(900); }
         new Araclar(s).sec("Kalem");
         bekle(300);
+    }
+
+    /** Yan bölme (Sayfalar, Arama) menü değildir: geri tuşu ile değil kendi düğmesiyle kapanır, defter kapansa da açık kalır. */
+    private void paneliKapat() {
+        if (s.var("Aramayı kapat")) { s.dokunAd("Aramayı kapat", 1000); bekle(800); }
+        if (s.var("İçindekiler")) { s.dokunAd("Sayfalar", 1000); bekle(800); }
+    }
+
+    /** Paneli açar ve küçük resimlerin sekmesine geçer (panel son sekmeyi hatırlar). */
+    private void paneliAc() {
+        defterTaban();
+        s.dokunAd("Sayfalar", 1500); bekle(900);
+        if (!s.var("Sayfa seçenekleri")) { Surucu.Dugum d = s.sonuncu("Sayfalar"); if (d != null && d.r.top > 100) { s.dokun(d.x(), d.y()); bekle(700); } }
+    }
+
+    private void geriDugmesi() { Surucu.Dugum d = s.bekle("Geri", 1500); if (d != null) s.dokun(d.x(), d.y()); }
+
+    /** Alt sayfada geri tuşu: bir üst sayfaya mı döner, bütün menüyü mü kapatır? Yargı değil, kayıt. */
+    private void geriTusuNereye(String menu, String alt, String ustteki) {
+        menuUstu(menu); s.dokunAd(alt, 1500); bekle(900);
+        boolean acikti = s.var("Geri");
+        s.geri(); bekle(1000);
+        s.yaz(Surucu.j("tur", "geri-tusu", "menu", menu + " › " + alt, "alttaydi", acikti, "sonra", s.var(ustteki) ? "ust-sayfa" : defterde() ? "menu-kapandi" : "defter-kapandi"));
     }
 
     private void menuUstu(String m) { defterTaban(); s.dokunAd(m, 1500); bekle(700); }
 
     void defterici() {
         hazirla("Kucuk0", "Kucuk1");
-        Runnable panel = () -> { defterTaban(); s.dokunAd("Sayfalar", 1500); bekle(900); };
+        Runnable panel = this::paneliAc;
         alt("Sayfalar paneli", this::defterTaban, () -> s.dokunAd("Sayfalar", 1500), () -> s.dokunAd("Sayfalar", 1500));
         alt("Sayfa seçenekleri", panel, () -> s.dokunAd("Sayfa seçenekleri", 1500), null);
         // Panel açıkken: sekmeler, sayfa çevirme, yakınlaştırma, arka plan, kaydırma.
@@ -124,12 +149,20 @@ final class Alt extends Ortak {
         yakin(); bekle(700); s.resim("panel-yakin"); sigdir();
         s.denetle("alt", "panel-acikken-yakinlastirma", s.var("Sayfa seçenekleri") && s.ayakta("panel"));
         s.tus(KeyEvent.KEYCODE_HOME); bekle(900); s.baslat(false); bekle(1200);
-        s.denetle("alt", "panel-acikken-arka-plan", s.var("Sayfa seçenekleri") && defterde());
+        s.denetle("alt", "panel-acikken-arka-plan", s.var("Sayfa seçenekleri") && defterde(), "sekme", s.var("İçindekiler"));
         s.kaydir(w * .12f, h * .8f, w * .12f, h * .3f, 260); bekle(700); s.resim("panel-kaydi");
         s.denetle("alt", "panel-kaydirma", s.ayakta("panel") && defterde());
-        alt("Defterde ara", this::defterTaban, () -> s.dokunAd("Ara", 1500), null);
-        for (String a : new String[]{"Stil", "Kenar boşluğu", "Sayfa görünümü"}) alt("Defter ayarları › " + a, () -> menuUstu("Defter ayarları"), () -> s.dokunAd(a, 1500), null);
-        for (String a : new String[]{"Favoriler", "Benimkiler"}) alt("Stickerlar › " + a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500), null);
+        alt("Defterde ara", () -> { defterTaban(); s.cubukta("Ara"); bekle(500); }, () -> s.dokunAd("Ara", 1500), () -> s.dokunAd("Aramayı kapat", 1500));
+        for (String a : new String[]{"Stil", "Kenar boşluğu", "Sayfa görünümü"}) { alt("Defter ayarları › " + a, () -> menuUstu("Defter ayarları"), () -> s.dokunAd(a, 1500), this::geriDugmesi); geriTusuNereye("Defter ayarları", a, "Salt okunur"); }
+        for (String a : new String[]{"Favoriler", "Benimkiler"}) { alt("Stickerlar › " + a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500), this::geriDugmesi); geriTusuNereye("Stickerlar", a, "Fotoğraftan sticker"); }
+        // Boş kâğıtta uzun basma menüsü yalnız panoda bir şey varken çıkar: önce bir çizgi seçilip kopyalanır.
+        defterTaban();
+        yaz(2, w * .56f, h * .5f);
+        new Araclar(s).sec("Kement");
+        s.kalem(new float[][]{{w * .53f, h * .46f}, {w * .9f, h * .46f}, {w * .9f, h * .56f}, {w * .53f, h * .56f}, {w * .53f, h * .46f}}, 600);
+        bekle(800);
+        s.denetle("alt", "secim-kopyala", s.dokunAd("Kopyala", 1500));
+        bekle(600);
         alt("Sayfada uzun basma", () -> { defterTaban(); new Araclar(s).sec("Kaydır"); }, () -> s.uzunBas(w * .72f, h * .6f), null);
         for (String a : new String[]{"Resim ekle…", "Fotoğraf çek", "Dosyadan ses…"}) dis(a, () -> menuUstu("Ekle"), () -> s.dokunAd(a, 1500));
         for (String a : new String[]{"Fotoğraftan sticker", "Sticker sayfası"}) dis(a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500));
@@ -138,6 +171,7 @@ final class Alt extends Ortak {
 
     private void ses() {
         s.sh("pm grant " + Surucu.PKT + " android.permission.RECORD_AUDIO");
+        s.sh("pm grant " + Surucu.PKT + " android.permission.POST_NOTIFICATIONS");
         defterTaban();
         Defter o = dosya("Kucuk1", 1700);
         s.dokunAd("Ekle", 1500); bekle(700);
@@ -146,7 +180,10 @@ final class Alt extends Ortak {
         s.dok("ses-kaydediliyor");
         yaz(3, w * .56f, h * .5f);
         bekle(1500);
-        boolean d = s.dokunAd("Durdur ve yerleştir", 1200) || s.dokunAd("Durdur", 1200);
+        Surucu.Dugum c = s.bekle("Kaydediliyor", 1500);
+        if (c != null) { s.dokun(c.x(), c.y()); bekle(700); }
+        s.dok("ses-menusu");
+        boolean d = s.dokunAd("Durdur ve yerleştir", 1500);
         bekle(2500);
         s.dok("ses-bitti");
         Defter y = dosya("Kucuk1", 3000);
@@ -159,6 +196,28 @@ final class Alt extends Ortak {
     }
 
     private void uzun(String ad) { Surucu.Dugum d = kapak(ad); if (d != null) s.uzunBas(d.x(), d.y() - 150); bekle(700); }
+
+    /** Menü kapandıktan ne kadar sonra basılırsa basılsın uzun basma tutmalı: kaç kez tutmadığı sayılır. */
+    private void uzunBasmaSayimi() {
+        int[] ara = {0, 150, 400, 900};
+        int[] kacan = new int[ara.length];
+        for (int i = 0; i < 40; i++) {
+            kitaplikTaban();
+            Surucu.Dugum d = kapak("Kucuk1");
+            if (d == null) continue;
+            s.uzunBas(d.x(), d.y() - 150);
+            boolean ilk = bek(() -> s.var("Paylaş"), 2500);
+            s.geri();
+            bek(this::kitaplikta, 1500);
+            bekle(ara[i % 4]);
+            s.uzunBas(d.x(), d.y() - 150);
+            boolean son = ilk && bek(() -> s.var("Paylaş"), 2500);
+            if (!son) { kacan[i % 4]++; if (kacan[i % 4] == 1) s.resim("uzun-basma-kacan-" + ara[i % 4] + (ilk ? "-ikinci" : "-ilk")); }
+            s.geri(); bekle(700);
+        }
+        int top = 0; for (int k : kacan) top += k;
+        s.denetle("alt", "uzun-basma-40-kez", top == 0, "kacan", top, "beklemeMs", java.util.Arrays.toString(ara), "dagilim", java.util.Arrays.toString(kacan));
+    }
 
     void kitaplikici() {
         hazirla("Kucuk0", "Kucuk1", "Kucuk2");
@@ -180,7 +239,8 @@ final class Alt extends Ortak {
             alt("Kitap › " + a, this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd(a, 1500); }, () -> { s.geri(); if (!bek(this::tabanda, 1100)) { s.geri(); if (!bek(this::tabanda, 1100)) s.geri(); } });
         }
         // Paylaş önce biçimi sorar: ".efnotes dosyası" ya da "PDF".
-        alt("Kitap › Paylaş biçimi", bas, () -> s.dokunAd("Paylaş", 1500), () -> s.dokunAd("Vazgeç", 1500));
+        alt("Kitap › Paylaş biçimi", this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd("Paylaş", 1500); }, () -> s.dokunAd("Vazgeç", 1500));
+        uzunBasmaSayimi();
         for (String b : new String[]{".efnotes dosyası", "PDF"}) dis("Paylaş " + b, () -> { bas.run(); s.dokunAd("Paylaş", 1500); bekle(800); }, () -> s.dokunAd(b, 1500));
         dis("PDF olarak kaydet", bas, () -> s.dokunAd("PDF olarak kaydet", 1500));
         // Birden çok seçme.
