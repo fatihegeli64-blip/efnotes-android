@@ -54,6 +54,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.xnotes.R
+import com.xnotes.ui.glass.GlassMenuLayer
+import com.xnotes.ui.glass.GlassMenus
+import com.xnotes.ui.glass.LocalGlassBackdrop
+import com.xnotes.ui.glass.LocalGlassMenus
+import com.xnotes.ui.glass.LocalMenuMark
+import com.xnotes.ui.glass.MenuHost
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
@@ -109,6 +115,9 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
         exit = fadeOut(Motion.medium(out = true)) + scaleOut(Motion.medium(out = true), 0.97f),
     ) {
         BackHandler(enabled = open, onBack = onClose)
+        // Its menus open over it, not over what is behind it.
+        val view = LocalView.current
+        val menus = remember(view) { GlassMenus(view) }
         BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
             val margin = if (maxWidth >= SHEET_FROM) 24.dp else 12.dp
             Box(
@@ -117,7 +126,8 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
                     .windowSheet().solid()
                     .animateContentSize(Motion.medium())
                     .padding(horizontal = 16.dp),
-            ) { CompositionLocalProvider(LocalOnDesk provides true, content = content) }
+            ) { CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalMenuMark provides null, content = content) }
+            GlassMenuLayer(menus)
         }
     }
 }
@@ -147,7 +157,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, whole: Boolean = false, closeEnab
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MatchActivityWindow()
         OwnMotion()
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (whole || maxWidth < SHEET_FROM) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen; translationY = (1f - grown) * 24.dp.toPx() }) { content(leave) }
                 return@BoxWithConstraints
@@ -170,7 +180,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, whole: Boolean = false, closeEnab
                     }
                     .windowSheet().solid(),
             ) { content(leave) }
-        }
+        } }
     }
 }
 

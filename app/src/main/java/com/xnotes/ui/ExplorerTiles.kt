@@ -540,7 +540,7 @@ internal fun convertLabel(e: BrowseEntry): Int? = if (e.isDir) null else when (D
 internal fun EntryMenuFor(b: ExplorerBody, e: BrowseEntry, expanded: Boolean, onDismiss: () -> Unit) {
     val m = b.host.menu
     if (e.cloud) {
-        androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             MenuItem(stringResource(R.string.sync_download), XnotesIcons.fromDrive, onClick = { onDismiss(); m.download(e) })
             MenuItem(stringResource(R.string.sync_delete_from_drive), XnotesIcons.trash, danger = true, onClick = { onDismiss(); m.deleteFromDrive(e) })
         }

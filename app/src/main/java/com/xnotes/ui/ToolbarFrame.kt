@@ -590,7 +590,7 @@ internal fun ToolbarFrame(
     var tools by remember { mutableIntStateOf(0) }
     var pinned by remember { mutableIntStateOf(0) }
     if (move != null) SideEffect { move.hug = (tools + pinned).toFloat() }
-    CompositionLocalProvider(LocalBar provides bar, LocalMenuOffset provides menuOffset, LocalTipSide provides tipSide) {
+    CompositionLocalProvider(LocalBar provides bar, LocalMenuOffset provides menuOffset, LocalTipSide provides tipSide, com.xnotes.ui.glass.LocalMenuMark provides MaterialTheme.shapes.small) {
         if (bar.vertical) {
             Column(
                 stretch.width(bar.thickness).then(carry).then(surface),

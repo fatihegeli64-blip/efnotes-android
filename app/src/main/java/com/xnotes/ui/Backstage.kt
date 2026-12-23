@@ -182,6 +182,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.input.pointer.positionChanged
 import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.settings.PinnedFolder
+import com.xnotes.ui.glass.MenuHost
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
@@ -453,7 +454,7 @@ private fun BackstageContent(
         // The drawer, the shade it casts and the library giving way to it all move by this alone.
         val out = animateFloatAsState(if (drawerOpen) 1f else 0f, tween(if (drawerOpen) Motion.MEDIUM else 220, easing = Motion.curve), label = "drawer")
         val drawn by remember { derivedStateOf { out.value > 0f } }
-        Box(Modifier.fillMaxSize().efnotesDesk(palette)) {
+        MenuHost(Modifier.fillMaxSize().efnotesDesk(palette), mark = CircleShape) {
             BackstageMain(
                 Modifier.fillMaxSize().comesNear(editor.stage).graphicsLayer { translationX = DRAWER_PUSH.toPx() * out.value }, editor, drawerOpen, { drawerOpen = true },
                 calls, createMode, { createMode = it }, link,
@@ -1093,7 +1094,11 @@ private fun CreateButton(shown: Boolean, onCreateMode: (CreateMode) -> Unit, onI
                     // The colour of every button that goes ahead, in the dark too.
                     containerColor = LocalPalette.current.accent.toComposeColor(),
                     contentColor = LocalPalette.current.onAccent.toComposeColor(),
-                ) { Icon(XnotesIcons.plus, label, Modifier.size(24.dp)) }
+                ) {
+                    // The plus turns to the cross that would close the menu it opened.
+                    val turned = animateFloatAsState(if (menuOpen) 45f else 0f, Motion.medium(out = !menuOpen), label = "plus")
+                    Icon(XnotesIcons.plus, label, Modifier.size(24.dp).graphicsLayer { rotationZ = turned.value })
+                }
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 NewItemMenuItems({ menuOpen = false }, onCreateMode, onImportPdf)

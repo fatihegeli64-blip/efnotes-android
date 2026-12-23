@@ -683,8 +683,8 @@ internal fun DropdownMenu(
     // A menu that asks for it is drawn inside the pane's window, where glass can see the page.
     val menus = com.xnotes.ui.glass.reachableMenus()
     if (inWindow && menus != null) {
-        com.xnotes.ui.glass.GlassMenu(expanded && Eyedropper.target == null && !ended, onDismissRequest, offset, menus, containerColor, pinned) {
-            CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false) { content() }
+        com.xnotes.ui.glass.GlassMenu(expanded && Eyedropper.target == null && !ended, onDismissRequest, offset, menus, containerColor, pinned, modifier) {
+            CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false, com.xnotes.ui.glass.LocalMenuMark provides null) { content() }
         }
         return
     }

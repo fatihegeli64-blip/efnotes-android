@@ -2,11 +2,14 @@ package com.xnotes.ui.glass
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,11 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -52,6 +61,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * The menus a pane shows inside its own window instead of as popups, glass or not, so there is one
@@ -70,6 +81,23 @@ internal fun reachableMenus(): GlassMenus? = LocalGlassMenus.current?.takeIf { i
 /** The pane's in-window menus, or null where menus stay popups (the infinite canvas). */
 val LocalGlassMenus = staticCompositionLocalOf<GlassMenus?> { null }
 
+/** The shape a button here takes while the menu it opened is up, null where it shows nothing: it stays pressed. */
+internal val LocalMenuMark = staticCompositionLocalOf<Shape?> { null }
+
+/** A window's own menus: everything in [content] opens its menus in one layer over it, all of them the same way. */
+@Composable
+internal fun MenuHost(modifier: Modifier = Modifier, mark: Shape? = null, content: @Composable BoxScope.() -> Unit) {
+    val window = androidx.compose.ui.platform.LocalView.current
+    val menus = remember(window) { GlassMenus(window) }
+    // No page passes under a window's menus, so they are solid sheets.
+    CompositionLocalProvider(LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalMenuMark provides mark) {
+        Box(modifier) {
+            content()
+            Box(Modifier.matchParentSize().imePadding()) { GlassMenuLayer(menus) }
+        }
+    }
+}
+
 /** Whether this is drawn on a glass menu, where cards are faint plates instead of solid fills. */
 val LocalOnGlass = staticCompositionLocalOf { false }
 
@@ -81,8 +109,18 @@ internal class GlassMenuEntry {
     var locals by mutableStateOf<CompositionLocalContext?>(null)
     var onDismiss by mutableStateOf({})
     var container by mutableStateOf(Color.Unspecified)
+    var modifier by mutableStateOf<Modifier>(Modifier)
     var content by mutableStateOf<@Composable ColumnScope.() -> Unit>({})
     var pinned by mutableStateOf(false)
+    var mark by mutableStateOf<Shape?>(null)
+
+    /** Closed by its caller, it goes back into what it came out of; until then it only shows what it last held. */
+    var leaving by mutableStateOf(false)
+
+    /** Where it comes out of: the middle of what opened it, as parts of the sheet's own size from its corner. */
+    var root by mutableStateOf(TransformOrigin(0f, 0f))
+    val grown = Animatable(0f)
+    val seen = Animatable(0f)
 }
 
 /**
@@ -98,6 +136,7 @@ internal fun GlassMenu(
     menus: GlassMenus,
     container: Color,
     pinned: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val entry = remember { GlassMenuEntry() }
@@ -105,17 +144,22 @@ internal fun GlassMenu(
     Box(Modifier.onGloballyPositioned { c -> entry.anchor = (c.parentLayoutCoordinates ?: c).boundsInWindow() })
     if (!expanded) return
     val locals = currentCompositionLocalContext
+    val mark = LocalMenuMark.current
     SideEffect {
+        entry.mark = mark
         entry.offset = offset
         entry.locals = locals
         entry.onDismiss = onDismissRequest
         entry.container = container
+        entry.modifier = modifier
         entry.content = content
         entry.pinned = pinned
     }
     DisposableEffect(menus, entry) {
-        menus.open.add(entry)
-        onDispose { menus.open.remove(entry) }
+        entry.leaving = false
+        // On its way out still, it turns back.
+        if (entry !in menus.open) menus.open.add(entry)
+        onDispose { entry.leaving = true }
     }
 }
 
@@ -128,11 +172,21 @@ fun GlassMenuLayer(menus: GlassMenus) {
     val open = menus.open
     if (open.isEmpty()) return
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    BackHandler(enabled = open.lastOrNull()?.pinned != true) { open.lastOrNull()?.onDismiss?.invoke() }
+    val top = open.lastOrNull { !it.leaving }
+    BackHandler(enabled = top != null && !top.pinned) { top?.onDismiss?.invoke() }
     Box(Modifier.fillMaxSize().onGloballyPositioned { host = it }) {
         for (entry in open) key(entry) {
+            LaunchedEffect(entry.leaving) {
+                val out = entry.leaving
+                coroutineScope {
+                    launch { entry.seen.animateTo(if (out) 0f else 1f, tween(if (out) 80 else 70, if (out) CLOSE_MS - 80 else 0, LinearEasing)) }
+                    launch { entry.grown.animateTo(if (out) 0f else 1f, tween(if (out) CLOSE_MS else Motion.MEDIUM, easing = Motion.curve)) }
+                }
+                if (out) menus.open.remove(entry)
+            }
+            entry.mark?.let { PressedMark(entry, it, host) }
             // A touch anywhere off the menu closes it and goes no further, as it would off a popup.
-            if (!entry.pinned) Box(
+            if (!entry.pinned && !entry.leaving) Box(
                 Modifier.fillMaxSize().pointerInput(entry) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false).consume()
@@ -145,14 +199,35 @@ fun GlassMenuLayer(menus: GlassMenus) {
     }
 }
 
+/** How long a menu takes to go back into its button. */
+private const val CLOSE_MS = 150
+
+/** How small a menu is as it leaves its button. */
+private const val SPROUT = 0.55f
+
+/** The button a menu came out of, still pressed while it is up. Only a button: a menu off a whole row or a page marks nothing. */
+@Composable
+private fun PressedMark(entry: GlassMenuEntry, shape: Shape, host: LayoutCoordinates?) {
+    val accent = LocalPalette.current.accent.toComposeColor()
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val area = host?.takeIf { it.isAttached } ?: return@drawBehind
+            val r = entry.anchor ?: return@drawBehind
+            if (r.width > MARK_MOST.toPx() || r.height > MARK_MOST.toPx() || r.isEmpty) return@drawBehind
+            val at = area.windowToLocal(r.topLeft)
+            translate(at.x, at.y) { drawOutline(shape.createOutline(r.size, layoutDirection, this), accent, alpha = 0.13f * entry.seen.value) }
+        },
+    )
+}
+
+private val MARK_MOST = 76.dp
+
 @Composable
 private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?) {
     val locals = entry.locals ?: return
     val shape = MaterialTheme.shapes.large
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val rise = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { rise.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 520f)) }
     val glassy = glassHere()
     val edge = LocalPalette.current.border.toComposeColor()
     // Glass where the page passes under it; otherwise the solid sheet a popup menu had.
@@ -163,18 +238,22 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?) {
                 Modifier
                     .placeBy(entry, host, density.run { EDGE.roundToPx() }, rtl)
                     .graphicsLayer {
-                        alpha = rise.value.coerceIn(0f, 1f)
-                        translationY = (1f - rise.value) * -10.dp.toPx()
+                        alpha = entry.seen.value
+                        transformOrigin = entry.root
+                        scaleX = SPROUT + (1f - SPROUT) * entry.grown.value
+                        scaleY = scaleX
                     }
                     .then(sheet)
                     .clip(shape)
-                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                    .then(if (entry.leaving) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+                    // What it is about may be gone by the time it goes back, so it leaves as a picture.
+                    .keepsake(entry.leaving)
+                    .then(entry.modifier)
                     // As material's dropdown does: as wide as the widest row, so rows that fill the width stop there.
                     .width(IntrinsicSize.Max)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
-                content = entry.content,
-            )
+            ) { if (!entry.leaving) entry.content(this) }
         }
     }
 }
@@ -197,6 +276,14 @@ private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, ed
         y = if (above >= edge) above else h - edge - p.height
     }
     y = y.coerceAtLeast(edge)
+    if (a != null && p.width > 0 && p.height > 0) {
+        // Out of the middle of a button; off a wider anchor, a row or a page, out of the part of it nearest.
+        val near = 48.dp.toPx()
+        entry.root = TransformOrigin(
+            (a.center.x.coerceIn(x - near, x + p.width + near) - x) / p.width,
+            (a.center.y.coerceIn(y - near, y + p.height + near) - y) / p.height,
+        )
+    }
     layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
 }
 
