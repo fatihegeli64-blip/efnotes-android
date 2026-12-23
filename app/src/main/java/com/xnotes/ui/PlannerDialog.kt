@@ -187,7 +187,9 @@ private val CREAM = Rgba(0xFB, 0xF7, 0xEE)
 @Composable
 private fun SamplePicture(spec: PlannerPdf.Spec, which: Sample, label: String, w: Dp, h: Dp) {
     val px = thumbPx(w)
+    val landed = LocalWindowLanded.current
     val picture by produceState<ImageBitmap?>(null, spec, which, px) {
+        awaitLanded(landed)
         value = withContext(Dispatchers.Default) { runCatching { PlannerPdf.sample(spec, which, px).asImageBitmap() }.getOrNull() } ?: value
     }
     val shown by animateFloatAsState(if (picture != null) 1f else 0f, tween(180), label = "sample")

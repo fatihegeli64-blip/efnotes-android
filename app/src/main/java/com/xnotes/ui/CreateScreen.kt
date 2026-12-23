@@ -57,6 +57,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -139,6 +141,17 @@ internal fun Modifier.typesHere(name: String): Modifier {
     return onGloballyPositioned { area.fields[name] = it.boundsInRoot() }
 }
 
+/** The parts a [CreatePage] is laid out in as it opens, one more with each frame: its bar, the first card, the settings, the pictures. */
+private const val PARTS = 4
+
+/** How many of the [PARTS] there are by now, so no single frame has to hold the whole page. */
+@Composable
+private fun partsLaid(): Int {
+    var laid by remember { mutableIntStateOf(1) }
+    LaunchedEffect(Unit) { while (laid < PARTS) withFrameNanos { laid++ } }
+    return laid
+}
+
 /**
  * The page itself, inside a [TaskWindow]. [hero] and [options] come first and [pages] after them. A
  * wide screen lying flat has a second column for the [pages], and for the [options] too with
@@ -182,6 +195,7 @@ internal fun CreatePage(
             }.windowInsetsPadding(WindowInsets.systemBars),
             color = palette.desk.toComposeColor(),
         ) {
+            val laid = partsLaid()
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val split = maxWidth >= 960.dp && maxWidth > maxHeight
                 val gutter = if (maxWidth >= 600.dp) 24.dp else 16.dp
@@ -198,12 +212,12 @@ internal fun CreatePage(
                     if (split) {
                         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(gutter)) {
                             Column(Modifier.width(CREATE_PANE).fillMaxHeight().imePadding().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp)) {
-                                hero(layout)
-                                if (!optionsBeside) options(layout)
+                                if (laid > 1) hero(layout)
+                                if (!optionsBeside && laid > 2) options(layout)
                             }
                             LazyColumn(Modifier.weight(1f).fillMaxHeight(), list, contentPadding = PaddingValues(bottom = 32.dp)) {
-                                if (optionsBeside) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
-                                pages(layout)
+                                if (optionsBeside && laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
+                                if (laid > 3) pages(layout)
                             }
                         }
                     } else {
@@ -211,9 +225,9 @@ internal fun CreatePage(
                             Modifier.weight(1f).fillMaxWidth().imePadding(), list,
                             contentPadding = PaddingValues(start = gutter, end = gutter, top = 8.dp, bottom = 32.dp),
                         ) {
-                            item("hero") { hero(layout) }
-                            item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
-                            pages(layout)
+                            if (laid > 1) item("hero") { hero(layout) }
+                            if (laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
+                            if (laid > 3) pages(layout)
                         }
                     }
                 }

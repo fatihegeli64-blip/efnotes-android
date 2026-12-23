@@ -39,6 +39,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +66,7 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
+import kotlinx.coroutines.flow.first
 
 /*
  * Efnotes: short business is done in a window in the middle of the screen, with the library or the note
@@ -81,6 +84,12 @@ private val SHEET_W = 640.dp
 private val SHEET_WIDE = 1000.dp
 private val SHEET_H = 1050.dp
 private val SHEET_FROM = 600.dp
+
+/** Whether the [TaskWindow] this is read in is done opening; true outside of one. */
+internal val LocalWindowLanded = staticCompositionLocalOf<() -> Boolean> { { true } }
+
+/** Waits for the window to be done opening ([LocalWindowLanded]), so what is drawn for it never competes with its motion. */
+internal suspend fun awaitLanded(landed: () -> Boolean) { if (!landed()) snapshotFlow(landed).first { it } }
 
 /** How dark the screen behind a window goes. */
 private const val SCRIM = 0.32f
@@ -151,13 +160,14 @@ internal fun TaskWindow(onDismiss: () -> Unit, whole: Boolean = false, closeEnab
     val leave = { if (may) up.targetState = false }
     val gone by rememberUpdatedState(onDismiss)
     LaunchedEffect(up.isIdle, up.currentState) { if (up.isIdle && !up.currentState) gone() }
+    val landed = remember { { up.isIdle && up.currentState } }
     val t = rememberTransition(up, label = "task")
     val seen by t.animateFloat({ if (targetState) Motion.small() else Motion.medium(out = true) }, label = "seen") { if (it) 1f else 0f }
     val grown by t.animateFloat({ Motion.medium(out = !targetState) }, label = "grown") { if (it) 1f else 0f }
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MatchActivityWindow()
         OwnMotion()
-        MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalWindowLanded provides landed) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (whole || maxWidth < SHEET_FROM) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen; translationY = (1f - grown) * 24.dp.toPx() }) { content(leave) }
                 return@BoxWithConstraints
@@ -180,7 +190,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, whole: Boolean = false, closeEnab
                     }
                     .windowSheet().solid(),
             ) { content(leave) }
-        } }
+        } } }
     }
 }
 
