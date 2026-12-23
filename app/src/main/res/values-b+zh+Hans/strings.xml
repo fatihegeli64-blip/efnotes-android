@@ -469,6 +469,9 @@
     <plurals name="moved_items_to_trash">
         <item quantity="other">已将 %d 个项目移到回收站</item>
     </plurals>
+    <plurals name="moved_items_into">
+        <item quantity="other">%1$d 个项目已移至“%2$s”</item>
+    </plurals>
     <plurals name="err_move_items_to_trash">
         <item quantity="other">无法将 %d 个项目移到回收站。</item>
     </plurals>
@@ -1173,4 +1176,6 @@
     <string name="pref_toolbar_colours_canvas">画布栏上的颜色数</string>
     <string name="opt_show_on_rows">行上显示</string>
     <string name="pref_new_notes_style_hint">若也要为每个新笔记设置图案和纸张颜色，请在笔记中打开“笔记设置 > 样式”，勾选“新笔记的默认值”。</string>
+    <string name="select_several">选择多个</string>
+    <string name="moved_one_into">“%1$s”已移至“%2$s”</string>
 </resources>

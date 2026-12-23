@@ -595,8 +595,8 @@
     <string name="search_position">%1$s / %2$s</string>
     <string name="share">Paylaş</string>
     <string name="save_copy_ellipsis">Kopya kaydet…</string>
-    <string name="export_pdf">PDF olarak dışa aktar</string>
-    <string name="export_pdf_action">PDF dışa aktar</string>
+    <string name="export_pdf">PDF olarak kaydet</string>
+    <string name="export_pdf_action">PDF kaydet</string>
     <string name="sort_descending">Azalan</string>
     <string name="sort_ascending">Artan</string>
     <string name="folder">Klasör</string>
@@ -646,8 +646,8 @@
     <string name="all_kinds">Tüm türler</string>
     <string name="move_one_to">“%1$s” şuraya taşı</string>
     <string name="pin_to_sidebar">Sol menüye sabitle</string>
-    <string name="exporting_pdf">PDF olarak dışa aktarılıyor…</string>
-    <string name="exporting_pdfs">PDF\'ler dışa aktarılıyor…</string>
+    <string name="exporting_pdf">PDF olarak kaydediliyor…</string>
+    <string name="exporting_pdfs">PDF\'ler kaydediliyor…</string>
     <string name="may_take_moment">Bu biraz sürebilir.</string>
     <string name="saving_notes">Defterlerin kaydediliyor…</string>
     <string name="opening_note">Defter açılıyor…</string>
@@ -655,10 +655,10 @@
     <string name="unsaved_changes">Kaydedilmemiş değişiklikler</string>
     <string name="discard">Kaydetme</string>
     <string name="err_save_note">Defter kaydedilemedi.</string>
-    <string name="exported_pdf">PDF olarak dışa aktarıldı.</string>
-    <string name="exported_some_pdfs">%2$d PDF\'nin %1$d tanesi dışa aktarıldı.</string>
-    <string name="no_notes_to_export">Dışa aktarılacak defter yok.</string>
-    <string name="err_export_pdf">PDF olarak dışa aktarılamadı.</string>
+    <string name="exported_pdf">PDF olarak kaydedildi.</string>
+    <string name="exported_some_pdfs">%2$d PDF\'nin %1$d tanesi kaydedildi.</string>
+    <string name="no_notes_to_export">Kaydedilecek defter yok.</string>
+    <string name="err_export_pdf">PDF olarak kaydedilemedi.</string>
     <string name="err_save_copy">Kopya kaydedilemedi.</string>
     <string name="err_save_image">Resim kaydedilemedi.</string>
     <string name="err_save_images">Resimler kaydedilemedi.</string>
@@ -962,7 +962,7 @@
     <string name="shown_of">%1$d / %2$d</string>
     <string name="show_page_count">Sayfa sayısı</string>
     <string name="show_time">Saat</string>
-    <string name="colour_code">Renk kodu</string>
+    <string name="colour_code">Renk ver</string>
     <string name="opt_group_by">Grupla</string>
     <string name="view_every_folder">Her klasörde bu görünüm</string>
     <string name="sort_z_to_a">Z\'den A\'ya</string>
@@ -1358,7 +1358,7 @@
     <string name="pref_show_extensions_desc">.efnotes ve .xcanvas</string>
     <string name="pref_colour_names_desc">Dosyaları işaretlediğin renklere ad ver</string>
     <string name="pref_trash_pdfs">Çöp kutusu ve PDF\'ler</string>
-    <string name="pref_bookmarks_desc">Dışa aktarılan PDF\'lerde her başlık için bir yer imi olur</string>
+    <string name="pref_bookmarks_desc">Kaydedilen PDF\'lerde her başlık için bir yer imi olur</string>
     <string name="pref_colour_names_hint">Adlar sol menüde ve dosyaların renge göre gruplandığı her yerde görünür. Defter klasöründe saklandıkları için onunla birlikte taşınırlar.</string>
     <string name="pref_cache_memory">Önbellek</string>
     <string name="pref_tab_memory">Sekme belleği</string>
@@ -1400,6 +1400,10 @@
         <item quantity="one">%d öğe çöp kutusuna taşındı</item>
         <item quantity="other">%d öğe çöp kutusuna taşındı</item>
     </plurals>
+    <plurals name="moved_items_into">
+        <item quantity="one">%1$d öğe “%2$s” klasörüne taşındı</item>
+        <item quantity="other">%1$d öğe “%2$s” klasörüne taşındı</item>
+    </plurals>
     <plurals name="err_move_items_to_trash">
         <item quantity="one">%d öğe çöp kutusuna taşınamadı.</item>
         <item quantity="other">%d öğe çöp kutusuna taşınamadı.</item>
@@ -1425,8 +1429,8 @@
         <item quantity="other">%d öğeyi şuraya taşı</item>
     </plurals>
     <plurals name="exported_pdfs">
-        <item quantity="one">%d PDF dışa aktarıldı.</item>
-        <item quantity="other">%d PDF dışa aktarıldı.</item>
+        <item quantity="one">%d PDF kaydedildi.</item>
+        <item quantity="other">%d PDF kaydedildi.</item>
     </plurals>
     <plurals name="import_pdfs_title">
         <item quantity="one">%d PDF içe aktar</item>
@@ -1869,4 +1873,6 @@
     <string name="pref_toolbar_colours_canvas">Tuvalde renk sayısı</string>
     <string name="opt_show_on_rows">Satırlarda göster</string>
     <string name="pref_new_notes_style_hint">Deseni ve kâğıt rengini de her yeni deftere vermek için bir defterde Defter ayarları > Stil sayfasını aç, \"Yeni defterler için varsayılan\"ı işaretle.</string>
+    <string name="select_several">Birden çok seç</string>
+    <string name="moved_one_into">“%1$s”, “%2$s” klasörüne taşındı</string>
 </resources>

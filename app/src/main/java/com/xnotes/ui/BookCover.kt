@@ -237,10 +237,9 @@ private fun CoverFace(
                 ),
             ),
         )
-        if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
         Box(
             Modifier.fillMaxSize().border(
-                if (selected) 2.dp else 0.5.dp,
+                if (selected) 3.dp else 0.5.dp,
                 if (selected) palette.accent.toComposeColor() else ink.copy(alpha = if (palette.isDark) 0.18f else 0.10f), shape,
             ),
         )

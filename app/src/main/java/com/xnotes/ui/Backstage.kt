@@ -65,7 +65,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -170,6 +177,7 @@ import com.xnotes.settings.PinnedFolder
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.paler
 import com.xnotes.ui.theme.nested
@@ -1034,38 +1042,29 @@ private fun HomePane(
     }
 }
 
-/** The explorer's quick-create button, the ⋮ menu's New block; while items are picked it stretches into an Export PDF pill. */
+/** The explorer's quick-create button, the ⋮ menu's New block. It steps aside while items are picked. */
 @Composable
-private fun CreateButton(
-    exporting: Boolean,
-    onCreateMode: (CreateMode) -> Unit,
-    onImportPdf: () -> Unit,
-    onExport: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun CreateButton(shown: Boolean, onCreateMode: (CreateMode) -> Unit, onImportPdf: () -> Unit, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
-    val createLabel = stringResource(R.string.create_new)
-    val exportLabel = stringResource(R.string.export_pdf_action)
-    Box(modifier) {
-        // One button throughout, so the pill grows out of the circle instead of replacing it.
-        Tooltip(if (exporting) exportLabel else createLabel) {
-            ExtendedFloatingActionButton(
-                text = { Text(exportLabel) },
-                icon = {
-                    Crossfade(exporting, label = "createButtonIcon") { e ->
-                        Icon(if (e) XnotesIcons.pdfFile else XnotesIcons.plus, if (e) exportLabel else createLabel, Modifier.size(24.dp))
-                    }
-                },
-                onClick = { if (exporting) onExport() else menuOpen = true },
-                expanded = exporting,
-                shape = CircleShape,
-                // The colour of every button that goes ahead, in the dark too.
-                containerColor = LocalPalette.current.accent.toComposeColor(),
-                contentColor = LocalPalette.current.onAccent.toComposeColor(),
-            )
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            NewItemMenuItems({ menuOpen = false }, onCreateMode, onImportPdf)
+    val label = stringResource(R.string.create_new)
+    AnimatedVisibility(
+        shown, modifier,
+        enter = fadeIn(Motion.medium()) + scaleIn(Motion.medium(), initialScale = 0.6f),
+        exit = fadeOut(Motion.small()) + scaleOut(Motion.medium(out = true), targetScale = 0.6f),
+    ) {
+        Box {
+            Tooltip(label) {
+                FloatingActionButton(
+                    onClick = { menuOpen = true },
+                    shape = CircleShape,
+                    // The colour of every button that goes ahead, in the dark too.
+                    containerColor = LocalPalette.current.accent.toComposeColor(),
+                    contentColor = LocalPalette.current.onAccent.toComposeColor(),
+                ) { Icon(XnotesIcons.plus, label, Modifier.size(24.dp)) }
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                NewItemMenuItems({ menuOpen = false }, onCreateMode, onImportPdf)
+            }
         }
     }
 }
@@ -1240,6 +1239,7 @@ private fun ExplorerSection(
     val view = editor.viewFor(folderKey)
     val setView: (ExplorerView) -> Unit = { editor.setView(folderKey, it) }
     val setViewNow = rememberUpdatedState(setView)
+    val viewNow = rememberUpdatedState(view)
     val searching = query.isNotBlank()
     val flat = searching || colorFilter != null || showRecent || shelf != null
     val layout = when {
@@ -1247,6 +1247,7 @@ private fun ExplorerSection(
         compactScreen && view.layout == ExplorerLayout.COLUMNS -> ExplorerLayout.LIST
         else -> view.layout
     }
+    val layoutNow = rememberUpdatedState(layout)
     val switcherLayouts = prefs.switcherLayouts.filter { !(compactScreen && it == ExplorerLayout.COLUMNS) }
 
     // Listing. Re-keyed on each return to Home so coming back from the editor re-queries the folder, picking up
@@ -1397,7 +1398,11 @@ private fun ExplorerSection(
     var dropTargetUri by remember(root) { mutableStateOf<String?>(null) }
     var pulseUri by remember(root) { mutableStateOf<String?>(null) }
     var boxCoords by remember(root) { mutableStateOf<LayoutCoordinates?>(null) }
-    var dragCardSize by remember(root) { mutableStateOf<IntSize?>(null) }
+    // What a held finger has off the shelf: with its menu, or on its way to a folder.
+    var held by remember(root) { mutableStateOf<Held?>(null) }
+    val window = windowSize()
+    LaunchedEffect(window, currentDocId) { held = null }
+    val haptics = LocalHapticFeedback.current
     val gridState = rememberLazyGridState()
     val galleryState = rememberLazyGridState()
     val listState = rememberLazyListState()
@@ -1422,7 +1427,7 @@ private fun ExplorerSection(
         while (dragPos != null) {
             val pos = dragPos
             val bc = boxCoords
-            if (pos != null && bc != null) {
+            if (pos != null && bc != null && bc.isAttached) {
                 val b = bc.boundsInWindow()
                 val top = b.top + headerBand // the files run up under the header, so its bottom is their top edge
                 val delta = when {
@@ -1479,6 +1484,21 @@ private fun ExplorerSection(
             if (failed.isNotEmpty()) {
                 opError = context.resources.getQuantityString(R.plurals.err_move_items_to_trash, failed.size, failed.size)
                 pendingDelete = failed
+            }
+        }
+    }
+    // Into a folder, saying where, with the way back on the message.
+    fun moveInto(items: List<BrowseEntry>, targetDocId: String) {
+        opError = null
+        scope.launch {
+            val away = items.count { it.parentDocId != targetDocId }
+            val (moved, where) = withContext(Dispatchers.IO) { editor.moveEntriesInto(root, items, targetDocId) to editor.folderTitle(root, targetDocId) }
+            selection.clear(); refreshKey++
+            val gone = moved.filter { it.from.parentDocId != targetDocId }
+            if (moved.size < items.size) opError = context.getString(R.string.err_move_some)
+            else if (gone.isNotEmpty() && away > 0 && where != null) {
+                val what = if (gone.size == 1) context.getString(R.string.moved_one_into, entryLabel(gone.first().from), where) else context.resources.getQuantityString(R.plurals.moved_items_into, gone.size, gone.size, where)
+                editor.say(what, context.getString(R.string.undo) to { editor.undoMove(root, gone) })
             }
         }
     }
@@ -1543,7 +1563,9 @@ private fun ExplorerSection(
             onLongClick = { e ->
                 if (!e.cloud) {
                     renaming = null; opError = null
-                    if (selection.none { it.documentUri == e.documentUri }) selection.add(e)
+                    // While several are being picked a hold picks too; otherwise it brings up the item's menu.
+                    if (selection.isEmpty()) held = Held(e, (folderSpots[e.documentUri] ?: fileSpots[e.documentUri])?.coverFrame(layoutNow.value, viewNow.value), layoutNow.value.showsCovers, menu = true)
+                    else if (selection.none { it.documentUri == e.documentUri }) selection.add(e)
                 }
             },
             onPlaced = { e, c ->
@@ -1569,7 +1591,8 @@ private fun ExplorerSection(
                 },
                 share = { callsNow.value.shareFile(it.documentUri) },
                 saveCopy = { callsNow.value.saveCopyFile(it.documentUri) },
-                exportPdf = { callsNow.value.exportFilePdf(it.documentUri) },
+                exportPdf = { e -> if (e.isDir) callsNow.value.exportPdfs(listOf(e), e.name) {} else callsNow.value.exportFilePdf(e.documentUri) },
+                select = { e -> if (selection.none { it.documentUri == e.documentUri }) selection.add(e) },
                 convert = { e -> editor.convertDocument(e.documentUri) { refreshKey++ } },
                 preview = { previewing = it },
                 download = { e -> fetchCloud(e, open = false) },
@@ -1584,6 +1607,7 @@ private fun ExplorerSection(
                 },
                 resolve = { e -> resolving = syncPathOf(e) },
             ),
+            presence = { e -> held?.leaves(e) ?: 1f },
         )
     }
     val folderNames = timeline?.folderNames
@@ -1639,7 +1663,7 @@ private fun ExplorerSection(
         opError = null
         scope.launch {
             val allOk = withContext(Dispatchers.IO) {
-                val done = if (clip.isCut) editor.moveEntriesInto(root, clip.entries, currentDocId)
+                val done = if (clip.isCut) editor.moveEntriesInto(root, clip.entries, currentDocId).size
                 else editor.copyEntriesInto(root, clip.entries, currentDocId)
                 done == clip.entries.size
             }
@@ -1766,7 +1790,6 @@ private fun ExplorerSection(
         }
     }
 
-    val viewNow = rememberUpdatedState(view)
     val pinchable = layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.TIMELINE
     val filesNow = rememberUpdatedState(arranged.orEmpty())
     val pinnedNow = rememberUpdatedState(pinned)
@@ -1833,38 +1856,31 @@ private fun ExplorerSection(
                             true
                         }
                         if (!longPress) return@awaitEachGesture
-                        // Long-press fired. Find the file tile under the finger; ignore folders/empty.
+                        // Long-press fired. Find the file tile under the finger; folders answer for themselves.
                         val winDown = boxCoords?.localToWindow(down.position) ?: return@awaitEachGesture
-                        val hitUri = fileSpots.entries.firstOrNull { it.value.isAttached && it.value.boundsInWindow().contains(winDown) }?.key
-                        if (hitUri == null) return@awaitEachGesture
-                        if (selection.none { it.documentUri == hitUri }) {
-                            // First long-press selects. Consume to the up (Initial pass, ahead of the
-                            // tile) so its click can't toggle the selection straight back off.
-                            val hit = filesNow.value.firstOrNull { it.documentUri == hitUri } ?: pinnedNow.value.firstOrNull { it.documentUri == hitUri }
-                            (hit ?: timeline?.files?.firstOrNull { it.documentUri == hitUri })?.takeIf { !it.cloud }?.let {
-                                renaming = null; opError = null; selection.add(it)
-                            }
+                        val spot = fileSpots.entries.firstOrNull { it.value.isAttached && it.value.boundsInWindow().contains(winDown) } ?: return@awaitEachGesture
+                        val hit = (filesNow.value + pinnedNow.value + timeline?.files.orEmpty()).firstOrNull { it.documentUri == spot.key }?.takeIf { !it.cloud }
+                        if (hit == null || held != null) {
                             do {
                                 val e = awaitPointerEvent(PointerEventPass.Initial)
                                 e.changes.forEach { it.consume() }
                             } while (e.changes.any { it.id == down.id && it.pressed })
                             return@awaitEachGesture
                         }
-                        // Second long-press on a selected tile: pick the whole selection up and drag it.
-                        // Dragging moves files only; if any folder is selected, claim the gesture but don't drag.
-                        if (selection.any { it.isDir }) {
-                            do {
-                                val e = awaitPointerEvent(PointerEventPass.Initial)
-                                e.changes.forEach { it.consume() }
-                            } while (e.changes.any { it.id == down.id && it.pressed })
-                            return@awaitEachGesture
-                        }
-                        val rect = fileSpots[hitUri]?.takeIf { it.isAttached }?.boundsInWindow()
-                        dragItems = selection.toList()
-                        dragCardSize = rect?.let { IntSize(it.width.roundToInt(), it.height.roundToInt()) }
+                        // It comes off the shelf: with its menu, or, while several are being picked, as one of them.
+                        renaming = null; opError = null
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        val picking = selection.isNotEmpty()
+                        if (picking && selection.none { it.documentUri == hit.documentUri }) selection.add(hit)
+                        val taken = if (picking) selection.toList() else listOf(hit)
+                        val h = Held(hit, spot.value.coverFrame(layoutNow.value, viewNow.value), layoutNow.value.showsCovers, menu = !picking, grab = winDown)
+                        held = h
+                        // Dragging moves files only.
+                        val movable = taken.none { it.isDir }
+                        val slack = viewConfiguration.touchSlop * 1.5f
                         var pos = winDown
-                        dragPos = pos
-                        updateDropTarget(pos)
+                        var away = false
+                        // Every event is taken in the Initial pass, ahead of the tile, so its click can't follow the hold.
                         while (true) {
                             val e = awaitPointerEvent(PointerEventPass.Initial)
                             val c = e.changes.firstOrNull { it.id == down.id } ?: break
@@ -1873,24 +1889,34 @@ private fun ExplorerSection(
                             c.consume()
                             if (!c.pressed) break
                             pos += delta
+                            if (!away) {
+                                if (!movable || (pos - winDown).getDistance() < slack) continue
+                                away = true
+                                dragItems = taken
+                                h.carried = taken
+                            }
                             dragPos = pos
+                            h.shift = pos - winDown
                             updateDropTarget(pos)
                         }
-                        // Drop: move the carried notes into the highlighted folder, then pulse it.
+                        if (!away) {
+                            if (picking) h.up = false
+                            return@awaitEachGesture
+                        }
+                        // Let go: into the folder under the finger, which gives a beat as they land, or back to their places.
                         val target = dropTargetUri
-                        val items = dragItems
+                        val into = target?.let { folderSpots[it] }?.takeIf { it.isAttached }?.coverFrame(layoutNow.value, viewNow.value)
                         dragPos = null; dropTargetUri = null; dragItems = emptyList()
-                        if (target != null) {
-                            val targetDocId = editor.browseDocId(target)
-                            pulseUri = target; opError = null
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) {
-                                    val carried = items.filter { it.documentUri != target }
-                                    editor.moveEntriesInto(root, carried, targetDocId) == carried.size
-                                }
-                                selection.clear(); refreshKey++
-                                if (!ok) opError = context.getString(R.string.err_move_some)
+                        scope.launch {
+                            if (target != null && into != null) {
+                                val targetDocId = editor.browseDocId(target)
+                                h.drop(into)
+                                pulseUri = target
+                                moveInto(taken.filter { it.documentUri != target }, targetDocId)
+                            } else {
+                                h.fallBack()
                             }
+                            if (held === h) held = null
                         }
                     }
                 }
@@ -1957,17 +1983,6 @@ private fun ExplorerSection(
                     )
                 }
             }
-            // Floating stack of the dragged notes, the primary card centred on the finger and lifted.
-            val pos = dragPos
-            val bc = boxCoords
-            val sz = dragCardSize
-            if (pos != null && bc != null && sz != null && sz.width > 0) {
-                val origin = bc.positionInWindow()
-                val lift = with(density) { 24.dp.toPx() }
-                val dx = pos.x - origin.x - sz.width / 2f
-                val dy = pos.y - origin.y - sz.height / 2f - lift
-                DragPreview(editor, dragItems, sz, Modifier.offset { IntOffset(dx.roundToInt(), dy.roundToInt()) })
-            }
             if (syncConnected) {
                 PullToRefreshDefaults.Indicator(
                     state = pullState,
@@ -1985,7 +2000,11 @@ private fun ExplorerSection(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val wide = maxWidth >= 760.dp
                 val headerWidth = maxWidth
-                Row(Modifier.fillMaxWidth().height(EXPLORER_HEADER), verticalAlignment = Alignment.CenterVertically) {
+                // While items are picked the header gives its place to the count, and keeps what it holds for after.
+                val picking = selection.isNotEmpty()
+                val shown = animateFloatAsState(if (picking) 0f else 1f, Motion.medium(), label = "header")
+                val aside = Modifier.graphicsLayer { alpha = (shown.value * 2f - 1f).coerceIn(0f, 1f) }.then(if (picking) Modifier.clearAndSetSemantics {} else Modifier)
+                Row(Modifier.fillMaxWidth().height(EXPLORER_HEADER).then(aside), verticalAlignment = Alignment.CenterVertically) {
                     if (!sidebarOpen) {
                         HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), Modifier.floatingBacking(liftNow, CircleShape, floatFill, floatEdge), onShowSidebar)
                     }
@@ -2064,108 +2083,73 @@ private fun ExplorerSection(
                 }
                 // Efnotes: the name sits in the middle of the screen, not of the room the buttons leave.
                 if (stack.isEmpty() && !showRecent && colorFilter == null && !searchOpen) {
-                    val middle = Modifier.align(Alignment.Center)
+                    val middle = Modifier.align(Alignment.Center).then(aside)
                     when (shelf) {
                         LibraryShelf.FAVOURITES -> ScreenTitle(stringResource(R.string.favourites), middle)
                         LibraryShelf.FOLDERS -> ScreenTitle(stringResource(R.string.folders), middle)
                         null -> EfnotesTitle(middle)
                     }
                 }
+                // Registered with the picks, after the search field's, so Back clears them first.
+                if (picking) BackHandler { selection.clear() }
+                androidx.compose.animation.AnimatedVisibility(picking, enter = fadeIn(Motion.medium()), exit = fadeOut(Motion.small())) {
+                    // The count stays what it was while the header comes back.
+                    val count = remember { mutableIntStateOf(selection.size) }
+                    if (selection.isNotEmpty()) count.intValue = selection.size
+                    SelectionHeader(count.intValue, liftNow, onClear = { selection.clear() }, onSelectAll = { selection.clear(); selection.addAll(arranged.orEmpty().filterNot { it.cloud }) })
+                }
             }
-            // While items are picked, the selection bar stays pinned where the chip row starts.
-            if (selection.isNotEmpty()) Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterStart) {
-                // Registered when the bar appears, after the search field's, so Back clears the picks first.
-                BackHandler { selection.clear() }
-                SelectionBar(selection.size, onClear = { selection.clear() }, onSelectAll = { selection.clear(); selection.addAll(arranged.orEmpty().filterNot { it.cloud }) }) {
-                    val files = selection.filterNot { it.isDir }
-                    val fg = palette.selectionForeground.toComposeColor()
-                    if (selection.size == 1) ExplorerIcon(XnotesIcons.edit, stringResource(R.string.rename), fg) { renaming = selection.first(); selection.clear() }
-                    val pair = files.map { it.documentUri }.distinct().takeIf { it.size == 2 && files.size == selection.size }
-                    if (pair != null) ExplorerIcon(XnotesIcons.split, stringResource(R.string.open_side_by_side), fg) { selection.clear(); calls.openSplit(pair[0], pair[1]) }
-                    ExplorerIcon(XnotesIcons.moveToFolder, stringResource(R.string.move_to_folder), fg) { moving = selection.toList() }
-                    ExplorerIcon(XnotesIcons.copy, stringResource(R.string.copy), fg) { clipboard = ClipItem(selection.toList(), false); selection.clear() }
-                    SelectionDivider()
-                    ExplorerIcon(XnotesIcons.trash, if (prefs.trashDays == 0) stringResource(R.string.delete) else stringResource(R.string.move_to_trash), fg) { remove(selection.toList()) }
-                    // The rest wait in a menu, so the bar stays short enough to read at a glance.
-                    var moreOpen by remember { mutableStateOf(false) }
-                    var colours by remember { mutableStateOf(false) }
-                    LaunchedEffect(moreOpen) { if (!moreOpen) colours = false }
-                    Box {
-                        ExplorerIcon(XnotesIcons.more, stringResource(R.string.more), fg) { moreOpen = true }
-                        DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                            if (colours) {
-                                ColorCodeMenuContent({ colours = false }) { c -> moreOpen = false; recolor(selection.toList(), c); selection.clear() }
-                            } else {
-                                // A lone item gets the rest of its own ⋮ here too, since the gallery, timeline and columns draw none.
-                                val one = selection.singleOrNull()
-                                if (one != null && !one.isDir) {
-                                    MenuItem(stringResource(R.string.preview), XnotesIcons.eye, onClick = { moreOpen = false; selection.clear(); previewing = one })
-                                }
-                                MenuItem(stringResource(R.string.cut), XnotesIcons.cut, onClick = {
-                                    moreOpen = false
-                                    clipboard = ClipItem(selection.toList(), true)
-                                    selection.clear()
-                                })
-                                MenuItem(stringResource(R.string.colour_code), XnotesIcons.palette, more = true, onClick = { colours = true })
-                                if (one != null) {
-                                    one.color?.let { c ->
-                                        MenuItem(stringResource(R.string.name_colour_ellipsis), XnotesIcons.text, onClick = { moreOpen = false; selection.clear(); namingColor = c })
-                                    }
-                                    val pinLabel = if (one.isDir) {
-                                        if (editor.isPinned(one.documentUri)) R.string.unpin_from_sidebar else R.string.pin_to_sidebar
-                                    } else {
-                                        if (editor.isNotePinned(one.documentUri)) R.string.unpin_from_top else R.string.pin_to_top
-                                    }
-                                    MenuItem(stringResource(pinLabel), if (one.isDir) XnotesIcons.pin else XnotesIcons.star, onClick = {
-                                        moreOpen = false
-                                        selection.clear()
-                                        if (one.isDir) host.menu.togglePin(one) else host.menu.toggleNotePin(one)
-                                    })
-                                    if (!one.isDir) MenuDivider()
-                                }
-                                MenuItem(stringResource(R.string.share), XnotesIcons.share, enabled = files.size == selection.size, onClick = {
-                                    moreOpen = false
-                                    val uris = files.map { it.documentUri }
-                                    selection.clear()
-                                    if (uris.size == 1) calls.shareFile(uris[0]) else calls.shareFiles(uris)
-                                })
-                                if (one != null && !one.isDir) {
-                                    MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = { moreOpen = false; selection.clear(); calls.saveCopyFile(one.documentUri) })
-                                    MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = { moreOpen = false; selection.clear(); calls.exportFilePdf(one.documentUri) })
-                                    convertLabel(one)?.let { label ->
-                                        MenuItem(stringResource(label), XnotesIcons.exportDoc, onClick = {
-                                            moreOpen = false
-                                            selection.clear()
-                                            editor.convertDocument(one.documentUri) { refreshKey++ }
-                                        })
-                                    }
-                                }
-                                // Notes and PDFs merge: a canvas has no pages, a folder no one order.
-                                val notes = selection.filter { !it.isDir && com.xnotes.core.util.DocumentKind.ofName(it.name).let { k -> k == com.xnotes.core.util.DocumentKind.NOTE || k == com.xnotes.core.util.DocumentKind.PDF } }
-                                if (notes.size >= 2 && notes.size == selection.size) {
-                                    MenuItem(stringResource(R.string.merge_ellipsis), XnotesIcons.layers, onClick = {
-                                        moreOpen = false
-                                        merging = notes.toList()
-                                    })
-                                }
-                            }
+        }
+        CreateButton(
+            shown = selection.isEmpty(),
+            onCreateMode = onCreateMode,
+            onImportPdf = calls.importPdf,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+        )
+        AnimatedVisibility(
+            selection.isNotEmpty(), Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+            enter = slideInVertically(Motion.medium()) { it * 3 / 2 }, exit = slideOutVertically(Motion.medium(out = true)) { it * 3 / 2 },
+        ) {
+            val files = selection.filterNot { it.isDir }
+            val allFiles = files.size == selection.size
+            SelectionDock {
+                DockAction(XnotesIcons.moveToFolder, stringResource(R.string.move_to_folder)) { moving = selection.toList() }
+                DockAction(XnotesIcons.share, stringResource(R.string.share), enabled = allFiles) {
+                    val uris = files.map { it.documentUri }
+                    selection.clear()
+                    if (uris.size == 1) calls.shareFile(uris[0]) else calls.shareFiles(uris)
+                }
+                DockAction(XnotesIcons.pdfFile, stringResource(R.string.export_pdf_action)) {
+                    val picked = selection.toList()
+                    val one = picked.singleOrNull()
+                    // One file is saved as it is called; more, or a folder, zip under its name or that of the folder they were picked in.
+                    if (one != null && !one.isDir) { selection.clear(); calls.exportFilePdf(one.documentUri) }
+                    else calls.exportPdfs(picked, one?.name ?: stack.lastOrNull()?.second ?: rootName ?: context.getString(R.string.folder)) { selection.clear() }
+                }
+                DockAction(XnotesIcons.trash, stringResource(if (prefs.trashDays == 0) R.string.delete else R.string.trash), danger = true) { remove(selection.toList()) }
+                var moreOpen by remember { mutableStateOf(false) }
+                var colours by remember { mutableStateOf(false) }
+                LaunchedEffect(moreOpen) { if (!moreOpen) colours = false }
+                Box(Modifier.weight(1f)) {
+                    Row { DockAction(XnotesIcons.moreH, stringResource(R.string.more)) { moreOpen = true } }
+                    DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                        if (colours) {
+                            ColorCodeMenuContent({ colours = false }) { c -> moreOpen = false; recolor(selection.toList(), c); selection.clear() }
+                        } else {
+                            val pair = files.map { it.documentUri }.distinct().takeIf { it.size == 2 && allFiles }
+                            if (pair != null) MenuItem(stringResource(R.string.open_side_by_side), XnotesIcons.split, onClick = { moreOpen = false; selection.clear(); calls.openSplit(pair[0], pair[1]) })
+                            // Notes and PDFs merge: a canvas has no pages, a folder no one order.
+                            val notes = files.filter { com.xnotes.core.util.DocumentKind.ofName(it.name).let { k -> k == com.xnotes.core.util.DocumentKind.NOTE || k == com.xnotes.core.util.DocumentKind.PDF } }
+                            if (notes.size >= 2 && notes.size == selection.size) MenuItem(stringResource(R.string.merge_ellipsis), XnotesIcons.layers, onClick = { moreOpen = false; merging = notes.toList() })
+                            MenuItem(stringResource(R.string.copy), XnotesIcons.copy, onClick = { moreOpen = false; clipboard = ClipItem(selection.toList(), false); selection.clear() })
+                            MenuItem(stringResource(R.string.cut), XnotesIcons.cut, onClick = { moreOpen = false; clipboard = ClipItem(selection.toList(), true); selection.clear() })
+                            MenuItem(stringResource(R.string.colour_code), XnotesIcons.palette, more = true, onClick = { colours = true })
                         }
                     }
                 }
             }
         }
-        CreateButton(
-            exporting = selection.isNotEmpty(),
-            onCreateMode = onCreateMode,
-            onImportPdf = calls.importPdf,
-            onExport = {
-                val picked = selection.toList()
-                // A lone folder zips under its own name, anything else under the folder it was picked in.
-                val name = picked.singleOrNull()?.takeIf { it.isDir }?.name ?: stack.lastOrNull()?.second ?: rootName ?: context.getString(R.string.folder)
-                calls.exportPdfs(picked, name) { selection.clear() }
-            },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-        )
+        held?.let { h -> HoldLayer(body, h, over = dropTargetUri != null, onDismiss = { h.up = false }, onGone = { if (held === h) held = null }) }
     }
 
     // A multi-file pick gets no name prompt: it imports straight into the folder on screen, one file
@@ -2425,11 +2409,7 @@ private fun ExplorerSection(
             blocked = { id -> movingFolders.any { com.xnotes.core.util.DocKeys.within(id, it) } },
             onPick = { target ->
                 moving = null
-                scope.launch {
-                    val moved = withContext(Dispatchers.IO) { editor.moveEntriesInto(root, items, target) }
-                    selection.clear(); refreshKey++
-                    opError = if (moved < items.size) context.getString(R.string.err_move_some) else null
-                }
+                moveInto(items, target)
             },
             onDismiss = { moving = null },
         )
@@ -2571,76 +2551,15 @@ internal fun Crumb(text: String, current: Boolean, onClick: () -> Unit) {
 private fun entryLabel(entry: BrowseEntry): String =
     if (entry.isDir) entry.name else com.xnotes.core.util.DocumentKind.stripSuffix(entry.name)
 
-/** A file's last-edited date for the line beneath its tile (relative, e.g. "2 days ago"). */
-private fun entryDate(entry: BrowseEntry): String =
-    if (entry.modified > 0)
-        android.text.format.DateUtils.getRelativeTimeSpanString(
-            entry.modified, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS,
-        ).toString()
-    else ""
-
 /** A colour-coded outline, deepened in the light theme like the accent (dark/oled keep it as stored). */
 private fun codeOutline(c: Rgba, isDark: Boolean): Rgba = if (isDark) c else ColorMath.darkenForLight(c)
 
-/** The per-entry overflow menu. Files get the extra Share/Save-a-copy/Export block (pass [onShare]); folders don't. */
-@Composable
-internal fun EntryMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    onRename: (() -> Unit)?,
-    onCopy: (() -> Unit)?,
-    onCut: (() -> Unit)?,
-    onDelete: (() -> Unit)?,
-    onShare: (() -> Unit)? = null,
-    onSaveCopy: (() -> Unit)? = null,
-    onExportPdf: (() -> Unit)? = null,
-    convertLabel: Int? = null,
-    onConvert: (() -> Unit)? = null,
-    onColor: ((Rgba?) -> Unit)? = null,
-    pinned: Boolean = false,
-    onTogglePin: (() -> Unit)? = null,
-    notePinned: Boolean = false,
-    onToggleNotePin: (() -> Unit)? = null,
-    onNameColor: (() -> Unit)? = null,
-    onMoveTo: (() -> Unit)? = null,
-    onPreview: (() -> Unit)? = null,
-    deleteLabel: String = stringResource(R.string.delete),
-    /** Google Drive sync's rows for this item, ahead of the delete row; they call the dismiss they are given. */
-    syncRows: (@Composable (() -> Unit) -> Unit)? = null,
-) {
-    val palette = LocalPalette.current
-    // "Colour code" swaps the menu's contents for the swatch picker until a colour (or None) is chosen;
-    // closing the menu resets it so it always reopens on the main list.
-    var showColors by remember { mutableStateOf(false) }
-    LaunchedEffect(expanded) { if (!expanded) showColors = false }
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (showColors) {
-            ColorCodeMenuContent({ showColors = false }) { c -> onDismiss(); onColor?.invoke(c) }
-        } else {
-            if (onPreview != null) MenuItem(stringResource(R.string.preview), XnotesIcons.eye, onClick = { onDismiss(); onPreview() })
-            MenuItem(stringResource(R.string.rename), XnotesIcons.edit, onClick = { onDismiss(); onRename?.invoke() })
-            if (onMoveTo != null) MenuItem(stringResource(R.string.move_to_folder_ellipsis), XnotesIcons.moveToFolder, onClick = { onDismiss(); onMoveTo() })
-            MenuItem(stringResource(R.string.copy), XnotesIcons.copy, onClick = { onDismiss(); onCopy?.invoke() })
-            MenuItem(stringResource(R.string.cut), XnotesIcons.cut, onClick = { onDismiss(); onCut?.invoke() })
-            if (onColor != null) MenuItem(stringResource(R.string.colour_code), XnotesIcons.palette, more = true, onClick = { showColors = true })
-            if (onNameColor != null) MenuItem(stringResource(R.string.name_colour_ellipsis), XnotesIcons.text, onClick = { onDismiss(); onNameColor() })
-            if (onTogglePin != null) {
-                MenuItem(if (pinned) stringResource(R.string.unpin_from_sidebar) else stringResource(R.string.pin_to_sidebar), XnotesIcons.pin, onClick = { onDismiss(); onTogglePin() })
-            }
-            if (onToggleNotePin != null) {
-                MenuItem(if (notePinned) stringResource(R.string.unpin_from_top) else stringResource(R.string.pin_to_top), XnotesIcons.star, onClick = { onDismiss(); onToggleNotePin() })
-            }
-            syncRows?.invoke(onDismiss)
-            MenuItem(deleteLabel, XnotesIcons.trash, danger = true, onClick = { onDismiss(); onDelete?.invoke() })
-            if (onShare != null) {
-                MenuDivider()
-                MenuItem(stringResource(R.string.share), XnotesIcons.share, onClick = { onDismiss(); onShare() })
-                MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = { onDismiss(); onSaveCopy?.invoke() })
-                MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = { onDismiss(); onExportPdf?.invoke() })
-                if (convertLabel != null) MenuItem(stringResource(convertLabel), XnotesIcons.exportDoc, onClick = { onDismiss(); onConvert?.invoke() })
-            }
-        }
-    }
+/** Where the cover of the tile standing here is in the window: the tile's top where covers stand, all of it where it is a row. */
+private fun LayoutCoordinates.coverFrame(layout: ExplorerLayout, view: ExplorerView): androidx.compose.ui.geometry.Rect? {
+    if (!isAttached) return null
+    val at = positionInWindow()
+    val h = if (!layout.showsCovers) size.height.toFloat() else if (layout == ExplorerLayout.GALLERY || view.thumb == ThumbShape.PAGE) size.width / BOOK_RATIO else size.width.toFloat()
+    return androidx.compose.ui.geometry.Rect(at.x, at.y, at.x + size.width, at.y + h)
 }
 
 /** Slanted parallel lines that shade a colour-coded card without hiding what's on it. */
@@ -2652,56 +2571,6 @@ internal fun Modifier.colorHatch(color: Color): Modifier = drawBehind {
     while (x < size.width) {
         drawLine(faint, Offset(x, size.height), Offset(x + size.height, 0f), stroke)
         x += step
-    }
-}
-
-/** Step each deeper card down-and-right by this much so the stack reads as a tidy pile. */
-private val DRAG_STACK_STEP = 8.dp
-
-/**
- * A neat stack of the dragged notes drawn as full-size tile cards (same size as the grid tiles, taken
- * from the picked-up tile), trailing the finger while they're moved onto a folder.
- */
-@Composable
-private fun DragPreview(editor: Editor, items: List<BrowseEntry>, sizePx: IntSize, modifier: Modifier) {
-    val density = LocalDensity.current
-    val cardW = with(density) { sizePx.width.toDp() }
-    val cardH = with(density) { sizePx.height.toDp() }
-    // At most three cards; the primary note sits on top of the pile, the rest peek out behind it.
-    val shown = items.take(3)
-    val spread = DRAG_STACK_STEP * shown.lastIndex.coerceAtLeast(0)
-    Box(modifier.size(cardW + spread, cardH + spread)) {
-        for (i in shown.indices.reversed()) {
-            val shift = DRAG_STACK_STEP * i
-            StackedNoteCard(
-                editor, shown[i],
-                Modifier.offset(shift, shift).size(cardW, cardH).alpha(if (i == 0) 1f else 0.97f),
-            )
-        }
-    }
-}
-
-/** One opaque card mirroring a file tile (thumbnail + name + date), for the dragged stack. */
-@Composable
-private fun StackedNoteCard(editor: Editor, entry: BrowseEntry, modifier: Modifier) {
-    val palette = LocalPalette.current
-    val thumb = editor.cachedNoteTile(entry.documentUri, entry.name, entry.modified)
-    val shape = MaterialTheme.shapes.medium
-    Column(modifier.clip(shape).background(palette.desk.toComposeColor()).border(1.dp, palette.accent.toComposeColor(), shape)) {
-        Box(Modifier.fillMaxWidth().weight(1f).background(palette.paper.toComposeColor())) {
-            if (thumb != null) {
-                Image(thumb, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.matchParentSize())
-            } else {
-                Icon(XnotesIcons.file, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(32.dp).align(Alignment.Center))
-            }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            Text(entryLabel(entry), color = palette.text.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val date = entryDate(entry)
-            if (date.isNotEmpty()) {
-                Text(date, color = palette.textDim.toComposeColor(), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
     }
 }
 

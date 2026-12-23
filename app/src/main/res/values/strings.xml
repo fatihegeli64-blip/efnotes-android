@@ -670,6 +670,10 @@
         <item quantity="one">Moved %d item to Trash</item>
         <item quantity="other">Moved %d items to Trash</item>
     </plurals>
+    <plurals name="moved_items_into">
+        <item quantity="one">%1$d item moved to “%2$s”</item>
+        <item quantity="other">%1$d items moved to “%2$s”</item>
+    </plurals>
     <plurals name="err_move_items_to_trash">
         <item quantity="one">Couldn’t move %d item to Trash.</item>
         <item quantity="other">Couldn’t move %d items to Trash.</item>
@@ -1912,4 +1916,6 @@
     <string name="pref_toolbar_colours_canvas">Colours on the canvas bar</string>
     <string name="opt_show_on_rows">Show on rows</string>
     <string name="pref_new_notes_style_hint">To give every new note a pattern and a paper colour too, open Note settings > Style in a note and tick \"Default for new notes\".</string>
+    <string name="select_several">Select several</string>
+    <string name="moved_one_into">“%1$s” moved to “%2$s”</string>
 </resources>

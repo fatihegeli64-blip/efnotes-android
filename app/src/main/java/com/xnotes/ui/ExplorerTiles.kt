@@ -1,6 +1,7 @@
 package com.xnotes.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -9,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -58,6 +60,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -83,6 +86,7 @@ import com.xnotes.settings.ExplorerView
 import com.xnotes.settings.ThumbShape
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +115,8 @@ internal class TileHost(
     val onLongClick: (BrowseEntry) -> Unit,
     val onPlaced: (BrowseEntry, LayoutCoordinates?) -> Unit,
     val menu: EntryActions,
+    /** How much of an entry's cover shows on the shelf: none of one a held finger has lifted off it. */
+    val presence: (BrowseEntry) -> Float = { 1f },
 )
 
 /** The overflow menu's actions for one entry. */
@@ -130,6 +136,8 @@ internal class EntryActions(
     val exportPdf: (BrowseEntry) -> Unit,
     val convert: (BrowseEntry) -> Unit,
     val preview: (BrowseEntry) -> Unit,
+    /** Starts picking several, this one first. */
+    val select: (BrowseEntry) -> Unit = {},
     /** Google Drive sync: a cloud-only note downloaded or deleted from Drive, an item kept out of sync or let back in, and a question answered. */
     val download: (BrowseEntry) -> Unit = {},
     val deleteFromDrive: (BrowseEntry) -> Unit = {},
@@ -525,7 +533,7 @@ internal fun convertLabel(e: BrowseEntry): Int? = if (e.isDir) null else when (D
     else -> null
 }
 
-/** An entry's overflow menu, with the file-only block for notes, PDFs and canvases and the pin toggle for folders. */
+/** An entry's overflow menu: the same rows a held finger brings up. */
 @Composable
 internal fun EntryMenuFor(b: ExplorerBody, e: BrowseEntry, expanded: Boolean, onDismiss: () -> Unit) {
     val m = b.host.menu
@@ -536,36 +544,7 @@ internal fun EntryMenuFor(b: ExplorerBody, e: BrowseEntry, expanded: Boolean, on
         }
         return
     }
-    val mark = if (b.syncing && expanded) com.xnotes.platform.sync.SyncEngine.markOf(e.documentUri, e.isDir) else com.xnotes.core.sync.Mark.NONE
-    // The toggle is the entry's own line only: a folder above or the top folder's Don't sync leaves it as it is.
-    val own = b.syncing && expanded && com.xnotes.platform.sync.SyncEngine.ownIgnore(e.documentUri, e.isDir)
-    val syncRows: (@Composable (() -> Unit) -> Unit)? = if (!b.syncing) null else ({ dismiss ->
-        when {
-            mark == com.xnotes.core.sync.Mark.PROBLEM ->
-                MenuItem(stringResource(R.string.sync_choose_version), XnotesIcons.alert, onClick = { dismiss(); m.resolve(e) })
-            own -> MenuItem(stringResource(R.string.sync_do_sync), XnotesIcons.sync, onClick = { dismiss(); m.dontSync(e, false) })
-            else -> MenuItem(stringResource(R.string.sync_dont_sync), XnotesIcons.thisDevice, onClick = { dismiss(); m.dontSync(e, true) })
-        }
-    })
-    EntryMenu(
-        expanded, onDismiss,
-        onRename = { m.rename(e) }, onCopy = { m.copy(e) }, onCut = { m.cut(e) }, onDelete = { m.delete(e) },
-        onShare = if (e.isDir) null else ({ m.share(e) }),
-        onSaveCopy = { m.saveCopy(e) },
-        onExportPdf = { m.exportPdf(e) },
-        convertLabel = convertLabel(e),
-        onConvert = { m.convert(e) },
-        onColor = { c -> m.color(e, c) },
-        pinned = e.isDir && b.host.isPinned(e),
-        onTogglePin = if (e.isDir) ({ m.togglePin(e) }) else null,
-        notePinned = !e.isDir && b.host.isNotePinned(e),
-        onToggleNotePin = if (e.isDir) null else ({ m.toggleNotePin(e) }),
-        onNameColor = e.color?.let { c -> { m.nameColor(c) } },
-        onMoveTo = { m.moveTo(e) },
-        onPreview = if (e.isDir) null else ({ m.preview(e) }),
-        deleteLabel = b.deleteLabel,
-        syncRows = syncRows,
-    )
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) { EntryMenuRows(b, e, onDismiss, named = false) }
 }
 
 /** Keeps a tile's coordinates registered for hit-testing a drag, and drops them when it leaves. */
@@ -626,30 +605,14 @@ internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
     val palette = LocalPalette.current
     val selecting = b.host.selecting()
     val selected = b.host.isSelected(e)
-    val code = b.colorOf(e)?.let { codeTint(it, palette) }
-    val accent = palette.accent.toComposeColor()
-    val whole = b.view.thumb == ThumbShape.PAGE
+    val press = remember { MutableInteractionSource() }
     Column(
         Modifier
             .alpha(b.dim(e))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { b.host.onClick(e) }
+            .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
-        if (whole) {
-            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: accent, selected, b.leaves(e), Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO)) {
-                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(8.dp)) else ThumbBadges(b, e, named = false)
-            }
-        } else {
-            val shape = MaterialTheme.shapes.medium
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).shadow(if (selected) 2.dp else 5.dp, shape).clip(shape)
-                    .then(if (selected) Modifier.border(2.dp, accent, shape) else Modifier),
-            ) {
-                EntryThumb(b.editor, e, b.view.thumb, Modifier.fillMaxSize())
-                if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
-                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(8.dp)) else ThumbBadges(b, e, named = false)
-            }
-        }
+        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(b.coverRatio(e)).onShelf(b, e, press)) { if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
         // Efnotes: just the name, centred under the cover, its ••• beside it.
         Row(
             Modifier
@@ -767,7 +730,7 @@ internal fun FolderCardTile(b: ExplorerBody, e: BrowseEntry) {
         ) {
             Icon(XnotesIcons.folder, null, tint = code ?: palette.textDim.toComposeColor(), modifier = Modifier.size(44.dp))
             SyncBadge(b, e, Modifier.align(Alignment.TopStart).padding(8.dp))
-            if (selecting) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.TopStart).padding(8.dp))
+            if (selecting) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         Row(
             Modifier
@@ -871,18 +834,15 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry) {
     val selecting = b.host.selecting()
     val selected = b.host.isSelected(e)
     val code = b.colorOf(e)?.let { codeTint(it, palette) }
+    val press = remember { MutableInteractionSource() }
     Column(
         Modifier
             .fillMaxWidth()
             .alpha(b.dim(e))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { b.host.onClick(e) }
+            .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
-        BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO)) {
-            Box(Modifier.fillMaxSize().padding(8.dp)) {
-                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart)) else CoverMarks(b, e)
-            }
-        }
+        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(b.coverRatio(e)).onShelf(b, e, press)) { if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
         // Efnotes: only the name under a notebook; no page count or date.
         Row(
             Modifier.fillMaxWidth().height(GALLERY_NAME).padding(horizontal = 4.dp),
@@ -916,7 +876,6 @@ internal fun TimelineCard(b: ExplorerBody, e: BrowseEntry, side: Dp) {
     ) {
         Box(Modifier.size(side).clip(shape).border(if (selected) 2.dp else 1.dp, if (selected) palette.accent.toComposeColor() else (code ?: palette.border.toComposeColor()), shape)) {
             EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.fillMaxSize())
-            if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
             if (b.view.showKind) {
                 val kind = b.kind(e)
                 if (kind == EntryKind.PDF || kind == EntryKind.CANVAS) {
@@ -925,7 +884,7 @@ internal fun TimelineCard(b: ExplorerBody, e: BrowseEntry, side: Dp) {
             }
             ExportRing(e, Modifier.align(Alignment.TopEnd).padding(6.dp))
             SyncBadge(b, e, Modifier.align(Alignment.TopStart).padding(6.dp))
-            if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp))
+            if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1098,15 +1057,14 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
     ) {
         if (whole) {
             BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.size(width, width / BOOK_RATIO)) {
-                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp)) else ThumbBadges(b, e, 6.dp, named = false)
+                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(6.dp)) else ThumbBadges(b, e, 6.dp, named = false)
             }
         } else {
             val shape = MaterialTheme.shapes.medium
             Box(Modifier.size(width).clip(shape).border(if (selected) 2.dp else 1.dp, if (selected) palette.accent.toComposeColor() else (code ?: palette.border.toComposeColor()), shape)) {
                 EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.fillMaxSize())
-                if (selected) Box(Modifier.fillMaxSize().background(palette.selectionBackground.withAlpha(77).toComposeColor()))
                 ThumbBadges(b, e, 6.dp)
-                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopStart).padding(6.dp))
+                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -1148,10 +1106,7 @@ internal fun ShelfTitle(title: String, action: String? = null, onAction: () -> U
 internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, gallery: Boolean = false) {
     val palette = LocalPalette.current
     val selecting = b.host.selecting()
-    val active = b.host.isSelected(e) || b.host.isDropTarget(e)
-    val base = (b.colorOf(e)?.let { codeTint(it, palette) } ?: palette.accent.toComposeColor())
-    val back = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
-    val light = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f)
+    val press = remember { MutableInteractionSource() }
     val pulse = remember { Animatable(1f) }
     val pulsing = b.host.isPulsing(e)
     LaunchedEffect(pulsing) {
@@ -1168,40 +1123,14 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, gallery: Boolean = f
             .scale(pulse.value)
             .registered(b, e)
             .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = press,
                 indication = null,
                 onClick = { b.host.onClick(e) },
                 onLongClick = { b.host.onLongClick(e) },
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (gallery || b.view.thumb == ThumbShape.PAGE) BOOK_RATIO else 1f)) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val r = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
-                // The back, its tab, the sheets inside, then the front with its glow.
-                drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.45f, h * 0.2f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-                drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r)
-                rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
-                    drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.07f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
-                }
-                drawRoundRect(Color(0xFFF8F4EA), topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.17f), size = androidx.compose.ui.geometry.Size(w * 0.77f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
-                drawRoundRect(base.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(w * 0.02f, h * 0.36f), size = androidx.compose.ui.geometry.Size(w * 0.96f, h * 0.655f), cornerRadius = r)
-                drawRoundRect(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light, base), startY = h * 0.3f, endY = h),
-                    topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.3f), size = androidx.compose.ui.geometry.Size(w, h * 0.7f), cornerRadius = r,
-                )
-                if (active) drawRoundRect(palette.selectionBackground.toComposeColor(), topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-            }
-            b.counts[e.documentUri]?.let { n ->
-                Text(
-                    "$n", color = Color.White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(MaterialTheme.shapes.small)
-                        .background(Color.White.copy(alpha = 0.25f)).padding(horizontal = 10.dp, vertical = 3.dp),
-                )
-            }
-            SyncBadge(b, e, Modifier.align(Alignment.BottomStart).padding(10.dp))
+        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(b.coverRatio(e)).onShelf(b, e, press)) {
             if (selecting) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 8.dp))
         }
         Row(
@@ -1220,5 +1149,100 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, gallery: Boolean = f
                 if (!selecting) EntryMenuButton(b, e, palette.textDim.toComposeColor())
             }
         }
+    }
+}
+
+/** How wide an entry's cover stands for its height: a book's in the gallery and where whole pages show, else a square. */
+internal fun ExplorerBody.coverRatio(@Suppress("UNUSED_PARAMETER") e: BrowseEntry): Float =
+    if (view.layout == com.xnotes.settings.ExplorerLayout.GALLERY || view.thumb == ThumbShape.PAGE) BOOK_RATIO else 1f
+
+/** A cover on its shelf: it gives a little under a finger, and leaves its place to the one a held finger lifts. */
+@Composable
+private fun Modifier.onShelf(b: ExplorerBody, e: BrowseEntry, press: MutableInteractionSource): Modifier {
+    val down by press.collectIsPressedAsState()
+    val give = animateFloatAsState(if (down) PRESSED else if (b.host.isDropTarget(e)) LIFTED else 1f, Motion.small(), label = "press")
+    return graphicsLayer {
+        scaleX = give.value
+        scaleY = give.value
+        alpha = b.host.presence(e)
+    }
+}
+
+/**
+ * Efnotes: an entry as it stands in the library, the same on its shelf and in the hand: a book's cover, a
+ * folder, or the square of the top of a page. [over] is laid on it by the tile, in place of its own marks while
+ * items are picked; [marks] off leaves it bare.
+ */
+@Composable
+internal fun EntryCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, marks: Boolean = true, over: @Composable BoxScope.() -> Unit = {}) {
+    val palette = LocalPalette.current
+    if (e.isDir) return FolderFace(b, e, modifier, over)
+    val selecting = b.host.selecting()
+    val selected = b.host.isSelected(e)
+    val accent = palette.accent.toComposeColor()
+    val gallery = b.view.layout == com.xnotes.settings.ExplorerLayout.GALLERY
+    if (gallery || b.view.thumb == ThumbShape.PAGE) {
+        val code = b.colorOf(e)?.let { codeTint(it, palette) }
+        BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), code ?: accent, selected, b.leaves(e), modifier) {
+            if (marks && !selecting) { if (gallery) Box(Modifier.fillMaxSize().padding(8.dp)) { CoverMarks(b, e) } else ThumbBadges(b, e, named = false) }
+            over()
+        }
+        return
+    }
+    val shape = MaterialTheme.shapes.medium
+    Box(modifier.shadow(if (selected) 2.dp else 5.dp, shape).clip(shape).then(if (selected) Modifier.border(3.dp, accent, shape) else Modifier)) {
+        EntryThumb(b.editor, e, b.view.thumb, Modifier.fillMaxSize())
+        if (marks && !selecting) ThumbBadges(b, e, named = false)
+        over()
+    }
+}
+
+/** A folder's big coloured face (its colour code, else the theme colour), sheets peeking out of it. */
+@Composable
+private fun FolderFace(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, over: @Composable BoxScope.() -> Unit) {
+    val palette = LocalPalette.current
+    val active = b.host.isSelected(e) || b.host.isDropTarget(e)
+    val base = (b.colorOf(e)?.let { codeTint(it, palette) } ?: palette.accent.toComposeColor())
+    val back = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
+    val light = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f)
+    Box(modifier) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val r = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
+            // The back, its tab, the sheets inside, then the front with its glow.
+            drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.45f, h * 0.2f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
+            drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r)
+            rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
+                drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.07f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+            }
+            drawRoundRect(Color(0xFFF8F4EA), topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.17f), size = androidx.compose.ui.geometry.Size(w * 0.77f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+            drawRoundRect(base.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(w * 0.02f, h * 0.36f), size = androidx.compose.ui.geometry.Size(w * 0.96f, h * 0.655f), cornerRadius = r)
+            drawRoundRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light, base), startY = h * 0.3f, endY = h),
+                topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.3f), size = androidx.compose.ui.geometry.Size(w, h * 0.7f), cornerRadius = r,
+            )
+            // Picked, or under what is being carried: a line about it, clear of a folder of the same colour.
+            if (active) {
+                val off = 4.dp.toPx()
+                fun about(x: Float, y: Float, wide: Float, high: Float, r: Float) = androidx.compose.ui.graphics.Path().apply {
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(x - off, y - off, x + wide + off, y + high + off, androidx.compose.ui.geometry.CornerRadius(r + off)))
+                }
+                val line = androidx.compose.ui.graphics.Path.combine(
+                    androidx.compose.ui.graphics.PathOperation.Union,
+                    about(0f, 0f, w * 0.45f, h * 0.2f, 10.dp.toPx()), about(0f, h * 0.06f, w, h * 0.94f, 14.dp.toPx()),
+                )
+                drawPath(line, palette.accent.toComposeColor(), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+            }
+        }
+        b.counts[e.documentUri]?.let { n ->
+            Text(
+                "$n", color = Color.White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(MaterialTheme.shapes.small)
+                    .background(Color.White.copy(alpha = 0.25f)).padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
+        SyncBadge(b, e, Modifier.align(Alignment.BottomStart).padding(10.dp))
+        over()
     }
 }

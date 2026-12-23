@@ -261,70 +261,6 @@ internal fun GroupHeader(label: String, count: Int, color: Rgba? = null, modifie
 internal fun codeTint(c: Rgba, palette: Palette): Color =
     (if (palette.isDark) c else com.xnotes.ui.theme.ColorMath.darkenForLight(c)).toComposeColor()
 
-/** The bar that replaces the chip row while items are selected. */
-@Composable
-internal fun SelectionBar(
-    count: Int,
-    onClear: () -> Unit,
-    onSelectAll: (() -> Unit)?,
-    actions: @Composable () -> Unit,
-) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val fg = palette.selectionForeground.toComposeColor()
-    Row(
-        // Opaque under its fill, since it stays put while files scroll beneath it, and edged so the
-        // pinned bar reads as a surface rather than a tint over the ones sliding past.
-        Modifier.fillMaxWidth().height(44.dp).shadow(3.dp, shape)
-            .clip(shape).background(palette.bg.toComposeColor())
-            .background(palette.selectionBackground.toComposeColor())
-            .border(1.dp, fg.copy(alpha = 0.25f), shape)
-            .then(BlockPointer).padding(start = 4.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ExplorerIcon(XnotesIcons.close, stringResource(R.string.clear_selection), fg, onClick = onClear)
-        val scroll = rememberScrollState()
-        SubcomposeLayout(Modifier.weight(1f)) { c ->
-            val loose = Constraints(maxHeight = c.maxHeight)
-            val counted = subcompose("count") {
-                Text(stringResource(R.string.n_selected, count), color = fg.copy(alpha = 0.75f), fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, end = 10.dp))
-            }.first().measure(loose)
-            val all = subcompose("all") {
-                if (onSelectAll != null) Text(
-                    stringResource(R.string.select_all),
-                    color = fg,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClick = onSelectAll).padding(horizontal = 8.dp, vertical = 6.dp),
-                )
-            }.firstOrNull()?.measure(loose)
-            val tools = subcompose("tools") {
-                Row(Modifier.horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) { actions() }
-            }.first()
-            val room = (c.maxWidth - (all?.width ?: 0)).coerceAtLeast(0)
-            // The count gives way first; if the icons still overflow they scroll.
-            val showCount = counted.width + tools.maxIntrinsicWidth(c.maxHeight) <= room
-            val bar = tools.measure(Constraints(maxWidth = if (showCount) room - counted.width else room, maxHeight = c.maxHeight))
-            layout(c.maxWidth, c.maxHeight) {
-                var x = 0
-                if (showCount) { counted.placeRelative(0, (c.maxHeight - counted.height) / 2); x = counted.width }
-                all?.placeRelative(x, (c.maxHeight - all.height) / 2)
-                bar.placeRelative(c.maxWidth - bar.width, (c.maxHeight - bar.height) / 2)
-            }
-        }
-    }
-}
-
-/** A hairline in the selection bar, setting the destructive action apart from the rest. */
-@Composable
-internal fun SelectionDivider() {
-    val palette = LocalPalette.current
-    Box(
-        Modifier.padding(horizontal = 4.dp).width(1.dp).height(20.dp)
-            .background(palette.selectionForeground.toComposeColor().copy(alpha = 0.25f)),
-    )
-}
-
 /** A small label pinned over a thumbnail: the kind of note, or its page count. */
 @Composable
 internal fun TileBadge(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
@@ -353,8 +289,8 @@ internal fun CheckRing(selected: Boolean, modifier: Modifier = Modifier) {
         modifier
             .size(24.dp)
             .clip(CircleShape)
-            .background(if (selected) palette.accent.toComposeColor() else Color.Black.copy(alpha = 0.3f))
-            .border(2.dp, if (selected) palette.accent.toComposeColor() else Color.White.copy(alpha = 0.85f), CircleShape),
+            .background(if (selected) palette.accent.toComposeColor() else Color.White.copy(alpha = 0.8f))
+            .border(if (selected) 2.dp else 1.5.dp, if (selected) palette.accent.toComposeColor() else Color.Black.copy(alpha = 0.35f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) Icon(XnotesIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(14.dp))

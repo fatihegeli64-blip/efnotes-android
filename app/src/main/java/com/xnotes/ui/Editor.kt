@@ -6172,20 +6172,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         return copied
     }
 
+    /** What a move carried: [from], as it was listed, and where it stands now. */
+    class MovedEntry(val from: BrowseEntry, val uri: String, val name: String, val parentDocId: String)
+
     /**
      * Moves [entries] into [targetParentDocId], each from the folder it was listed in, carrying their colour
-     * codes from the old folder's sidecar to the new one's. A folder never moves into itself. Returns how many
+     * codes from the old folder's sidecar to the new one's. A folder never moves into itself. Returns those that
      * ended up in the target. IO.
      */
-    fun moveEntriesInto(treeUri: String, entries: List<BrowseEntry>, targetParentDocId: String): Int {
+    fun moveEntriesInto(treeUri: String, entries: List<BrowseEntry>, targetParentDocId: String): List<MovedEntry> {
         val carried = HashMap<String, Rgba?>()
         val cleared = HashMap<String, HashMap<String, Rgba?>>()
-        var moved = 0
+        val moved = ArrayList<MovedEntry>()
         for (e in entries) {
-            if (e.parentDocId == targetParentDocId) { moved++; continue }
+            if (e.parentDocId == targetParentDocId) { moved.add(MovedEntry(e, e.documentUri, e.name, targetParentDocId)); continue }
             if (e.isDir && com.xnotes.core.util.DocKeys.within(targetParentDocId, browseDocId(e.documentUri))) continue
-            val name = moveDocumentAs(treeUri, e.documentUri, e.name, e.isDir, e.parentDocId, targetParentDocId) ?: continue
-            moved++
+            val (name, uri) = moveDocumentAs(treeUri, e.documentUri, e.name, e.isDir, e.parentDocId, targetParentDocId) ?: continue
+            moved.add(MovedEntry(e, uri, name, targetParentDocId))
             val c = e.color ?: continue
             carried[name] = c
             cleared.getOrPut(e.parentDocId) { HashMap() }[e.name] = null
@@ -6194,6 +6197,22 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         setItemColors(treeUri, targetParentDocId, carried)
         return moved
     }
+
+    /** Takes [items] back to the folders a move carried them out of, off the screen that moved them, and has the explorer list again. */
+    fun undoMove(treeUri: String, items: List<MovedEntry>) {
+        autosaveScope.launch {
+            withContext(Dispatchers.IO) {
+                items.filter { it.parentDocId != it.from.parentDocId }.groupBy { it.from.parentDocId }.forEach { (home, list) ->
+                    moveEntriesInto(treeUri, list.map { it.from.copy(documentUri = it.uri, name = it.name, parentDocId = it.parentDocId) }, home)
+                }
+            }
+            treeVersion++
+        }
+    }
+
+    /** What the folder [docId] is called, for saying where something went. IO. */
+    fun folderTitle(treeUri: String, docId: String): String? =
+        queryDisplayName(android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), docId))
 
     /**
      * Duplicates folder [srcFolder] into [targetParent] under [newName]. The new folder starts empty, so
@@ -6256,11 +6275,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         return moveDocumentAs(treeUri, sourceUri, name, isDir, sourceParentDocId, targetParentDocId) != null
     }
 
-    /** Moves [sourceUri] into [targetParentDocId], as "Name (2)" when its [name] is taken there; returns the name it landed under. IO. */
+    /** Moves [sourceUri] into [targetParentDocId], as "Name (2)" when its [name] is taken there; returns the name it landed under and its uri. IO. */
     private fun moveDocumentAs(
         treeUri: String, sourceUri: String, name: String, isDir: Boolean, sourceParentDocId: String, targetParentDocId: String,
-    ): String? = runCatching {
-        if (sourceParentDocId == targetParentDocId) return@runCatching name
+    ): Pair<String, String>? = runCatching {
+        if (sourceParentDocId == targetParentDocId) return@runCatching name to sourceUri
         val tree = android.net.Uri.parse(treeUri)
         val resolver = appContext.contentResolver
         val sourceParent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, sourceParentDocId)
@@ -6287,7 +6306,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             if (landed != name) { state.document.displayName = landed; title = state.document.title }
         }
         onDocumentMoved(sourceUri, newUri.toString(), landed.takeIf { it != name })
-        landed
+        landed to newUri.toString()
     }.getOrNull()
 
     // --- autosave (notes living in the granted folder write back automatically) ---
