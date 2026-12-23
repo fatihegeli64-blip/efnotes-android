@@ -43,6 +43,21 @@ class SessionStoreTest {
         assertEquals(NoteViewOverrides(), snap.viewOverrides)
     }
 
+    /** Efnotes: once the file has the edits, the session is no longer the one to open; its view stays. */
+    @Test fun aSettledSessionHoldsNoUnsavedEdits() {
+        val dir = tempDir()
+        val doc = Document.blank(2).apply { path = "content://docs/Notes.efnotes"; dirty = true }
+        val store = SessionStore(dir, codec(), pdfDir(), imageDir())
+        store.settle() // nothing kept yet
+        assertNull(store.load())
+        store.save(doc, zoom = 1.25, scrollX = 5.0, scrollY = 6.0, zoomLocked = false, viewOverrides = NoteViewOverrides(), writeDocument = true)
+        store.settle()
+        val snap = store.load()!!
+        assertEquals(false, snap.document.dirty)
+        assertEquals(doc.path, snap.document.path)
+        assertEquals(1.25, snap.zoom, 1e-9)
+    }
+
     @Test fun loadReturnsNullWhenNoSession() {
         assertNull(SessionStore(tempDir(), codec(), pdfDir(), imageDir()).load())
     }

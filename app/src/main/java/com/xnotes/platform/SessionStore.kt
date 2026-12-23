@@ -70,6 +70,15 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
         }
     }
 
+    /** Efnotes: the file has everything this session holds, so the next launch opens the file; see [com.xnotes.core.util.SaveLedger]. */
+    fun settle() {
+        runCatching {
+            if (!docFile.exists()) return
+            val m = meta.read()
+            if (m.optBoolean("dirty", false)) meta.write(m.put("dirty", false))
+        }
+    }
+
     /** Discard any saved session (document + sidecar), so the next launch restores nothing.
      *  Used when the app is left with no note open, so a closed note isn't kept on disk. */
     fun clear() {

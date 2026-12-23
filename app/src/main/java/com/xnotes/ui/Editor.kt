@@ -604,6 +604,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private val canvasSession = com.xnotes.platform.CanvasSessionStore(sessionDir, canvasCodec, imageDir)
     private val viewStates = com.xnotes.platform.ViewStateStore(com.xnotes.platform.JsonStore.viewStates(appContext))
     private var lastSessionContentVersion = -1
+
+    /** Efnotes: whether the session on disk still holds edits its file lacks, and its writes, one after another. */
+    private val saveLedger = com.xnotes.core.util.SaveLedger()
+    private var sessionJob: kotlinx.coroutines.Job? = null
+    private val notePace = com.xnotes.core.util.AutosavePace()
+    private val canvasPace = com.xnotes.core.util.AutosavePace()
     private var sessionLoaded = false
 
     // The disk cache is shared by both panes and remembers which theme produced its pixels.
@@ -1166,8 +1172,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun scheduleCanvasAutosave() {
         val uri = canvasAutosaveUri ?: return
         canvasDebounceJob?.cancel()
+        val wait = canvasPace.waitFrom(android.os.SystemClock.uptimeMillis())
         canvasDebounceJob = autosaveScope.launch {
-            kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
+            kotlinx.coroutines.delay(wait) // debounce: write after a short idle, or at once when overdue
             canvasWriteJob?.join() // wait out a write already going out rather than racing it
             val canvas = infiniteOrNull ?: return@launch
             val doc = canvas.document
@@ -1188,6 +1195,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         onDone: (() -> Unit)? = null,
     ) {
         val snapshot = doc.snapshotForWrite()
+        canvasPace.saved()
         val wasDirty = doc.dirty
         doc.dirty = false // the snapshot holds these edits; see [startNoteWrite]
         canvasWriteJob = autosaveScope.launch {
@@ -1197,6 +1205,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             if (res != null) {
                 if (infiniteOrNull?.document === doc) res.fork?.let { adoptCanvasFork(it) }
                 invalidateThumb(res.uri)
+                app.tabsOrNull?.saved(res.uri)
+                listAfterSave()
             } else if (wasDirty) {
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
             }
@@ -3496,7 +3506,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      *  reopens this note where the user left off, unsaved edits included. */
     private fun saveSession() {
         if (!sessionLoaded) return // don't overwrite the saved note before restore has applied
-        if (!noteOpen || canvasOpen) { session.clear(); return } // nothing paged on top: wipe any stale session
+        if (!noteOpen || canvasOpen) { // nothing paged on top: wipe any stale session
+            saveLedger.sessionCleared()
+            if (sessionJob?.isActive == true) inSessionOrder { session.clear() } else session.clear()
+            return
+        }
         val contentChanged = contentVersion != lastSessionContentVersion
         lastSessionContentVersion = contentVersion
         // Snapshot on the main thread, then write the session off-thread, so saving a big note's
@@ -3510,12 +3524,39 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val sy = kept.scrollY
         val locked = zoomLocked
         val vo = noteViewOverrides
-        autosaveScope.launch {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                session.save(snapshot, zoom, sx, sy, locked, vo, writeDocument = contentChanged)
-            }
+        saveLedger.sessionWritten(state.document, snapshot.dirty)
+        inSessionOrder { session.save(snapshot, zoom, sx, sy, locked, vo, writeDocument = contentChanged) }
+    }
+
+    /** Runs [write] on the session's files off the main thread, after the writes asked for before it. */
+    private fun inSessionOrder(write: () -> Unit) {
+        val before = sessionJob
+        sessionJob = autosaveScope.launch {
+            before?.join()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { write() }
         }
     }
+
+    /**
+     * Efnotes: the save of [doc] numbered [snapshot] is in the file at [uri]. A session left by an
+     * earlier pause holds nothing the file lacks now, so a sudden end of the app must not bring it back.
+     */
+    private fun saveLanded(doc: Document, snapshot: Long, uri: String) {
+        if (saveLedger.landed(doc, snapshot)) inSessionOrder { session.settle() }
+        app.tabsOrNull?.saved(uri)
+    }
+
+    /**
+     * Efnotes: whether tab [id]'s session holds nothing the file at [uri] lacks: it is gone, or the
+     * file was saved after it. Only for files that autosave; elsewhere the session alone has the edits.
+     */
+    internal suspend fun tabSessionOutdated(id: Long, uri: String): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val dir = tabSessionDir(id)
+            val held = listOf("document.xnote", "canvas.xcanvas").map { java.io.File(dir, it) }.firstOrNull { it.exists() }
+                ?: return@withContext true
+            autosaves(uri) && (stampOf(uri)?.modified ?: -1L) > held.lastModified()
+        }
 
     /** What the last run left on screen, as its session's sidecar tells it, and the files that hold it. */
     private class LeftSession(val uri: String?, val name: String?, val dirty: Boolean, val files: List<String>)
@@ -4592,6 +4633,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val startNs = System.nanoTime()
         // Pointers, on the main thread: the writer gets its own page lists over the live items.
         val snapshot = doc.snapshot()
+        val taken = saveLedger.snapshot()
         state.lastSaveSnapshotMs = msSince(startNs)
         // Clean from here, not once the bytes land; see [startNoteWrite] for why.
         val wasDirty = doc.dirty
@@ -4614,6 +4656,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     refreshContent()
                 }
                 invalidateThumb(uri)
+                saveLanded(doc, taken, uri)
             } else {
                 if (wasDirty && state.document === doc) { doc.dirty = true; dirty = true }
                 message = appContext.getString(R.string.err_save_note)
@@ -4679,6 +4722,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         noteDebounceJob?.cancel()
         val doc = state.document
         val snapshot = doc.snapshot() // main thread: its own page lists over the live items
+        val taken = saveLedger.snapshot()
         val wasDirty = doc.dirty
         doc.dirty = false
         dirty = false
@@ -4699,6 +4743,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     maybeBindAutosave(uri)
                     refreshContent()
                 }
+                saveLanded(doc, taken, uri)
             } else {
                 if (wasDirty && state.document === doc) { doc.dirty = true; dirty = true }
                 message = appContext.getString(R.string.err_save_note)
@@ -6968,8 +7013,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val uri = autosaveUri ?: return
         noteDebounceJob?.cancel()
         state.autosaveStatus = "pending" // debounce running; drives the debug overlay
+        val wait = notePace.waitFrom(android.os.SystemClock.uptimeMillis())
         noteDebounceJob = autosaveScope.launch {
-            kotlinx.coroutines.delay(1200L) // debounce: write after a short idle
+            kotlinx.coroutines.delay(wait) // debounce: write after a short idle, or at once when overdue
             noteWriteJob?.join() // wait out a write already going out rather than racing it
             val startNs = System.nanoTime() // the debug overlay's save timings start once the debounce fires
             // Pointers, on the main thread: the writer gets its own page lists over the live items
@@ -6994,6 +7040,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         onDone: (() -> Unit)? = null,
     ) {
         val doc = state.document
+        val taken = saveLedger.snapshot()
+        notePace.saved()
         // Clean from here, not once the bytes land: [snapshot] already holds these edits, so an edit
         // arriving mid-write has to mark the document again and be carried by the next autosave.
         // Clearing the flag afterwards instead would swallow that edit until something else set it.
@@ -7010,6 +7058,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 // still counts, but only the document it belongs to may have its flags touched.
                 if (state.document === doc) res.fork?.let { adoptNoteFork(it) }
                 invalidateThumb(res.uri) // file changed on disk; drop the stale tile so the grid re-renders it
+                saveLanded(doc, taken, res.uri)
+                listAfterSave()
                 com.xnotes.platform.PdfExports.kick() // nothing to do while the note is on screen, which holds its file
             } else if (wasDirty) {
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
@@ -7028,6 +7078,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             )
             onDone?.invoke()
         }
+    }
+
+    /** Efnotes: a save that lands with Home already up moves its file in the shelf's order, which was listed before it. */
+    private fun listAfterSave() {
+        if (app.tabsOrNull?.home == true) app.listAgain()
     }
 
     /**
@@ -11416,13 +11471,17 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val doc = parked.document
         val uri = doc.path ?: return onDone(false)
         val snapshot = doc.snapshot()
+        val taken = saveLedger.snapshot()
         val wasDirty = doc.dirty
         doc.dirty = false
         val pending = noteWriteJob
         noteWriteJob = autosaveScope.launch {
             pending?.join()
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writeNoteSafely(uri, snapshot) }
-            if (ok) invalidateThumb(uri) else {
+            if (ok) {
+                invalidateThumb(uri)
+                saveLanded(doc, taken, uri)
+            } else {
                 if (wasDirty) doc.dirty = true
                 message = appContext.getString(R.string.err_save_note)
             }

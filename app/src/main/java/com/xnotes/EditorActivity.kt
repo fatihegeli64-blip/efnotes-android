@@ -218,6 +218,7 @@ class EditorActivity : ComponentActivity() {
                 val start = android.os.SystemClock.uptimeMillis()
                 ed.tabs.restore() // every tab back unloaded, under Home
                 ed.adoptLaunchSession(ed.tabs::adoptSession) // unsaved edits left on screen wait in their tab
+                ed.tabs.forgetOutdated() // a session its file has moved past is let go
                 ed.tabs.restored()
                 com.xnotes.platform.PdfExports.resume() // PDFs the last run left with pages behind, or half copied
                 val elapsed = android.os.SystemClock.uptimeMillis() - start

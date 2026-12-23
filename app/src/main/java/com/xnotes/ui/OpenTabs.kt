@@ -305,7 +305,15 @@ class OpenTabs internal constructor(private val app: Editor) {
             val tab = tabs[id] ?: continue
             tab.uri?.let { remember(it, tab.name) }
         }
+        val before = strip.shown
         val next = strip.close(gone)
+        // Efnotes: with tabs off only tabs with unsaved edits are left behind, and closing the note on
+        // screen goes Home rather than bringing one of them up in its place.
+        if (!enabled && !resting && next.order.isNotEmpty() && next.shown.none { it in before }) {
+            strip = next
+            showHome()
+            return
+        }
         if (next.order.isEmpty()) app.stage.close()
         change(next)
     }
@@ -809,6 +817,29 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     /** The tab woken from the last run's own session, which may hold a recording that run cut short. */
     private var launchTab: Long? = null
+
+    /**
+     * Efnotes: at launch, a session its file was saved after holds nothing the file lacks: that tab
+     * opens from its file. The app ended suddenly after a pause leaves one.
+     */
+    internal suspend fun forgetOutdated() {
+        for (tab in tabs.values.toList()) {
+            val uri = tab.uri ?: continue
+            if (!tab.session || !app.tabSessionOutdated(tab.id, uri)) continue
+            tab.session = false
+            app.dropTabSession(tab.id)
+        }
+    }
+
+    /** Efnotes: a save of the document at [uri] landed: its tab's session, from before it, is let go. */
+    internal fun saved(uri: String) {
+        for (tab in tabs.values.toList()) {
+            if (!tab.session || (tab.parked == null && paneOf(tab.id) == null) || tab.parked?.dirty == true) continue
+            if (tab.uri?.let { app.isSameDocument(it, uri) } != true) continue
+            tab.session = false
+            app.dropTabSession(tab.id)
+        }
+    }
 
     /** The tabs are back, unloaded; with tabs off, only ones holding unsaved edits stay. */
     fun restored() {

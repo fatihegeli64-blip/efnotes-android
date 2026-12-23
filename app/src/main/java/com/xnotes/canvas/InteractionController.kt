@@ -4488,6 +4488,7 @@ class InteractionController(
         val items = selection.map { it.item }
         for (item in items) item.locked = true
         history.push(LockItems(items, true))
+        state.document.dirty = true // Efnotes: a lock alone is an edit too, or closing the note loses it
         clearSelection()
         maybeSwitchBackAfterSelect()
         onContentChanged()
@@ -4499,6 +4500,7 @@ class InteractionController(
         if (!item.locked) return
         item.locked = false
         history.push(LockItems(listOf(item), false))
+        state.document.dirty = true
         onContentChanged()
     }
 
@@ -4509,6 +4511,7 @@ class InteractionController(
         if (selection.any { s -> live.any { it === s.item } }) clearSelection()
         for (item in live) item.locked = true
         history.push(LockItems(live, true))
+        state.document.dirty = true
         onContentChanged()
         requestRender()
     }
