@@ -136,6 +136,55 @@ final class Kanit extends Ortak {
         s.denetle("kanit", "acilista-hemen-basinca-dogru-kitap", yanlis == 0, "deneme", deneme, "yanlis", yanlis);
     }
 
+    /**
+     * Yazıp hemen uygulamadan çıkan, dönüp yazmaya devam eden kullanıcının uygulaması aniden ölürse defter ne halde açılıyor.
+     * f0: çıkıştan sonra, f1: dönüp yazdıktan sonra dosyadaki öge; f2: yeniden başlayınca, f3: açıp bir çizgi daha çekince.
+     */
+    void oturum() {
+        String[] k = {"Kucuk0", "Kucuk1", "Kucuk2"};
+        hazirla(k);
+        for (String tip : new String[]{"hemen-cikis", "bekleyip-cikis", "hemen-ekran-kapatma", "hemen-cikis-sonra-kitaplik"}) for (int i = 0; i < 3; i++) {
+            String ad = k[i];
+            ac(ad); bekle(1200);
+            new Araclar(s).sec("Kalem");
+            yaz(2, w * .3f, h * .42f);
+            bekle(tip.startsWith("bekleyip") ? 3500 : 100);
+            if (tip.contains("ekran")) { s.tus(android.view.KeyEvent.KEYCODE_SLEEP); bekle(4500); s.tus(android.view.KeyEvent.KEYCODE_WAKEUP); s.sh("wm dismiss-keyguard"); }
+            else { s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(4500); }
+            int f0 = dosya(ad, 0).oge();
+            if (!tip.contains("ekran")) s.baslat(false);
+            bekle(1500);
+            if (!defterde()) { s.not("donuste-defter-yok", tip + i); acik = null; continue; }
+            new Araclar(s).sec("Kalem");
+            yaz(3, w * .3f, h * .52f); yaz(2, w * .3f, h * .57f); bekle(4500);
+            int f1 = dosya(ad, 0).oge();
+            if (tip.endsWith("kitaplik")) { kapat(); bekle(3000); }
+            String oturum = s.sh("su 0 find /data/user/0/" + Surucu.PKT + "/files -name session.json -exec cat {} +").replace('\n', ' ');
+            s.sh("su 0 kill -9 " + s.surec().trim()); bekle(1800);
+            acik = null;
+            s.baslat(false);
+            long t0 = 0, degisti = 0; String once = "", ilk = "";
+            long bitis = simdi() + 11000;
+            while (simdi() < bitis) {
+                String y = yerler(k);
+                if (y.isEmpty() || y.contains("- ") || y.endsWith("-")) { bekle(15); continue; }
+                if (t0 == 0) { t0 = simdi(); ilk = String.join(",", sira(k)); }
+                if (!once.isEmpty() && !y.equals(once)) degisti = simdi() - t0;
+                once = y;
+                bekle(15);
+            }
+            s.yaz(Surucu.j("tur", "oldurunce-raf", "tip", tip, "kitap", ad, "ilkSira", ilk, "sonSira", String.join(",", sira(k)), "sonDegisimMs", degisti));
+            int f2 = dosya(ad, 0).oge();
+            ac(ad); bekle(1800);
+            s.resim("oturum-" + tip + "-" + i);
+            new Araclar(s).sec("Kalem");
+            yaz(1, w * .3f, h * .68f); bekle(4500);
+            int f3 = dosya(ad, 0).oge();
+            s.denetle("oturum", tip + "-" + i, f1 == f0 + 5 && f2 == f1 && f3 == f1 + 1, "kitap", ad, "cikistan-sonra", f0, "yazdiktan-sonra", f1, "yeniden-baslayinca", f2, "acip-bir-cizgi", f3, "kaybolan", f1 + 1 - f3, "oturum", oturum.length() > 300 ? oturum.substring(0, 300) : oturum);
+            kapat(); bekle(2500);
+        }
+    }
+
     private void yazKapat(String ad, int beklemeMs) {
         ac(ad); bekle(900);
         new Araclar(s).sec("Kalem");
