@@ -2139,7 +2139,10 @@ private fun ExplorerSection(
                         HeaderButton(XnotesIcons.menu, stringResource(R.string.show_sidebar), Modifier.floatingBacking(liftNow, CircleShape, floatFill, floatEdge), onShowSidebar)
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        Box(Modifier.height(40.dp).floatingBacking(liftNow, CircleShape, floatFill, floatEdge).liftPadding(liftNow, 14.dp), contentAlignment = Alignment.CenterStart) {
+                        // With the name in the middle there is nothing here to put a backing behind.
+                        val here = rememberUpdatedState(stack.isNotEmpty() || showRecent || colorFilter != null)
+                        val liftHere = remember(liftNow) { { if (here.value) liftNow() else 0f } }
+                        Box(Modifier.height(40.dp).floatingBacking(liftHere, CircleShape, floatFill, floatEdge).liftPadding(liftHere, 14.dp), contentAlignment = Alignment.CenterStart) {
                             val filter = colorFilter
                             if (showRecent) Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(XnotesIcons.clock, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(18.dp))
@@ -2230,11 +2233,13 @@ private fun ExplorerSection(
                     transitionSpec = { fadeIn(tween(180, 90, LinearEasing)) togetherWith fadeOut(tween(Motion.SMALL, easing = LinearEasing)) using SizeTransform(clip = false) { _, _ -> snap() } },
                     contentAlignment = Alignment.Center, label = "title",
                 ) { t ->
-                    when (t) {
-                        HeadTitle.NONE -> Unit
-                        HeadTitle.LIBRARY -> EfnotesTitle()
-                        HeadTitle.FAVOURITES -> ScreenTitle(stringResource(R.string.favourites))
-                        HeadTitle.FOLDERS -> ScreenTitle(stringResource(R.string.folders))
+                    if (t != HeadTitle.NONE) Box(Modifier.height(40.dp).floatingBacking(liftNow, CircleShape, floatFill, floatEdge).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                        when (t) {
+                            HeadTitle.NONE -> Unit
+                            HeadTitle.LIBRARY -> EfnotesTitle()
+                            HeadTitle.FAVOURITES -> ScreenTitle(stringResource(R.string.favourites))
+                            HeadTitle.FOLDERS -> ScreenTitle(stringResource(R.string.folders))
+                        }
                     }
                 }
                 // Registered with the picks, after the search field's, so Back clears them first.
