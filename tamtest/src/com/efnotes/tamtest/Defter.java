@@ -29,7 +29,9 @@ final class Defter {
 
     static Defter oku(Surucu s, String ad) {
         Defter d = new Defter();
-        byte[] b = s.shHam("cat " + KLASOR + ad + (ad.contains(".") ? "" : ".efnotes"));
+        String dosya = ad + (ad.contains(".") ? "" : ".efnotes");
+        // Komut boşluklardan bölünür, tırnak tanınmaz: boşluklu adı find kendi örüntüsüyle bulur.
+        byte[] b = s.shHam(ad.contains(" ") ? "find " + KLASOR + " -maxdepth 1 -name " + dosya.replace(' ', '?') + " -exec cat {} +" : "cat " + KLASOR + dosya);
         d.bayt = b.length;
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(b))) {
             ZipEntry e;

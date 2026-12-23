@@ -140,6 +140,7 @@ final class Kesif {
     }
 
     private void defteriAc() {
+        if (Surucu.bul(s.ekran(), "Yeni") == null) { s.baslat(false); SystemClock.sleep(2500); if (Ortak.defterMi(s.ekran())) return; }
         Surucu.Dugum k = s.bul(d -> d.tik && d.r.width() > 150 && d.r.height() > 200 && d.r.top > 200);
         if (k != null) { s.dokun(k.x(), k.y()); SystemClock.sleep(3500); }
     }

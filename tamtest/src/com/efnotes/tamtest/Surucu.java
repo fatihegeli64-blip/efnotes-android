@@ -132,7 +132,10 @@ final class Surucu {
         int derin, pencere;
         AccessibilityNodeInfo n;
 
-        int x() { return r.centerX(); }
+        /** Üst üste binen dokunma alanlarında yalnız açıkta kalan kısım okunur; kalemin gerçek ortası buradadır. */
+        int orta = -1;
+
+        int x() { return orta >= 0 ? orta : r.centerX(); }
         int y() { return r.centerY(); }
         String isim() { return !ad.isEmpty() ? ad : yazi; }
         @Override public String toString() {
@@ -174,11 +177,16 @@ final class Surucu {
         d.yazilir = n.isEditable();
         d.derin = derin;
         d.pencere = w;
+        if (KALEMLER.contains(d.ad) && d.r.bottom < 125 && d.r.height() > 95 && d.r.width() < DOKUNMA) d.orta = d.r.left + DOKUNMA / 2;
         if (d.tik) dugme = d.r;
         else if (dugme != null && dugme.width() < 150 && dugme.height() < 150 && !d.ad.isEmpty()) d.r.set(dugme);
         l.add(d);
         for (int i = 0; i < n.getChildCount(); i++) gez(n.getChild(i), l, derin + 1, w, dugme);
     }
+
+    /** 48 dp, tasarım ölçüsünde. */
+    static final int DOKUNMA = 80;
+    static final java.util.Set<String> KALEMLER = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"));
 
     /** Çubuktaki düğmelerin altında yazan kısa adlar; ekranı okuyan servis yalnız bunları görür. */
     static final java.util.Map<String, String> KISA = new java.util.HashMap<>();
@@ -189,7 +197,8 @@ final class Surucu {
     boolean menuAcik() {
         List<Dugum> l = ekran();
         if (bul(l, "Sayfa seçenekleri") != null) return false;
-        for (Dugum d : l) if (d.r.top > 100 && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+"))) return true;
+        // Alt kenardaki yazı biçim çubuğu ile yakınlık göstergesi menü değildir.
+        for (Dugum d : l) if (d.r.top > 100 && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+"))) return true;
         return false;
     }
 
@@ -200,6 +209,8 @@ final class Surucu {
     Dugum cubuk() { return bul(d -> d.kayar && d.r.width() > en / 2 && d.r.height() < 200 && d.r.height() > 40); }
 
     /** Çubukta [ad]; ekran dışındaysa çubuk kaydırılarak bulunur. Defterde değilsek null. */
+    private String yerler() { StringBuilder b = new StringBuilder(); for (Dugum d : ekran()) if (d.r.bottom < 125) b.append(d.isim()).append(d.r.left).append(' '); return b.toString(); }
+
     Dugum cubukta(String ad) {
         List<Dugum> l = ekran();
         Dugum d = tam(l, ad);
@@ -211,7 +222,10 @@ final class Surucu {
             int y = c.y(), a = c.r.left + 120, b = c.r.right - 120;
             List<String> once = adlar();
             if (yon == 0) kaydir(b, y, a, y, 220); else kaydir(a, y, b, y, 220);
-            SystemClock.sleep(550);
+            SystemClock.sleep(450);
+            // Kayan çubuğa dokunmak yalnız kaymayı durdurur: düğmeler yerinde durana kadar beklenir.
+            String yer = "";
+            for (int k = 0; k < 20; k++) { String y2 = yerler(); if (y2.equals(yer)) break; yer = y2; SystemClock.sleep(220); }
             d = tam(ekran(), ad);
             if (d != null) return d;
             if (once.equals(adlar())) break;

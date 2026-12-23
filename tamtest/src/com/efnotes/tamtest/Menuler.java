@@ -23,7 +23,10 @@ final class Menuler extends Ortak {
 
     private List<Surucu.Dugum> yeniler() { List<Surucu.Dugum> y = new ArrayList<>(); for (Surucu.Dugum d : s.ekran()) if (!d.isim().isEmpty() && !taban.contains(d.isim()) && !(defterYeri && d.r.bottom < 125)) y.add(d); return y; }
 
-    private boolean acildiMi(long ms) { long son = simdi() + ms; do { if (yeniler().size() >= 2) return true; bekle(15); } while (simdi() < son); return false; }
+    private boolean acildiMi(long ms) { long son = simdi() + ms; do { List<Surucu.Dugum> y = yeniler(); if (y.size() >= 2) return true; for (Surucu.Dugum d : y) if (d.isaretlenir || d.isim().equals("Önceki araca dön")) return true; bekle(15); } while (simdi() < son); return false; }
+
+    /** Pencerede klavye açıksa geri tuşu yalnız onu indirir; klavye menünün parçası sayılmasın. */
+    private void klavyeyiKapat() { if (klavye()) { s.geri(); bekle(700); } }
 
     private boolean kapandiMi(long ms) { long son = simdi() + ms; do { if (yeniler().isEmpty()) return true; bekle(15); } while (simdi() < son); return false; }
 
@@ -79,20 +82,27 @@ final class Menuler extends Ortak {
         olcumler = Surucu.j("acilma", seri(ac), "kapanma", seri(kapGeri), "uiEn", seri(ui), "fpsYazilimGpu", seri(fps), "fpsEnAz", fps.isEmpty() ? null : java.util.Collections.min(fps));
         s.denetle("menu", ad + "-geri-kapatir", yerimde() && kapGeri.size() == 5, "acilma", seri(ac), "kapanma", seri(kapGeri), "ui", seri(ui));
         toparla();
-        // Dışarı dokunma.
-        a.ac(); acildiMi(3000); bekle(350);
-        Rect alan = alan();
-        float dx = w * .5f, dy = h * .93f;
-        for (float[] p : new float[][]{{w * .985f, h * .5f}, {w * .015f, h * .5f}, {w * .5f, h * .985f}}) if (alan == null || !alan.contains((int) p[0], (int) p[1])) { dx = p[0]; dy = p[1]; break; }
-        long t = simdi();
-        s.dokun(dx, dy);
-        boolean k = kapandiMi(1800);
-        if (k) kap.add((double) (simdi() - t));
-        s.denetle("menu", ad + "-disari-dokunma", k == disariKapatir, "kapandi", k, "ms", k ? kap.get(0) : -1.0);
-        toparla();
+        // Dışarı dokunma: menünün dışında kalan ayrı noktalara, her biri yeniden açılarak.
+        Rect alan = null;
+        int denenen = 0, kapanan = 0;
+        StringBuilder kalan = new StringBuilder();
+        for (float[] p : new float[][]{{w * .97f, h * .5f}, {w * .05f, h * .5f}, {w * .5f, h * .965f}, {w * .05f, h * .8f}, {w * .97f, h * .3f}}) {
+            if (denenen == 3) break;
+            a.ac(); acildiMi(3000); bekle(700);
+            klavyeyiKapat();
+            alan = alan();
+            if (alan != null && alan.contains((int) p[0], (int) p[1])) { toparla(); continue; }
+            denenen++;
+            long t = simdi();
+            s.dokun(p[0], p[1]);
+            if (kapandiMi(2200)) { kapanan++; kap.add((double) (simdi() - t)); } else kalan.append(Math.round(p[0])).append(',').append(Math.round(p[1])).append(' ');
+            toparla();
+        }
+        s.denetle("menu", ad + "-disari-dokunma", denenen > 0 && (disariKapatir ? kapanan == denenen : kapanan == 0), "denenen", denenen, "kapanan", kapanan, "kapatmayanNokta", kalan.toString(), "ms", seri(kap));
         // İçeride kaydırma.
         a.ac(); acildiMi(3000); bekle(350);
-        Surucu.Dugum kay = s.bul(d -> d.kayar && d.r.height() > 200 && (alan == null || alan.contains(d.x(), d.y())));
+        Rect ic = alan();
+        Surucu.Dugum kay = s.bul(d -> d.kayar && d.r.height() > 200 && (ic == null || ic.contains(d.x(), d.y())));
         if (kay != null) { s.kaydir(kay.x(), kay.r.bottom - 50, kay.x(), kay.r.top + 50, 260); bekle(400); s.kaydir(kay.x(), kay.r.top + 50, kay.x(), kay.r.bottom - 50, 260); bekle(400); s.denetle("menu", ad + "-iceride-kaydirma", !yeniler().isEmpty() || !disariKapatir); }
         toparla();
         // Hızlı aç kapa.

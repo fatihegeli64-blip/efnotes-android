@@ -82,7 +82,9 @@ final class AcKapa extends Ortak {
             s.dokun(d.x(), d.y()); bekle(ms); s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(900); s.baslat(false);
             sakin("acilirken-arka-plan-" + ms);
             ac(KITAP[2]); bekle(300); s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(700); s.baslat(false); bekle(700);
-            s.denetle("kesinti", "arka-plandan-ayni-defter-" + ms, defterde());
+            long bas = simdi();
+            while (!defterde() && simdi() - bas < 5000) bekle(100);
+            s.denetle("kesinti", "arka-plandan-ayni-defter-" + ms, defterde(), "ek", simdi() - bas);
             kitapligaDon();
         }
         int[] once = null;

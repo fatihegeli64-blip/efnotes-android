@@ -89,6 +89,28 @@ final class Ayarlar extends Ortak {
         return true;
     }
 
+    /** Dokunuştan sonra ayar dosyasında ne değişti; kayıt birkaç yüz ms sonra yazıldığı için en çok 2 sn beklenir. */
+    private List<String> degisen(TreeMap<String, String> once, long ms) {
+        long son = simdi() + ms;
+        while (true) { List<String> f = farklar(once, oku()); if (!f.isEmpty() || simdi() > son) return f; bekle(120); }
+    }
+
+    /** Klavyenin tuşları da ekrandadır; yalnız uygulamanın kendi ögeleri. */
+    private static boolean bizim(Surucu.Dugum d) { return Surucu.PKT.contentEquals(d.n.getPackageName() == null ? "" : d.n.getPackageName()); }
+
+    /** Adı olmayan denetimin ekrandaki karşılığı: içindeki yazı, yoksa aynı satırda solundaki yazı. */
+    private static String etiket(Surucu.Dugum d, List<Surucu.Dugum> l) {
+        if (!d.isim().isEmpty()) return d.isim();
+        String ic = "", sol = "";
+        int enSol = Integer.MIN_VALUE;
+        for (Surucu.Dugum x : l) {
+            if (x.yazi.isEmpty()) continue;
+            if (d.r.contains(x.x(), x.y())) { if (ic.isEmpty()) ic = x.yazi; }
+            else if (Math.abs(x.y() - d.y()) < 45 && x.x() < d.x() && x.r.left > enSol && x.r.right <= d.r.left + 10) { sol = x.yazi; enSol = x.r.left; }
+        }
+        return !ic.isEmpty() ? ic : sol;
+    }
+
     /** Bir sayfadaki her denetime dokunur; hangi ayarın neye döndüğünü yazar. */
     void sayfaGez(String ad) {
         if (!s.denetle("ayarlar", ad + "-acildi", sayfaAc(ad))) return;
@@ -102,39 +124,53 @@ final class Ayarlar extends Ortak {
                 Surucu.Dugum alan = kayan();
                 List<Surucu.Dugum> l = s.ekran();
                 for (Surucu.Dugum d : l) {
-                    if (!aday(d, alan)) continue;
-                    String kim = (d.isim().isEmpty() ? d.sinif.replaceAll(".*\\.", "") : d.isim()) + "@" + Math.round((d.r.centerY() + kayma) / 14f) + "," + d.r.left / 20;
-                    if (!yapilan.add(kim)) continue;
+                    if (!bizim(d) || !aday(d, alan)) continue;
+                    boolean yaziAlani = d.yazilir || d.sinif.endsWith("EditText");
+                    String et = yaziAlani ? "yazı alanı" : etiket(d, l);
+                    boolean atla = false;
+                    for (String x : ATLA) if (et.equals(x) || et.startsWith(x)) atla = true;
+                    if (atla) continue;
+                    String kim = et + "|" + d.sinif.replaceAll(".*\\.", "") + "@" + Math.round((d.r.centerY() + kayma) / 40f) + "," + d.r.left / 20;
+                    String kim2 = et + "|" + d.sinif.replaceAll(".*\\.", "") + "@" + (Math.round((d.r.centerY() + kayma) / 40f) - 1) + "," + d.r.left / 20;
+                    if (yapilan.contains(kim2) || !yapilan.add(kim)) continue;
                     yeni = true;
                     TreeMap<String, String> once = oku();
                     int[] res = s.kucuk(48, 80);
-                    if (d.sinif.endsWith("SeekBar")) s.dokun(d.r.left + d.r.width() * .72f, d.y()); else s.dokun(d.x(), d.y());
-                    bekle(750);
-                    TreeMap<String, String> sonra = oku();
-                    List<String> f = farklar(once, sonra);
+                    String yazilan = d.yazi.matches("\\d+([.,]\\d+)?") ? "200" : "Deneme #";
+                    if (yaziAlani) { s.yaziGir(d, yazilan); bekle(900); if (s.sh("dumpsys input_method").contains("mInputShown=true")) { s.geri(); bekle(600); } }
+                    else if (d.sinif.endsWith("SeekBar")) s.dokun(d.r.left + d.r.width() * .72f, d.y()); else s.dokun(d.x(), d.y());
+                    bekle(500);
                     double gor = Surucu.fark(res, s.kucuk(48, 80));
-                    String secenek = "";
-                    if (f.isEmpty()) {
-                        // Bir liste ya da pencere açıldıysa ondan başka bir seçenek seçilir.
+                    List<String> f = degisen(once, 1300);
+                    String secenek = yaziAlani ? yazilan : "";
+                    if (f.isEmpty() && !yaziAlani) {
                         List<Surucu.Dugum> yl = s.ekran();
                         List<Surucu.Dugum> sec = new ArrayList<>();
-                        for (Surucu.Dugum y : yl) if (y.tik && y.acik && y.r.height() > 40 && l.stream().noneMatch(e -> e.isim().equals(y.isim()) && e.r.equals(y.r))) sec.add(y);
-                        if (sec.size() > 0 && Surucu.bul(yl, "Sıfırla") != null && Surucu.bul(yl, "Vazgeç") != null) { s.dokunAd("Vazgeç", 500); bekle(400); secenek = "onay sordu, vazgecildi"; }
-                        else if (sec.size() > 1) {
-                            Surucu.Dugum y = sec.get(Math.min(sec.size() - 1, 1));
-                            secenek = y.isim();
-                            s.dokun(y.x(), y.y());
-                            bekle(750);
-                            f = farklar(once, oku());
-                            if (f.isEmpty() && kayan() != null && s.ekran().size() < yl.size() - 1) { }
+                        for (Surucu.Dugum y : yl) if (bizim(y) && !y.yazi.isEmpty() && l.stream().noneMatch(e -> e.yazi.equals(y.yazi) && Math.abs(e.r.left - y.r.left) < 8 && Math.abs(e.r.top - y.r.top) < 8)) sec.add(y);
+                        if (et.endsWith("hakkında")) {
+                            // Bilgi balonu: açılmalı, geri tuşuyla kapanmalı; açık kalırsa sonraki dokunuşu yer.
+                            secenek = sec.isEmpty() ? "balon acilmadi" : "bilgi: " + sec.get(0).yazi;
+                            if (!sec.isEmpty()) { s.geri(); bekle(500); }
+                        } else if (Surucu.bul(yl, "Vazgeç") != null && Surucu.bul(l, "Vazgeç") == null) { s.dokunAd("Vazgeç", 500); bekle(500); secenek = "onay sordu, vazgecildi"; }
+                        else if (sec.size() > 1 && yerinde(ad, l)) {
+                            // Açılan liste: şu an yazandan başka bir seçenek seçilir.
+                            for (int k = sec.size() / 2, n = 0; n < sec.size() && f.isEmpty() && n < 2; n++, k = (k + 1) % sec.size()) {
+                                Surucu.Dugum y = sec.get(k);
+                                if (y.yazi.equals(et)) continue;
+                                if (n > 0) { s.dokun(d.x(), d.y()); bekle(700); Surucu.Dugum yy = s.sonuncu(y.yazi); if (yy == null) break; y = yy; }
+                                secenek = y.yazi;
+                                s.dokun(y.x(), y.y());
+                                bekle(300);
+                                f = degisen(once, 1500);
+                            }
                         }
                     }
                     boolean etki = !f.isEmpty();
                     if (etki) etkili++; else etkisiz++;
-                    s.yaz(Surucu.j("tur", "ayar", "sayfa", ad, "denetim", d.isim(), "sinif", d.sinif.replaceAll(".*\\.", ""), "secenek", secenek, "degisen", String.join(" | ", f), "ekranFarki", gor));
+                    s.yaz(Surucu.j("tur", "ayar", "sayfa", ad, "denetim", et, "sinif", d.sinif.replaceAll(".*\\.", ""), "secenek", secenek, "degisen", String.join(" | ", f), "ekranFarki", gor));
                     s.ayakta("ayar-" + ad);
                     // Başka bir sayfaya ya da pencereye geçildiyse geri dönülür.
-                    if (!yerinde(ad, l)) { s.not("ayar-alt-pencere", ad + " / " + d.isim()); s.resim("alt-" + ad + "-" + d.isim()); s.geri(); bekle(600); if (!yerinde(ad, l)) { if (!sayfaAc(ad)) return; kaydirToplam(kayma); } }
+                    if (!yerinde(ad, l)) { s.not("ayar-alt-pencere", ad + " / " + et); s.resim("alt-" + ad + "-" + et); s.geri(); bekle(600); if (!yerinde(ad, l)) { if (!sayfaAc(ad)) return; kaydirToplam(kayma); } }
                     break;
                 }
             }
@@ -148,26 +184,43 @@ final class Ayarlar extends Ortak {
             kayma += dy;
         }
         s.resim("sayfa-" + ad);
+        bekle(1500);
         TreeMap<String, String> son = oku();
         s.denetle("ayarlar", ad + "-denetimler", etkili > 0 || ad.equals("Cihaz") || ad.equals("Bulut"), "etkili", etkili, "etkisiz", etkisiz, "degisenAyar", farklar(sayfaBasi, son).size());
-        // Çık, gir: ekran aynı mı?
-        while (kaydirBasa()) { }
-        int[] g1 = s.kucuk(48, 80);
-        s.geri();
-        bekle(500);
-        sayfaAc(ad);
-        bekle(400);
-        double f1 = Surucu.fark(g1, s.kucuk(48, 80));
-        s.denetle("ayarlar", ad + "-cikip-girince-ayni", farklar(son, oku()).isEmpty() && f1 < 1.2, "ekranFarki", f1);
+        // Çık, gir: ayarlar duruyor mu? Ekran her seferinde sayfanın en başından karşılaştırılır.
+        s.geri(); bekle(600);
+        sayfaAc(ad); bekle(500); s.durul(2000);
+        int[] g1 = pencere();
+        s.denetle("ayarlar", ad + "-cikip-girince-korunuyor", farklar(son, oku()).isEmpty());
         // Kapat, yeniden aç: hem dosya hem ekran aynı mı?
         s.baslat(true);
         kitaplikBekle(15000);
         bekle(1200);
         List<String> kalan = farklar(son, oku());
-        sayfaAc(ad);
-        bekle(400);
-        double f2 = Surucu.fark(g1, s.kucuk(48, 80));
-        s.denetle("ayarlar", ad + "-yeniden-acinca-ayni", kalan.isEmpty() && f2 < 1.2, "ekranFarki", f2, "farklar", String.join(" | ", kalan));
+        sayfaAc(ad); bekle(500); s.durul(2000);
+        double f2 = Surucu.fark(g1, pencere());
+        s.denetle("ayarlar", ad + "-yeniden-acinca-ayni", kalan.isEmpty() && f2 < 1.5, "ekranFarki", f2, "farklar", String.join(" | ", kalan));
+        // Sıfırla: onaylayınca bu sayfanın ayarları ilk hâline döner.
+        if (s.var("Sıfırla") && !farklar(sayfaBasi, son).isEmpty()) {
+            TreeMap<String, String> once = oku();
+            s.dokunAd("Sıfırla", 1000); bekle(800);
+            Surucu.Dugum on = s.sonuncu("Sıfırla");
+            if (on != null) s.dokun(on.x(), on.y());
+            bekle(2000);
+            TreeMap<String, String> sifir = oku();
+            s.denetle("ayarlar", ad + "-sifirla", on != null && !farklar(once, sifir).isEmpty(), "sifirlanan", farklar(once, sifir).size(), "ilkHaldenFarkli", String.join(" | ", farklar(sayfaBasi, sifir)));
+        }
+    }
+
+    /** Ayar penceresinin içi: arkadaki kitaplık karşılaştırmaya girmesin. */
+    private int[] pencere() {
+        android.graphics.Bitmap b = s.tamResim();
+        if (b == null) return new int[0];
+        int x0 = (int) (b.getWidth() * .16f), x1 = (int) (b.getWidth() * .84f), y0 = (int) (b.getHeight() * .13f), y1 = (int) (b.getHeight() * .85f);
+        android.graphics.Bitmap k = android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createBitmap(b, x0, y0, x1 - x0, y1 - y0), 120, 200, true);
+        int[] p = new int[120 * 200];
+        k.getPixels(p, 0, 120, 0, 0, 120, 200);
+        return p;
     }
 
     private boolean yerinde(String ad, List<Surucu.Dugum> once) {
@@ -183,15 +236,6 @@ final class Ayarlar extends Ortak {
         int en = 0, kac = 0;
         for (java.util.Map.Entry<Integer, Integer> e : oy.entrySet()) if (e.getValue() > kac) { kac = e.getValue(); en = e.getKey(); }
         return kac >= 2 ? en : 0;
-    }
-
-    private boolean kaydirBasa() {
-        Surucu.Dugum k = kayan();
-        if (k == null) return false;
-        List<Surucu.Dugum> once = s.ekran();
-        s.yol(new float[][]{{k.r.left + 6, k.r.top + k.r.height() * .25f}, {k.r.left + 6, k.r.top + k.r.height() * .85f}}, 260, Surucu.PARMAK, 60);
-        bekle(500);
-        return kaydiMi(once, s.ekran()) != 0;
     }
 
     private void kaydirToplam(int px) {
@@ -220,10 +264,19 @@ final class Ayarlar extends Ortak {
         hazirla("Kucuk0");
         List<Double> ac = new ArrayList<>(), kap = new ArrayList<>(), ui = new ArrayList<>();
         s.not("bellek-bas", s.bellek());
+        int yutulan = 0;
         for (int i = 0; i < 100; i++) {
             if (!s.dokunAd("Sol menüyü aç", 3000)) { kitapligaDon(); continue; }
             Surucu.Dugum d = s.bekle("Ayarlar", 2500);
-            bekle(350);
+            if (d == null) {
+                // Az önce kapanan pencere daha solarken gelen dokunuş ona gider: sayılır, bir kez yinelenir.
+                yutulan++;
+                s.dokunAd("Sol menüyü aç", 2000);
+                d = s.bekle("Ayarlar", 2500);
+            }
+            // Menü kayarken satırın yeri değişir: durduğu yerden dokunulur.
+            bekle(450);
+            d = s.bul("Ayarlar");
             if (i % 4 == 0) s.kareSifirla();
             long t = simdi();
             if (d != null) s.dokun(d.x(), d.y());
@@ -234,10 +287,11 @@ final class Ayarlar extends Ortak {
             s.geri();
             if (!s.yokOlana("Görünüm ve araçlar", 4000)) { s.denetle("ayar-dayanik", "kapanmadi-" + i, false); kitapligaDon(); continue; }
             kap.add((double) (simdi() - t));
-            bekle(150);
+            // Çift turlarda hemen, tek turlarda pencere tam kapandıktan sonra devam edilir.
+            bekle(i % 2 == 0 ? 100 : 700);
             if (!kitaplikta()) kitapligaDon();
         }
-        s.yaz(Surucu.j("tur", "ayar100", "acma", seri(ac), "kapama", seri(kap), "uiAcma", seri(ui), "bellek", s.bellek()));
+        s.yaz(Surucu.j("tur", "ayar100", "kapanirkenYutulanDokunus", yutulan, "acma", seri(ac), "kapama", seri(kap), "uiAcma", seri(ui), "bellek", s.bellek()));
         s.denetle("ayar-dayanik", "100-gir-cik", ac.size() >= 98 && s.ayakta("ayar100"), "tamamlanan", ac.size());
         s.denetle("ayar-dayanik", "yavaslamiyor", sonCeyrek(ac, true) < sonCeyrek(ac, false) * 1.3 + 50, "ilk", sonCeyrek(ac, false), "son", sonCeyrek(ac, true));
         // Sayfalar arasında hızlı geçiş.

@@ -25,7 +25,8 @@ final class Karisik extends Ortak {
     final Map<String, Integer> sayac = new java.util.TreeMap<>();
     int adimNo, uyusmaz, yakinlik;
     final List<Double> ui = new ArrayList<>();
-    String silgiAcik = "";
+    /** Uyuşmazlık çıkarsa neyin ardından çıktığı görülsün. */
+    final ArrayDeque<String> izler = new ArrayDeque<>();
 
     void baslat(String... kitaplar) {
         for (String k : kitaplar) { Defter d = Defter.oku(s, k); Beklenen b = new Beklenen(); b.oge = d.oge(); model.put(k, b); }
@@ -40,7 +41,7 @@ final class Karisik extends Ortak {
         Defter d = null;
         for (int i = 0; i < 6; i++) { d = dosya(ad, i == 0 ? 1700 : 700); if (d.hata == null && d.oge() == b().oge) return true; }
         uyusmaz++;
-        s.denetle("karisik", "dosya-uyusmuyor-" + adimNo + "-" + ne, false, "defter", ad, "beklenen", b().oge, "dosyada", d.oge(), "dosya", d.toString());
+        s.denetle("karisik", "dosya-uyusmuyor-" + adimNo + "-" + ne, false, "sonAdimlar", String.join(" ", izler), "defter", ad, "beklenen", b().oge, "dosyada", d.oge(), "dosya", d.toString());
         if (d.hata == null) { b().oge = d.oge(); b().geri.clear(); b().ileri.clear(); }
         return false;
     }
@@ -54,6 +55,7 @@ final class Karisik extends Ortak {
     void adim(String is) {
         adimNo++;
         sayac.merge(is, 1, Integer::sum);
+        izler.add(is); if (izler.size() > 16) izler.pollFirst();
         if (!is.equals("ac") && !is.startsWith("kitaplik") && acik == null) { ac(KITAP[r.nextInt(KITAP.length)]); bekle(700); }
         switch (is) {
             case "ac":
@@ -87,13 +89,13 @@ final class Karisik extends Ortak {
             }
             case "geri-al": {
                 boolean olur = !b().geri.isEmpty();
-                if (olur && s.dokunAd("Geri al", 1500)) { int n = b().geri.pop(); b().oge -= n; b().ileri.push(n); }
+                if (olur && basilir("Geri al")) { int n = b().geri.pop(); b().oge -= n; b().ileri.push(n); }
                 bekle(200);
                 break;
             }
             case "yinele": {
                 boolean olur = !b().ileri.isEmpty();
-                if (olur && s.dokunAd("Yinele", 1500)) { int n = b().ileri.pop(); b().oge += n; b().geri.push(n); }
+                if (olur && basilir("Yinele")) { int n = b().ileri.pop(); b().oge += n; b().geri.push(n); }
                 bekle(200);
                 break;
             }
@@ -134,6 +136,15 @@ final class Karisik extends Ortak {
             l = s.ekran();
             if (!defterMi(l)) { s.denetle("karisik", "yer-" + adimNo + "-" + is, false, "beklenen", "defter " + acik); kitapligaDon(); }
         }
+    }
+
+    /** Geri al ve Yinele: düğme kapalıysa geçmiş kaybolmuş demektir, ayrıca yazılır. */
+    private boolean basilir(String ad) {
+        Surucu.Dugum d = s.cubukta(ad);
+        if (d == null) { s.not("dugme-yok", ad); return false; }
+        izler.add(ad + (d.acik ? "" : "(kapali)"));
+        s.dokun(d.x(), d.y());
+        return true;
     }
 
     /** Kalemi eline alır: parmak kaydırır, yazı kalemle; kalem seçili değilse seçer (seçiliyken dokunmak menüsünü açar). */

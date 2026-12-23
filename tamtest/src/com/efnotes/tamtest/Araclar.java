@@ -158,7 +158,7 @@ final class Araclar extends Ortak {
         // Kalemin arka ucu (silgi ucu) hangi araç seçili olursa olsun siler.
         sec("Kalem");
         o = dosya(K, 2200);
-        s.yol(new float[][]{{w * .7f, y - 30}, {w * .7f, y + 120}}, 300, Surucu.SILGI, 0);
+        s.yol(new float[][]{{w * .7f, y - 30}, {w * .7f, y + 120}}, 2500, Surucu.SILGI, 0);
         d = dosya(K, 2600);
         s.denetle("araclar", "kalem-arkasi-siler", d.farkliSayfa(o) == 1, "once", o.oge(), "sonra", d.oge());
         s.dokunAd("Geri al", 1000);
