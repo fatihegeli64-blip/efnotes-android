@@ -191,7 +191,7 @@ final class Surucu {
      * kalan yanı çubuk kayıp dönünce değişebildiği için orta, okunan sınırlardan çıkarılamaz.
      */
     static final java.util.Map<String, Integer> KALEM_ORTA = new java.util.HashMap<>();
-    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {258, 294, 330, 368, 406, 450}; for (int i = 0; i < a.length; i++) KALEM_ORTA.put(a[i], x[i]); }
+    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {261, 304, 347, 392, 436, 487}; for (int i = 0; i < a.length; i++) KALEM_ORTA.put(a[i], x[i]); }
 
     private Dugum kalem(List<Dugum> l, Dugum d) {
         Integer x = d == null ? null : KALEM_ORTA.get(d.ad);
