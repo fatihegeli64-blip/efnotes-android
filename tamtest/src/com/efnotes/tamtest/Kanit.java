@@ -69,6 +69,80 @@ final class Kanit extends Ortak {
         s.denetle("kanit", "kapatip-hemen-basinca-dogru-kitap", yanlis == 0, "deneme", deneme, "yanlis", yanlis);
     }
 
+    /**
+     * Uygulama baştan açılınca raf önce eski sırayla mı görünüyor, kaç ms sonra yeniden diziliyor; o arada basınca hangi kitap
+     * açılıyor. Ayrıca kapatmadan önce kaydın inmesi beklenirse defterin başa geçip geçmediği.
+     */
+    void rafSoguk() {
+        String[] k = {"Kucuk0", "Kucuk1", "Kucuk2"};
+        hazirla(k);
+        for (int ms : new int[]{300, 3500}) {
+            int basta = 0;
+            for (int i = 0; i < 6; i++) {
+                String son = sira(k)[2];
+                yazKapat(son, ms); bekle(3000);
+                boolean b = sira(k)[0].equals(son);
+                if (b) basta++;
+                s.yaz(Surucu.j("tur", "raf-sira", "kapatmadanOnceMs", ms, "kitap", son, "basta", b));
+            }
+            s.denetle("kanit", "yazilan-defter-basa-gecer-" + ms, basta == 6, "basta", basta);
+        }
+        for (int i = 0; i < 8; i++) {
+            String son = sira(k)[2];
+            yazKapat(son, i % 2 == 0 ? 300 : 3500); bekle(2500);
+            s.sh("am force-stop " + Surucu.PKT); bekle(700);
+            s.baslat(false);
+            long t0 = 0, degisti = 0; String once = "", ilk = "";
+            long bitis = simdi() + 12000;
+            while (simdi() < bitis) {
+                String y = yerler(k);
+                if (y.isEmpty() || y.contains("- ") || y.endsWith("-")) { bekle(15); continue; }
+                if (t0 == 0) { t0 = simdi(); ilk = String.join(",", sira(k)); }
+                if (!once.isEmpty() && !y.equals(once)) degisti = simdi() - t0;
+                once = y;
+                bekle(15);
+            }
+            s.yaz(Surucu.j("tur", "raf-soguk", "i", i, "kitap", son, "ilkSira", ilk, "sonSira", String.join(",", sira(k)), "sonDegisimMs", degisti));
+        }
+        int yanlis = 0, deneme = 0;
+        for (int ms : new int[]{0, 500, 1000, 2000}) for (int i = 0; i < 4; i++) {
+            yazKapat(sira(k)[2], 300); bekle(2500);
+            s.sh("am force-stop " + Surucu.PKT); bekle(700);
+            s.baslat(false);
+            if (!kitaplikBekle(15000)) continue;
+            long son = simdi() + 8000;
+            while (simdi() < son && (yerler(k).contains("- ") || yerler(k).isEmpty())) bekle(20);
+            bekle(ms);
+            String[] g = sira(k);
+            Surucu.Dugum d = s.bul(g[1]);
+            if (d == null) continue;
+            bekle(250);
+            s.dokun(d.x(), d.y() - 150);
+            if (!defterBekle(20000)) continue;
+            bekle(1500);
+            int[] on = new int[3];
+            for (int q = 0; q < 3; q++) on[q] = dosya(k[q], 0).oge();
+            new Araclar(s).sec("Kalem");
+            yaz(1, w * .3f, h * .6f);
+            bekle(3200);
+            String acilan = "?";
+            for (int q = 0; q < 3; q++) if (dosya(k[q], 0).oge() > on[q]) acilan = k[q];
+            deneme++;
+            if (!acilan.equals(g[1])) yanlis++;
+            s.yaz(Surucu.j("tur", "raf-soguk-basis", "beklemeMs", ms, "istenen", g[1], "acilan", acilan));
+            acik = acilan;
+            kapat(); bekle(2500);
+        }
+        s.denetle("kanit", "acilista-hemen-basinca-dogru-kitap", yanlis == 0, "deneme", deneme, "yanlis", yanlis);
+    }
+
+    private void yazKapat(String ad, int beklemeMs) {
+        ac(ad); bekle(900);
+        new Araclar(s).sec("Kalem");
+        yaz(1, w * .3f, h * .5f); bekle(beklemeMs);
+        kapat();
+    }
+
     private String yerler(String[] k) {
         java.util.List<Surucu.Dugum> l = s.ekran();
         if (!kitaplikMi(l)) return "";

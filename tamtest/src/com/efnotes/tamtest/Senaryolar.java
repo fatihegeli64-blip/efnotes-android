@@ -13,6 +13,7 @@ final class Senaryolar {
             case "ayarlar": new Ayarlar(s).kos(a.getString("sayfa", "hepsi")); break;
             case "ayardayanik": new Ayarlar(s).dayanik(); break;
             case "senaryo": { Karisik k = new Karisik(s); k.r = new java.util.Random(Long.parseLong(a.getString("tohum", "7"))); k.senaryo(Integer.parseInt(a.getString("tur", "100"))); break; }
+            case "rafsoguk": new Kanit(s).rafSoguk(); break;
             case "raf": new Kanit(s).raf(); break;
             case "kanit": new Kanit(s).kos(); break;
             case "gerial": new Karisik(s).geriAl(); break;

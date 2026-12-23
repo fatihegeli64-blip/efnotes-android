@@ -2,40 +2,10 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "raf",
-   "is": "raf",
+   "ad": "rafsoguk",
+   "is": "rafsoguk",
    "sure": "4500",
    "ek": ""
-  },
-  {
-   "ad": "rastgele-11",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 11 -e adim 750"
-  },
-  {
-   "ad": "rastgele-29",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 29 -e adim 750"
-  },
-  {
-   "ad": "rastgele-47",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 47 -e adim 750"
-  },
-  {
-   "ad": "rastgele-83",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 83 -e adim 750"
-  },
-  {
-   "ad": "profil-7gun",
-   "is": "profil",
-   "sure": "19500",
-   "ek": "-e dakika 12"
   }
  ]
 }
