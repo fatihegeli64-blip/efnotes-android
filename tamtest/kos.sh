@@ -7,9 +7,16 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PKT=com.efnotes.defter
 mkdir -p "$C"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+# Emülatör donarsa hiçbir adb komutu işi sonsuza dek bekletmesin; ne zaman ne yapıldığı da görünsün.
+adb() { timeout "${SN:-90}" "$(type -P adb)" "$@"; }
+de() { echo "[$(date -u +%T)] $*"; }
 IMG="system-images;android-34;google_apis;x86_64"
+# avdmanager ile emulator aynı klasöre baksın: biri XDG_CONFIG_HOME'a, öteki HOME'a bakıyor.
+export ANDROID_AVD_HOME=$HOME/.android/avd
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -n tam -k "$IMG" -d pixel_tablet --force > /dev/null
-A=$HOME/.android/avd/tam.avd/config.ini; [ -f "$A" ] || A=$HOME/.config/.android/avd/tam.avd/config.ini
+A=$ANDROID_AVD_HOME/tam.avd/config.ini
+[ -f "$A" ] || { echo "AVD oluşmadı"; avdmanager list avd; exit 4; }
 sed -i '/^hw.lcd\|^hw.ramSize\|^skin\|^showDeviceFrame\|^hw.initialOrientation\|^disk.dataPartition\|^hw.keyboard/d' "$A"
 # Kullanılan tabletin ekranı: 1200x1920, 711 dp genişlik, dik.
 cat >> "$A" <<X
@@ -19,34 +26,43 @@ hw.lcd.density=270
 hw.initialOrientation=portrait
 hw.ramSize=6144
 hw.keyboard=yes
-disk.dataPartition.size=6G
+disk.dataPartition.size=4G
 X
 emulator -avd tam -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 4 -camera-back none -camera-front none > "$C/emulator.log" 2>&1 &
 EMU=$!
-timeout 60 adb wait-for-device
-for i in $(seq 1 180); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+olmadi() { de "emülatör açılmadı: $1"; tail -40 "$C/emulator.log"; cat "$A"; df -h / /dev/shm; free -m; ls -la /dev/kvm; exit 4; }
+de "emülatör başladı"
+sleep 5; kill -0 $EMU 2>/dev/null || olmadi "süreç kapandı"
+SN=120 adb wait-for-device
+for i in $(seq 1 180); do kill -0 $EMU 2>/dev/null || olmadi "süreç kapandı"; [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || olmadi "açılış bitmedi"
+de "açıldı"
 adb root > /dev/null; sleep 3; adb wait-for-device
 adb shell "settings put secure immersive_mode_confirmations confirmed; settings put system screen_off_timeout 1800000; svc power stayon true; settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1; settings put global hidden_api_policy 1; settings put secure stylus_handwriting_enabled 0; input keyevent 82; wm dismiss-keyguard"
 adb shell "device_config put activity_manager max_phantom_processes 2147483647" || true
-adb install -r -g "$APK" && adb install -r -g "$SURUCU" || exit 3
+for a in "$APK" "$SURUCU"; do SN=240 adb install -r -g "$a" || { sleep 10; SN=240 adb install -r -g "$a"; } || exit 3; done
+de "kuruldu"
 adb shell cmd locale set-app-locales $PKT --user 0 --locales tr-TR
 adb shell "wm size; wm density; getprop ro.build.version.release; dumpsys package $PKT | grep -E 'versionName|versionCode'" | tee "$C/cihaz.txt"
-[ -d "$HERE/veri" ] && adb push "$HERE/veri" /data/local/tmp/ > /dev/null
+[ -d "$HERE/veri" ] && SN=300 adb push "$HERE/veri" /data/local/tmp/ > /dev/null
 sleep 8
 adb logcat -c; adb logcat -G 16M
-adb logcat -v time > "$C/logcat.txt" 2>&1 &
+SN=21000 adb logcat -v time > "$C/logcat.txt" 2>&1 &
 LOG=$!
-adb shell cmd package compile -m speed-profile -f $PKT > /dev/null 2>&1
+SN=240 adb shell cmd package compile -m speed-profile -f $PKT > /dev/null 2>&1
+de "senaryo başlıyor: $IS ${EK:-}"
 B=$(date +%s)
-timeout "$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu > "$C/sonuc.txt" 2>&1
+SN="$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu > "$C/sonuc.txt" 2>&1
 echo "çıkış $? süre $(( $(date +%s) - B )) sn" | tee -a "$C/sonuc.txt"
-adb pull "/sdcard/Android/data/com.efnotes.tamtest/files" "$C/cihaz" > /dev/null
+de "toplanıyor"
+SN=600 adb pull "/sdcard/Android/data/com.efnotes.tamtest/files" "$C/cihaz" > /dev/null
 adb shell "logcat -b crash -d" > "$C/cokme.txt"
 adb shell "ls -la /data/anr 2>/dev/null" > "$C/anr.txt"
 adb shell "dumpsys gfxinfo $PKT" | head -40 > "$C/gfx-son.txt"
 kill $LOG 2>/dev/null
 grep -E "FATAL EXCEPTION|ANR in|am_anr|Skipped [0-9]+ frames|Process: $PKT" "$C/logcat.txt" | tail -60 > "$C/olaylar.txt"
 gzip -9 "$C/logcat.txt"
-adb emu kill > /dev/null 2>&1; sleep 3; kill $EMU 2>/dev/null
+adb emu kill > /dev/null 2>&1; sleep 3; kill $EMU 2>/dev/null; sleep 2; kill -9 $EMU 2>/dev/null
+de "bitti"
 tail -5 "$C/sonuc.txt"
 exit 0

@@ -43,7 +43,8 @@ final class Surucu {
     final int en, boy;
     final float yog;
     private final PrintWriter rapor;
-    private int basarili, basarisiz, resimNo;
+    int basarili, basarisiz;
+    private int resimNo;
     /** Son bilinen süreç; değiştiyse uygulama çökmüş ya da öldürülmüştür. */
     String pid = "";
 
@@ -245,9 +246,10 @@ final class Surucu {
         Bitmap b = ui.takeScreenshot();
         if (b == null) return "";
         try (FileOutputStream o = new FileOutputStream(new File(cikti, f))) {
-            Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false);
-            y.compress(Bitmap.CompressFormat.JPEG, 82, o);
+            Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false), k = Bitmap.createScaledBitmap(y, y.getWidth() * 6 / 10, y.getHeight() * 6 / 10, true);
+            k.compress(Bitmap.CompressFormat.JPEG, 66, o);
             y.recycle();
+            k.recycle();
         } catch (Exception ignored) { }
         b.recycle();
         return f;
@@ -273,6 +275,7 @@ final class Surucu {
     }
 
     static double fark(int[] a, int[] b) {
+        if (a == null || b == null || a.length == 0 || a.length != b.length) return 99;
         long t = 0;
         for (int i = 0; i < a.length; i++) {
             t += Math.abs((a[i] >> 16 & 255) - (b[i] >> 16 & 255)) + Math.abs((a[i] >> 8 & 255) - (b[i] >> 8 & 255)) + Math.abs((a[i] & 255) - (b[i] & 255));
@@ -361,6 +364,16 @@ final class Surucu {
         SystemClock.sleep(40);
         ver(t, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), p, PARMAK, 0.6f, true);
         ver(t, MotionEvent.ACTION_UP, new float[][]{p[0]}, PARMAK, 0f, true);
+    }
+
+    /** n parmakla aynı anda kısa dokunuş. */
+    void cokluDokun(int n, float x, float y, long ms) {
+        long t = SystemClock.uptimeMillis();
+        float[][] hep = new float[n][];
+        for (int i = 0; i < n; i++) hep[i] = new float[]{x + (i - (n - 1) / 2f) * 110, y + (i % 2) * 40};
+        for (int i = 0; i < n; i++) ver(t, i == 0 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_POINTER_DOWN | (i << MotionEvent.ACTION_POINTER_INDEX_SHIFT), Arrays.copyOf(hep, i + 1), PARMAK, 0.6f, true);
+        SystemClock.sleep(ms);
+        for (int i = n - 1; i >= 0; i--) ver(t, i == 0 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_POINTER_UP | (i << MotionEvent.ACTION_POINTER_INDEX_SHIFT), Arrays.copyOf(hep, i + 1), PARMAK, 0.6f, true);
     }
 
     private static float[][] iki(float cx, float cy, float r, double a) {

@@ -1,0 +1,218 @@
+package com.efnotes.tamtest;
+
+import android.view.KeyEvent;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Bölüm 13 ve 14: işlemler karışık sırayla art arda; her defterin beklenen içeriği tutulur ve diskteki dosyayla karşılaştırılır. */
+final class Karisik extends Ortak {
+    Karisik(Surucu s) { super(s); }
+
+    String[] KITAP = {"Kucuk0", "Kucuk1", "Kucuk2"};
+
+    /** Bir defterde olması gereken öge sayısı ve geri alınabilecek değişiklikler. */
+    static final class Beklenen {
+        int oge;
+        final ArrayDeque<Integer> geri = new ArrayDeque<>(), ileri = new ArrayDeque<>();
+        void ekle(int n) { oge += n; geri.push(n); ileri.clear(); }
+    }
+
+    final Map<String, Beklenen> model = new HashMap<>();
+    final Map<String, Integer> sayac = new java.util.TreeMap<>();
+    int adimNo, uyusmaz, yakinlik;
+    final List<Double> ui = new ArrayList<>();
+    String silgiAcik = "";
+
+    void baslat(String... kitaplar) {
+        for (String k : kitaplar) { Defter d = Defter.oku(s, k); Beklenen b = new Beklenen(); b.oge = d.oge(); model.put(k, b); }
+    }
+
+    Beklenen b() { return acik == null ? null : model.get(acik); }
+
+    /** Defterin dosyası beklendiği gibi mi; değilse ne kadar saptığını yazar ve modeli dosyaya eşitler. */
+    boolean dogrula(String ne) {
+        String ad = acik;
+        if (ad == null) return true;
+        Defter d = null;
+        for (int i = 0; i < 6; i++) { d = dosya(ad, i == 0 ? 1700 : 700); if (d.hata == null && d.oge() == b().oge) return true; }
+        uyusmaz++;
+        s.denetle("karisik", "dosya-uyusmuyor-" + adimNo + "-" + ne, false, "defter", ad, "beklenen", b().oge, "dosyada", d.oge(), "dosya", d.toString());
+        if (d.hata == null) { b().oge = d.oge(); b().geri.clear(); b().ileri.clear(); }
+        return false;
+    }
+
+    /** Defter kapanınca geri alma geçmişi biter; model de unutur. */
+    @Override long kapat() { Beklenen b = b(); long t = super.kapat(); if (b != null) { b.geri.clear(); b.ileri.clear(); } yakinlik = 0; return t; }
+
+    void normalZum() { if (yakinlik > 0) { uzak(); bekle(450); uzak(); bekle(600); yakinlik = 0; } }
+
+    /** Tek işlem. Kitaplıktaysak bir defter açar. */
+    void adim(String is) {
+        adimNo++;
+        sayac.merge(is, 1, Integer::sum);
+        if (!is.equals("ac") && !is.startsWith("kitaplik") && acik == null) { ac(KITAP[r.nextInt(KITAP.length)]); bekle(700); }
+        switch (is) {
+            case "ac":
+                if (acik != null) kapat();
+                bekle(r.nextInt(500));
+                ac(KITAP[r.nextInt(KITAP.length)]); bekle(500 + r.nextInt(600));
+                yakinlik = 0;
+                break;
+            case "ileri": normalZum(); ileri(); bekle(350 + r.nextInt(500)); break;
+            case "geri": normalZum(); geriSayfa(); bekle(350 + r.nextInt(500)); break;
+            case "hizli-cevir": normalZum(); for (int i = 0; i < 4; i++) { ileri(); bekle(110); } bekle(800); break;
+            case "yakin": if (yakinlik < 2) { yakin(); yakinlik++; } bekle(500); break;
+            case "uzak": uzak(); yakinlik = Math.max(0, yakinlik - 1); bekle(500); break;
+            case "kaydir": s.kaydir(w * .5f, h * .6f, w * .5f + r.nextInt(120) - 60, h * .42f, 220); bekle(350); break;
+            case "yaz": {
+                if (!kalemSec("Kalem")) break;
+                int n = 1 + r.nextInt(6);
+                yaz(n, w * .09f, h * (.3f + r.nextInt(30) / 100f));
+                for (int i = 0; i < n; i++) b().ekle(1);
+                break;
+            }
+            case "fosfor": {
+                if (!kalemSec("Fosforlu kalem")) break;
+                float y = h * (.3f + r.nextInt(30) / 100f);
+                s.kalem(new float[][]{{w * .1f, y}, {w * .24f, y + 3}, {w * .4f, y}}, 260);
+                bekle(150);
+                b().ekle(1);
+                break;
+            }
+            case "geri-al": {
+                boolean olur = !b().geri.isEmpty();
+                if (olur && s.dokunAd("Geri al", 1500)) { int n = b().geri.pop(); b().oge -= n; b().ileri.push(n); }
+                bekle(200);
+                break;
+            }
+            case "yinele": {
+                boolean olur = !b().ileri.isEmpty();
+                if (olur && s.dokunAd("Yinele", 1500)) { int n = b().ileri.pop(); b().oge += n; b().geri.push(n); }
+                bekle(200);
+                break;
+            }
+            case "arac": s.dokunAd(new String[]{"Kement", "Seç", "Silgi", "Bant", "Metin", "Kaydır", "Kalem"}[r.nextInt(7)], 1200); bekle(200); kalemSec("Kalem"); break;
+            case "menu": {
+                String m = new String[]{"Kalem", "Fosforlu kalem", "Silgi", "Stickerlar", "Ekle"}[r.nextInt(5)];
+                int once = s.ekran().size();
+                s.dokunAd(m, 1200); bekle(350);
+                if (s.ekran().size() <= once + 1) { s.dokunAd(m, 800); bekle(350); }
+                if (s.ekran().size() > once + 1) { s.geri(); bekle(350); } else s.not("menu-acilmadi", m);
+                if (!defterde()) { s.not("menu-geri-defteri-kapatti", m); if (kitaplikta()) acik = null; }
+                break;
+            }
+            case "panel": s.dokunAd("Sayfalar", 1200); bekle(500); s.dokunAd("Sayfalar", 1200); bekle(400); break;
+            case "ayar-ici": s.dokunAd("Defter ayarları", 1500); bekle(500); s.geri(); bekle(400); break;
+            case "arka-plan": s.tus(KeyEvent.KEYCODE_HOME); bekle(500 + r.nextInt(900)); s.baslat(false); bekle(700); break;
+            case "ekran-kapat": s.tus(KeyEvent.KEYCODE_SLEEP); bekle(700); s.tus(KeyEvent.KEYCODE_WAKEUP); s.sh("wm dismiss-keyguard"); bekle(900); break;
+            case "kitaplik": dogrula("kapatmadan"); kapat(); bekle(400); break;
+            case "kitaplik-kaydir": if (acik == null) { s.kaydir(w / 2, h * .75f, w / 2, h * .45f, 200); bekle(350); s.kaydir(w / 2, h * .45f, w / 2, h * .8f, 200); bekle(400); } break;
+            case "ayar": {
+                if (acik != null) { dogrula("ayardan-once"); kapat(); bekle(400); }
+                Ayarlar a = new Ayarlar(s);
+                if (a.sayfaAc("Dokunma ve tuşlar")) {
+                    Surucu.Dugum d = s.bekle("Fırlatınca kaymaya devam et", 1500);
+                    java.util.TreeMap<String, String> o = a.oku();
+                    if (d != null) { s.dokun(d.r.left + 100, d.y()); bekle(800); s.denetle("karisik", "ayar-degisti-" + adimNo, !Ayarlar.farklar(o, a.oku()).isEmpty()); }
+                }
+                kitapligaDon();
+                break;
+            }
+            case "yeniden": dogrula("yeniden-baslatmadan"); if (b() != null) { b().geri.clear(); b().ileri.clear(); } s.baslat(true); acik = null; yakinlik = 0; kitaplikBekle(15000); bekle(900); break;
+            default: throw new IllegalArgumentException(is);
+        }
+        if (!s.ayakta(is)) { if (b() != null) { b().geri.clear(); b().ileri.clear(); } acik = null; yakinlik = 0; kitaplikBekle(15000); }
+        // Beklenen yerde miyiz?
+        List<Surucu.Dugum> l = s.ekran();
+        if (acik != null && !defterMi(l)) {
+            bekle(900);
+            l = s.ekran();
+            if (!defterMi(l)) { s.denetle("karisik", "yer-" + adimNo + "-" + is, false, "beklenen", "defter " + acik); kitapligaDon(); }
+        }
+    }
+
+    /** Kalemi eline alır: parmak kaydırır, yazı kalemle; kalem seçili değilse seçer (seçiliyken dokunmak menüsünü açar). */
+    String elde = "";
+
+    boolean kalemSec(String ad) {
+        Surucu.Dugum d = s.bekle(ad, 1500);
+        if (d == null) return false;
+        s.dokun(d.x(), d.y());
+        bekle(220);
+        // İkinci dokunuş menüyü açtıysa kapat.
+        if (s.var("Kalınlık")) { s.geri(); bekle(300); }
+        elde = ad;
+        return true;
+    }
+
+    /** Kullanıcının 23 adımlık senaryosu, sırası her turda biraz değişerek. */
+    void senaryo(int tur) {
+        hazirla(KITAP);
+        baslat(KITAP);
+        List<Double> sure = new ArrayList<>(), pss = new ArrayList<>();
+        int temiz = 0;
+        s.not("bellek-bas", s.bellek());
+        for (int t = 1; t <= tur; t++) {
+            int onceUyusmaz = uyusmaz;
+            long bas = simdi();
+            List<String> l = new ArrayList<>();
+            l.add("ac");
+            List<String> orta = new ArrayList<>(java.util.Arrays.asList("ileri", "ileri", "yakin", "yaz", "menu", "yaz", "geri-al", "fosfor", "arac", "uzak", "panel", "yinele", "ayar-ici"));
+            if (t > 1) Collections.shuffle(orta, r);
+            l.addAll(orta);
+            l.add("ileri");
+            l.add("kitaplik");
+            if (t % 5 == 1) l.add("ayar");
+            l.add("ac");
+            l.add("yaz");
+            l.add("kitaplik");
+            l.add("kitaplik-kaydir");
+            l.add("ac");
+            l.add("arka-plan");
+            if (t % 10 == 0) l.add("yeniden");
+            boolean olc = t % 5 == 0;
+            for (String a : l) {
+                if (olc) s.kareSifirla();
+                adim(a);
+                if (olc && !a.equals("yeniden")) { Surucu.Kare k = s.kareOku(); s.yaz(Surucu.j("tur", "kare", "tur_no", t, "adim", a, "deger", k.json())); ui.add(k.uiEn); }
+            }
+            boolean ok = dogrula("tur-sonu") & uyusmaz == onceUyusmaz;
+            if (ok) temiz++;
+            sure.add((simdi() - bas) / 1000.0);
+            if (t % 10 == 0 || t == tur) {
+                org.json.JSONObject m = s.bellek();
+                pss.add(m.optDouble("pss") / 1024);
+                s.yaz(Surucu.j("tur", "senaryo", "t", t, "temiz", temiz, "uyusmaz", uyusmaz, "sure", seri(sure), "uiEnKotu", seri(ui), "bellek", m));
+            }
+        }
+        s.denetle("karisik", "senaryo-" + tur + "-tur", temiz == tur, "temiz", temiz, "adim", adimNo);
+        s.not("adimlar", new org.json.JSONObject(sayac));
+        s.denetle("karisik", "bellek", sonCeyrek(pss, true) < sonCeyrek(pss, false) * 1.2 + 40, "ilkMB", sonCeyrek(pss, false), "sonMB", sonCeyrek(pss, true));
+    }
+
+    static final String[] AGIRLIK = {"ileri", "ileri", "ileri", "geri", "geri", "hizli-cevir", "yakin", "yakin", "uzak", "uzak", "kaydir", "yaz", "yaz", "yaz", "yaz", "fosfor", "geri-al", "geri-al", "yinele", "arac", "menu", "menu", "panel", "ayar-ici", "arka-plan", "ekran-kapat", "kitaplik", "kitaplik-kaydir", "ac", "ayar", "yeniden"};
+
+    /** Tohumu belli rastgele kullanıcı; her on adımda bir içerik dosyadan doğrulanır. */
+    void rastgele(long tohum, int adimSayisi) {
+        r = new java.util.Random(tohum);
+        hazirla(KITAP);
+        baslat(KITAP);
+        s.not("bellek-bas", s.bellek());
+        int dogru = 0, bakilan = 0;
+        for (int i = 1; i <= adimSayisi; i++) {
+            boolean olc = i % 7 == 0;
+            String a = AGIRLIK[r.nextInt(AGIRLIK.length)];
+            if (olc) s.kareSifirla();
+            adim(a);
+            if (olc && !a.equals("yeniden")) { Surucu.Kare k = s.kareOku(); ui.add(k.uiEn); if (k.uiEn > 33) s.yaz(Surucu.j("tur", "yavas-kare", "i", i, "adim", a, "deger", k.json())); }
+            if (i % 10 == 0 && acik != null) { bakilan++; if (dogrula("ara-" + i)) dogru++; }
+            if (i % 100 == 0) s.yaz(Surucu.j("tur", "rastgele", "i", i, "dogrulanan", bakilan, "dogru", dogru, "uyusmaz", uyusmaz, "uiEnKotu", seri(ui), "bellek", s.bellek()));
+        }
+        s.denetle("rastgele", "tohum-" + tohum, uyusmaz == 0, "adim", adimSayisi, "dogrulanan", bakilan, "dogru", dogru);
+        s.not("adimlar", new org.json.JSONObject(sayac));
+    }
+}

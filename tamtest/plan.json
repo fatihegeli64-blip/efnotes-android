@@ -1,1 +1,113 @@
-{"apk_calismasi": "51371445893", "isler": [{"ad": "kesif", "is": "kesif", "sure": "1500", "ek": ""}]}
+{
+ "apk_calismasi": "51380463142",
+ "isler": [
+  {
+   "ad": "kesif",
+   "is": "kesif",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "acilis",
+   "is": "acilis",
+   "sure": "600",
+   "ek": ""
+  },
+  {
+   "ad": "kitaplik",
+   "is": "kitaplik",
+   "sure": "1200",
+   "ek": ""
+  },
+  {
+   "ad": "ackapa",
+   "is": "ackapa",
+   "sure": "900",
+   "ek": "-e tur 60"
+  },
+  {
+   "ad": "kesinti",
+   "is": "kesinti",
+   "sure": "900",
+   "ek": ""
+  },
+  {
+   "ad": "ayarlar",
+   "is": "ayarlar",
+   "sure": "1200",
+   "ek": "-e sayfa Görünüm,Dokunma_ve_tuşlar"
+  },
+  {
+   "ad": "ayardayanik",
+   "is": "ayardayanik",
+   "sure": "900",
+   "ek": ""
+  },
+  {
+   "ad": "menukitaplik",
+   "is": "menukitaplik",
+   "sure": "900",
+   "ek": ""
+  },
+  {
+   "ad": "menudefter",
+   "is": "menudefter",
+   "sure": "1200",
+   "ek": ""
+  },
+  {
+   "ad": "navigasyon",
+   "is": "navigasyon",
+   "sure": "1200",
+   "ek": ""
+  },
+  {
+   "ad": "araclar",
+   "is": "araclar",
+   "sure": "1200",
+   "ek": ""
+  },
+  {
+   "ad": "sayfalar",
+   "is": "sayfalar",
+   "sure": "900",
+   "ek": ""
+  },
+  {
+   "ad": "kayip",
+   "is": "kayip",
+   "sure": "1200",
+   "ek": ""
+  },
+  {
+   "ad": "arkaplan",
+   "is": "arkaplan",
+   "sure": "900",
+   "ek": ""
+  },
+  {
+   "ad": "buyuk",
+   "is": "buyuk",
+   "sure": "1200",
+   "ek": ""
+  },
+  {
+   "ad": "etki",
+   "is": "etki",
+   "sure": "1200",
+   "ek": ""
+  },
+  {
+   "ad": "senaryo",
+   "is": "senaryo",
+   "sure": "1200",
+   "ek": "-e tur 6"
+  },
+  {
+   "ad": "film",
+   "is": "film",
+   "sure": "600",
+   "ek": ""
+  }
+ ]
+}

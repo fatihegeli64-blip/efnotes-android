@@ -58,6 +58,9 @@ jobs:
         run: |
           [ -f tamtest/uret.py ] && python3 tamtest/uret.py tamtest/veri
           tamtest/kos.sh "${{ matrix.is.is }}" "$(ls apk/*.apk)" "$PWD/surucu.apk" "$PWD/sonuc" "${{ matrix.is.sure }}"
+      - name: Sonuçları günlüğe yaz
+        if: always()
+        run: tamtest/gunluk.sh sonuc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
