@@ -22,6 +22,14 @@ class AndroidRasterSurface(
 
     override fun renderer(): Renderer = AndroidRenderer(Canvas(bitmap))
 
+    override fun ready() {
+        if (!bitmap.isRecycled) bitmap.prepareToDraw()
+    }
+
+    override fun colors(x: Int, y: Int, w: Int, h: Int): IntArray? =
+        if (bitmap.isRecycled || w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > bitmap.width || y + h > bitmap.height) null
+        else IntArray(w * h).also { bitmap.getPixels(it, 0, w, x, y, w, h) }
+
     override fun recycle() {
         if (!bitmap.isRecycled) bitmap.recycle()
     }

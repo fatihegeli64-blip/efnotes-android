@@ -68,8 +68,23 @@ class SharpViewportEditReplayTest {
 
     private fun List<String>.lastClear(): Int = lastIndexOf("clear")
 
-    /** The sharp ink layer is the last surface the async build created. */
-    private fun sharpInkOps(): List<String> = factory.surfaces.last().recorder.ops
+    /** Where the sharp ink layer is painted whole, before it is cut in bands: the last viewport-size surface. */
+    private fun painted(): Int = factory.surfaces.indexOfLast { it.width == 100 && it.height == 1000 }.also { assertTrue(it >= 0) }
+
+    /** What the snapshot put on the sharp ink layer. */
+    private fun snapshotOps(): List<String> = factory.surfaces[painted()].recorder.ops
+
+    /** The sharp ink layer's bands, top to bottom: what the async build created after it. */
+    private fun sharpInk(): List<List<String>> =
+        factory.surfaces.drop(painted() + 1).map { it.recorder.ops }.also { assertEquals(4, it.size) }
+
+    /** The one band an edit at page-space [at] lies in; no other may be repainted for it. */
+    private fun sharpInkOps(st: CanvasState, at: Pt): List<String> {
+        val bands = sharpInk()
+        val own = (st.contentToViewport(st.fromPageSpace(0, at)).y / 256).toInt()
+        for (k in bands.indices) if (k != own) assertEquals("band $k is far from the edit", -1, bands[k].lastClear())
+        return bands[own]
+    }
 
     @Test
     fun strokeCommittedDuringSharpBuildIsReplayedOntoTheFreshFrame() {
@@ -80,10 +95,10 @@ class SharpViewportEditReplayTest {
         page.items.add(late)
         st.appendToCache(page, late) // commits while the build is still in flight
         runPending() // build + publish + replay
-        val ops = sharpInkOps()
+        val ops = sharpInkOps(st, Pt(150.0, 150.0))
         val clear = ops.lastClear()
         assertTrue(clear >= 0) // the replay repaired the late stroke's region
-        val before = ops.inkOps().filter { it < clear }
+        val before = snapshotOps().inkOps()
         val after = ops.inkOps().filter { it > clear }
         assertEquals(before.size, after.size) // one dot from the snapshot, one replayed
         assertTrue(after.isNotEmpty())
@@ -99,7 +114,8 @@ class SharpViewportEditReplayTest {
         page.items.remove(victim)
         assertTrue(st.repairRegion(page, victim.paintBounds().outset(2.0)))
         runPending()
-        val ops = sharpInkOps()
+        assertTrue(snapshotOps().inkOps().isNotEmpty())
+        val ops = sharpInkOps(st, Pt(50.0, 50.0))
         val clear = ops.lastClear()
         assertTrue(clear >= 0)
         assertTrue(ops.inkOps().all { it < clear }) // nothing repainted after the replay clear
@@ -118,7 +134,27 @@ class SharpViewportEditReplayTest {
         assertNull(st.sharpViewportBlit())
         st.requestSharpViewport() // fresh snapshot already contains both strokes
         runPending()
-        assertEquals(-1, sharpInkOps().lastClear()) // no stale replay over the fresh render
+        for (ops in sharpInk()) assertEquals(-1, ops.lastClear()) // no stale replay over the fresh render
         assertNotNull(st.sharpViewportBlit())
+    }
+
+    @Test
+    fun strokeAcrossABandSeamIsReplayedOntoBothBands() {
+        val page = Page(200.0, 900.0, mutableListOf(dot(50.0, 50.0)))
+        val st = state(page)
+        st.requestSharpViewport()
+        // On screen the first band ends 256 px down; the page starts a margin lower than the view.
+        val seam = st.toPageSpace(0, st.viewportToContent(Pt(50.0, 256.0)))
+        val late = dot(50.0, seam.y)
+        page.items.add(late)
+        st.appendToCache(page, late)
+        runPending()
+        val bands = sharpInk()
+        for (k in 0..1) {
+            val clear = bands[k].lastClear()
+            assertTrue("band $k holds part of it", clear >= 0)
+            assertTrue("and shows it", bands[k].inkOps().any { it > clear })
+        }
+        for (k in 2..3) assertEquals("band $k is far from it", -1, bands[k].lastClear())
     }
 }

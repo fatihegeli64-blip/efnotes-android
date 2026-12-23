@@ -3,6 +3,7 @@ package com.xnotes.canvas
 import com.xnotes.core.FakeRasterSurface
 import com.xnotes.core.FakeSurfaceFactory
 import com.xnotes.core.audio.InkFade
+import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.Document
@@ -102,13 +103,18 @@ class PlaybackFadeCacheTest {
         st.requestSharpViewport()
         while (jobs.isNotEmpty()) jobs.removeFirst().invoke()
         assertNotNull(st.sharpViewportBlit())
-        val sharpInk = factory.created.last()
+        // Its bands, top to bottom, come after the viewport-size base under them.
+        val sharpInk = factory.created.drop(factory.created.indexOfLast { it.width == 100 && it.height == 1000 } + 1)
+        assertEquals(4, sharpInk.size)
 
         st.fade = InkFade(1, 5_000)
         st.refreshInkRegions(mapOf(page to late.paintBounds()))
 
         assertNotNull("the sharp layer is patched, not dropped to the soft cache under it", st.sharpViewportBlit())
-        val ops = sharpInk.painter.ops
+        val own = (st.contentToViewport(st.fromPageSpace(0, Pt(120.0, 120.0))).y / 256).toInt()
+        for (k in sharpInk.indices) if (k != own) assertFalse("band $k is far from the dot", sharpInk[k].painter.ops.contains("clear"))
+        val ops = sharpInk[own].painter.ops
+        assertTrue("the band the dot is in is patched", ops.contains("clear"))
         assertTrue("and the patch draws the later dot faint", ops.subList(ops.lastIndexOf("clear"), ops.size).contains("saveLayerAlpha"))
     }
 }

@@ -607,7 +607,7 @@ class CanvasView @JvmOverloads constructor(
                         }
                     }
                 }
-                r.drawRaster(blit.ink, Rect(blit.dx, blit.dy, dw, dh))
+                blit.drawInk(r)
                 mainHandler.removeCallbacks(sharpDebounce)
                 // Off the exact rendered view (panned or zoomed): re-render for where we settle.
                 val exact = blit.scale == 1.0 && blit.dx == 0.0 && blit.dy == 0.0

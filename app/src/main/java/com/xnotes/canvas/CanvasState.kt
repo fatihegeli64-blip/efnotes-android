@@ -781,10 +781,12 @@ class CanvasState(
 
     // Two layers, like the page cache, so an erase can clear ink in a region without
     // disturbing the (PDF/paper) background underneath: [base] holds window bg + paper +
-    // background + labels, [ink] holds just the strokes on a transparent surface.
+    // background + labels, [ink] holds just the strokes on a transparent surface, in bands: a stroke
+    // written or erased leaves the display only the bands it touched to take over again.
     private class SharpFrame(
         val base: RasterSurface,
-        val ink: RasterSurface,
+        val ink: List<RasterSurface>,
+        val cut: BandGrid,
         val sx: Double,
         val sy: Double,
         val z: Double,
@@ -1661,6 +1663,7 @@ class CanvasState(
         }
         runAsync {
             val band = build()
+            band.surface.ready()
             postToMain {
                 store.pending.remove(key)
                 if (ahead) prefetching = false
@@ -2446,9 +2449,16 @@ class CanvasState(
 
     /**
      * Ready sharp layers (background then ink) plus the affine transform to blit them at: each is
-     * drawn into `Rect(dx, dy, base.width * scale, base.height * scale)`.
+     * drawn into `Rect(dx, dy, base.width * scale, base.height * scale)`, the ink by [drawInk].
      */
-    class SharpBlit(val base: RasterSurface, val ink: RasterSurface, val scale: Double, val dx: Double, val dy: Double)
+    class SharpBlit(val base: RasterSurface, private val ink: List<RasterSurface>, private val cut: BandGrid, val scale: Double, val dx: Double, val dy: Double) {
+        fun drawInk(r: Renderer) {
+            for ((k, band) in ink.withIndex()) {
+                val at = cut.shown(k)
+                r.drawRaster(band, Rect(dx + at.left * scale, dy + at.top * scale, at.w * scale, at.h * scale), cut.source(k))
+            }
+        }
+    }
 
     /**
      * The sharp viewport layers to blit, or null when there isn't a usable one. It stays usable
@@ -2469,7 +2479,7 @@ class CanvasState(
         val o = origin() // live origin, incl. overscroll lift, so the sharp page rides the pull too
         val o0 = originFor(f.sx, f.sy, f.z)
         // Surface pixel p maps to screen scale*p + (o - scale*o0).
-        return SharpBlit(f.base, f.ink, scale, o.x - scale * o0.x, o.y - scale * o0.y)
+        return SharpBlit(f.base, f.ink, f.cut, scale, o.x - scale * o0.x, o.y - scale * o0.y)
     }
 
     /** Drop the sharp viewport surface (e.g. once the zoom falls back below the cap). */
@@ -2523,12 +2533,23 @@ class CanvasState(
             val base = surfaceFactory.create(vw, vh, 1.0).also { it.fill(TRANSPARENT) }
             val ink = surfaceFactory.create(vw, vh, 1.0).also { it.fill(TRANSPARENT) }
             renderSharpFrame(base, ink, o, z, res, draws, withFlow)
+            val cut = BandGrid(Rect(0.0, 0.0, vw.toDouble(), vh.toDouble()), 1.0, false, SHARP_BAND_PX, INK_GUTTER_PX)
+            val bands = List(cut.count) { k ->
+                val held = cut.held(k)
+                surfaceFactory.create(cut.surfaceW(k), cut.surfaceH(k), 1.0).also {
+                    it.fill(TRANSPARENT)
+                    it.renderer().drawRaster(ink, Rect(0.0, 0.0, held.w, held.h), held)
+                    it.ready()
+                }
+            }
+            ink.recycle()
+            base.ready()
             postToMain {
                 pendingSharp = false
                 if (gen == sharpGen && row == currentRow && !pageFlipAnimating &&
                     sx == scrollX && sy == scrollY && z == zoom
                 ) {
-                    sharpFrame = SharpFrame(base, ink, sx, sy, z, gen, row, seq)
+                    sharpFrame = SharpFrame(base, bands, cut, sx, sy, z, gen, row, seq)
                     // Replay edits committed during the build; the item snapshot predates them.
                     for ((p, rect) in pendingSharpEdits) repairSharpInk(p, rect)
                     onCacheReady?.invoke()
@@ -2583,39 +2604,37 @@ class CanvasState(
     }
 
     /** Paint a just-committed stroke into the live sharp ink layer so it stays crisp (no re-render). */
-    private fun appendToSharpInk(page: Page, item: CanvasItem) {
+    private fun appendToSharpInk(page: Page, item: CanvasItem) =
+        onSharpInk(page, item.paintBounds()) { paintItem(item, it) }
+
+    /** Have [paint] draw, in [page]'s own space, on the bands of the sharp ink that hold any of [rect] of it. */
+    private fun onSharpInk(page: Page, rect: Rect, paint: (Renderer) -> Unit) {
         val f = sharpFrame ?: return
-        val idx = document.pages.indexOf(page)
-        val pr = pageRects.getOrNull(idx) ?: return
+        val i = document.pages.indexOf(page)
+        val pr = pageRects.getOrNull(i) ?: return
         val o0 = originFor(f.sx, f.sy, f.z)
-        val r = f.ink.renderer()
-        r.save()
-        r.translate(o0.x, o0.y)
-        r.scale(f.z, f.z)
-        r.clipRect(pr)
-        r.translate(pr.left, pr.top)
-        applyPageTransform(r, page)
-        paintItem(item, r)
-        r.restore()
+        val at = fromPageSpaceRect(i, rect)
+        // A pixel more all round, for the soft edge of what is drawn.
+        val seen = Rect.ltrb(o0.x + at.left * f.z - 1.0, o0.y + at.top * f.z - 1.0, o0.x + at.right * f.z + 1.0, o0.y + at.bottom * f.z + 1.0)
+        for (k in f.cut.meeting(seen, held = true)) {
+            val r = f.ink[k].renderer()
+            r.save()
+            f.cut.enter(r, k)
+            r.translate(o0.x, o0.y)
+            r.scale(f.z, f.z)
+            r.clipRect(pr)
+            r.translate(pr.left, pr.top)
+            applyPageTransform(r, page)
+            paint(r)
+            r.restore()
+        }
     }
 
     /** Repair an erased region of the live sharp ink layer in place (background layer untouched). */
-    private fun repairSharpInk(page: Page, dirtyRect: Rect) {
-        val f = sharpFrame ?: return
-        val idx = document.pages.indexOf(page)
-        val pr = pageRects.getOrNull(idx) ?: return
-        val o0 = originFor(f.sx, f.sy, f.z)
-        val r = f.ink.renderer()
-        r.save()
-        r.translate(o0.x, o0.y)
-        r.scale(f.z, f.z)
-        r.clipRect(pr)
-        r.translate(pr.left, pr.top)
-        applyPageTransform(r, page)
+    private fun repairSharpInk(page: Page, dirtyRect: Rect) = onSharpInk(page, dirtyRect) { r ->
         r.clipRect(dirtyRect)
         r.clear()
         paintInk(page, r, dirtyRect)
-        r.restore()
     }
 
     internal fun originFor(sx: Double, sy: Double, z: Double): Pt {
@@ -2752,6 +2771,9 @@ class CanvasState(
 
         /** Rows in an ink band: few, since a pen lift makes every band it drew on upload again. */
         const val INK_BAND_PX = 512
+
+        /** The sharp viewport's ink is cut finer: more of it changes to a stroke, magnified as it is. */
+        const val SHARP_BAND_PX = 256
 
         /** Rows in a background band: about a page, since PDFium pays again for every region asked of it. */
         const val BG_BAND_PX = 2048

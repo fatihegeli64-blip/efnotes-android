@@ -22,6 +22,12 @@ interface RasterSurface {
     /** A [Renderer] that draws **into** this surface. */
     fun renderer(): Renderer
 
+    /** Hand the pixels to the display ahead of the first frame that draws them, where the host can. Any thread. */
+    fun ready() {}
+
+    /** The colours (unpremultiplied ARGB, row by row) of the [w] by [h] pixels at [x], [y], or null where the host cannot tell. */
+    fun colors(x: Int, y: Int, w: Int, h: Int): IntArray? = null
+
     /** Release backing memory. Optional; safe to call more than once. */
     fun recycle() {}
 }
