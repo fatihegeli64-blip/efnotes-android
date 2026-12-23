@@ -188,7 +188,9 @@ internal fun ColumnScope.ToolbarAround(
             else -> 0.0
         }
     }
-    val (barUp, leaving) = barLeaving(gone, position)
+    // Folded away, a floating bar draws in to its arrow; put away for read-only, or docked, it fades.
+    val fold = rememberBarFold(collapsedPill != null, own = look.floating && !com.xnotes.ui.glass.glassHere())
+    val (barUp, leaving) = barLeaving(gone && !(fold.own && fold.folded && !reading), position)
     // Overlays keep clear of the islands along the top as they do of a floating bar.
     val readingCover = PaddingValues(top = ISLAND_MARGIN + barMetrics(look.size).thickness)
     // Overlays keep clear of a folded bar's pill as well, but for the top, where it hangs in the middle, over nothing.
@@ -238,8 +240,8 @@ internal fun ColumnScope.ToolbarAround(
                 CompositionLocalProvider(LocalToolbarCover provides if (reading) readingCover else edgeCover(position, if (under && !hidden) clear else pillClear, stripCover)) {
                     Box(Modifier.fillMaxSize()) {
                         body {
-                            if (own && barUp) Box(Modifier.align(edgeOf(position)).padding(FLOAT_MARGIN).then(leaving)) {
-                                bar()
+                            if (own && barUp && !fold.away) Box(Modifier.align(edgeOf(position)).padding(FLOAT_MARGIN).then(leaving)) {
+                                FoldingBar(fold, position, if (position == ToolbarPosition.BOTTOM) stripCover else 0.dp, bar)
                                 if (gone) TouchSink()
                             }
                             // The strip floats along the bottom of what the bar leaves clear.
@@ -251,11 +253,23 @@ internal fun ColumnScope.ToolbarAround(
             }
             if (own) ToolbarLandingMark(move, look.size) { move.strip }
             // Efnotes: folded away, the bar leaves a small pill on its edge to unfold it, over a strip along the bottom.
-            if (own && collapsedPill != null) {
+            if (own) {
                 val lift = if (position == ToolbarPosition.BOTTOM) stripCover else 0.dp
-                Box(Modifier.align(edgeOf(position)).padding(bottom = lift).padding(PILL_MARGIN).zIndex(3f)) { collapsedPill() }
+                FoldedPill(fold, collapsedPill, Modifier.align(edgeOf(position)).padding(bottom = lift).padding(PILL_MARGIN).zIndex(3f))
             }
         }
+    }
+}
+
+/** The arrow of a folded bar, [pill], coming as the bar draws in to it and going as it opens out again. */
+@Composable
+private fun FoldedPill(fold: BarFold, pill: (@Composable () -> Unit)?, modifier: Modifier) {
+    val last = remember { mutableStateOf(pill) }
+    if (pill != null) last.value = pill
+    val shown = last.value ?: return
+    if (pill == null && !fold.arrowUp) return
+    Box(modifier.graphicsLayer { alpha = fold.arrowAlpha() }) {
+        CompositionLocalProvider(LocalPillBare provides fold.moving, content = shown)
     }
 }
 
@@ -265,8 +279,7 @@ internal fun CollapsedBarPill(onExpand: () -> Unit) {
     val palette = LocalPalette.current
     val edge = LocalToolbarLook.current.position
     Box(
-        Modifier
-            .barPill()
+        (if (LocalPillBare.current) Modifier else Modifier.barPill())
             .clickable(onClick = onExpand)
             .then(if (edge.vertical) Modifier.padding(horizontal = 8.dp, vertical = 24.dp) else Modifier.padding(horizontal = 24.dp, vertical = 8.dp)),
         contentAlignment = Alignment.Center,
@@ -294,21 +307,22 @@ internal fun SplitToolbar(
     val move = split.move
     move.onPlace = onPlace
     val position = look.position
-    val (barUp, leaving) = barLeaving(reading, position)
+    val fold = rememberBarFold(collapsedPill != null, own = look.floating && !com.xnotes.ui.glass.glassHere())
+    val (barUp, leaving) = barLeaving(reading && !(fold.own && fold.folded), position)
     // A rail down a side stops above the strip row of the pane it runs beside.
     val rail = with(LocalDensity.current) { split.stripBeside(position).toDp() }
     CompositionLocalProvider(LocalToolbarMove provides move) {
         Box(modifier.fillMaxSize().onGloballyPositioned { move.area = it }) {
-            if (barUp) {
+            if (barUp && !fold.away) {
                 val inset = if (look.floating) Modifier.padding(FLOAT_MARGIN) else Modifier.padding(bottom = if (position.vertical) rail else 0.dp)
                 Box(Modifier.align(edgeOf(position)).then(inset).then(leaving)) {
-                    bar()
+                    FoldingBar(fold, position, 0.dp, bar)
                     if (reading) TouchSink()
                 }
             }
             ToolbarLandingMark(move, look.size) { split.stripBeside(it) }
             // Efnotes: the shared bar folds to the same pill a single pane's does.
-            if (collapsedPill != null) Box(Modifier.align(edgeOf(position)).padding(PILL_MARGIN)) { collapsedPill() }
+            FoldedPill(fold, collapsedPill, Modifier.align(edgeOf(position)).padding(PILL_MARGIN))
         }
     }
 }
