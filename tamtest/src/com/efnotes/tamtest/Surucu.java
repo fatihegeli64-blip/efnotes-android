@@ -210,11 +210,17 @@ final class Surucu {
     static final java.util.Set<String> CUBUK = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kilit", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Ekle", "Resim", "Geri al", "Yinele", "Ara", "Defter ayarları", "Kütüphane", "Sayfalar"));
 
     /** Defterde çubuğun altında açık bir menü var mı: boş sayfada yazı taşıyan düğüm olmaz (yakınlık yüzdesi ve sayfa numarası dışında). */
+    /** Menü sanılan şeyin ne olduğu: yanlış anlaşılırsa kayıttan görülsün. */
+    String menuNe() {
+        for (Dugum d : ekran()) if (d.r.top > 100 && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+|Genişlik|Yükseklik"))) return d.toString();
+        return "-";
+    }
+
     boolean menuAcik() {
         List<Dugum> l = ekran();
         if (bul(l, "Sayfa seçenekleri") != null) return false;
         // Alt kenardaki yazı biçim çubuğu ile yakınlık göstergesi menü değildir.
-        for (Dugum d : l) if (d.r.top > 100 && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+"))) return true;
+        for (Dugum d : l) if (d.r.top > 100 && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+|Genişlik|Yükseklik"))) return true;
         return false;
     }
 

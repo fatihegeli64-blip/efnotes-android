@@ -171,8 +171,8 @@ final class Menuler extends Ortak {
             toparla();
             Surucu.Dugum d = ar.arac(t);
             if (d == null) { s.denetle("menu", t + "-cubukta-yok", false); continue; }
-            s.dokun(d.x(), d.y()); bekle(400);
-            if (!yeniler().isEmpty()) { s.geri(); bekle(400); }
+            s.dokun(d.x(), d.y()); bekle(1100);
+            for (int i = 0; i < 3 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(900); }
             tabanAl();
             menu("arac-" + t, true, () -> { Surucu.Dugum x = Surucu.KALEM_ORTA.containsKey(t) ? s.cubukta(t) : s.bul(t); if (x != null) s.dokun(x.x(), x.y()); }, stick);
         }

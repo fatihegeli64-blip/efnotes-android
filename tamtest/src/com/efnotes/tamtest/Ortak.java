@@ -80,9 +80,10 @@ class Ortak {
             if (defterMi(l)) { Surucu.Dugum d = s.cubukta("Kütüphane"); if (d != null) { s.dokun(d.x(), d.y()); if (kitaplikBekle(8000)) { acik = null; return true; } continue; } }
             s.geri();
             bekle(500);
-            if (s.surec().isEmpty() || s.ekran().stream().noneMatch(d -> Surucu.PKT.contentEquals(d.n.getPackageName() == null ? "" : d.n.getPackageName()))) s.baslat(false);
+            if (s.surec().isEmpty() || s.ekran().stream().noneMatch(d -> Surucu.PKT.contentEquals(d.n.getPackageName() == null ? "" : d.n.getPackageName()))) { s.baslat(false); if (kitaplikBekle(8000)) { acik = null; return true; } }
         }
         s.not("zorla-yeniden", "kitaplik bulunamadi");
+        s.resim("zorla-yeniden");
         s.baslat(true);
         acik = null;
         return kitaplikBekle(15000);
@@ -137,6 +138,25 @@ class Ortak {
             if (z == null) { bekle(200); return; }
         }
         s.not("sigdir-olmadi", acik);
+    }
+
+    /** Yan panel: sekmeleri çubuğun altındadır. Çubuktaki "Sayfalar" ile panelin aynı adlı sekmesi karıştırılmaz. */
+    boolean panelAcik() { return s.bul(d -> d.r.top > 125 && d.r.left >= 0 && Surucu.uyar(d, "İçindekiler")) != null; }
+
+    /** Çubuktaki Sayfalar düğmesiyle paneli istenen duruma getirir. */
+    boolean panel(boolean acik) {
+        for (int i = 0; i < 4; i++) {
+            if (s.var("Aramayı kapat")) { s.dokunAd("Aramayı kapat", 800); bekle(900); }
+            if (panelAcik() == acik) return true;
+            s.cubukta("Kalem");
+            Surucu.Dugum d = s.bul(x -> x.r.top < 125 && Surucu.uyar(x, "Sayfalar"));
+            if (d == null) return false;
+            s.dokun(d.x(), d.y());
+            long son = simdi() + 3000;
+            while (simdi() < son && panelAcik() != acik) bekle(120);
+            bekle(500);
+        }
+        return panelAcik() == acik;
     }
 
     /** Sayfaya n kısa el yazısı çizgisi. */

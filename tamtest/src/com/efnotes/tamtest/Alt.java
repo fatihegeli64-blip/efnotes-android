@@ -112,16 +112,13 @@ final class Alt extends Ortak {
     }
 
     /** Yan bölme (Sayfalar, Arama) menü değildir: geri tuşu ile değil kendi düğmesiyle kapanır, defter kapansa da açık kalır. */
-    private void paneliKapat() {
-        if (s.var("Aramayı kapat")) { s.dokunAd("Aramayı kapat", 1000); bekle(800); }
-        if (s.var("İçindekiler")) { s.dokunAd("Sayfalar", 1000); bekle(800); }
-    }
+    private void paneliKapat() { if (!panel(false)) s.not("panel-kapanmadi", "alt"); }
 
-    /** Paneli açar ve küçük resimlerin sekmesine geçer (panel son sekmeyi hatırlar). */
+    /** Paneli açar ve küçük resimlerin sekmesine geçer. */
     private void paneliAc() {
         defterTaban();
-        s.dokunAd("Sayfalar", 1500); bekle(900);
-        if (!s.var("Sayfa seçenekleri")) { Surucu.Dugum d = s.sonuncu("Sayfalar"); if (d != null && d.r.top > 100) { s.dokun(d.x(), d.y()); bekle(700); } }
+        panel(true);
+        for (int i = 0; i < 3 && !bek(() -> s.var("Sayfa seçenekleri"), 2500); i++) { Surucu.Dugum d = s.bul(x -> x.r.top > 125 && Surucu.uyar(x, "Sayfalar")); if (d != null) s.dokun(d.x(), d.y()); }
     }
 
     private void geriDugmesi() { Surucu.Dugum d = s.bekle("Geri", 1500); if (d != null) s.dokun(d.x(), d.y()); }
@@ -139,7 +136,8 @@ final class Alt extends Ortak {
     void defterici() {
         hazirla("Kucuk0", "Kucuk1");
         Runnable panel = this::paneliAc;
-        alt("Sayfalar paneli", this::defterTaban, () -> s.dokunAd("Sayfalar", 1500), () -> s.dokunAd("Sayfalar", 1500));
+        Runnable dugme = () -> { Surucu.Dugum d = s.bul(x -> x.r.top < 125 && Surucu.uyar(x, "Sayfalar")); if (d != null) s.dokun(d.x(), d.y()); };
+        alt("Sayfalar paneli", this::defterTaban, dugme, dugme);
         alt("Sayfa seçenekleri", panel, () -> s.dokunAd("Sayfa seçenekleri", 1500), null);
         // Panel açıkken: sekmeler, sayfa çevirme, yakınlaştırma, arka plan, kaydırma.
         panel.run();
@@ -153,7 +151,12 @@ final class Alt extends Ortak {
         s.denetle("alt", "panel-acikken-arka-plan", s.var("Sayfa seçenekleri") && defterde(), "sekme", s.var("İçindekiler"));
         s.kaydir(w * .12f, h * .8f, w * .12f, h * .3f, 260); bekle(700); s.resim("panel-kaydi");
         s.denetle("alt", "panel-kaydirma", s.ayakta("panel") && defterde());
-        alt("Defterde ara", () -> { defterTaban(); s.cubukta("Ara"); bekle(500); }, () -> s.dokunAd("Ara", 1500), () -> s.dokunAd("Aramayı kapat", 1500));
+        // Panel kapalıyken arama açılıp kapatılınca ekran eski hâline dönmeli.
+        defterTaban();
+        s.cubukta("Ara"); s.dokunAd("Ara", 1500); bekle(1200); s.dokunAd("Aramayı kapat", 1500); bekle(1200);
+        s.denetle("alt", "arama-kapaninca-panel-kapali", !panelAcik());
+        // Panel açıkken açılan arama kapanınca panele döner: kapanma ölçüsü böyle alınır.
+        alt("Defterde ara", () -> { paneliAc(); s.cubukta("Ara"); bekle(500); }, () -> s.dokunAd("Ara", 1500), () -> s.dokunAd("Aramayı kapat", 1500));
         for (String a : new String[]{"Stil", "Kenar boşluğu", "Sayfa görünümü"}) { alt("Defter ayarları › " + a, () -> menuUstu("Defter ayarları"), () -> s.dokunAd(a, 1500), this::geriDugmesi); geriTusuNereye("Defter ayarları", a, "Salt okunur"); }
         for (String a : new String[]{"Favoriler", "Benimkiler"}) { alt("Stickerlar › " + a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500), this::geriDugmesi); geriTusuNereye("Stickerlar", a, "Fotoğraftan sticker"); }
         // Boş kâğıtta uzun basma menüsü yalnız panoda bir şey varken çıkar: önce bir çizgi seçilip kopyalanır.

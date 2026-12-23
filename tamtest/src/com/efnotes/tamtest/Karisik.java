@@ -142,7 +142,7 @@ final class Karisik extends Ortak {
                 if (!defterde()) { s.not("menu-geri-defteri-kapatti", m); if (kitaplikta()) acik = null; }
                 break;
             }
-            case "panel": s.dokunAd("Sayfalar", 1200); bekle(500); s.dokunAd("Sayfalar", 1200); bekle(400); break;
+            case "panel": if (!panel(true)) s.not("panel-acilmadi", adimNo); bekle(r.nextInt(400)); if (!panel(false)) s.not("panel-kapanmadi", adimNo); break;
             case "ayar-ici": s.dokunAd("Defter ayarları", 1500); bekle(500); s.geri(); bekle(500); break;
             case "arka-plan": s.tus(KeyEvent.KEYCODE_HOME); bekle(500 + r.nextInt(900)); s.baslat(false); bekle(700); break;
             case "ekran-kapat": s.tus(KeyEvent.KEYCODE_SLEEP); bekle(700); s.tus(KeyEvent.KEYCODE_WAKEUP); s.sh("wm dismiss-keyguard"); bekle(900); break;
@@ -171,7 +171,7 @@ final class Karisik extends Ortak {
         if (acik != null && !defterMi(l)) {
             bekle(900);
             l = s.ekran();
-            if (!defterMi(l)) { s.denetle("karisik", "yer-" + adimNo + "-" + is, false, "beklenen", "defter " + acik); kitapligaDon(); }
+            if (!defterMi(l)) { s.denetle("karisik", "yer-" + adimNo + "-" + is, false, "beklenen", "defter " + acik, "sonAdimlar", String.join(" ", izler)); kitapligaDon(); if (b() != null) b().unut(); acik = null; yakinlik = 0; }
         }
     }
 
@@ -193,7 +193,7 @@ final class Karisik extends Ortak {
         s.dokun(d.x(), d.y());
         bekle(350);
         // İkinci dokunuş menüyü açtıysa kapat.
-        if (s.menuAcik()) { s.geri(); bekle(450); if (s.menuAcik()) { s.geri(); bekle(450); } }
+        for (int i = 0; i < 2 && s.menuAcik() && defterde(); i++) { String ne = s.menuNe(); s.geri(); bekle(600); if (!defterde()) s.not("menu-sanildi", adimNo + ": " + ne); }
         elde = ad;
         return true;
     }
