@@ -33,6 +33,7 @@ import com.xnotes.core.history.RestyleItems
 import com.xnotes.core.history.RestyleBox
 import com.xnotes.core.history.TransferItems
 import com.xnotes.core.history.TransformItems
+import com.xnotes.core.history.takeOut
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.ConnectorDraft
 import com.xnotes.core.model.ConnectorEdit
@@ -100,6 +101,7 @@ import kotlin.math.min
 import kotlin.math.round
 import kotlin.math.sin
 import com.xnotes.core.model.sourcePoint
+import com.xnotes.core.util.ErasePath
 
 /** The pointer state machine modes (spec 06 §1). */
 enum class PointerMode {
@@ -444,6 +446,12 @@ class InteractionController(
 
     // ERASE
     private val eraseRemovals = mutableListOf<Pair<Page, CanvasItem>>()
+
+    /** Where each of [eraseRemovals] stood on its page as it went, so undo puts it back in its layer. */
+    private val eraseRemovedAt = mutableListOf<Int>()
+
+    /** Where the eraser was last tested, in content space; the next test covers the way from there. */
+    private var erasedTo: Pt? = null
     /** AREA mode: each touched page's item list snapshotted on first contact this gesture, so the
      *  whole split-and-trim drag undoes/redoes as one [ReplacePageItems] step. */
     private val eraseSnapshots = linkedMapOf<Page, List<CanvasItem>>()
@@ -814,7 +822,7 @@ class InteractionController(
         val vx = e.x.toDouble()
         val vy = e.y.toDouble()
         return when {
-            want != null && want == hoverActionTool -> { extendHoverAction(vx, vy); true }
+            want != null && want == hoverActionTool -> { extendHoverAction(e); true }
             want != null -> {
                 if (hoverActionTool != null) endHoverAction() // the other button took over mid-hover
                 beginHoverAction(vx, vy, want)
@@ -835,10 +843,10 @@ class InteractionController(
         requestRender()
     }
 
-    private fun extendHoverAction(vx: Double, vy: Double) {
+    private fun extendHoverAction(e: MotionEvent) {
         when (hoverActionTool) {
-            Tool.ERASER -> eraseAt(vx, vy)
-            Tool.PAN -> extendPan(vx, vy)
+            Tool.ERASER -> extendErase(e, 0)
+            Tool.PAN -> extendPan(e.x.toDouble(), e.y.toDouble())
             else -> Unit
         }
     }
@@ -1156,7 +1164,7 @@ class InteractionController(
             PointerMode.RULER_MOVE -> { ruler.center = Pt(vx, vy) + rulerGrabOffset; clampRuler(); requestRender() }
             PointerMode.RULER_TRANSFORM -> updateRulerTransform(e)
             PointerMode.RULER_ROTATE -> updateRulerRotate(e)
-            PointerMode.ERASE -> eraseAt(vx, vy)
+            PointerMode.ERASE -> extendErase(e, idx)
             PointerMode.BAND -> extendBand(content)
             PointerMode.LASSO_DRAW -> extendLasso(content)
             PointerMode.SHOT -> extendScreenshot(content)
@@ -1794,15 +1802,11 @@ class InteractionController(
         simplifyForCommit(stroke)
         val items = taken.filterIsInstance<CanvasItem>().sortedBy { item -> page.items.indexOfFirst { it === item } }
         var dirty: Rect? = null
-        for (item in items) {
-            page.items.remove(item)
-            val b = item.paintBounds()
-            dirty = dirty?.union(b) ?: b
-        }
+        val stoodAt = items.map { item -> page.items.takeOut(item).also { val b = item.paintBounds(); dirty = dirty?.union(b) ?: b } }
         dirty?.let { if (!state.repairRegion(page, it.outset(REPAIR_PAD))) state.invalidatePage(page) }
         // The scribble rides with the erase, so undoing it comes back on top of the ink, as drawn.
         val cmds = ArrayList<Command>()
-        cmds += EraseItems(items.map { page to it } + (page to stroke))
+        cmds += EraseItems(items.map { page to it } + (page to stroke), stoodAt + page.items.size)
         val marks = taken.filterIsInstance<TextMarkup>()
         for (m in marks) cmds += RemoveMarkup(page, m).also { it.redo() }
         if (marks.isNotEmpty()) state.rebakeBackground(page, emptyList())
@@ -1827,31 +1831,46 @@ class InteractionController(
 
     private fun beginErase(vx: Double, vy: Double) {
         eraseRemovals.clear()
+        eraseRemovedAt.clear()
         eraseSnapshots.clear()
         eraseMarkups.clear()
         eraseUnfilled.clear()
+        erasedTo = null
         mode = PointerMode.ERASE
-        eraseAt(vx, vy)
+        eraseThrough(listOf(Pt(vx, vy)))
     }
 
-    private fun eraseAt(vx: Double, vy: Double) {
-        eraserCursor = Pt(vx, vy)
-        val content = state.viewportToContent(Pt(vx, vy))
+    /**
+     * The eraser moved: every point the pen was at since the last frame counts, and the way between
+     * them, or a fast swipe would leave the ink it crossed between two frames.
+     */
+    private fun extendErase(e: MotionEvent, idx: Int) {
+        val moved = ArrayList<Pt>(e.historySize + 1)
+        for (h in 0 until e.historySize) moved += Pt(e.getHistoricalX(idx, h).toDouble(), e.getHistoricalY(idx, h).toDouble())
+        moved += Pt(e.getX(idx).toDouble(), e.getY(idx).toDouble())
+        eraseThrough(moved)
+    }
+
+    /** Erase on the way from where the eraser last was through [moved], in viewport px. */
+    private fun eraseThrough(moved: List<Pt>) {
+        eraserCursor = moved.last()
         val radius = eraserRadius()
-        val eraserBox = Rect(content.x - radius, content.y - radius, radius * 2, radius * 2)
         val area = areaErase()
+        // A cut shows the eraser's round edge, so it is tested closer than taking whole lines needs.
+        val path = ErasePath.points(erasedTo, moved.map { state.viewportToContent(it) }, radius * if (area) 0.4 else 0.75)
+        erasedTo = path.last()
+        val reach = Rect.bounding(path).outset(radius)
         var changed = false
         val drawable = state.drawablePageRange()
         for (pi in state.document.pages.indices) {
             if (pi !in drawable) continue // a hidden paginated neighbour can't be erased
             val pr = state.pageRects.getOrNull(pi) ?: continue
-            if (!pr.intersects(eraserBox)) continue // skip pages the eraser isn't over
+            if (!pr.intersects(reach)) continue // skip pages the eraser isn't over
             val page = state.document.pages[pi]
-            val local = state.toPageSpace(pi, content)
-            val cx = local.x
-            val cy = local.y
-            val dirty = if (area) eraseAreaFromPage(page, cx, cy, radius)
-            else eraseStrokesFromPage(page, cx, cy, radius)
+            // Only where the eraser is over this page: a way that ran on past its edge is another page's.
+            val over = path.filter { pr.distanceTo(it) <= radius }.map { state.toPageSpace(pi, it) }
+            if (over.isEmpty()) continue
+            val dirty = eraseItemsAlong(page, over, radius, area)
             if (dirty != null) {
                 // Repaint only the erased area in place; fall back to a full
                 // rebuild only when the page has no live cache yet.
@@ -1859,95 +1878,111 @@ class InteractionController(
                 if (!state.repairRegion(page, rect)) state.invalidatePage(page)
                 changed = true
             }
-            if (eraseMarkupsFromPage(page, cx, cy, radius)) changed = true
+            if (eraseMarkupsAlong(page, over, radius)) changed = true
         }
         if (changed) onContentChanged()
         requestRender()
     }
 
-    /** Takes off [page]'s text markups the eraser circle touches, when the eraser is set to; true if any. */
-    private fun eraseMarkupsFromPage(page: Page, cx: Double, cy: Double, radius: Double): Boolean {
+    /** Takes off [page]'s text markups the eraser touches along [path], when the eraser is set to; true if any. */
+    private fun eraseMarkupsAlong(page: Page, path: List<Pt>, radius: Double): Boolean {
         if (page.markups.isEmpty() || !configFor(Tool.ERASER).eraseMarkups) return false
         val ptPerPx = 72.0 / state.document.dpi
         // Markups lie on the page as it was before room was inserted; the eraser in room touches none.
-        val at = page.sourcePoint(Pt(cx, cy)) ?: return false
-        val hit = page.markups.filter { MarkupPainter.touches(it, at.x * ptPerPx, at.y * ptPerPx, radius * ptPerPx) }
+        val at = path.mapNotNull { page.sourcePoint(it) }
+        val hit = page.markups.filter { m -> at.any { MarkupPainter.touches(m, it.x * ptPerPx, it.y * ptPerPx, radius * ptPerPx) } }
         if (hit.isEmpty()) return false
         for (m in hit) eraseMarkups += RemoveMarkup(page, m).also { it.redo() }
         state.rebakeBackground(page, emptyList())
         return true
     }
 
-    /** STROKE mode: remove every stroke/shape the eraser circle touches, and every fill it touches at
-     *  all. Images and text boxes are deliberately-placed and protected (delete those via select +
-     *  delete). Returns the repaint region, or null if nothing changed. */
-    private fun eraseStrokesFromPage(page: Page, cx: Double, cy: Double, radius: Double): Rect? {
-        var dirty = unfillOnPage(page, cx, cy, radius)
-        val toRemove = page.items.filter { EraseRule.takes(it, cx, cy, radius) }
-        if (toRemove.isEmpty()) return dirty
-        for (item in toRemove) {
-            page.items.remove(item)
-            eraseRemovals.add(page to item)
-            val b = item.paintBounds()
-            dirty = dirty?.union(b) ?: b
-        }
-        return dirty
-    }
-
-    /** AREA mode: replace each touched stroke or shape with the fragments that survive the eraser
-     *  circle, spliced in at the original's z-position. Text and images are left untouched. Returns
-     *  the repaint region, or null if nothing changed. */
-    private fun eraseAreaFromPage(page: Page, cx: Double, cy: Double, radius: Double): Rect? {
-        var dirty = unfillOnPage(page, cx, cy, radius)
+    /**
+     * Pass the eraser over [page]'s items along [path]. Whole strokes and shapes go, or, in [area]
+     * mode, just what the eraser crosses, the fragments that survive taking the original's place in
+     * the stack. A fill it touches goes either way. Images and text boxes are deliberately-placed and
+     * protected (delete those via select + delete). Returns the region to repaint, or null.
+     */
+    private fun eraseItemsAlong(page: Page, path: List<Pt>, radius: Double, area: Boolean): Rect? {
+        val reach = Rect.bounding(path).outset(radius)
+        var dirty: Rect? = null
         var i = 0
         while (i < page.items.size) {
             val item = page.items[i]
-            val frags: List<CanvasItem>? = if (!EraseRule.erasable(item)) {
-                null
-            } else if (EraseRule.whole(item)) {
-                // A fill or a tape is never cut: whatever the eraser touches of it, it takes whole.
-                if (EraseRule.takes(item, cx, cy, radius)) emptyList() else null
-            } else {
-                when (item) {
-                    is Stroke -> item.erasedBy(cx, cy, radius)
-                    // A cut shape's label stays behind as a text box.
-                    is ShapeItem -> item.erasedBy(cx, cy, radius)?.let { it + listOfNotNull(item.labelAsTextBox()) }
-                    // So does a cut connector's; its glue goes with it.
-                    is ConnectorItem -> item.erasedBy(cx, cy, radius)?.let { it + listOfNotNull(item.labelAsTextBox()) }
-                    else -> null
-                }
-            }
-            if (frags == null) {
+            if (!EraseRule.erasable(item) || !item.paintBounds().intersects(reach)) {
                 i++
                 continue
             }
-            // Snapshot the page's items on first contact this gesture, before mutating it.
-            if (!eraseSnapshots.containsKey(page)) eraseSnapshots[page] = page.items.toList()
-            for (f in frags) {
+            val was = item.paintBounds()
+            val fills = eraseUnfilled.size
+            val left = if (area && !EraseRule.whole(item)) cutAlong(item, path, radius) else takeAlong(item, path, radius)
+            if (left == null) {
+                if (eraseUnfilled.size > fills) dirty = dirty?.union(was) ?: was
+                i++
+                continue
+            }
+            if (area) {
+                // Snapshot the page's items on first contact this gesture, before mutating it.
+                if (!eraseSnapshots.containsKey(page)) eraseSnapshots[page] = page.items.toList()
+            } else {
+                eraseRemovals.add(page to item)
+                eraseRemovedAt.add(i)
+            }
+            for (f in left) {
                 f.sync = item.sync // pieces were written when the whole was
                 f.group = item.group
             }
-            val b = frags.fold(item.paintBounds()) { acc, f -> acc.union(f.paintBounds()) }
-            dirty = dirty?.union(b) ?: b
+            dirty = left.fold(dirty?.union(was) ?: was) { acc, f -> acc.union(f.paintBounds()) }
             page.items.removeAt(i)
-            page.items.addAll(i, frags)
-            i += frags.size // step past the freshly-inserted fragments
+            page.items.addAll(i, left)
+            i += left.size // step past the freshly-inserted fragments
         }
         return dirty
     }
 
-    /** Take the fill alone off the filled shapes the eraser touches inside but not on their outline; the repaint region, or null. */
-    private fun unfillOnPage(page: Page, cx: Double, cy: Double, radius: Double): Rect? {
-        var dirty: Rect? = null
-        for (item in page.items) {
-            if (!EraseRule.takesFill(item, cx, cy, radius)) continue
-            val shape = item as ShapeItem
-            eraseUnfilled += RefillShapes.Entry(shape, shape.fillRgba, null)
-            shape.fillRgba = null
-            val b = shape.paintBounds()
-            dirty = dirty?.union(b) ?: b
+    /** Nothing left when the eraser takes [item] whole anywhere on [path]; null when it leaves it, but for a fill it may take. */
+    private fun takeAlong(item: CanvasItem, path: List<Pt>, radius: Double): List<CanvasItem>? {
+        for (p in path) {
+            takeFill(item, p, radius)
+            if (EraseRule.takes(item, p.x, p.y, radius)) return emptyList()
         }
-        return dirty
+        return null
+    }
+
+    /** What the eraser leaves of [item] along [path], in pieces; null when it cuts none of it, but for a fill it may take. */
+    private fun cutAlong(item: CanvasItem, path: List<Pt>, radius: Double): List<CanvasItem>? {
+        var left = listOf(item)
+        for (p in path) {
+            var next: ArrayList<CanvasItem>? = null
+            for ((n, part) in left.withIndex()) {
+                takeFill(part, p, radius)
+                val pieces = cutAt(part, p, radius)
+                if (pieces != null && next == null) next = ArrayList(left.subList(0, n))
+                if (pieces != null) next?.addAll(pieces) else next?.add(part)
+            }
+            if (next != null) left = next
+            if (left.isEmpty()) break
+        }
+        return left.takeUnless { it.size == 1 && it[0] === item }
+    }
+
+    private fun cutAt(item: CanvasItem, p: Pt, radius: Double): List<CanvasItem>? = when {
+        !EraseRule.erasable(item) -> null
+        // A fill or a tape is never cut: whatever the eraser touches of it, it takes whole.
+        EraseRule.whole(item) -> if (EraseRule.takes(item, p.x, p.y, radius)) emptyList() else null
+        item is Stroke -> item.erasedBy(p.x, p.y, radius)
+        // A cut shape's label stays behind as a text box.
+        item is ShapeItem -> item.erasedBy(p.x, p.y, radius)?.let { it + listOfNotNull(item.labelAsTextBox()) }
+        // So does a cut connector's; its glue goes with it.
+        item is ConnectorItem -> item.erasedBy(p.x, p.y, radius)?.let { it + listOfNotNull(item.labelAsTextBox()) }
+        else -> null
+    }
+
+    /** Take the fill alone off [item] when the eraser at [p] is inside it but not on its outline. */
+    private fun takeFill(item: CanvasItem, p: Pt, radius: Double) {
+        if (item !is ShapeItem || !EraseRule.takesFill(item, p.x, p.y, radius)) return
+        eraseUnfilled += RefillShapes.Entry(item, item.fillRgba, null)
+        item.fillRgba = null
     }
 
     /** Commits the erase as one undo step; true when it took anything. */
@@ -1963,7 +1998,7 @@ class InteractionController(
                 if (after != before) ReplacePageItems(page, before, after) else null
             }
         } else if (eraseRemovals.isNotEmpty()) {
-            cmds += EraseItems(eraseRemovals.toList())
+            cmds += EraseItems(eraseRemovals.toList(), eraseRemovedAt.toList())
         }
         cmds += eraseMarkups
         if (cmds.isNotEmpty()) {
@@ -1972,6 +2007,7 @@ class InteractionController(
             onContentChanged()
         }
         eraseRemovals.clear()
+        eraseRemovedAt.clear()
         eraseSnapshots.clear()
         eraseMarkups.clear()
         eraseUnfilled.clear()
@@ -3433,8 +3469,8 @@ class InteractionController(
         if (page != null && onPage) {
             if (item.text.isBlank()) {
                 val steps = history.takeLastWhile { it === add || (surface != null && it in surface.recorded) }
-                page.items.removeAll { it === item }
-                if (!isNew) history.push(CompositeCommand(steps + EraseItems(listOf(page to item))))
+                val stoodAt = page.items.takeOut(item)
+                if (!isNew) history.push(CompositeCommand(steps + EraseItems(listOf(page to item), listOf(stoodAt))))
             } else {
                 followTyped(page, item, was)
                 selected = select
@@ -4269,8 +4305,8 @@ class InteractionController(
     fun deleteSelection() {
         if (selection.isEmpty()) return
         val removals = selection.map { state.document.pages[it.pageIndex] to it.item }
-        for ((page, item) in removals) page.items.remove(item)
-        history.push(EraseItems(removals))
+        val stoodAt = removals.map { (page, item) -> page.items.takeOut(item) }
+        history.push(EraseItems(removals, stoodAt))
         state.document.dirty = true
         // clearSelection repairs the vacated regions in place; the removed items were lifted
         // (already out of the ink cache) so they simply stop being drawn. The background/PDF

@@ -8798,7 +8798,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             page.items.clear()
             state.invalidatePage(page)
         }
-        history.push(EraseItems(removals))
+        // Taken out from the bottom up, each stood lowest as it went.
+        history.push(EraseItems(removals, removals.map { 0 }))
         afterPageEdit()
     }
 

@@ -46,6 +46,7 @@ import com.xnotes.core.tools.InkPalette
 import com.xnotes.core.tools.ShapeConfig
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
+import com.xnotes.core.util.ErasePath
 import kotlin.math.exp
 
 /** What the current gesture is doing. */
@@ -185,6 +186,9 @@ class InfiniteInteraction(
     private val stylusButtons = StylusButtonLatch()
 
     private var eraseSession: EraseSession? = null
+
+    /** Where the eraser was last tested, in content space. */
+    private var erasedTo: Pt? = null
 
     // The shape being dragged out with the shape tool.
     private var pendingShape: ShapeItem? = null
@@ -1870,6 +1874,7 @@ class InfiniteInteraction(
 
     private fun beginErase(vx: Double, vy: Double) {
         eraseSession = onEraseBegin() ?: return
+        erasedTo = null
         mode = CanvasPointerMode.ERASE
         eraseAt(vx, vy)
     }
@@ -1887,9 +1892,14 @@ class InfiniteInteraction(
 
     private fun eraseAt(vx: Double, vy: Double) {
         val session = eraseSession ?: return
-        onEraserCursor(Pt(vx, vy), eraserRadius() * viewport.zoom)
-        val content = viewport.viewportToContent(Pt(vx, vy))
-        session.erase(content.x, content.y, eraserRadius(), areaErase())
+        val radius = eraserRadius()
+        val area = areaErase()
+        onEraserCursor(Pt(vx, vy), radius * viewport.zoom)
+        // The way from the last point counts too, as on a note: see [ErasePath].
+        for (p in ErasePath.points(erasedTo, listOf(viewport.viewportToContent(Pt(vx, vy))), radius * if (area) 0.4 else 0.75)) {
+            session.erase(p.x, p.y, radius, area)
+            erasedTo = p
+        }
         requestRender()
     }
 

@@ -102,14 +102,24 @@ class AddItems(private val page: Page, private val items: List<CanvasItem>) : Co
     override fun added() = items
 }
 
-/** Remove a set of (page, item) pairs (object erase, or delete selection). */
-class EraseItems(private val removals: List<Pair<Page, CanvasItem>>) : Command {
+/**
+ * Remove a set of (page, item) pairs (object erase, or delete selection). [at] is where each stood on
+ * its page as it was taken out, one after another (see [takeOut]), so undo puts it back in its layer,
+ * under whatever lay over it, rather than on top.
+ */
+class EraseItems(private val removals: List<Pair<Page, CanvasItem>>, at: List<Int>? = null) : Command {
+    private var at: List<Int> = at ?: removals.map { -1 }
+
     override fun redo() {
-        for ((page, item) in removals) page.items.removeRef(item)
+        at = removals.map { (page, item) -> page.items.takeOut(item) }
     }
 
     override fun undo() {
-        for ((page, item) in removals) if (!page.items.containsRef(item)) page.items.add(item)
+        for (i in removals.indices.reversed()) {
+            val (page, item) = removals[i]
+            if (page.items.containsRef(item)) continue
+            page.items.add(at[i].takeIf { it in 0..page.items.size } ?: page.items.size, item)
+        }
     }
 
     override fun touched(locate: (CanvasItem) -> Page?) = removals
@@ -554,6 +564,13 @@ private fun identitySetOf(items: List<CanvasItem>): Set<CanvasItem> = HashSet(it
 // --- identity-based list helpers (items/pages compare by reference) ---
 
 private fun <T> List<T>.containsRef(target: T): Boolean = any { it === target }
+
+/** Take [target] out, telling where it stood, or -1 when it is not here. */
+internal fun <T> MutableList<T>.takeOut(target: T): Int {
+    val at = indexOfFirst { it === target }
+    if (at >= 0) removeAt(at)
+    return at
+}
 
 private fun <T> MutableList<T>.removeRef(target: T): Boolean {
     val i = indexOfFirst { it === target }
