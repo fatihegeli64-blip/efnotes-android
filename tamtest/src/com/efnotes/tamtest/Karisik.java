@@ -118,7 +118,7 @@ final class Karisik extends Ortak {
                 normalZum();
                 if (!kalemSec("Kalem")) break;
                 int n = 1 + r.nextInt(6);
-                yaz(n, w * .09f, h * (.42f + r.nextInt(24) / 100f));
+                kagidaYaz(n, h * (.42f + r.nextInt(20) / 100f));
                 for (int i = 0; i < n; i++) b().ekle(1);
                 break;
             }
@@ -126,7 +126,7 @@ final class Karisik extends Ortak {
                 normalZum();
                 if (!kalemSec("Fosforlu kalem")) break;
                 float y = h * (.42f + r.nextInt(24) / 100f);
-                s.kalem(new float[][]{{w * .1f, y}, {w * .24f, y + 3}, {w * .4f, y}}, 260);
+                s.kalem(new float[][]{{w * .27f, y}, {w * .36f, y + 3}, {w * .46f, y}}, 260);
                 bekle(150);
                 b().ekle(1);
                 break;
@@ -178,6 +178,20 @@ final class Karisik extends Ortak {
             bekle(900);
             l = s.ekran();
             if (!defterMi(l)) { s.denetle("karisik", "yer-" + adimNo + "-" + is, false, "beklenen", "defter " + acik, "sonAdimlar", String.join(" ", izler)); kitapligaDon(); if (b() != null) b().unut(); acik = null; yakinlik = 0; }
+        }
+    }
+
+    /**
+     * Çift sayfada sol yaprağa, son yaprak tek kaldığında ortadaki sayfaya denk gelen dar şeride yazar: kâğıdın dışına
+     * düşen çizgi (haklı olarak) kaydedilmez, beklenti şaşmasın.
+     */
+    private void kagidaYaz(int n, float y0) {
+        for (int i = 0; i < n; i++) {
+            float x = w * .27f + (i % 3) * 64, y = y0 + (i / 3) * 58;
+            float[][] p = new float[9][];
+            for (int k = 0; k < p.length; k++) p[k] = new float[]{x + k * 6, y + (float) Math.sin(k * 1.4 + i) * 16};
+            s.kalem(p, 110);
+            bekle(70);
         }
     }
 

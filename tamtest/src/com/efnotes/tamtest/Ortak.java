@@ -130,12 +130,15 @@ class Ortak {
 
     /** Sayfanın genişliğe oturduğu yakınlığa tam olarak döner: önce belirgin yaklaşır, sonra çift dokunuşla çıkar. */
     void sigdir() {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             yakin(); bekle(600);
-            s.ciftDokun(w / 2, h * .5f); bekle(800);
-            // Gösterge "Genişlik" ya da "Yükseklik" diyorsa sayfa oturmuştur; sayı kalmışsa yeniden denenir.
-            Surucu.Dugum z = s.bul(x -> x.r.top > h * .8f && x.yazi.matches("%\\s?\\d+|\\d+\\s?%"));
-            if (z == null) { bekle(200); return; }
+            s.ciftDokun(w / 2, h * .5f);
+            // Gösterge "… sığdır" diyorsa sayfa tam oturmuştur; sayı kalmışsa ya da gösterge kaçırıldıysa yeniden denenir.
+            long son = simdi() + 1500;
+            while (simdi() < son) {
+                bekle(100);
+                if (s.bul(x -> x.r.top > h * .8f && (x.yazi.contains("sığdır") || x.yazi.matches("Genişlik|Yükseklik"))) != null) { bekle(500); return; }
+            }
         }
         s.not("sigdir-olmadi", acik);
     }

@@ -2,16 +2,58 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "kanit",
-   "is": "kanit",
-   "sure": "3600",
-   "ek": ""
+   "ad": "senaryo-1",
+   "is": "senaryo",
+   "sure": "10800",
+   "ek": "-e tur 25 -e tohum 7"
   },
   {
-   "ad": "siki-5",
-   "is": "sikirastgele",
-   "sure": "5400",
-   "ek": "-e tohum 5 -e adim 120"
+   "ad": "senaryo-2",
+   "is": "senaryo",
+   "sure": "10800",
+   "ek": "-e tur 25 -e tohum 101"
+  },
+  {
+   "ad": "senaryo-3",
+   "is": "senaryo",
+   "sure": "10800",
+   "ek": "-e tur 25 -e tohum 202"
+  },
+  {
+   "ad": "senaryo-4",
+   "is": "senaryo",
+   "sure": "10800",
+   "ek": "-e tur 25 -e tohum 303"
+  },
+  {
+   "ad": "rastgele-11",
+   "is": "rastgele",
+   "sure": "10800",
+   "ek": "-e tohum 11 -e adim 750"
+  },
+  {
+   "ad": "rastgele-29",
+   "is": "rastgele",
+   "sure": "10800",
+   "ek": "-e tohum 29 -e adim 750"
+  },
+  {
+   "ad": "rastgele-47",
+   "is": "rastgele",
+   "sure": "10800",
+   "ek": "-e tohum 47 -e adim 750"
+  },
+  {
+   "ad": "rastgele-83",
+   "is": "rastgele",
+   "sure": "10800",
+   "ek": "-e tohum 83 -e adim 750"
+  },
+  {
+   "ad": "profil-7gun",
+   "is": "profil",
+   "sure": "19500",
+   "ek": "-e dakika 12"
   }
  ]
 }
