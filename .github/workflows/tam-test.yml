@@ -43,7 +43,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Emülatör
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-${{ matrix.is.api || '34' }};google_apis;x86_64" > /dev/null
+      - name: Belirli emülatör sürümü
+        if: matrix.is.surum
+        run: |
+          curl -fsSL -o /tmp/e.zip "https://dl.google.com/android/repository/emulator-linux_x64-${{ matrix.is.surum }}.zip"
+          rm -rf "$ANDROID_HOME/emulator" && unzip -q /tmp/e.zip -d "$ANDROID_HOME" && "$ANDROID_HOME/emulator/emulator" -version | head -1
       - name: Uygulama APK'sı
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,6 +60,9 @@ jobs:
       - name: Senaryo
         env:
           EK: ${{ matrix.is.ek }}
+          API: ${{ matrix.is.api || '34' }}
+          BELLEK: ${{ matrix.is.bellek || '6144' }}
+          EMU_EK: ${{ matrix.is.emu || '-gpu swiftshader_indirect -cores 4' }}
         run: |
           [ -f tamtest/uret.py ] && python3 tamtest/uret.py tamtest/veri
           tamtest/kos.sh "${{ matrix.is.is }}" "$(ls apk/*.apk)" "$PWD/surucu.apk" "$PWD/sonuc" "${{ matrix.is.sure }}"

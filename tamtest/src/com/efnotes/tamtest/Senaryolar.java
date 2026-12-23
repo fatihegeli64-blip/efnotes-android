@@ -27,7 +27,37 @@ final class Senaryolar {
             case "kitaplik": new Kitaplik(s).kos(); break;
             case "navigasyon": new Navigasyon(s).kos(); break;
             case "profil": new Profil(s).kos(Integer.parseInt(a.getString("dakika", "25"))); break;
+            case "deneme": deneme(s); break;
             default: throw new IllegalArgumentException("Bilinmeyen senaryo: " + is);
         }
+    }
+
+    /** Emülatör ayarının kararlı olup olmadığını gösteren kısa tur: açılış, resim, çevirme, yazma, menü. */
+    private static void deneme(Surucu s) {
+        s.not("adim", "ilk-acilis");
+        s.baslat(true);
+        for (int i = 0; i < 20; i++) { s.resim("ilk-" + i); Ortak.bekle(100); }
+        s.not("adim", "resimler-tamam");
+        Ortak o = new Ortak(s);
+        o.hazirla("Kucuk0", "Kucuk1");
+        s.dok("kitaplik");
+        s.not("adim", "hazir");
+        for (int t = 0; t < 12; t++) {
+            String k = t % 2 == 0 ? "Kucuk0" : "Kucuk1";
+            s.not("adim", "tur-" + t + " acma " + o.ac(k));
+            Ortak.bekle(1200);
+            if (t < 2) s.dok("defter-" + t);
+            for (int i = 0; i < 4; i++) { s.kareSifirla(); o.ileri(); Ortak.bekle(900); s.not("cevirme", s.kareOku().json()); }
+            o.yakin(); Ortak.bekle(500); if (t < 2) s.dok("yakin-" + t); o.uzak(); Ortak.bekle(600);
+            s.dokunAd("Kalem", 1000); Ortak.bekle(400);
+            if (t < 2) s.dok("kalem-" + t);
+            o.yaz(3, o.w * .1f, o.h * .4f);
+            Ortak.bekle(500);
+            if (t < 2) s.dok("yazildi-" + t);
+            s.not("adim", "kapama " + o.kapat());
+            Ortak.bekle(800);
+            if (!o.kitaplikta()) { s.dok("kitaplik-degil-" + t); o.kitapligaDon(); }
+        }
+        s.not("bellek", s.bellek());
     }
 }

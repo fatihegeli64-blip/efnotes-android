@@ -6,5 +6,5 @@ mapfile -d '' -t YAZI < <(find . -type f ! -name '*.jpg' ! -name '*.mp4' ! -name
 mapfile -d '' -t RESIM < <(find . -type f \( -name '*.jpg' -o -name '*.mp4' \) -print0)
 yaz yazi "${YAZI[@]}"
 yaz resim "${RESIM[@]}"
-[ -f logcat.txt.gz ] && zcat logcat.txt.gz | grep -aE "com.efnotes|xnotes|AndroidRuntime|DEBUG|lowmemorykiller|ANR|Choreographer" | tail -4000 > logcat-kisa.txt && yaz logcat logcat-kisa.txt
+[ -f logcat.txt.gz ] && zcat logcat.txt.gz | grep -aE "TAMTEST|com.efnotes|xnotes|AndroidRuntime|DEBUG|lowmemorykiller|ANR|Choreographer" | tail -4000 > logcat-kisa.txt && yaz logcat logcat-kisa.txt
 exit 0

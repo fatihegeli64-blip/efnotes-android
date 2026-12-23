@@ -10,7 +10,8 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 # Emülatör donarsa hiçbir adb komutu işi sonsuza dek bekletmesin; ne zaman ne yapıldığı da görünsün.
 adb() { timeout "${SN:-90}" "$(type -P adb)" "$@"; }
 de() { echo "[$(date -u +%T)] $*"; }
-IMG="system-images;android-34;google_apis;x86_64"
+API=${API:-34}; IMG="system-images;android-$API;google_apis;x86_64"
+BELLEK=${BELLEK:-6144}; EMU_EK=${EMU_EK:--gpu swiftshader_indirect -cores 4}
 # avdmanager ile emulator aynı klasöre baksın: biri XDG_CONFIG_HOME'a, öteki HOME'a bakıyor.
 export ANDROID_AVD_HOME=$HOME/.android/avd
 mkdir -p "$ANDROID_AVD_HOME"
@@ -24,11 +25,11 @@ hw.lcd.width=1200
 hw.lcd.height=1920
 hw.lcd.density=270
 hw.initialOrientation=portrait
-hw.ramSize=6144
+hw.ramSize=$BELLEK
 hw.keyboard=yes
 disk.dataPartition.size=4G
 X
-emulator -avd tam -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 4 -camera-back none -camera-front none > "$C/emulator.log" 2>&1 &
+emulator -avd tam -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics $EMU_EK -camera-back none -camera-front none > "$C/emulator.log" 2>&1 &
 EMU=$!
 olmadi() { de "emülatör açılmadı: $1"; tail -40 "$C/emulator.log"; cat "$A"; df -h / /dev/shm; free -m; ls -la /dev/kvm; exit 4; }
 de "emülatör başladı"
@@ -49,11 +50,27 @@ sleep 8
 adb logcat -c; adb logcat -G 16M
 SN=21000 adb logcat -v time > "$C/logcat.txt" 2>&1 &
 LOG=$!
+# Nöbetçi: cihaz iki kez üst üste cevap vermezse emülatörün o anki hâli yazılır ve senaryo beklenmeden kesilir.
+nobet() {
+  local k=0
+  while sleep 10; do
+    if SN=12 adb shell true > /dev/null 2>&1; then k=0; continue; fi
+    k=$((k + 1)); [ $k -lt 2 ] && continue
+    { de "CİHAZ CEVAP VERMİYOR"; adb devices; Q=$(pgrep -f qemu-system | head -1); echo "qemu $Q"
+      ps -o pid,stat,pcpu,rss,etime -p "$Q"; top -H -b -n1 -p "$Q" | head -25; free -m; df -h /; sudo dmesg | tail -15
+      command -v gdb > /dev/null && sudo timeout 60 gdb -p "$Q" -batch -ex "thread apply all bt 5" 2>/dev/null | grep -E "^Thread|^#" | head -150
+      ls -la /tmp/android-*/ ; tail -20 "$C/emulator.log"; } > "$C/donma.txt" 2>&1
+    pkill -f "shell am instrument"; return
+  done
+}
+nobet & NOB=$!
 SN=240 adb shell cmd package compile -m speed-profile -f $PKT > /dev/null 2>&1
 de "senaryo başlıyor: $IS ${EK:-}"
 B=$(date +%s)
 SN="$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu > "$C/sonuc.txt" 2>&1
 echo "çıkış $? süre $(( $(date +%s) - B )) sn" | tee -a "$C/sonuc.txt"
+kill $NOB 2>/dev/null
+[ -f "$C/donma.txt" ] && { de "EMÜLATÖR DONDU"; head -60 "$C/donma.txt"; }
 de "toplanıyor"
 SN=600 adb pull "/sdcard/Android/data/com.efnotes.tamtest/files" "$C/cihaz" > /dev/null
 adb shell "logcat -b crash -d" > "$C/cokme.txt"
