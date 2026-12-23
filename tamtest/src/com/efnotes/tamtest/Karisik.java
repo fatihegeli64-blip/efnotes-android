@@ -19,6 +19,12 @@ final class Karisik extends Ortak {
         int oge;
         final ArrayDeque<Integer> geri = new ArrayDeque<>(), ileri = new ArrayDeque<>();
         void ekle(int n) { oge += n; geri.push(n); ileri.clear(); }
+        /**
+         * Son yaprakta ileri çekmek deftere boş sayfa ekler ve bu geri alınabilir. Son görülen sayfa sayısı, o zamandan beri
+         * yapılan ileri çekişler (eklenebilecek en çok sayfa) ve bu açılışta eklenip geri alınabilecek sayfalar.
+         */
+        int sayfa, cekis, sayfaGeri;
+        void unut() { geri.clear(); ileri.clear(); sayfaGeri = 0; }
     }
 
     final Map<String, Beklenen> model = new HashMap<>();
@@ -31,7 +37,7 @@ final class Karisik extends Ortak {
     final ArrayDeque<String> izler = new ArrayDeque<>();
 
     void baslat(String... kitaplar) {
-        for (String k : kitaplar) { Defter d = Defter.oku(s, k); Beklenen b = new Beklenen(); b.oge = d.oge(); model.put(k, b); }
+        for (String k : kitaplar) { Defter d = Defter.oku(s, k); Beklenen b = new Beklenen(); b.oge = d.oge(); b.sayfa = d.sayfalar.size(); model.put(k, b); }
     }
 
     Beklenen b() { return acik == null ? null : model.get(acik); }
@@ -41,15 +47,51 @@ final class Karisik extends Ortak {
         String ad = acik;
         if (ad == null) return true;
         Defter d = null;
-        for (int i = 0; i < 6; i++) { d = dosya(ad, i == 0 ? 1700 : 700); if (d.hata == null && d.oge() == b().oge) return true; }
+        for (int i = 0; i < 6; i++) { d = dosya(ad, i == 0 ? 1700 : 700); if (d.hata == null && d.oge() == b().oge && sayfaUygun(d)) return true; }
         uyusmaz++;
-        s.denetle("karisik", "dosya-uyusmuyor-" + adimNo + "-" + ne, false, "sonAdimlar", String.join(" ", izler), "defter", ad, "beklenen", b().oge, "dosyada", d.oge(), "dosya", d.toString());
-        if (d.hata == null) { b().oge = d.oge(); b().geri.clear(); b().ileri.clear(); }
+        s.denetle("karisik", "dosya-uyusmuyor-" + adimNo + "-" + ne, false, "sonAdimlar", String.join(" ", izler), "defter", ad, "beklenen", b().oge, "dosyada", d.oge(), "beklenenSayfa", b().sayfa, "cekis", b().cekis, "dosya", d.toString());
+        if (d.hata == null) { b().oge = d.oge(); b().sayfa = d.sayfalar.size(); b().cekis = 0; b().unut(); }
         return false;
     }
 
+    /** Sayfa yalnız ileri çekişle ve en çok çekiş kadar artabilir; kendiliğinden hiç azalamaz. */
+    private boolean sayfaUygun(Defter d) {
+        Beklenen b = b();
+        int ek = d.sayfalar.size() - b.sayfa;
+        if (ek < 0 || ek > b.cekis) return false;
+        if (ek > 0) { b.ileri.clear(); b.sayfaGeri += ek; s.not("sayfa-eklendi", adimNo + ": " + b.sayfa + " → " + d.sayfalar.size() + ", çekiş " + b.cekis); }
+        b.sayfa = d.sayfalar.size();
+        b.cekis = 0;
+        return true;
+    }
+
+    /** Geri al ya da Yinele tek bir şeyi değiştirmeli: ya son yazılan ögeyi ya da eklenen boş sayfayı. */
+    private void tarihAdimi(boolean geriye) {
+        Beklenen b = b();
+        String ad = geriye ? "Geri al" : "Yinele";
+        if (!dogrula("once-" + ad)) return;
+        ArrayDeque<Integer> al = geriye ? b.geri : b.ileri, koy = geriye ? b.ileri : b.geri;
+        if (al.isEmpty() || !basilir(ad)) return;
+        int yon = geriye ? -1 : 1, n = al.peek();
+        Defter d = null;
+        for (int i = 0; i < 8; i++) {
+            d = dosya(acik, i == 0 ? 1700 : 700);
+            if (d.hata != null) continue;
+            int oge = d.oge() - b.oge, sayfa = d.sayfalar.size() - b.sayfa;
+            if (n != 0 && oge == yon * n && sayfa == 0) { al.pop(); koy.push(n); b.oge += yon * n; return; }
+            if (oge == 0 && sayfa == yon && (geriye ? b.sayfaGeri > 0 : n == 0)) {
+                if (!geriye) al.pop();
+                if (geriye) koy.push(0);
+                b.sayfaGeri += yon; b.sayfa += yon;
+                return;
+            }
+        }
+        dogrula(geriye ? "geri-al-etkisiz" : "yinele-etkisiz");
+        b.unut();
+    }
+
     /** Defter kapanınca geri alma geçmişi biter; model de unutur. */
-    @Override long kapat() { Beklenen b = b(); long t = super.kapat(); if (b != null) { b.geri.clear(); b.ileri.clear(); } yakinlik = 0; return t; }
+    @Override long kapat() { Beklenen b = b(); long t = super.kapat(); if (b != null) b.unut(); yakinlik = 0; return t; }
 
     void normalZum() { if (yakinlik != 0) { sigdir(); yakinlik = 0; } }
 
@@ -66,9 +108,9 @@ final class Karisik extends Ortak {
                 ac(KITAP[r.nextInt(KITAP.length)]); bekle(500 + r.nextInt(600));
                 yakinlik = 0;
                 break;
-            case "ileri": normalZum(); ileri(); bekle(350 + r.nextInt(500)); break;
+            case "ileri": normalZum(); b().cekis++; ileri(); bekle(350 + r.nextInt(500)); break;
             case "geri": normalZum(); geriSayfa(); bekle(350 + r.nextInt(500)); break;
-            case "hizli-cevir": normalZum(); for (int i = 0; i < 4; i++) { ileri(); bekle(110); } bekle(800); break;
+            case "hizli-cevir": normalZum(); b().cekis += 4; for (int i = 0; i < 4; i++) { ileri(); bekle(110); } bekle(800); break;
             case "yakin": if (yakinlik < 2) { yakin(); yakinlik = Math.max(1, yakinlik + 1); } bekle(500); break;
             case "uzak": if (yakinlik > 0) { uzak(); yakinlik--; if (yakinlik == 0) yakinlik = -1; bekle(500); } else if (yakinlik == 0) { uzak(); yakinlik = -1; bekle(500); } break;
             case "kaydir": s.kaydir(w * .5f, h * .6f, w * .5f + r.nextInt(120) - 60, h * .42f, 220); bekle(350); break;
@@ -89,18 +131,8 @@ final class Karisik extends Ortak {
                 b().ekle(1);
                 break;
             }
-            case "geri-al": {
-                boolean olur = !b().geri.isEmpty();
-                if (olur && basilir("Geri al")) { int n = b().geri.pop(); b().oge -= n; b().ileri.push(n); }
-                bekle(200);
-                break;
-            }
-            case "yinele": {
-                boolean olur = !b().ileri.isEmpty();
-                if (olur && basilir("Yinele")) { int n = b().ileri.pop(); b().oge += n; b().geri.push(n); }
-                bekle(200);
-                break;
-            }
+            case "geri-al": if (!b().geri.isEmpty()) tarihAdimi(true); bekle(200); break;
+            case "yinele": if (!b().ileri.isEmpty()) tarihAdimi(false); bekle(200); break;
             case "arac": s.dokunAd(new String[]{"Kement", "Seç", "Silgi", "Bant", "Metin", "Kaydır", "Kalem"}[r.nextInt(7)], 1200); bekle(200); kalemSec("Kalem"); break;
             case "menu": {
                 String m = new String[]{"Kalem", "Fosforlu kalem", "Silgi", "Stickerlar", "Ekle"}[r.nextInt(5)];
@@ -127,13 +159,13 @@ final class Karisik extends Ortak {
                 kitapligaDon();
                 break;
             }
-            case "yeniden": dogrula("yeniden-baslatmadan"); if (b() != null) { b().geri.clear(); b().ileri.clear(); } s.baslat(true); acik = null; yakinlik = 0; kitaplikBekle(15000); bekle(900); break;
+            case "yeniden": dogrula("yeniden-baslatmadan"); if (b() != null) b().unut(); s.baslat(true); acik = null; yakinlik = 0; kitaplikBekle(15000); bekle(900); break;
             default: throw new IllegalArgumentException(is);
         }
         // Sıkı kip: fark hangi adımda doğuyorsa orada görülsün.
         // Kayıt 1,2 sn duraklamadan sonra iner: erken okunan eski dosya yanıltmasın diye önce o süre geçer.
         if (siki && acik != null && YAZANLAR.contains(is)) { bekle(2200); dogrula("adim-" + is); }
-        if (!s.ayakta(is)) { if (b() != null) { b().geri.clear(); b().ileri.clear(); } acik = null; yakinlik = 0; kitaplikBekle(15000); }
+        if (!s.ayakta(is)) { if (b() != null) b().unut(); acik = null; yakinlik = 0; kitaplikBekle(15000); }
         // Beklenen yerde miyiz?
         List<Surucu.Dugum> l = s.ekran();
         if (acik != null && !defterMi(l)) {
@@ -213,7 +245,6 @@ final class Karisik extends Ortak {
 
     static final String[] AGIRLIK = {"ileri", "ileri", "ileri", "geri", "geri", "hizli-cevir", "yakin", "yakin", "uzak", "uzak", "kaydir", "yaz", "yaz", "yaz", "yaz", "fosfor", "geri-al", "geri-al", "yinele", "arac", "menu", "menu", "panel", "ayar-ici", "arka-plan", "ekran-kapat", "kitaplik", "kitaplik-kaydir", "ac", "ayar", "yeniden"};
 
-    /** Tohumu belli rastgele kullanıcı; her on adımda bir içerik dosyadan doğrulanır. */
     /**
      * Geri al her zaman son yazılanı geri almalı. Yazıdan sonra yalnız bakma adımları (menü, çevirme, uzaklaştırma, kaydırma)
      * yapılır; her adımdan sonra dosya ve ekran kaydedilir ki geçmişe başka bir adım giriyorsa hangisi olduğu görülsün.
@@ -254,6 +285,7 @@ final class Karisik extends Ortak {
         s.denetle("gerial", ne + "-dosya-degismez", d.farkliSayfa(yazili) == 0 && d.sayfalar.size() == yazili.sayfalar.size(), "fark", d.oge() - yazili.oge(), "sayfa", d.sayfalar.size());
     }
 
+    /** Tohumu belli rastgele kullanıcı; her on adımda bir içerik dosyadan doğrulanır. */
     void rastgele(long tohum, int adimSayisi) {
         r = new java.util.Random(tohum);
         hazirla(KITAP);

@@ -103,9 +103,10 @@ final class Alt extends Ortak {
     }
 
     private void defterTaban() {
-        for (int i = 0; i < 4 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); }
+        // Önce panel: açık panel menü sanılıp geri tuşuna basılırsa defter kapanır.
         paneliKapat();
-        if (!defterde()) { kitapligaDon(); ac("Kucuk1"); bekle(1500); ileri(); bekle(900); }
+        for (int i = 0; i < 4 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); }
+        if (!defterde()) { kitapligaDon(); ac("Kucuk1"); bekle(1500); paneliKapat(); ileri(); bekle(900); }
         new Araclar(s).sec("Kalem");
         bekle(300);
     }
