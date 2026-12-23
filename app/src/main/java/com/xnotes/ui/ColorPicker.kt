@@ -171,8 +171,9 @@ internal fun ColorPickerPopup(
                 // The matrix is a square of the card's width, and both tabs take its height, so
                 // switching tabs never resizes the dialog.
                 val body = DIALOG_WIDTH - 40.dp + if (recents.isEmpty()) 0.dp else RECENT_SIZE + RECENTS_GAP
-                PanelCard(padding = PaddingValues(10.dp)) {
-                    when (tab) {
+                val swap = rememberSideSwap(tab)
+                PanelCard(padding = PaddingValues(10.dp)) { Box(swap.slide) {
+                    when (swap.shown) {
                         0 -> SwatchesTab(recents, current, Modifier.height(body)) { commit(it) }
                         else -> SpectrumTab(
                             hue, sat, value, current,
@@ -189,7 +190,7 @@ internal fun ColorPickerPopup(
                             modifier = Modifier.height(body),
                         )
                     }
-                }
+                } }
                 PanelCard(padding = PaddingValues(10.dp)) { ColorFooter(was, current) { commit(it) } }
             }
         }

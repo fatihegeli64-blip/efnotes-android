@@ -1,6 +1,11 @@
 package com.xnotes.ui
 
 import com.xnotes.ui.glass.GlassSides
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.RectangleShape
 import com.xnotes.ui.glass.drawGlassBead
 import com.xnotes.ui.glass.glass
@@ -99,6 +104,7 @@ import com.xnotes.core.model.Page
 import com.xnotes.core.model.Rgba
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -135,7 +141,10 @@ fun SidePanel(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    val tab = editor.sidePanelTab.let { if (it == SidePanelTab.ANNOTATIONS && !editor.hasPdf) SidePanelTab.PAGES else it }
+    val picked = editor.sidePanelTab.let { if (it == SidePanelTab.ANNOTATIONS && !editor.hasPdf) SidePanelTab.PAGES else it }
+    val lastTab = remember { arrayOf(picked) }
+    // Closing search picks the tab before it again; the panel still leaves as the search it was.
+    val tab = if (LocalPanelLeaving.current) lastTab[0] else picked
     var pickingCover by remember { mutableStateOf(false) }
     if (pickingCover) {
         NewNoteScreen(
@@ -170,19 +179,36 @@ fun SidePanel(
             .keepsTouches(),
     ) {
         if (tab == SidePanelTab.SEARCH) SearchHeader(editor) else PanelTabs(editor, tab)
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            when (tab) {
+        // Search is no tab beside the others, and is typed into at once.
+        val swap = rememberSideSwap(tab.ordinal, atOnce = tab == SidePanelTab.SEARCH || lastTab[0] == SidePanelTab.SEARCH)
+        SideEffect { lastTab[0] = tab }
+        val on = SidePanelTab.entries[swap.shown].let { if (it == SidePanelTab.ANNOTATIONS && !editor.hasPdf) SidePanelTab.PAGES else it }
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().then(swap.slide)) {
+            when (on) {
                 SidePanelTab.PAGES -> PagesTab(editor, onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf) { pickingCover = true }
                 SidePanelTab.CONTENTS -> ContentsTab(editor)
                 SidePanelTab.BOOKMARKS -> BookmarksTab(editor)
                 SidePanelTab.ANNOTATIONS -> AnnotationsTab(editor)
                 SidePanelTab.SEARCH -> SearchTab(editor)
             }
-            if (tab == SidePanelTab.PAGES && editor.inPageSelectionMode) {
+            if (on == SidePanelTab.PAGES && editor.inPageSelectionMode) {
                 PageSelectionBar(editor, onSharePages, onSavePagesAsPdf, onSavePagesAsImages, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
+}
+
+/** Whether the side panel is on its way out. */
+private val LocalPanelLeaving = compositionLocalOf { false }
+
+/** The side panel's way in from its edge and back to it. [content] lies in the pane's box. */
+@Composable
+fun SidePanelSlide(open: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        open,
+        enter = slideInHorizontally(tween(320, easing = Motion.curve)) { -it },
+        exit = slideOutHorizontally(tween(220, easing = Motion.curve)) { -it },
+    ) { CompositionLocalProvider(LocalPanelLeaving provides !open, content = content) }
 }
 
 /** Search's own head in place of the tabs: its name, and a close that gives the panel its tabs back. */

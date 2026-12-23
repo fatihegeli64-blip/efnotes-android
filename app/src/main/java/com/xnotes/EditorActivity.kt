@@ -1938,7 +1938,7 @@ private fun EditorPane(
                     SideEffect { editor.setPanelCover(panelPx) }
                     Box(Modifier.fillMaxSize()) {
                         page(Modifier.fillMaxWidth())
-                        if (editor.sidebarVisible) {
+                        com.xnotes.ui.SidePanelSlide(editor.sidebarVisible) {
                             val clear = Modifier.padding(com.xnotes.ui.LocalToolbarCover.current)
                             panel(if (floatingPanel) clear.padding(8.dp) else clear)
                         }

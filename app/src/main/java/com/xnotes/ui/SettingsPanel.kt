@@ -3,6 +3,9 @@ package com.xnotes.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,12 +43,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -59,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 
@@ -294,7 +303,10 @@ internal fun PanelChip(text: String, selected: Boolean = false, icon: ImageVecto
     }
 }
 
-/** A row of [count] segments, equal unless [weight] says otherwise, the [selected] one filled; [segment] draws each. */
+/**
+ * A row of [count] segments, equal unless [weight] says otherwise, the [selected] one filled; [segment] draws
+ * each. The fill slides over to a new pick; with none picked there is none.
+ */
 @Composable
 internal fun PanelSegmented(
     count: Int,
@@ -307,13 +319,29 @@ internal fun PanelSegmented(
     val palette = LocalPalette.current
     val outer = MaterialTheme.shapes.small
     val inner = outer.nested(3.dp, LocalDensity.current)
+    // Where the fill starts and how wide it is, as parts of the row.
+    val whole = (0 until count).sumOf { weight(it).toDouble() }.toFloat()
+    val last = remember { mutableIntStateOf(selected) }
+    if (selected >= 0) last.intValue = selected
+    val at = last.intValue.coerceIn(0, (count - 1).coerceAtLeast(0))
+    val none = selected < 0
+    val from = animateFloatAsState((0 until at).sumOf { weight(it).toDouble() }.toFloat() / whole, if (none) snap() else Motion.medium(), label = "segmentAt")
+    val wide = animateFloatAsState(weight(at) / whole, if (none) snap() else Motion.medium(), label = "segmentWide")
+    val shown = animateFloatAsState(if (none) 0f else 1f, Motion.small(), label = "segmentShown")
+    val fill = palette.selectionBackground.toComposeColor()
     Row(
         Modifier
             .fillMaxWidth()
             .clip(outer)
             .background(panelColors().well)
             .border(1.dp, palette.border.toComposeColor(), outer)
-            .padding(3.dp),
+            .padding(3.dp)
+            .drawBehind {
+                if (shown.value <= 0f) return@drawBehind
+                translate(size.width * from.value) {
+                    drawOutline(inner.createOutline(Size(size.width * wide.value, size.height), layoutDirection, this), fill, alpha = shown.value)
+                }
+            },
     ) {
         for (i in 0 until count) {
             val on = i == selected
@@ -322,7 +350,6 @@ internal fun PanelSegmented(
                     .weight(weight(i))
                     .height(height)
                     .clip(inner)
-                    .background(if (on) palette.selectionBackground.toComposeColor() else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(i) }
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
@@ -336,9 +363,11 @@ internal fun PanelSegmented(
 internal fun PanelSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, height: Dp = 34.dp, weight: (Int) -> Float = { 1f }) {
     val palette = LocalPalette.current
     PanelSegmented(options.size, selected, onSelect, height, weight) { i, on ->
+        // The word turns as the fill reaches or leaves it.
+        val ink by animateColorAsState((if (on) palette.selectionForeground else palette.textDim).toComposeColor(), Motion.medium(), label = "segmentInk")
         Text(
             options[i],
-            color = (if (on) palette.selectionForeground else palette.textDim).toComposeColor(),
+            color = ink,
             fontSize = 13.sp,
             // Its words share one width, so they stand no further apart than they must.
             letterSpacing = 0.sp,

@@ -533,7 +533,9 @@ internal fun NewNoteScreen(
 
         // The templates to pick from: none, the app's own in the order they are used most, then the imported.
         val imports = stringResource(R.string.templates_imported)
-        val groups = if (face == Face.PAGES) {
+        // The other face's come in from the side its tab is on, once the first ones have gone.
+        val swap = rememberSideSwap(if (face == Face.COVER) 0 else 1)
+        val groups = if (swap.shown == 1) {
             fun shown(e: TemplateLibrary.Entry) = tag == null || tag in e.template.tags
             val (theirs, ours) = pages.filter { shown(it) }.partition { it.source == TemplateLibrary.Source.IMPORTED }
             val plain = PageTile("none", stringResource(R.string.plain_paper), on = pageKey == PageTemplates.NONE, onClick = { pickPage(PageTemplates.NONE) }) { w, h ->
@@ -617,8 +619,8 @@ internal fun NewNoteScreen(
             over = { layout ->
                 // With the templates in a column of their own, the first time a face shows, its picked one comes into view.
                 val revealed = remember { HashSet<Face>() }
-                LaunchedEffect(layout.split, face) {
-                    if (!layout.split || !revealed.add(face)) return@LaunchedEffect
+                LaunchedEffect(layout.split, face, swap.shown) {
+                    if (!layout.split || swap.shown != (if (face == Face.COVER) 0 else 1) || !revealed.add(face)) return@LaunchedEffect
                     val index = 1 + (tileRowOf(layout.columns, groups) ?: return@LaunchedEffect)
                     val info = snapshotFlow { list.layoutInfo }.first { it.totalItemsCount > index }
                     val seen = info.visibleItemsInfo.firstOrNull { it.index == index }
@@ -703,7 +705,7 @@ internal fun NewNoteScreen(
                 item("ai") { AiTemplateTab(coverOnly, wide = layout.split || layout.roomy, onImport = onImportTemplate, modifier = Modifier.padding(top = 12.dp)) }
             } else {
                 item("tools") { Tools(layout) }
-                tileCard(layout.columns, (pageMm.first / pageMm.second).toFloat(), groups)
+                tileCard(layout.columns, (pageMm.first / pageMm.second).toFloat(), groups, swap.slide)
             }
         }
     }
