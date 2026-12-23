@@ -13,6 +13,7 @@ final class Senaryolar {
             case "ayarlar": new Ayarlar(s).kos(a.getString("sayfa", "hepsi")); break;
             case "ayardayanik": new Ayarlar(s).dayanik(); break;
             case "senaryo": new Karisik(s).senaryo(Integer.parseInt(a.getString("tur", "100"))); break;
+            case "sikirastgele": { Karisik k = new Karisik(s); k.siki = true; k.rastgele(Long.parseLong(a.getString("tohum", "5")), Integer.parseInt(a.getString("adim", "120"))); break; }
             case "rastgele": new Karisik(s).rastgele(Long.parseLong(a.getString("tohum", "1")), Integer.parseInt(a.getString("adim", "1500"))); break;
             case "kayip": new Veri(s).kayip(); break;
             case "arkaplan": new Veri(s).arkaPlan(); break;

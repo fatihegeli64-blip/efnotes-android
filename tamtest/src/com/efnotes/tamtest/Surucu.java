@@ -209,21 +209,48 @@ final class Surucu {
     Dugum cubuk() { return bul(d -> d.kayar && d.r.width() > en / 2 && d.r.height() < 200 && d.r.height() > 40); }
 
     /** Çubukta [ad]; ekran dışındaysa çubuk kaydırılarak bulunur. Defterde değilsek null. */
+    /** Çubuk şeridinin küçük resmi: yavaş çizen cihazda kaymanın bittiğini yalnız ekran söyler. */
+    private int[] serit() {
+        Bitmap b = tamResim();
+        if (b == null) return new int[0];
+        Bitmap k = Bitmap.createScaledBitmap(Bitmap.createBitmap(b, 0, 0, b.getWidth(), Math.round(b.getHeight() * .062f)), 300, 30, true);
+        int[] p = new int[300 * 30];
+        k.getPixels(p, 0, 300, 0, 0, 300, 30);
+        return p;
+    }
+
+    private int[] cubukDurul() {
+        int[] o = serit();
+        long son = SystemClock.uptimeMillis() + 7000;
+        for (int ayni = 0; ayni < 3 && SystemClock.uptimeMillis() < son; ) { SystemClock.sleep(300); int[] y = serit(); if (fark(o, y) < .15) ayni++; else ayni = 0; o = y; }
+        return o;
+    }
+
     private String yerler() { StringBuilder b = new StringBuilder(); for (Dugum d : ekran()) if (d.r.bottom < 125) b.append(d.isim()).append(d.r.left).append(' '); return b.toString(); }
+
+    /** Sürücü çubuğu baştan oynattı mı. */
+    private boolean kaydi;
 
     Dugum cubukta(String ad) {
         List<Dugum> l = ekran();
         Dugum d = tam(l, ad);
-        if (d != null) return d;
+        if (d != null && !kaydi) return d;
+        if (d != null && !KALEMLER.contains(ad)) { cubukDurul(); return tam(ekran(), ad); }
         if (bul(l, "Kütüphane") == null && bul(l, "Geri al") == null && bul(l, "Kement") == null) return null;
         for (int yon = 0; yon < 2; yon++) for (int i = 0; i < 4; i++) {
             Dugum c = cubuk();
             if (c == null) return null;
             int y = c.y(), a = c.r.left + 120, b = c.r.right - 120;
             List<String> once = adlar();
-            if (yon == 0) kaydir(b, y, a, y, 220); else kaydir(a, y, b, y, 220);
+            // Kalemler hep en baştadır: çubuk kaydırmaya cevap vermeyene, yani tam başa dönene kadar çekilir.
+            boolean kalem = KALEMLER.contains(ad);
+            int yn = kalem ? 1 : yon;
+            int[] r0 = kalem ? cubukDurul() : null;
+            if (yn == 0) kaydir(b, y, a, y, 220); else kaydir(a, y, b, y, 220);
+            kaydi = true;
             SystemClock.sleep(450);
-            // Kayan çubuğa dokunmak yalnız kaymayı durdurur: düğmeler yerinde durana kadar beklenir.
+            int[] r1 = cubukDurul();
+            if (kalem) { if (fark(r0, r1) > .15) continue; kaydi = false; }
             String yer = "";
             for (int k = 0; k < 20; k++) { String y2 = yerler(); if (y2.equals(yer)) break; yer = y2; SystemClock.sleep(220); }
             d = tam(ekran(), ad);

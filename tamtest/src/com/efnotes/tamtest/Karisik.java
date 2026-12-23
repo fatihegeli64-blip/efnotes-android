@@ -23,6 +23,8 @@ final class Karisik extends Ortak {
 
     final Map<String, Beklenen> model = new HashMap<>();
     final Map<String, Integer> sayac = new java.util.TreeMap<>();
+    boolean siki;
+    static final java.util.Set<String> YAZANLAR = new java.util.HashSet<>(java.util.Arrays.asList("yaz", "fosfor", "geri-al", "yinele", "arac", "menu", "kaydir", "uzak"));
     int adimNo, uyusmaz, yakinlik;
     final List<Double> ui = new ArrayList<>();
     /** Uyuşmazlık çıkarsa neyin ardından çıktığı görülsün. */
@@ -59,7 +61,7 @@ final class Karisik extends Ortak {
         if (!is.equals("ac") && !is.startsWith("kitaplik") && acik == null) { ac(KITAP[r.nextInt(KITAP.length)]); bekle(700); }
         switch (is) {
             case "ac":
-                if (acik != null) kapat();
+                if (acik != null) { dogrula("acmadan"); kapat(); }
                 bekle(r.nextInt(500));
                 ac(KITAP[r.nextInt(KITAP.length)]); bekle(500 + r.nextInt(600));
                 yakinlik = 0;
@@ -128,6 +130,8 @@ final class Karisik extends Ortak {
             case "yeniden": dogrula("yeniden-baslatmadan"); if (b() != null) { b().geri.clear(); b().ileri.clear(); } s.baslat(true); acik = null; yakinlik = 0; kitaplikBekle(15000); bekle(900); break;
             default: throw new IllegalArgumentException(is);
         }
+        // Sıkı kip: fark hangi adımda doğuyorsa orada görülsün.
+        if (siki && acik != null && YAZANLAR.contains(is)) dogrula("adim-" + is);
         if (!s.ayakta(is)) { if (b() != null) { b().geri.clear(); b().ileri.clear(); } acik = null; yakinlik = 0; kitaplikBekle(15000); }
         // Beklenen yerde miyiz?
         List<Surucu.Dugum> l = s.ekran();

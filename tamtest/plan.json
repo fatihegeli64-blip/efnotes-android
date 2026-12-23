@@ -2,46 +2,34 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "rastgele-kisa",
-   "is": "rastgele",
-   "sure": "1500",
+   "ad": "siki-5",
+   "is": "sikirastgele",
+   "sure": "3600",
    "ek": "-e tohum 5 -e adim 120"
   },
   {
-   "ad": "kesif",
-   "is": "kesif",
-   "sure": "4500",
+   "ad": "siki-77",
+   "is": "sikirastgele",
+   "sure": "3600",
+   "ek": "-e tohum 77 -e adim 120"
+  },
+  {
+   "ad": "araclar",
+   "is": "araclar",
+   "sure": "3600",
    "ek": ""
   },
   {
-   "ad": "kitaplik",
-   "is": "kitaplik",
+   "ad": "altkitaplik",
+   "is": "altkitaplik",
    "sure": "4500",
    "ek": ""
-  },
-  {
-   "ad": "kesinti",
-   "is": "kesinti",
-   "sure": "2700",
-   "ek": ""
-  },
-  {
-   "ad": "ayar-gorunum",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Görünüm"
   },
   {
    "ad": "ayar-cubuk",
    "is": "ayarlar",
    "sure": "4500",
    "ek": "-e sayfa Araç_çubuğu,Kalem"
-  },
-  {
-   "ad": "ayar-dokunma",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"
   },
   {
    "ad": "ayar-yeni",
@@ -54,30 +42,6 @@
    "is": "ayarlar",
    "sure": "4500",
    "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"
-  },
-  {
-   "ad": "ayardayanik",
-   "is": "ayardayanik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "menudefter",
-   "is": "menudefter",
-   "sure": "5400",
-   "ek": ""
-  },
-  {
-   "ad": "menukitaplik",
-   "is": "menukitaplik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "araclar",
-   "is": "araclar",
-   "sure": "3600",
-   "ek": ""
   }
  ]
 }

@@ -204,7 +204,10 @@ final class Ayarlar extends Ortak {
         if (s.var("Sıfırla") && !farklar(sayfaBasi, son).isEmpty()) {
             TreeMap<String, String> once = oku();
             s.dokunAd("Sıfırla", 1000); bekle(800);
-            Surucu.Dugum on = s.sonuncu("Sıfırla");
+            // Onay penceresi büyüyerek gelir: durunca "Vazgeç"in yanındaki "Sıfırla"ya basılır.
+            bekle(700); s.durul(2000);
+            Surucu.Dugum on = null, vaz = s.bekle("Vazgeç", 2000);
+            if (vaz != null) for (Surucu.Dugum x : s.ekran()) if (x.isim().equals("Sıfırla") && Math.abs(x.y() - vaz.y()) < 40) on = x;
             if (on != null) s.dokun(on.x(), on.y());
             bekle(2000);
             TreeMap<String, String> sifir = oku();

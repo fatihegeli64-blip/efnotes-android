@@ -179,7 +179,10 @@ final class Alt extends Ortak {
             // Bu satırlar basılı tutma menüsünü kapatıp yerine kendi penceresini açar; taban kitaplığın kendisidir.
             alt("Kitap › " + a, this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd(a, 1500); }, () -> { s.geri(); if (!bek(this::tabanda, 1100)) { s.geri(); if (!bek(this::tabanda, 1100)) s.geri(); } });
         }
-        for (String a : new String[]{"Paylaş", "PDF olarak kaydet"}) dis(a, bas, () -> s.dokunAd(a, 1500));
+        // Paylaş önce biçimi sorar: ".efnotes dosyası" ya da "PDF".
+        alt("Kitap › Paylaş biçimi", bas, () -> s.dokunAd("Paylaş", 1500), () -> s.dokunAd("Vazgeç", 1500));
+        for (String b : new String[]{".efnotes dosyası", "PDF"}) dis("Paylaş " + b, () -> { bas.run(); s.dokunAd("Paylaş", 1500); bekle(800); }, () -> s.dokunAd(b, 1500));
+        dis("PDF olarak kaydet", bas, () -> s.dokunAd("PDF olarak kaydet", 1500));
         // Birden çok seçme.
         bas.run();
         v = s.dokunAd("Birden çok seç", 1500);
