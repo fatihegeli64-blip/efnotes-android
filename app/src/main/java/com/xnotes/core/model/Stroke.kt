@@ -789,6 +789,9 @@ class Stroke(
     /** `p` within the swept disc: inside any sample's disc (catching the dot, ends and joins) or
      *  inside the ribbon body. */
     override fun contains(p: Pt): Boolean {
+        // A press asks every stroke on the page: the box, kept from drawing, turns nearly all away.
+        val box = bounds()
+        if (p.x < box.left - BOX_SLACK || p.x > box.right + BOX_SLACK || p.y < box.top - BOX_SLACK || p.y > box.bottom + BOX_SLACK) return false
         if (cuts.isNotEmpty() && !CutEdges.keeps(cuts, p.x, p.y)) return false
         val g = geometry()
         for (i in 0 until g.pointCount) {
@@ -1012,6 +1015,9 @@ class Stroke(
 
     companion object {
         const val KIND = "stroke"
+
+        /** How far past its box a stroke is still asked for its true shape: rounding, never reach. */
+        private const val BOX_SLACK = 0.5
 
         /** First allocation for a live stroke; grows by doubling from here. */
         private const val INITIAL_CAPACITY = 32
