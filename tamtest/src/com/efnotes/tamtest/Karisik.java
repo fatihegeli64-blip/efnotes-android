@@ -48,7 +48,7 @@ final class Karisik extends Ortak {
     /** Defter kapanınca geri alma geçmişi biter; model de unutur. */
     @Override long kapat() { Beklenen b = b(); long t = super.kapat(); if (b != null) { b.geri.clear(); b.ileri.clear(); } yakinlik = 0; return t; }
 
-    void normalZum() { if (yakinlik > 0) { uzak(); bekle(450); uzak(); bekle(600); yakinlik = 0; } }
+    void normalZum() { if (yakinlik != 0) { sigdir(); yakinlik = 0; } }
 
     /** Tek işlem. Kitaplıktaysak bir defter açar. */
     void adim(String is) {
@@ -65,19 +65,21 @@ final class Karisik extends Ortak {
             case "ileri": normalZum(); ileri(); bekle(350 + r.nextInt(500)); break;
             case "geri": normalZum(); geriSayfa(); bekle(350 + r.nextInt(500)); break;
             case "hizli-cevir": normalZum(); for (int i = 0; i < 4; i++) { ileri(); bekle(110); } bekle(800); break;
-            case "yakin": if (yakinlik < 2) { yakin(); yakinlik++; } bekle(500); break;
-            case "uzak": uzak(); yakinlik = Math.max(0, yakinlik - 1); bekle(500); break;
+            case "yakin": if (yakinlik < 2) { yakin(); yakinlik = Math.max(1, yakinlik + 1); } bekle(500); break;
+            case "uzak": if (yakinlik > 0) { uzak(); yakinlik--; if (yakinlik == 0) yakinlik = -1; bekle(500); } else if (yakinlik == 0) { uzak(); yakinlik = -1; bekle(500); } break;
             case "kaydir": s.kaydir(w * .5f, h * .6f, w * .5f + r.nextInt(120) - 60, h * .42f, 220); bekle(350); break;
             case "yaz": {
+                normalZum();
                 if (!kalemSec("Kalem")) break;
                 int n = 1 + r.nextInt(6);
-                yaz(n, w * .09f, h * (.3f + r.nextInt(30) / 100f));
+                yaz(n, w * .09f, h * (.42f + r.nextInt(24) / 100f));
                 for (int i = 0; i < n; i++) b().ekle(1);
                 break;
             }
             case "fosfor": {
+                normalZum();
                 if (!kalemSec("Fosforlu kalem")) break;
-                float y = h * (.3f + r.nextInt(30) / 100f);
+                float y = h * (.42f + r.nextInt(24) / 100f);
                 s.kalem(new float[][]{{w * .1f, y}, {w * .24f, y + 3}, {w * .4f, y}}, 260);
                 bekle(150);
                 b().ekle(1);
@@ -139,10 +141,10 @@ final class Karisik extends Ortak {
     String elde = "";
 
     boolean kalemSec(String ad) {
-        Surucu.Dugum d = s.bekle(ad, 1500);
+        Surucu.Dugum d = s.cubukta(ad);
         if (d == null) return false;
         s.dokun(d.x(), d.y());
-        bekle(220);
+        bekle(350);
         // İkinci dokunuş menüyü açtıysa kapat.
         if (s.var("Kalınlık")) { s.geri(); bekle(300); }
         elde = ad;

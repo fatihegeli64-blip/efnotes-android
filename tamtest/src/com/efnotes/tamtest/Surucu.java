@@ -40,7 +40,9 @@ final class Surucu {
 
     final UiAutomation ui;
     final File cikti;
+    /** Senaryolar tabletin gerçek ekranını (1200 geniş) bilir; daha küçük çizilen ekranda her koordinat kat ile çevrilir. */
     final int en, boy;
+    final float kat;
     final float yog;
     private final PrintWriter rapor;
     int basarili, basarisiz;
@@ -58,9 +60,10 @@ final class Surucu {
         rapor = new PrintWriter(new java.io.OutputStreamWriter(new FileOutputStream(new File(cikti, "rapor.jsonl"), true), StandardCharsets.UTF_8), true);
         String[] wm = sh("wm size").trim().split("\\s+");
         String[] wh = wm[wm.length - 1].split("x");
-        en = Integer.parseInt(wh[0]);
-        boy = Integer.parseInt(wh[1]);
-        yog = in.getContext().getResources().getDisplayMetrics().density;
+        kat = Integer.parseInt(wh[0]) / 1200f;
+        en = 1200;
+        boy = Math.round(Integer.parseInt(wh[1]) / kat);
+        yog = in.getContext().getResources().getDisplayMetrics().density / kat;
     }
 
     // ---- kabuk ----
@@ -146,12 +149,12 @@ final class Surucu {
             AccessibilityWindowInfo wi = ws.get(w);
             if (wi.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
             AccessibilityNodeInfo k = wi.getRoot();
-            if (k != null) gez(k, l, 0, w);
+            if (k != null) gez(k, l, 0, w, null);
         }
         return l;
     }
 
-    private void gez(AccessibilityNodeInfo n, List<Dugum> l, int derin, int w) {
+    private void gez(AccessibilityNodeInfo n, List<Dugum> l, int derin, int w, Rect dugme) {
         if (n == null || derin > 60) return;
         if (!n.isVisibleToUser()) return;
         Dugum d = new Dugum();
@@ -160,6 +163,7 @@ final class Surucu {
         d.ad = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
         d.sinif = n.getClassName() == null ? "" : n.getClassName().toString();
         n.getBoundsInScreen(d.r);
+        if (kat != 1f) d.r.set(Math.round(d.r.left / kat), Math.round(d.r.top / kat), Math.round(d.r.right / kat), Math.round(d.r.bottom / kat));
         d.tik = n.isClickable();
         d.secili = n.isSelected();
         d.isaretlenir = n.isCheckable();
@@ -169,11 +173,53 @@ final class Surucu {
         d.yazilir = n.isEditable();
         d.derin = derin;
         d.pencere = w;
+        if (d.tik) dugme = d.r;
+        else if (dugme != null && dugme.width() < 150 && dugme.height() < 150 && !d.ad.isEmpty()) d.r.set(dugme);
         l.add(d);
-        for (int i = 0; i < n.getChildCount(); i++) gez(n.getChild(i), l, derin + 1, w);
+        for (int i = 0; i < n.getChildCount(); i++) gez(n.getChild(i), l, derin + 1, w, dugme);
     }
 
-    static boolean uyar(Dugum d, String ad) { return d.yazi.equals(ad) || d.ad.equals(ad); }
+    /** Çubuktaki düğmelerin altında yazan kısa adlar; ekranı okuyan servis yalnız bunları görür. */
+    static final java.util.Map<String, String> KISA = new java.util.HashMap<>();
+    static { String[] k = {"Stickerlar", "Sticker", "Boşluk ekle", "Boşluk", "Alıntı al", "Alıntı", "Geçici kalem", "Geçici", "Metin kutusu", "Kutu", "Kilit açık", "Kilit", "Kilitli", "Kilit"}; for (int i = 0; i < k.length; i += 2) KISA.put(k[i], k[i + 1]); }
+    static final java.util.Set<String> CUBUK = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kilit", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Ekle", "Resim", "Geri al", "Yinele", "Ara", "Defter ayarları", "Kütüphane", "Sayfalar"));
+
+    /** Çubuğun kendisi: üstte yatay kayan şerit. */
+    Dugum cubuk() { return bul(d -> d.kayar && d.r.width() > en / 2 && d.r.height() < 200 && d.r.height() > 40); }
+
+    /** Çubukta [ad]; ekran dışındaysa çubuk kaydırılarak bulunur. Defterde değilsek null. */
+    Dugum cubukta(String ad) {
+        List<Dugum> l = ekran();
+        Dugum d = tam(l, ad);
+        if (d != null) return d;
+        if (bul(l, "Kütüphane") == null && bul(l, "Geri al") == null && bul(l, "Kement") == null) return null;
+        for (int yon = 0; yon < 2; yon++) for (int i = 0; i < 4; i++) {
+            Dugum c = cubuk();
+            if (c == null) return null;
+            int y = c.y(), a = c.r.left + 120, b = c.r.right - 120;
+            List<String> once = adlar();
+            if (yon == 0) kaydir(b, y, a, y, 220); else kaydir(a, y, b, y, 220);
+            SystemClock.sleep(550);
+            d = tam(ekran(), ad);
+            if (d != null) return d;
+            if (once.equals(adlar())) break;
+        }
+        return null;
+    }
+
+    private List<String> adlar() { List<String> o = new ArrayList<>(); for (Dugum d : ekran()) if (d.r.top < 200 && !d.isim().isEmpty()) o.add(d.isim() + d.r.left / 30); return o; }
+
+    /** Adı tutan ve çubuğun kenarında kırpılmamış düğüm. */
+    private Dugum tam(List<Dugum> l, String ad) {
+        Dugum d = bul(l, ad), c = null;
+        for (Dugum x : l) if (x.kayar && x.r.width() > en / 2 && x.r.height() < 200 && x.r.height() > 40) c = x;
+        if (d == null || c == null || d.r.centerY() < c.r.top || d.r.centerY() > c.r.bottom) return d;
+        return d.r.left < c.r.left + 4 && c.r.left > 0 && d.r.width() < 40 || d.r.right > c.r.right - 6 && d.r.width() < 50 ? null : d;
+    }
+
+    static boolean uyar(Dugum d, String ad) { return uyarTam(d, ad) || KISA.containsKey(ad) && uyarTam(d, KISA.get(ad)); }
+
+    private static boolean uyarTam(Dugum d, String ad) { return d.yazi.equals(ad) || d.ad.equals(ad); }
 
     static boolean uyarGevsek(Dugum d, String ad) {
         return d.yazi.startsWith(ad + ",") || d.yazi.startsWith(ad + "\n") || d.ad.startsWith(ad + ",") || (", " + d.yazi + ",").contains(", " + ad + ",") || (", " + d.ad + ",").contains(", " + ad + ",");
@@ -246,10 +292,10 @@ final class Surucu {
         Bitmap b = ui.takeScreenshot();
         if (b == null) return "";
         try (FileOutputStream o = new FileOutputStream(new File(cikti, f))) {
-            Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false), k = Bitmap.createScaledBitmap(y, y.getWidth() * 6 / 10, y.getHeight() * 6 / 10, true);
+            Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false), k = Bitmap.createScaledBitmap(y, 600, 600 * y.getHeight() / y.getWidth(), true);
             k.compress(Bitmap.CompressFormat.JPEG, 66, o);
+            if (k != y) k.recycle();
             y.recycle();
-            k.recycle();
         } catch (Exception ignored) { }
         b.recycle();
         return f;
@@ -295,8 +341,8 @@ final class Surucu {
             pp[i].id = i;
             pp[i].toolType = arac;
             pc[i] = new MotionEvent.PointerCoords();
-            pc[i].x = p[i][0];
-            pc[i].y = p[i][1];
+            pc[i].x = p[i][0] * kat;
+            pc[i].y = p[i][1] * kat;
             pc[i].pressure = basinc;
             pc[i].size = 0.05f;
         }
@@ -390,7 +436,8 @@ final class Surucu {
     void geri() { tus(KeyEvent.KEYCODE_BACK); }
 
     boolean dokunAd(String ad, long bekleMs) {
-        Dugum d = bekle(ad, bekleMs);
+        Dugum d = CUBUK.contains(ad) ? cubukta(ad) : null;
+        if (d == null) d = bekle(ad, bekleMs);
         if (d == null) { not("bulunamadi", ad); return false; }
         dokun(d.x(), d.y());
         return true;

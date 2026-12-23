@@ -11,7 +11,8 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 adb() { timeout "${SN:-90}" "$(type -P adb)" "$@"; }
 de() { echo "[$(date -u +%T)] $*"; }
 API=${API:-34}; IMG="system-images;android-$API;google_apis;x86_64"
-BELLEK=${BELLEK:-6144}; EMU_EK=${EMU_EK:--gpu swiftshader_indirect -cores 4}
+BELLEK=${BELLEK:-6144}; EMU_EK=${EMU_EK:--gpu guest -cores 4}
+read -r EN BOY YOG <<< "${EKRAN:-600 960 135}"
 # avdmanager ile emulator aynı klasöre baksın: biri XDG_CONFIG_HOME'a, öteki HOME'a bakıyor.
 export ANDROID_AVD_HOME=$HOME/.android/avd
 mkdir -p "$ANDROID_AVD_HOME"
@@ -19,11 +20,11 @@ echo no | avdmanager create avd -n tam -k "$IMG" -d pixel_tablet --force > /dev/
 A=$ANDROID_AVD_HOME/tam.avd/config.ini
 [ -f "$A" ] || { echo "AVD oluşmadı"; avdmanager list avd; exit 4; }
 sed -i '/^hw.lcd\|^hw.ramSize\|^skin\|^showDeviceFrame\|^hw.initialOrientation\|^disk.dataPartition\|^hw.keyboard/d' "$A"
-# Kullanılan tabletin ekranı: 1200x1920, 711 dp genişlik, dik.
+# Kullanılan tablet 1200x1920, 270 dpi (711 dp geniş, dik). Yazılım grafiği hızlansın diye çoğu iş aynı dp ile yarı çözünürlükte koşar.
 cat >> "$A" <<X
-hw.lcd.width=1200
-hw.lcd.height=1920
-hw.lcd.density=270
+hw.lcd.width=$EN
+hw.lcd.height=$BOY
+hw.lcd.density=$YOG
 hw.initialOrientation=portrait
 hw.ramSize=$BELLEK
 hw.keyboard=yes
@@ -50,12 +51,12 @@ sleep 8
 adb logcat -c; adb logcat -G 16M
 SN=21000 adb logcat -v time > "$C/logcat.txt" 2>&1 &
 LOG=$!
-# Nöbetçi: cihaz iki kez üst üste cevap vermezse emülatörün o anki hâli yazılır ve senaryo beklenmeden kesilir.
+# Nöbetçi: cihaz üç kez üst üste cevap vermezse emülatörün o anki hâli yazılır ve senaryo beklenmeden kesilir.
 nobet() {
   local k=0
   while sleep 10; do
-    if SN=12 adb shell true > /dev/null 2>&1; then k=0; continue; fi
-    k=$((k + 1)); [ $k -lt 2 ] && continue
+    if SN=25 adb shell true > /dev/null 2>&1; then k=0; continue; fi
+    k=$((k + 1)); [ $k -lt 3 ] && continue
     { de "CİHAZ CEVAP VERMİYOR"; adb devices; Q=$(pgrep -f qemu-system | head -1); echo "qemu $Q"
       ps -o pid,stat,pcpu,rss,etime -p "$Q"; top -H -b -n1 -p "$Q" | head -25; free -m; df -h /; sudo dmesg | tail -15
       command -v gdb > /dev/null && sudo timeout 60 gdb -p "$Q" -batch -ex "thread apply all bt 5" 2>/dev/null | grep -E "^Thread|^#" | head -150

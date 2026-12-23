@@ -61,8 +61,9 @@ jobs:
         env:
           EK: ${{ matrix.is.ek }}
           API: ${{ matrix.is.api || '34' }}
+          EKRAN: ${{ matrix.is.ekran || '600 960 135' }}
           BELLEK: ${{ matrix.is.bellek || '6144' }}
-          EMU_EK: ${{ matrix.is.emu || '-gpu swiftshader_indirect -cores 4' }}
+          EMU_EK: ${{ matrix.is.emu || '-gpu guest -cores 4' }}
         run: |
           [ -f tamtest/uret.py ] && python3 tamtest/uret.py tamtest/veri
           tamtest/kos.sh "${{ matrix.is.is }}" "$(ls apk/*.apk)" "$PWD/surucu.apk" "$PWD/sonuc" "${{ matrix.is.sure }}"

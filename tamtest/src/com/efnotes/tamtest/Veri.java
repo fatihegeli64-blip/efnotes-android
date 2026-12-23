@@ -8,7 +8,7 @@ import java.util.List;
 final class Veri extends Ortak {
     Veri(Surucu s) { super(s); }
 
-    private void kalem() { Surucu.Dugum d = s.bekle("Kalem", 3000); if (d != null) { s.dokun(d.x(), d.y()); bekle(250); if (s.var("Kalınlık")) { s.geri(); bekle(300); } } }
+    private void kalem() { Surucu.Dugum d = s.cubukta("Kalem"); if (d != null) { s.dokun(d.x(), d.y()); bekle(250); if (s.var("Kalınlık")) { s.geri(); bekle(300); } } }
 
     /** Yazdıktan [ms] sonra uygulama öldürülürse ne kadarı kalıyor? */
     void kayip() {
@@ -18,7 +18,7 @@ final class Veri extends Ortak {
             if (ac("Kucuk0") < 0) { kitapligaDon(); continue; }
             bekle(900);
             kalem();
-            yaz(6, w * .56f, h * .35f);
+            yaz(6, w * .56f, h * .5f);
             boolean arka = nasil.startsWith("arka");
             if (arka) { s.tus(KeyEvent.KEYCODE_HOME); }
             bekle(ms);
@@ -41,7 +41,7 @@ final class Veri extends Ortak {
         ac("Kucuk1"); bekle(900); kalem();
         long bas = simdi();
         int n = 0;
-        while (simdi() - bas < 40000) { float x = w * .56f + (n % 6) * 60, y = h * .3f + (n / 6 % 12) * 48; s.kalem(new float[][]{{x, y}, {x + 20, y - 14}, {x + 40, y + 12}}, 120); n++; bekle(260); }
+        while (simdi() - bas < 40000) { float x = w * .56f + (n % 6) * 60, y = h * .43f + (n / 6 % 11) * 48; s.kalem(new float[][]{{x, y}, {x + 20, y - 14}, {x + 40, y + 12}}, 120); n++; bekle(260); }
         s.sh("am force-stop " + Surucu.PKT);
         bekle(400);
         Defter ham = Defter.oku(s, "Kucuk1");
@@ -137,12 +137,12 @@ final class Veri extends Ortak {
             olc(k, "geri-cevirme", 20, () -> { geriSayfa(); bekle(850); });
             olc(k, "hizli-cevirme", 20, () -> { ileri(); bekle(160); });
             bekle(1200);
-            olc(k, "yakinlastirma", 12, () -> { yakin(); bekle(500); uzak(); bekle(600); });
+            olc(k, "yakinlastirma", 12, () -> { yakin(); bekle(500); s.ciftDokun(w / 2, h * .5f); bekle(800); });
             yakin(); bekle(700);
             olc(k, "yakinken-kaydirma", 15, () -> { s.kaydir(w * .6f, h * .6f, w * .45f, h * .45f, 220); bekle(300); s.kaydir(w * .45f, h * .45f, w * .6f, h * .6f, 220); bekle(300); });
             kalem();
             olc(k, "yakinken-yazma", 12, () -> yaz(2, w * .4f, h * .45f));
-            uzak(); bekle(600); uzak(); bekle(800);
+            sigdir();
             olc(k, "yazma", 12, () -> yaz(2, w * .56f, h * .42f));
             Defter son = dosya(k, 4500);
             s.denetle("buyuk", k + "-yazilanlar-dosyada", son.oge() - once.oge() == 48, "beklenen", 48, "dosyada", son.oge() - once.oge(), "hata", son.hata);
@@ -173,9 +173,9 @@ final class Veri extends Ortak {
         ac("Kucuk1"); bekle(1500);
         cek("cevir", () -> { for (int i = 0; i < 6; i++) { ileri(); bekle(900); } for (int i = 0; i < 3; i++) { geriSayfa(); bekle(900); } });
         cek("hizli-cevir", () -> { for (int i = 0; i < 8; i++) { ileri(); bekle(150); } bekle(1200); });
-        cek("yakin", () -> { for (int i = 0; i < 4; i++) { yakin(); bekle(700); uzak(); bekle(700); } });
+        cek("yakin", () -> { for (int i = 0; i < 4; i++) { yakin(); bekle(700); s.ciftDokun(w / 2, h * .5f); bekle(900); } });
         kalem();
-        cek("yaz", () -> { yaz(12, w * .56f, h * .35f); bekle(600); });
+        cek("yaz", () -> { yaz(12, w * .56f, h * .45f); bekle(600); });
         cek("menuler", () -> { for (String m : new String[]{"Kalem", "Silgi", "Stickerlar", "Defter ayarları", "Sayfalar"}) { s.dokunAd(m, 1500); bekle(500); if (m.equals("Silgi")) { s.dokunAd(m, 500); bekle(400); } if (m.equals("Sayfalar")) s.dokunAd(m, 500); else s.geri(); bekle(500); } });
         kitapligaDon();
         cek("kitaplik", () -> { s.dokunAd("Sol menüyü aç", 1500); bekle(700); s.dokunAd("Ayarlar", 1500); bekle(900); s.geri(); bekle(800); s.dokunAd("Yeni", 1500); bekle(700); s.geri(); bekle(700); });
@@ -183,7 +183,7 @@ final class Veri extends Ortak {
 
     private void cek(String ad, Runnable is) {
         String f = "/data/local/tmp/film-" + ad + ".mp4";
-        Thread t = new Thread(() -> s.sh("screenrecord --bit-rate 16000000 --size 600x960 --time-limit 40 " + f));
+        Thread t = new Thread(() -> s.sh("screenrecord --bit-rate 16000000 --time-limit 40 " + f));
         t.start();
         bekle(900);
         try { is.run(); } catch (Throwable e) { s.not("film-hata-" + ad, e.toString()); }

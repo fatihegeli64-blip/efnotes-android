@@ -19,26 +19,16 @@ final class Araclar extends Ortak {
         Surucu.Dugum d = arac(ad);
         if (d == null) return null;
         s.dokun(d.x(), d.y());
-        bekle(260);
+        bekle(400);
         if (menuAcik()) { s.geri(); bekle(320); }
         return d;
     }
 
-    Surucu.Dugum arac(String ad) {
-        Surucu.Dugum d = s.bul(ad);
-        for (int yon = 0; d == null && yon < 2; yon++) for (int i = 0; d == null && i < 5; i++) {
-            Surucu.Dugum c = s.bul(x -> x.kayar && x.r.width() > w * .5f && x.r.height() < 200);
-            if (c == null) return null;
-            if (yon == 0) s.kaydir(c.r.right - 60, c.y(), c.r.left + 200, c.y(), 260); else s.kaydir(c.r.left + 60, c.y(), c.r.right - 200, c.y(), 260);
-            bekle(500);
-            d = s.bul(ad);
-        }
-        return d;
-    }
+    Surucu.Dugum arac(String ad) { return s.cubukta(ad); }
 
     float cx(int i) { return w * .1f + (i % 5) * 80; }
 
-    float cy(int i) { return h * .32f + (i / 5 % 8) * 70; }
+    float cy(int i) { return h * .43f + (i / 5 % 8) * 62; }
 
     int ciz;
 
@@ -122,7 +112,7 @@ final class Araclar extends Ortak {
     private void silgi() {
         sec("Kalem");
         Defter bos = dosya(K, 1800);
-        float y = h * .72f;
+        float y = h * .62f;
         for (int i = 0; i < 4; i++) { s.kalem(new float[][]{{w * .58f, y + i * 26}, {w * .7f, y + 8 + i * 26}, {w * .82f, y + i * 26}}, 160); bekle(120); }
         Defter o = dosya(K, 2600);
         s.denetle("araclar", "silgi-oncesi-dort-cizgi", o.oge() - bos.oge() == 4, "eklenen", o.oge() - bos.oge());
@@ -145,7 +135,7 @@ final class Araclar extends Ortak {
     }
 
     private void digerleri() {
-        float y = h * .72f;
+        float y = h * .62f;
         // Kement: çiz, menü çıksın, kopyala, sil, geri al.
         for (String a : new String[]{"Kement", "Seç"}) {
             Defter o = dosya(K, 1800);

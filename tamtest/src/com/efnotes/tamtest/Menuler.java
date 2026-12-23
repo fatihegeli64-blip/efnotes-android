@@ -17,7 +17,7 @@ final class Menuler extends Ortak {
 
     private Set<String> taban;
     private int[] tabanResim;
-    private boolean defterYeri;
+    private boolean defterYeri, zumlu;
 
     private void tabanAl() { s.durul(2500); taban = isimler(s.ekran()); tabanResim = s.kucuk(48, 80); }
 
@@ -32,6 +32,7 @@ final class Menuler extends Ortak {
     private void toparla() {
         for (int i = 0; i < 4 && !(yeniler().isEmpty() && yerimde()); i++) { s.geri(); bekle(500); }
         if (defterYeri && !defterde()) { kitapligaDon(); ac("Kucuk1"); bekle(1500); }
+        if (defterYeri && zumlu) { sigdir(); zumlu = false; }
         if (!defterYeri && !kitaplikta()) kitapligaDon();
         s.durul(2000);
     }
@@ -105,7 +106,7 @@ final class Menuler extends Ortak {
             a.ac(); acildiMi(2500); bekle(200); ileri(); bekle(700); geriSayfa(); bekle(900);
             toparla();
             s.denetle("menu", ad + "-acikken-sayfa-cevirme", s.ayakta(ad) && yerimde(), "kalan", kalan());
-            a.ac(); acildiMi(2500); bekle(200); yakin(); bekle(500); uzak(); bekle(300); uzak(); bekle(500);
+            a.ac(); acildiMi(2500); bekle(200); yakin(); bekle(500); uzak(); bekle(500); zumlu = true;
             toparla();
             s.denetle("menu", ad + "-acikken-yakinlastirma", s.ayakta(ad) && yerimde(), "kalan", kalan());
         }

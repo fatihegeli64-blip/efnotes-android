@@ -26,9 +26,9 @@ final class Profil extends Ortak {
         bekle(1500);
         for (int i = 0; i < 6; i++) { ac.add((double) ac("Kucuk5")); bekle(1000); if (i < 5) { kap.add((double) kapat()); bekle(600); } }
         for (int i = 0; i < 10; i++) { s.kareSifirla(); if (i % 2 == 0) ileri(); else geriSayfa(); bekle(900); cev.add(s.kareOku().uiEn); }
-        for (int i = 0; i < 6; i++) { s.kareSifirla(); yakin(); bekle(500); uzak(); bekle(600); yak.add(s.kareOku().uiEn); }
+        for (int i = 0; i < 6; i++) { s.kareSifirla(); yakin(); bekle(500); s.ciftDokun(w / 2, h * .5f); bekle(800); yak.add(s.kareOku().uiEn); }
         new Araclar(s).sec("Kalem");
-        for (int i = 0; i < 8; i++) { s.kareSifirla(); yaz(1, w * .56f + i * 40, h * .4f); bekle(250); yaz.add(s.kareOku().uiEn); s.dokunAd("Geri al", 1000); bekle(200); }
+        for (int i = 0; i < 8; i++) { s.kareSifirla(); yaz(1, w * .56f + i * 40, h * .5f); bekle(250); yaz.add(s.kareOku().uiEn); s.dokunAd("Geri al", 1000); bekle(200); }
         JSONObject b = s.bellek();
         kapat();
         JSONObject o = Surucu.j("tur", "gun-olcumu", "ne", ne, "gun", gun, "acilis", seri(acilis), "acma", seri(ac), "kapama", seri(kap), "cevirmeUi", seri(cev), "yakinUi", seri(yak), "yazmaUi", seri(yaz), "bellek", b,

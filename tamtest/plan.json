@@ -2,67 +2,120 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "temel",
+   "ad": "deneme",
    "is": "deneme",
-   "sure": "420",
+   "sure": "600",
    "ek": ""
   },
   {
-   "ad": "swangle",
-   "is": "deneme",
-   "sure": "420",
-   "ek": "",
-   "emu": "-gpu swangle_indirect -cores 4"
+   "ad": "kesif",
+   "is": "kesif",
+   "sure": "2400",
+   "ek": ""
   },
   {
-   "ad": "guest",
-   "is": "deneme",
-   "sure": "420",
+   "ad": "acilis",
+   "is": "acilis",
+   "sure": "900",
    "ek": "",
-   "emu": "-gpu guest -cores 4"
+   "ekran": "1200 1920 270"
   },
   {
-   "ad": "lavapipe",
-   "is": "deneme",
-   "sure": "420",
-   "ek": "",
-   "emu": "-gpu lavapipe -cores 4"
+   "ad": "kitaplik",
+   "is": "kitaplik",
+   "sure": "1500",
+   "ek": ""
   },
   {
-   "ad": "cekirdek2",
-   "is": "deneme",
-   "sure": "420",
-   "ek": "",
-   "emu": "-gpu swiftshader_indirect -cores 2",
-   "bellek": "4096"
+   "ad": "ackapa",
+   "is": "ackapa",
+   "sure": "1500",
+   "ek": "-e tur 60"
   },
   {
-   "ad": "vulkansiz",
-   "is": "deneme",
-   "sure": "420",
-   "ek": "",
-   "emu": "-gpu swiftshader_indirect -cores 4 -feature -Vulkan,-GLDirectMem"
+   "ad": "kesinti",
+   "is": "kesinti",
+   "sure": "1500",
+   "ek": ""
   },
   {
-   "ad": "api33",
-   "is": "deneme",
-   "sure": "420",
-   "ek": "",
-   "api": "33"
+   "ad": "ayarlar",
+   "is": "ayarlar",
+   "sure": "1500",
+   "ek": "-e sayfa Görünüm,Dokunma_ve_tuşlar"
   },
   {
-   "ad": "api35",
-   "is": "deneme",
-   "sure": "420",
-   "ek": "",
-   "api": "35"
+   "ad": "ayardayanik",
+   "is": "ayardayanik",
+   "sure": "1500",
+   "ek": ""
   },
   {
-   "ad": "eski",
-   "is": "deneme",
-   "sure": "420",
+   "ad": "menukitaplik",
+   "is": "menukitaplik",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "menudefter",
+   "is": "menudefter",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "navigasyon",
+   "is": "navigasyon",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "araclar",
+   "is": "araclar",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "sayfalar",
+   "is": "sayfalar",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "kayip",
+   "is": "kayip",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "arkaplan",
+   "is": "arkaplan",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "buyuk",
+   "is": "buyuk",
+   "sure": "1500",
    "ek": "",
-   "surum": "12325540"
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "etki",
+   "is": "etki",
+   "sure": "1500",
+   "ek": ""
+  },
+  {
+   "ad": "senaryo",
+   "is": "senaryo",
+   "sure": "1500",
+   "ek": "-e tur 6"
+  },
+  {
+   "ad": "film",
+   "is": "film",
+   "sure": "900",
+   "ek": ""
   }
  ]
 }

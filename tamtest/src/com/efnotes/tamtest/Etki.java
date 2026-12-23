@@ -1,9 +1,7 @@
 package com.efnotes.tamtest;
 
 import android.view.KeyEvent;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import org.json.JSONObject;
 
 /** Ayarların gerçekten bir işe yarayıp yaramadığı: değer yazılır, uygulama açılır, davranış ölçülür. */
 final class Etki extends Ortak {
@@ -13,16 +11,7 @@ final class Etki extends Ortak {
 
     /** Ayar dosyasına değerleri yazar ve uygulamayı yeniden açar; ayarın dosyadan okunduğu da böylece sınanır. */
     void ayar(Object... kv) {
-        s.sh("am force-stop " + Surucu.PKT);
-        bekle(350);
-        try {
-            JSONObject o = new JSONObject(s.sh("su 0 cat " + Ayarlar.DOSYA));
-            JSONObject p = o.getJSONObject("prefs");
-            for (int i = 0; i + 1 < kv.length; i += 2) p.put((String) kv[i], kv[i + 1]);
-            s.dosya("ayar.json", o.toString().getBytes(StandardCharsets.UTF_8));
-            String yol = "/data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/ayar.json";
-            s.sh("su 0 cp " + yol + " " + Ayarlar.DOSYA);
-        } catch (Exception e) { s.not("ayar-yazilamadi", e.toString()); }
+        ayarYaz(kv);
         s.baslat(true);
         kitaplikBekle(15000);
         bekle(900);
@@ -64,7 +53,7 @@ final class Etki extends Ortak {
         ac(K); bekle(1500);
         new Araclar(s).sec("Kalem");
         Defter o = dosya(K, 1500);
-        yaz(1, w * .6f, h * .4f);
+        yaz(1, w * .6f, h * .5f);
         Defter d = dosya(K, 2600);
         parmakla(2, w * .5f, h * .6f);
         s.denetle("etki", "iki-parmak-geri-al", dosya(K, 2600).oge() == o.oge());

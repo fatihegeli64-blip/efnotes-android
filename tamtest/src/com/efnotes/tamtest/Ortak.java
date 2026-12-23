@@ -31,18 +31,38 @@ class Ortak {
         s.bekle("Yeni", 8000);
         bekle(800);
         for (String d : defterler) kopyala(d, d);
+        // Emülatörde kalem donanımı olmadığı için uygulama parmakla çizmeyi kendisi açar; kalemli tablette kapalıdır.
+        ayarYaz("finger_draws", false);
         s.baslat(true);
         kitaplikBekle(15000);
         s.durul(4000);
+    }
+
+    /** Uygulama kapalıyken ayar dosyasındaki tercihleri değiştirir. */
+    boolean ayarYaz(Object... kv) {
+        s.sh("am force-stop " + Surucu.PKT);
+        bekle(350);
+        try {
+            JSONObject o = new JSONObject(s.sh("su 0 cat " + Ayarlar.DOSYA));
+            JSONObject p = o.getJSONObject("prefs");
+            for (int i = 0; i + 1 < kv.length; i += 2) p.put((String) kv[i], kv[i + 1]);
+            s.dosya("ayar.json", o.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            s.sh("su 0 cp /data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/ayar.json " + Ayarlar.DOSYA);
+            JSONObject y = new JSONObject(s.sh("su 0 cat " + Ayarlar.DOSYA)).getJSONObject("prefs");
+            for (int i = 0; i + 1 < kv.length; i += 2) if (!String.valueOf(y.opt((String) kv[i])).equals(String.valueOf(kv[i + 1]))) { s.not("ayar-tutmadi", kv[i]); return false; }
+            return true;
+        } catch (Exception e) { s.not("ayar-yazilamadi", e.toString()); return false; }
     }
 
     void kopyala(String kaynak, String hedef) { s.sh("cp /data/local/tmp/veri/" + kaynak + ".efnotes " + Defter.KLASOR + hedef + ".efnotes"); }
 
     // ---- nerede ----
 
-    static boolean kitaplikMi(List<Surucu.Dugum> l) { return Surucu.bul(l, "Yeni") != null && Surucu.bul(l, "Sayfalar") == null; }
+    static boolean kitaplikMi(List<Surucu.Dugum> l) { return Surucu.bul(l, "Yeni") != null && !cubukVar(l); }
 
-    static boolean defterMi(List<Surucu.Dugum> l) { return Surucu.bul(l, "Sayfalar") != null && Surucu.bul(l, "Yeni") == null; }
+    static boolean defterMi(List<Surucu.Dugum> l) { return cubukVar(l) && Surucu.bul(l, "Yeni") == null; }
+
+    private static boolean cubukVar(List<Surucu.Dugum> l) { return Surucu.bul(l, "Sayfalar") != null || Surucu.bul(l, "Geri al") != null && Surucu.bul(l, "Yinele") != null || Surucu.bul(l, "Kement") != null; }
 
     boolean kitaplikta() { return kitaplikMi(s.ekran()); }
 
@@ -50,14 +70,14 @@ class Ortak {
 
     boolean kitaplikBekle(long ms) { return s.bekle(l -> kitaplikMi(l) ? Surucu.bul(l, "Yeni") : null, ms) != null; }
 
-    boolean defterBekle(long ms) { return s.bekle(l -> defterMi(l) ? Surucu.bul(l, "Sayfalar") : null, ms) != null; }
+    boolean defterBekle(long ms) { return s.bekle(l -> defterMi(l) ? l.get(0) : null, ms) != null; }
 
     /** Nerede olursa olsun kitaplığa döner: önce Kütüphane düğmesi, sonra geri tuşu, olmazsa yeniden başlatır. */
     boolean kitapligaDon() {
         for (int i = 0; i < 8; i++) {
             List<Surucu.Dugum> l = s.ekran();
             if (kitaplikMi(l) && Surucu.bul(l, "Vazgeç") == null) { acik = null; return true; }
-            if (defterMi(l)) { Surucu.Dugum d = Surucu.bul(l, "Kütüphane"); if (d != null) { s.dokun(d.x(), d.y()); if (kitaplikBekle(4000)) { acik = null; return true; } continue; } }
+            if (defterMi(l)) { Surucu.Dugum d = s.cubukta("Kütüphane"); if (d != null) { s.dokun(d.x(), d.y()); if (kitaplikBekle(8000)) { acik = null; return true; } continue; } }
             s.geri();
             bekle(500);
             if (s.surec().isEmpty() || s.ekran().stream().noneMatch(d -> Surucu.PKT.contentEquals(d.n.getPackageName() == null ? "" : d.n.getPackageName()))) s.baslat(false);
@@ -83,17 +103,18 @@ class Ortak {
         if (d == null) { s.not("kapak-yok", ad); return -1; }
         long t = simdi();
         s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
-        if (!defterBekle(12000)) return -1;
+        if (!defterBekle(20000)) return -1;
         acik = ad;
         return simdi() - t;
     }
 
     long kapat() {
-        Surucu.Dugum d = s.bekle("Kütüphane", 3000);
+        Surucu.Dugum d = s.cubukta("Kütüphane");
+        if (d == null) d = s.bekle("Kütüphane", 2000);
         if (d == null) return -1;
         long t = simdi();
         s.dokun(d.x(), d.y());
-        if (!kitaplikBekle(8000)) return -1;
+        if (!kitaplikBekle(15000)) return -1;
         acik = null;
         return simdi() - t;
     }
@@ -104,7 +125,10 @@ class Ortak {
 
     void yakin() { s.kistir(w / 2, h * .5f, 110, 320, .3, .3, 0, 0, 320); }
 
-    void uzak() { s.kistir(w / 2, h * .5f, 330, 80, .3, .3, 0, 0, 320); }
+    void uzak() { s.kistir(w / 2, h * .5f, 320, 110, .3, .3, 0, 0, 320); }
+
+    /** Sayfanın genişliğe oturduğu yakınlığa tam olarak döner: önce belirgin yaklaşır, sonra çift dokunuşla çıkar. */
+    void sigdir() { yakin(); bekle(500); s.ciftDokun(w / 2, h * .5f); bekle(900); }
 
     /** Sayfaya n kısa el yazısı çizgisi. */
     void yaz(int n, float x0, float y0) {
@@ -126,8 +150,8 @@ class Ortak {
     int[] sayfaResmi() {
         Bitmap b = s.tamResim();
         if (b == null) return new int[0];
-        int y0 = (int) (h * .16f), y1 = (int) (h * .84f), gen = 300, yuk = 340;
-        Bitmap k = Bitmap.createBitmap(b, 0, y0, (int) w, y1 - y0);
+        int y0 = (int) (b.getHeight() * .16f), y1 = (int) (b.getHeight() * .84f), gen = 300, yuk = 340;
+        Bitmap k = Bitmap.createBitmap(b, 0, y0, b.getWidth(), y1 - y0);
         Bitmap kk = Bitmap.createScaledBitmap(k, gen, yuk, true);
         int[] p = new int[gen * yuk];
         kk.getPixels(p, 0, gen, 0, 0, gen, yuk);
