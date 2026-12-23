@@ -95,10 +95,25 @@ final class AcKapa extends Ortak {
 
     /** İstek karmaşasından sonra ekran tek bir yerde durmalı: ya kitaplık ya defter, üstünde kalıntı olmadan. */
     private void sakin(String ad) {
-        long d = s.durul(6000);
-        List<Surucu.Dugum> l = s.ekran();
-        boolean k = kitaplikMi(l), a = defterMi(l);
-        s.denetle("kesinti", ad, d >= 0 && k != a && s.ayakta(ad), "yer", k ? "kitaplik" : a ? "defter" : "belirsiz", "durulma", d);
+        long bas = simdi(), d = -1;
+        boolean k = false, a = false, disarida = false;
+        // Yavaş çizen cihazda geçiş sürerken iki kare aynı çıkabiliyor: yer belli olana kadar en çok 8 sn beklenir.
+        while (simdi() - bas < 8000) {
+            d = s.durul(6000);
+            List<Surucu.Dugum> l = s.ekran();
+            k = kitaplikMi(l) && Surucu.bul(l, "Vazgeç") == null;
+            a = defterMi(l);
+            disarida = !k && !a && Surucu.bul(l, "Efnotes") != null && Surucu.bul(l, "Yeni") == null && Surucu.bul(l, "Sol menüyü aç") == null;
+            if (k != a || disarida) break;
+            bekle(200);
+        }
+        if (disarida) {
+            s.yaz(Surucu.j("tur", "uygulamadan-cikti", "ad", ad));
+            s.baslat(false); bekle(1200);
+            List<Surucu.Dugum> l = s.ekran();
+            k = kitaplikMi(l); a = defterMi(l);
+        }
+        s.denetle("kesinti", ad, d >= 0 && k != a && s.ayakta(ad), "yer", k ? "kitaplik" : a ? "defter" : "belirsiz", "disariCikti", disarida, "durulma", simdi() - bas);
         if (a || !k) kitapligaDon();
         bekle(300);
         s.durul(2500);

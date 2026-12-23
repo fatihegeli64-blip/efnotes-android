@@ -25,7 +25,7 @@ final class Etki extends Ortak {
     }
 
     void kos() {
-        hazirla(K, "Kucuk1");
+        hazirla(K, "Kucuk1", "Fosfor");
         // Parmakla çiz.
         for (boolean a : new boolean[]{false, true}) {
             ayar("finger_draws", a);
@@ -41,9 +41,10 @@ final class Etki extends Ortak {
         // Ses tuşları.
         for (boolean a : new boolean[]{false, true}) {
             ayar("volume_keys_turn_pages", a);
-            ac(K); bekle(1800); s.durul(2000);
+            ac("Fosfor"); bekle(1800); ileri(); bekle(1500); s.durul(2000);
             int[] g = sayfaResmi();
-            s.tus(KeyEvent.KEYCODE_VOLUME_DOWN); bekle(1500); s.durul(2000);
+            // Ses göstergesi ekranda kalmasın diye beş saniye beklenir.
+            s.tus(KeyEvent.KEYCODE_VOLUME_DOWN); bekle(5500); s.durul(2000);
             double f = Surucu.fark(g, sayfaResmi());
             s.denetle("etki", "ses-tusu-" + a, f > 1.0 == a, "fark", f);
             kitapligaDon();
@@ -107,7 +108,7 @@ final class Etki extends Ortak {
         s.denetle("etki", "uzanti-gizli", s.bul(x -> x.isim().contains(".efnotes")) == null);
         Surucu.Dugum q = kapak(K);
         s.dokun(q.x(), q.y() - 100); bekle(1800); s.dok("onizleme");
-        s.denetle("etki", "dokununca-onizleme", !defterde());
+        s.denetle("etki", "dokununca-onizleme", s.var("Yan yana aç") && s.var("Aç"));
         kitapligaDon();
         ayar("tap_previews", false);
         // Yakınlaştırma sınırı.
@@ -150,7 +151,7 @@ final class Etki extends Ortak {
             s.denetle("etki", "cubuk-" + konum + (yuzen ? "-yuzen-" : "-sabit-") + boy, kalem != null && ev != null && icinde && defterde(), "uiEn", s.kareOku().uiEn);
             s.resim("cubuk-" + konum + (yuzen ? "-yuzen-" : "-sabit-") + boy);
             Surucu.Dugum t = Surucu.bul(l, "Silgi");
-            if (t != null) { s.dokun(t.x(), t.y()); bekle(300); s.dokun(t.x(), t.y()); bekle(500); boolean tas = false; for (Surucu.Dugum x : s.ekran()) if (x.r.left < -1 || x.r.top < -1 || x.r.right > w + 1 || x.r.bottom > h + 1) tas = true; s.denetle("etki", "cubuk-menu-tasmiyor-" + konum + "-" + boy + "-" + yuzen, !tas); s.geri(); bekle(300); }
+            if (t != null) { s.dokun(t.x(), t.y()); bekle(300); s.dokun(t.x(), t.y()); bekle(500); boolean tas = false; for (Surucu.Dugum x : s.ekran()) if (Surucu.bul(l, x.isim()) == null && (x.r.left < -1 || x.r.top < -1 || x.r.right > w + 1 || x.r.bottom > h + 1)) tas = true; s.denetle("etki", "cubuk-menu-tasmiyor-" + konum + "-" + boy + "-" + yuzen, !tas); s.geri(); bekle(300); }
             kitapligaDon();
         }
         ayar("toolbar_position", "top", "toolbar_floating", true, "toolbar_size", "regular");

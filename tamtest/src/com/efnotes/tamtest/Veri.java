@@ -8,7 +8,7 @@ import java.util.List;
 final class Veri extends Ortak {
     Veri(Surucu s) { super(s); }
 
-    private void kalem() { Surucu.Dugum d = s.cubukta("Kalem"); if (d != null) { s.dokun(d.x(), d.y()); bekle(250); if (s.var("Kalınlık")) { s.geri(); bekle(300); } } }
+    private void kalem() { Surucu.Dugum d = s.cubukta("Kalem"); if (d != null) { s.dokun(d.x(), d.y()); bekle(250); if (s.menuAcik()) { s.geri(); bekle(450); } } }
 
     /** Yazdıktan [ms] sonra uygulama öldürülürse ne kadarı kalıyor? */
     void kayip() {
@@ -138,10 +138,12 @@ final class Veri extends Ortak {
             olc(k, "hizli-cevirme", 20, () -> { ileri(); bekle(160); });
             bekle(1200);
             olc(k, "yakinlastirma", 12, () -> { yakin(); bekle(500); s.ciftDokun(w / 2, h * .5f); bekle(800); });
-            yakin(); bekle(700);
+            sigdir(); yakin(); bekle(900);
             olc(k, "yakinken-kaydirma", 15, () -> { s.kaydir(w * .6f, h * .6f, w * .45f, h * .45f, 220); bekle(300); s.kaydir(w * .45f, h * .45f, w * .6f, h * .6f, 220); bekle(300); });
+            // Kaydırma sayfayı kenara götürmüş olabilir: ortalayıp sağ sayfaya yazılır.
+            sigdir(); yakin(); bekle(900);
             kalem();
-            olc(k, "yakinken-yazma", 12, () -> yaz(2, w * .4f, h * .45f));
+            olc(k, "yakinken-yazma", 12, () -> yaz(2, w * .6f, h * .5f));
             sigdir();
             olc(k, "yazma", 12, () -> yaz(2, w * .56f, h * .42f));
             Defter son = dosya(k, 4500);

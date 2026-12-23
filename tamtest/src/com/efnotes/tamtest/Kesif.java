@@ -32,7 +32,7 @@ final class Kesif {
         SystemClock.sleep(1500);
         s.dok("bos-kitaplik");
         ac("Yeni");
-        ac("Yeni defter");
+        bir("Yeni defter", () -> { Surucu.Dugum d = s.sonuncu("Yeni defter"); if (d != null) s.dokun(d.x(), d.y()); else s.not("yok", "Yeni defter"); });
         ac("Oluştur");
         SystemClock.sleep(4000);
         s.dok("yeni-defter-acildi");
@@ -41,9 +41,8 @@ final class Kesif {
         for (String t : new String[]{"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Resim", "Ekle", "Ara"}) {
             ac(t);
             bir(t + "-ikinci", () -> s.dokunAd(t, 500));
-            s.geri();
-            SystemClock.sleep(400);
-            if (s.var("Kütüphane") && !s.var("Sayfalar")) { s.dok("cikti-" + t); defteriAc(); }
+            for (int i = 0; i < 3 && s.menuAcik(); i++) { s.geri(); SystemClock.sleep(500); }
+            if (!Ortak.defterMi(s.ekran())) { s.dok("cikti-" + t); defteriAc(); }
         }
         ac("Kalem");
         bir("yazi", () -> { for (int i = 0; i < 5; i++) { float y = h * (.35f + i * .03f); s.kalem(new float[][]{{w * .55f, y}, {w * .62f, y - 20}, {w * .7f, y + 20}, {w * .8f, y}}, 200); SystemClock.sleep(120); } });

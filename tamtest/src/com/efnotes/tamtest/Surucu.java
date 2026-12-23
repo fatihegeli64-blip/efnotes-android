@@ -162,6 +162,7 @@ final class Surucu {
         d.yazi = n.getText() == null ? "" : n.getText().toString();
         d.ad = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
         d.sinif = n.getClassName() == null ? "" : n.getClassName().toString();
+        if (d.yazi.isEmpty() && n.getHintText() != null) d.yazi = n.getHintText().toString();
         n.getBoundsInScreen(d.r);
         if (kat != 1f) d.r.set(Math.round(d.r.left / kat), Math.round(d.r.top / kat), Math.round(d.r.right / kat), Math.round(d.r.bottom / kat));
         d.tik = n.isClickable();
@@ -183,6 +184,17 @@ final class Surucu {
     static final java.util.Map<String, String> KISA = new java.util.HashMap<>();
     static { String[] k = {"Stickerlar", "Sticker", "Boşluk ekle", "Boşluk", "Alıntı al", "Alıntı", "Geçici kalem", "Geçici", "Metin kutusu", "Kutu", "Kilit açık", "Kilit", "Kilitli", "Kilit"}; for (int i = 0; i < k.length; i += 2) KISA.put(k[i], k[i + 1]); }
     static final java.util.Set<String> CUBUK = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kilit", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Ekle", "Resim", "Geri al", "Yinele", "Ara", "Defter ayarları", "Kütüphane", "Sayfalar"));
+
+    /** Defterde çubuğun altında açık bir menü var mı: boş sayfada yazı taşıyan düğüm olmaz (yakınlık yüzdesi ve sayfa numarası dışında). */
+    boolean menuAcik() {
+        List<Dugum> l = ekran();
+        if (bul(l, "Sayfa seçenekleri") != null) return false;
+        for (Dugum d : l) if (d.r.top > 100 && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+"))) return true;
+        return false;
+    }
+
+    /** Aynı adı taşıyanların en üstte çizileni: menü satırı, altında kalan düğmeden sonra gelir. */
+    Dugum sonuncu(String ad) { Dugum b = null; for (Dugum d : ekran()) if (uyar(d, ad)) b = d; return b; }
 
     /** Çubuğun kendisi: üstte yatay kayan şerit. */
     Dugum cubuk() { return bul(d -> d.kayar && d.r.width() > en / 2 && d.r.height() < 200 && d.r.height() > 40); }
@@ -366,7 +378,7 @@ final class Surucu {
         ver(t, MotionEvent.ACTION_UP, p, arac, 0f, true);
     }
 
-    void uzunBas(float x, float y) { basKaldir(x, y, 750, PARMAK); }
+    void uzunBas(float x, float y) { basKaldir(x, y, 1200, PARMAK); }
 
     void ciftDokun(float x, float y) { basKaldir(x, y, 30, PARMAK); SystemClock.sleep(70); basKaldir(x, y, 30, PARMAK); }
 
@@ -546,7 +558,9 @@ final class Surucu {
         if (soguk) { sh("am force-stop " + PKT); SystemClock.sleep(400); }
         String s = sh("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n " + GIRIS);
         pid = surec();
-        return sayi(s, "TotalTime:\\s+(\\d+)");
+        long t = sayi(s, "TotalTime:\\s+(\\d+)");
+        // Uygulama zaten bellekteyse Android toplam süreyi vermez, bekleme süresini verir.
+        return t > 0 ? t : sayi(s, "WaitTime:\\s+(\\d+)");
     }
 
     Point orta() { return new Point(en / 2, boy / 2); }

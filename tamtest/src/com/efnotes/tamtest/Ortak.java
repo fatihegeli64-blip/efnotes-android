@@ -128,7 +128,16 @@ class Ortak {
     void uzak() { s.kistir(w / 2, h * .5f, 320, 110, .3, .3, 0, 0, 320); }
 
     /** Sayfanın genişliğe oturduğu yakınlığa tam olarak döner: önce belirgin yaklaşır, sonra çift dokunuşla çıkar. */
-    void sigdir() { yakin(); bekle(500); s.ciftDokun(w / 2, h * .5f); bekle(900); }
+    void sigdir() {
+        for (int i = 0; i < 4; i++) {
+            yakin(); bekle(600);
+            s.ciftDokun(w / 2, h * .5f); bekle(800);
+            // Gösterge "Genişlik" ya da "Yükseklik" diyorsa sayfa oturmuştur; sayı kalmışsa yeniden denenir.
+            Surucu.Dugum z = s.bul(x -> x.r.top > h * .8f && x.yazi.matches("%\\s?\\d+|\\d+\\s?%"));
+            if (z == null) { bekle(200); return; }
+        }
+        s.not("sigdir-olmadi", acik);
+    }
 
     /** Sayfaya n kısa el yazısı çizgisi. */
     void yaz(int n, float x0, float y0) {

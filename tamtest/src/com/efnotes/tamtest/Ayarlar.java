@@ -53,10 +53,10 @@ final class Ayarlar extends Ortak {
 
     boolean ayarlaraGit() {
         for (int i = 0; i < 3; i++) {
-            if (s.var("Ayarlarda ara")) return true;
+            if (s.var("Görünüm ve araçlar")) return true;
             kitapligaDon();
             if (s.dokunAd("Sol menüyü aç", 2500)) { bekle(450); s.dokunAd("Ayarlar", 2500); }
-            if (s.bekle("Ayarlarda ara", 3000) != null) { bekle(300); return true; }
+            if (s.bekle("Görünüm ve araçlar", 3000) != null) { bekle(300); return true; }
         }
         return false;
     }
@@ -222,12 +222,12 @@ final class Ayarlar extends Ortak {
             if (i % 4 == 0) s.kareSifirla();
             long t = simdi();
             if (d != null) s.dokun(d.x(), d.y());
-            if (s.bekle("Ayarlarda ara", 4000) == null) { s.denetle("ayar-dayanik", "acilmadi-" + i, false); kitapligaDon(); continue; }
+            if (s.bekle("Görünüm ve araçlar", 4000) == null) { s.denetle("ayar-dayanik", "acilmadi-" + i, false); kitapligaDon(); continue; }
             ac.add((double) (simdi() - t));
             if (i % 4 == 0) { bekle(350); ui.add(s.kareOku().uiEn); }
             t = simdi();
             s.geri();
-            if (!s.yokOlana("Ayarlarda ara", 4000)) { s.denetle("ayar-dayanik", "kapanmadi-" + i, false); kitapligaDon(); continue; }
+            if (!s.yokOlana("Görünüm ve araçlar", 4000)) { s.denetle("ayar-dayanik", "kapanmadi-" + i, false); kitapligaDon(); continue; }
             kap.add((double) (simdi() - t));
             bekle(150);
             if (!kitaplikta()) kitapligaDon();
@@ -237,7 +237,7 @@ final class Ayarlar extends Ortak {
         s.denetle("ayar-dayanik", "yavaslamiyor", sonCeyrek(ac, true) < sonCeyrek(ac, false) * 1.3 + 50, "ilk", sonCeyrek(ac, false), "son", sonCeyrek(ac, true));
         // Sayfalar arasında hızlı geçiş.
         ayarlaraGit();
-        for (int tur = 0; tur < 5; tur++) for (String p : SAYFA) { s.dokunAd(p, 1200); bekle(r.nextInt(160)); s.geri(); bekle(r.nextInt(120)); if (!s.var("Ayarlarda ara")) ayarlaraGit(); }
+        for (int tur = 0; tur < 5; tur++) for (String p : SAYFA) { s.dokunAd(p, 1200); bekle(r.nextInt(160)); s.geri(); bekle(r.nextInt(120)); if (!s.var("Görünüm ve araçlar")) ayarlaraGit(); }
         s.denetle("ayar-dayanik", "hizli-sayfa-gecisi", s.ayakta("hizli") && ayarlaraGit());
         // Değiştir ve hemen: ekranı kapat, arka plana al, uygulamayı öldür.
         String[] nasil = {"ekran-kapat", "arka-plan", "oldur-hemen", "oldur-600ms"};
@@ -245,7 +245,7 @@ final class Ayarlar extends Ortak {
             sayfaAc("Dokunma ve tuşlar");
             TreeMap<String, String> once = oku();
             Surucu.Dugum d = s.bekle("Ses tuşları sayfa çevirsin", 2000);
-            for (int i = 0; d == null && i < 4; i++) { Surucu.Dugum a = kayan(); s.kaydir(a.x(), a.r.bottom - 200, a.x(), a.r.top + 200, 300); bekle(600); d = s.bul("Ses tuşları sayfa çevirsin"); }
+            for (int i = 0; d == null && i < 4; i++) { Surucu.Dugum a = kayan(); if (a == null) { bekle(500); continue; } s.kaydir(a.x(), a.r.bottom - 200, a.x(), a.r.top + 200, 300); bekle(600); d = s.bul("Ses tuşları sayfa çevirsin"); }
             if (d == null) { s.not("ses-tusu-satiri-yok", n); break; }
             s.dokun(d.r.left + 120, d.y());
             if (n.equals("ekran-kapat")) { s.tus(KeyEvent.KEYCODE_SLEEP); bekle(1200); s.tus(KeyEvent.KEYCODE_WAKEUP); s.sh("wm dismiss-keyguard"); bekle(900); }

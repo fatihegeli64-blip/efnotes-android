@@ -130,6 +130,18 @@ final class Defter {
         return f;
     }
 
+    /** Sırası değişmiş olsa da her sayfada aynı ögeler mi var. */
+    boolean ayniOgeler(Defter o) {
+        if (sayfalar.size() != o.sayfalar.size()) return false;
+        for (int i = 0; i < sayfalar.size(); i++) {
+            List<Long> a = new ArrayList<>(sayfalar.get(i).iz), b = new ArrayList<>(o.sayfalar.get(i).iz);
+            java.util.Collections.sort(a);
+            java.util.Collections.sort(b);
+            if (!a.equals(b)) return false;
+        }
+        return true;
+    }
+
     /** [once]'de olmayan ögelerin özetleri: arada eklenenler. */
     List<String> yeniler(Defter once) {
         List<Long> eski = new ArrayList<>();

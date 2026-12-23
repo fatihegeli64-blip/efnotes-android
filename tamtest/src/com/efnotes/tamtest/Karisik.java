@@ -100,15 +100,14 @@ final class Karisik extends Ortak {
             case "arac": s.dokunAd(new String[]{"Kement", "Seç", "Silgi", "Bant", "Metin", "Kaydır", "Kalem"}[r.nextInt(7)], 1200); bekle(200); kalemSec("Kalem"); break;
             case "menu": {
                 String m = new String[]{"Kalem", "Fosforlu kalem", "Silgi", "Stickerlar", "Ekle"}[r.nextInt(5)];
-                int once = s.ekran().size();
                 s.dokunAd(m, 1200); bekle(350);
-                if (s.ekran().size() <= once + 1) { s.dokunAd(m, 800); bekle(350); }
-                if (s.ekran().size() > once + 1) { s.geri(); bekle(350); } else s.not("menu-acilmadi", m);
+                if (!s.menuAcik()) { s.dokunAd(m, 800); bekle(400); }
+                if (s.menuAcik()) { s.geri(); bekle(450); } else s.not("menu-acilmadi", m);
                 if (!defterde()) { s.not("menu-geri-defteri-kapatti", m); if (kitaplikta()) acik = null; }
                 break;
             }
             case "panel": s.dokunAd("Sayfalar", 1200); bekle(500); s.dokunAd("Sayfalar", 1200); bekle(400); break;
-            case "ayar-ici": s.dokunAd("Defter ayarları", 1500); bekle(500); s.geri(); bekle(400); break;
+            case "ayar-ici": s.dokunAd("Defter ayarları", 1500); bekle(500); s.geri(); bekle(500); break;
             case "arka-plan": s.tus(KeyEvent.KEYCODE_HOME); bekle(500 + r.nextInt(900)); s.baslat(false); bekle(700); break;
             case "ekran-kapat": s.tus(KeyEvent.KEYCODE_SLEEP); bekle(700); s.tus(KeyEvent.KEYCODE_WAKEUP); s.sh("wm dismiss-keyguard"); bekle(900); break;
             case "kitaplik": dogrula("kapatmadan"); kapat(); bekle(400); break;
@@ -146,7 +145,7 @@ final class Karisik extends Ortak {
         s.dokun(d.x(), d.y());
         bekle(350);
         // İkinci dokunuş menüyü açtıysa kapat.
-        if (s.var("Kalınlık")) { s.geri(); bekle(300); }
+        if (s.menuAcik()) { s.geri(); bekle(450); if (s.menuAcik()) { s.geri(); bekle(450); } }
         elde = ad;
         return true;
     }
@@ -188,7 +187,7 @@ final class Karisik extends Ortak {
             if (t % 10 == 0 || t == tur) {
                 org.json.JSONObject m = s.bellek();
                 pss.add(m.optDouble("pss") / 1024);
-                s.yaz(Surucu.j("tur", "senaryo", "t", t, "temiz", temiz, "uyusmaz", uyusmaz, "sure", seri(sure), "uiEnKotu", seri(ui), "bellek", m));
+                s.yaz(Surucu.j("tur", "senaryo", "tur_no", t, "temiz", temiz, "uyusmaz", uyusmaz, "sure", seri(sure), "uiEnKotu", seri(ui), "bellek", m));
             }
         }
         s.denetle("karisik", "senaryo-" + tur + "-tur", temiz == tur, "temiz", temiz, "adim", adimNo);

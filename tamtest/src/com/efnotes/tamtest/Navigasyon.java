@@ -17,22 +17,24 @@ final class Navigasyon extends Ortak {
 
     private void menuden(String ad) { if (!kitaplikta()) kitapligaDon(); s.dokunAd("Sol menüyü aç", 2500); bekle(380); s.dokunAd(ad, 2500); }
 
+    /** Kitaplık en son bakılan bölümü (Favoriler, Klasörler) hatırlar; defterler "Tüm defterler"dedir. */
+    private void tumu() { if (!kitaplikta()) kitapligaDon(); if (s.bul("Kucuk1") == null) { menuden("Tüm defterler"); s.bekle("Kucuk1", 3000); } }
+
     private void yeniden(String ad) { if (!kitaplikta()) kitapligaDon(); s.dokunAd("Yeni", 2500); bekle(300); s.dokunAd(ad, 2500); }
 
-    private void defterden(String ad) { if (!defterde()) { kitapligaDon(); ac("Kucuk1"); bekle(500); } s.dokunAd(ad, 2500); }
+    private void defterden(String ad) { if (!defterde()) { tumu(); ac("Kucuk1"); bekle(500); } s.dokunAd(ad, 2500); }
 
     void kur() {
-        yerler.put("Kitaplık", new Yer(() -> { if (!kitaplikta()) kitapligaDon(); }, "Yeni"));
+        yerler.put("Kitaplık", new Yer(this::tumu, "Kucuk1"));
         yerler.put("Favoriler", new Yer(() -> menuden("Favoriler"), "Favoriler"));
-        yerler.put("Son açılanlar", new Yer(() -> menuden("Son açılanlar"), "Son açılanlar"));
         yerler.put("Klasörler", new Yer(() -> menuden("Klasörler"), "Klasörler"));
         yerler.put("Çöp kutusu", new Yer(() -> menuden("Çöp kutusu"), "Çöp kutusu boş.", "Çöp kutusunu boşalt"));
         yerler.put("Bulut", new Yer(() -> menuden("Bulut"), "Google Drive'ı bağla", "Google Drive"));
-        yerler.put("Ayarlar", new Yer(() -> menuden("Ayarlar"), "Ayarlarda ara"));
+        yerler.put("Ayarlar", new Yer(() -> menuden("Ayarlar"), "Görünüm ve araçlar"));
         yerler.put("Yeni defter", new Yer(() -> yeniden("Yeni defter"), "Oluşturmadan kapat", "Oluştur"));
         yerler.put("Yeni ajanda", new Yer(() -> yeniden("Ajanda"), "Yan sekmeler", "Oluştur"));
         yerler.put("Yeni günlük", new Yer(() -> yeniden("Günlük"), "Sayfa tarzı", "Oluştur"));
-        yerler.put("Defter", new Yer(() -> { if (!defterde()) { kitapligaDon(); ac("Kucuk1"); } }, "Sayfalar"));
+        yerler.put("Defter", new Yer(() -> { if (!defterde()) { tumu(); ac("Kucuk1"); } }, "Sayfalar"));
         yerler.put("Defter › Sayfalar", new Yer(() -> defterden("Sayfalar"), "Sayfa seçenekleri"));
         yerler.put("Defter › Ayarlar", new Yer(() -> defterden("Defter ayarları"), "Defter ayarları"));
         yerler.put("Defter › Stickerlar", new Yer(() -> defterden("Stickerlar"), "Benimkiler", "Son kullanılanlar", "Favoriler"));
@@ -77,13 +79,13 @@ final class Navigasyon extends Ortak {
         // Geçiş bitmeden yeni geçiş ve üst üste geri.
         String[] ad = yerler.keySet().toArray(new String[0]);
         for (int i = 0; i < 60; i++) {
-            String a = ad[1 + r.nextInt(6)];
+            String a = ad[1 + r.nextInt(5)];
             s.dokunAd("Sol menüyü aç", 1500); bekle(r.nextInt(250)); s.dokunAd(a, 900); bekle(r.nextInt(200));
             for (int k = 0; k < 1 + r.nextInt(3); k++) { if (kitaplikta() && k > 0) break; s.geri(); bekle(r.nextInt(150)); }
             if (i % 10 == 9) { bekle(900); boolean ok = kitapligaDon() && s.ayakta("hizli-" + i); s.durul(2500); s.denetle("navigasyon", "hizli-gecis-" + i, ok); }
             else if (s.surec().isEmpty() || !kitaplikta()) kitapligaDon();
         }
-        for (int i = 0; i < 30; i++) { s.dokunAd("Sol menüyü aç", 1500); bekle(250); s.dokunAd("Son açılanlar", 900); bekle(200); }
+        for (int i = 0; i < 30; i++) { s.dokunAd("Sol menüyü aç", 1500); bekle(250); s.dokunAd("Favoriler", 900); bekle(200); }
         s.denetle("navigasyon", "ayni-ekran-30-kez", s.ayakta("ayni") && kitapligaDon());
         // Kitaplıkta geri tuşu uygulamadan çıkarır; dönünce kitaplık.
         kitapligaDon(); s.geri(); bekle(900); s.baslat(false); bekle(1200);

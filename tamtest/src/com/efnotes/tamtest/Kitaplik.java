@@ -20,6 +20,8 @@ final class Kitaplik extends Ortak {
 
     /** Pencerenin onay düğmesi: aynı ad birden çok yerde geçiyorsa en alttaki, dokunulabilir olan. */
     boolean onay(String... adlar) {
+        // Pencere büyürken düğmenin yeri değişir; durulunca dokunulur.
+        s.durul(3000);
         for (String ad : adlar) {
             Surucu.Dugum en = null;
             for (Surucu.Dugum d : s.ekran()) if (Surucu.uyar(d, ad) && (en == null || d.y() >= en.y())) en = d;
@@ -79,8 +81,15 @@ final class Kitaplik extends Ortak {
             t = simdi();
             s.dokunAd(tur, 2000);
             bekle(900);
-            if (s.var("Oluştur")) { t = simdi(); onay("Oluştur"); }
-            Surucu.Dugum ev = s.bekle("Kütüphane", 60000);
+            if (s.bekle("Oluştur", 2500) != null) {
+                t = simdi();
+                onay("Oluştur");
+                bekle(1500);
+                if (s.var("Oluşturmadan kapat") && s.var("Oluştur") && fazla(o, dosyalar()).isEmpty()) { s.not("olustur-ikinci-dokunus", tur); t = simdi(); onay("Oluştur"); }
+            }
+            // Tuval oluşturulunca açılmaz, kitaplığa eklenir; ötekiler açılır.
+            boolean tuval = tur.equals("Yeni tuval");
+            Surucu.Dugum ev = tuval ? s.bekle("Defter 1", 20000) : s.bekle("Kütüphane", 90000);
             long sure = simdi() - t;
             bekle(1800);
             Surucu.Kare k = s.kareOku();
@@ -164,16 +173,30 @@ final class Kitaplik extends Ortak {
     }
 
     private void siralama() {
-        hazirla("Kucuk0", "Kucuk1", "Kucuk2", "Kucuk3", "Kucuk4", "Kucuk5");
-        for (String sir : new String[]{"Ad", "Boyut", "Değiştirilme tarihi", "Oluşturulma tarihi"}) {
-            s.dokunAd("Görünüm seçenekleri", 2000); bekle(600);
-            s.dok("gorunum-secenekleri");
-            boolean v = s.dokunAd(sir, 1500);
-            bekle(600);
-            for (int i = 0; i < 3 && !kitaplikta() | s.var("Sırala"); i++) { s.geri(); bekle(500); }
+        hazirla();
+        // Ad, boyut ve tarih sıraları birbirinden farklı olsun: boyut 0<1<…<5, tarih 3,0,4,1,5,2 (sonuncusu en yeni).
+        int[] tarih = {3, 0, 4, 1, 5, 2};
+        for (int i = 0; i < 6; i++) { kopyala("Kucuk" + tarih[i], "Kucuk" + tarih[i]); bekle(1300); }
+        s.baslat(true); kitaplikBekle(15000); s.durul(4000);
+        java.util.Map<String, String> dogru = new java.util.LinkedHashMap<>();
+        dogru.put("Ad", "Kucuk0 Kucuk1 Kucuk2 Kucuk3 Kucuk4 Kucuk5");
+        dogru.put("Boyut", "Kucuk5 Kucuk4 Kucuk3 Kucuk2 Kucuk1 Kucuk0");
+        dogru.put("Değiştirilme tarihi", "Kucuk2 Kucuk5 Kucuk1 Kucuk4 Kucuk0 Kucuk3");
+        dogru.put("Oluşturulma tarihi", null);
+        for (String sir : dogru.keySet()) {
+            s.dokunAd("Görünüm seçenekleri", 2000); bekle(700); s.durul(2000);
+            // Geçerli sıralamanın yazılı olduğu alan listeyi açar.
+            Surucu.Dugum bas = s.bul("Sırala"), alan = null;
+            if (bas != null) for (Surucu.Dugum x : s.ekran()) if (Math.abs(x.y() - bas.y()) < 30 && x.x() > bas.x() + 60 && !x.yazi.isEmpty() && (alan == null || x.x() < alan.x())) alan = x;
+            if (alan != null) { s.dokun(alan.x(), alan.y()); bekle(700); s.durul(1500); }
+            s.dok("siralama-listesi");
+            Surucu.Dugum sec = s.sonuncu(sir);
+            boolean v = sec != null;
+            if (v) { s.dokun(sec.x(), sec.y()); bekle(700); }
+            for (int i = 0; i < 4 && (!kitaplikta() || s.var("Sırala")); i++) { s.geri(); bekle(600); }
             List<String> a = sira();
-            s.denetle("kitaplik", "sirala-" + sir, v && a.size() == 6 && kitaplikta(), "sira", String.join(" ", a));
-            if (sir.equals("Ad")) { List<String> b = new ArrayList<>(a); Collections.sort(b); List<String> c = new ArrayList<>(b); Collections.reverse(c); s.denetle("kitaplik", "ad-sirasi-dogru", a.equals(b) || a.equals(c)); }
+            String d = dogru.get(sir), g = String.join(" ", a);
+            s.denetle("kitaplik", "sirala-" + sir, v && a.size() == 6 && kitaplikta() && (d == null || d.equals(g)), "sira", g, "olmasi-gereken", d);
             s.baslat(true); kitaplikBekle(15000); s.durul(3000);
             s.denetle("kitaplik", "siralama-kaliyor-" + sir, sira().equals(a), "sonra", String.join(" ", sira()));
         }

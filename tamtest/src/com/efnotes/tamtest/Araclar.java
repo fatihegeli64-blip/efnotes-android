@@ -12,7 +12,7 @@ final class Araclar extends Ortak {
     static final String K = "Kucuk0";
     static final String[][] KALEMLER = {{"Kalem", "stroke:pen"}, {"Kesik çizgi", "stroke:dashed"}, {"Kaligrafi", "stroke:calligraphy"}, {"Hız", "stroke:speed"}, {"Sivrilen", "stroke:taper"}, {"Fosforlu kalem", "stroke:highlighter"}};
 
-    boolean menuAcik() { List<Surucu.Dugum> l = s.ekran(); return Surucu.bul(l, "Kalınlık") != null || Surucu.bul(l, "Boyut") != null || l.stream().anyMatch(d -> d.sinif.endsWith("SeekBar")); }
+    boolean menuAcik() { return s.menuAcik(); }
 
     /** Aracı eline alır; menüsü açıldıysa kapatır. Çubukta görünmüyorsa çubuğu kaydırır. */
     Surucu.Dugum sec(String ad) {
@@ -20,7 +20,7 @@ final class Araclar extends Ortak {
         if (d == null) return null;
         s.dokun(d.x(), d.y());
         bekle(400);
-        if (menuAcik()) { s.geri(); bekle(320); }
+        if (menuAcik()) { s.geri(); bekle(450); }
         return d;
     }
 
@@ -37,7 +37,8 @@ final class Araclar extends Ortak {
     void geriAl(String ne, Defter once, Defter sonra) {
         s.dokunAd("Geri al", 1500);
         Defter d = dosya(K, 2600);
-        s.denetle("araclar", ne + "-geri-al", d.farkliSayfa(once) == 0, "farkliSayfa", d.farkliSayfa(once), "dosya", d.toString());
+        s.denetle("araclar", ne + "-geri-al", d.ayniOgeler(once), "farkliSayfa", d.farkliSayfa(once), "dosya", d.toString());
+        s.denetle("araclar", ne + "-geri-al-katman-sirasi", d.farkliSayfa(once) == 0, "farkliSayfa", d.farkliSayfa(once));
         s.dokunAd("Yinele", 1500);
         d = dosya(K, 2600);
         s.denetle("araclar", ne + "-yinele", d.farkliSayfa(sonra) == 0, "farkliSayfa", d.farkliSayfa(sonra), "dosya", d.toString());
@@ -62,6 +63,11 @@ final class Araclar extends Ortak {
             Surucu.Dugum t = arac(a[0]);
             long bas = simdi();
             s.dokun(t.x(), t.y());
+            boolean renkler = false;
+            for (int i = 0; i < 40 && !(renkler = menuAcik()); i++) bekle(60);
+            s.denetle("araclar", a[0] + "-renk-menusu", renkler, "ms", simdi() - bas);
+            // Kalınlık ve öteki ayarlar "Ayarlar" düğmesinin arkasında.
+            s.dokunAd("Ayarlar", 1500);
             Surucu.Dugum kay = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.sinif.endsWith("SeekBar")) return x; return null; }, 2500);
             s.denetle("araclar", a[0] + "-menusu", kay != null, "ms", simdi() - bas);
             if (kay != null) {
@@ -70,8 +76,7 @@ final class Araclar extends Ortak {
                 kay = s.bul(x -> x.sinif.endsWith("SeekBar"));
                 s.dokun(kay.r.left + kay.r.width() * .8f, kay.y());
                 bekle(400);
-                s.geri();
-                bekle(400);
+                for (int i = 0; i < 3 && menuAcik(); i++) { s.geri(); bekle(450); }
                 o = dosya(K, 1500);
                 cizgi();
                 d = dosya(K, 2600);
@@ -80,6 +85,7 @@ final class Araclar extends Ortak {
                 s.denetle("araclar", a[0] + "-kalinlik-degisti", !yeni.isEmpty() && !yeni.equals(eski), "once", eski, "sonra", yeni);
                 ayar.put(a[0], yeni);
             }
+            for (int i = 0; i < 3 && menuAcik(); i++) { s.geri(); bekle(450); }
         }
         // Araçlar arası: her aracın kendi değeri duruyor mu?
         aracDurumu("araclar-arasi", ayar);
@@ -93,6 +99,7 @@ final class Araclar extends Ortak {
         List<String> y = dosya(K, 2600).yeniler(o);
         s.denetle("araclar", "son-arac-eldeki", y.size() == 1 && y.get(0).startsWith("stroke:highlighter"), "yeni", String.join(";", y));
 
+        renkSonraYaz();
         silgi();
         digerleri();
         s.not("bellek", s.bellek());
@@ -109,6 +116,25 @@ final class Araclar extends Ortak {
         }
     }
 
+    /** Kalem menüsünden renk seçip menüyü kapatmadan yazmaya başlayan kullanıcı: ilk çizgi kaybolmamalı. */
+    private void renkSonraYaz() {
+        for (int i = 0; i < 3; i++) {
+            sec("Kalem");
+            Defter o = dosya(K, 1500);
+            Surucu.Dugum t = arac("Kalem");
+            s.dokun(t.x(), t.y());
+            for (int j = 0; j < 40 && !menuAcik(); j++) bekle(60);
+            s.dokun(t.x() + 60 + i * 58, 215);
+            bekle(600);
+            if (i == 0) s.dok("renk-secildi");
+            boolean acik = menuAcik();
+            cizgi(); cizgi(); cizgi();
+            Defter d = dosya(K, 2600);
+            List<String> y = d.yeniler(o);
+            s.denetle("araclar", "renk-secip-hemen-yazma-" + i, y.size() == 3, "cizilen", 3, "dosyada", y.size(), "menuAcikti", acik, "yeni", String.join(";", y));
+        }
+    }
+
     private void silgi() {
         sec("Kalem");
         Defter bos = dosya(K, 1800);
@@ -116,14 +142,19 @@ final class Araclar extends Ortak {
         for (int i = 0; i < 4; i++) { s.kalem(new float[][]{{w * .58f, y + i * 26}, {w * .7f, y + 8 + i * 26}, {w * .82f, y + i * 26}}, 160); bekle(120); }
         Defter o = dosya(K, 2600);
         s.denetle("araclar", "silgi-oncesi-dort-cizgi", o.oge() - bos.oge() == 4, "eklenen", o.oge() - bos.oge());
-        sec("Silgi");
-        s.kareSifirla();
-        s.kalem(new float[][]{{w * .7f, y - 30}, {w * .7f, y + 120}}, 300);
-        Surucu.Kare k = s.kareOku();
-        Defter d = dosya(K, 2600);
-        s.denetle("araclar", "silgi-siler", d.farkliSayfa(o) == 1, "once", o.oge(), "sonra", d.oge(), "uiEn", k.uiEn);
-        geriAl("silgi", o, d);
-        s.dokunAd("Geri al", 1000);
+        for (int hiz : new int[]{2500, 1000, 500, 250, 120}) {
+            sec("Silgi");
+            s.kareSifirla();
+            s.kalem(new float[][]{{w * .7f, y - 30}, {w * .7f, y + 120}}, hiz);
+            Surucu.Kare k = s.kareOku();
+            Defter d = dosya(K, 2600);
+            s.denetle("araclar", "silgi-siler-" + hiz + "ms", o.oge() - d.oge() == 4, "silinen", o.oge() - d.oge(), "kare", k.kare, "uiEn", k.uiEn);
+            if (hiz == 2500) { geriAl("silgi", o, d); s.dokunAd("Geri al", 1000); }
+            else if (d.oge() < o.oge()) s.dokunAd("Geri al", 1000);
+            bekle(300);
+            o = dosya(K, 2200);
+        }
+        Defter d;
         // Kalemin arka ucu (silgi ucu) hangi araç seçili olursa olsun siler.
         sec("Kalem");
         o = dosya(K, 2200);
@@ -140,7 +171,8 @@ final class Araclar extends Ortak {
         for (String a : new String[]{"Kement", "Seç"}) {
             Defter o = dosya(K, 1800);
             if (sec(a) == null) { s.denetle("araclar", a + "-cubukta-yok", false); continue; }
-            s.kalem(new float[][]{{w * .54f, y - 40}, {w * .9f, y - 40}, {w * .9f, y + 130}, {w * .54f, y + 130}, {w * .54f, y - 40}}, 600);
+            if (a.equals("Seç")) s.kalem(new float[][]{{w * .54f, y - 40}, {w * .9f, y + 130}}, 500);
+            else s.kalem(new float[][]{{w * .54f, y - 40}, {w * .9f, y - 40}, {w * .9f, y + 130}, {w * .54f, y + 130}, {w * .54f, y - 40}}, 600);
             bekle(700);
             s.dok("secim-" + a);
             Surucu.Dugum sil = s.bekle("Sil", 1500);

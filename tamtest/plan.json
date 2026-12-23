@@ -2,120 +2,149 @@
  "apk_calismasi": "51380463142",
  "isler": [
   {
-   "ad": "deneme",
-   "is": "deneme",
-   "sure": "600",
-   "ek": ""
+   "ad": "senaryo-kisa",
+   "is": "senaryo",
+   "sure": "1500",
+   "ek": "-e tur 5"
+  },
+  {
+   "ad": "rastgele-kisa",
+   "is": "rastgele",
+   "sure": "1500",
+   "ek": "-e tohum 5 -e adim 120"
   },
   {
    "ad": "kesif",
    "is": "kesif",
-   "sure": "2400",
+   "sure": "4500",
    "ek": ""
   },
   {
    "ad": "acilis",
    "is": "acilis",
-   "sure": "900",
+   "sure": "1200",
    "ek": "",
    "ekran": "1200 1920 270"
   },
   {
    "ad": "kitaplik",
    "is": "kitaplik",
-   "sure": "1500",
+   "sure": "4500",
    "ek": ""
-  },
-  {
-   "ad": "ackapa",
-   "is": "ackapa",
-   "sure": "1500",
-   "ek": "-e tur 60"
   },
   {
    "ad": "kesinti",
    "is": "kesinti",
-   "sure": "1500",
+   "sure": "2700",
    "ek": ""
   },
   {
-   "ad": "ayarlar",
+   "ad": "ayar-gorunum",
    "is": "ayarlar",
-   "sure": "1500",
-   "ek": "-e sayfa Görünüm,Dokunma_ve_tuşlar"
+   "sure": "4500",
+   "ek": "-e sayfa Görünüm"
+  },
+  {
+   "ad": "ayar-cubuk",
+   "is": "ayarlar",
+   "sure": "4500",
+   "ek": "-e sayfa Araç_çubuğu,Kalem"
+  },
+  {
+   "ad": "ayar-dokunma",
+   "is": "ayarlar",
+   "sure": "4500",
+   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"
+  },
+  {
+   "ad": "ayar-yeni",
+   "is": "ayarlar",
+   "sure": "4500",
+   "ek": "-e sayfa Yeni_defterler,Metin_ve_kod"
+  },
+  {
+   "ad": "ayar-dosya",
+   "is": "ayarlar",
+   "sure": "4500",
+   "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"
   },
   {
    "ad": "ayardayanik",
    "is": "ayardayanik",
-   "sure": "1500",
-   "ek": ""
-  },
-  {
-   "ad": "menukitaplik",
-   "is": "menukitaplik",
-   "sure": "1500",
+   "sure": "4500",
    "ek": ""
   },
   {
    "ad": "menudefter",
    "is": "menudefter",
-   "sure": "1500",
+   "sure": "5400",
+   "ek": ""
+  },
+  {
+   "ad": "menukitaplik",
+   "is": "menukitaplik",
+   "sure": "4500",
    "ek": ""
   },
   {
    "ad": "navigasyon",
    "is": "navigasyon",
-   "sure": "1500",
+   "sure": "7200",
    "ek": ""
   },
   {
    "ad": "araclar",
    "is": "araclar",
-   "sure": "1500",
+   "sure": "3600",
    "ek": ""
   },
   {
-   "ad": "sayfalar",
-   "is": "sayfalar",
-   "sure": "1500",
+   "ad": "etki",
+   "is": "etki",
+   "sure": "4500",
    "ek": ""
   },
   {
    "ad": "kayip",
    "is": "kayip",
-   "sure": "1500",
-   "ek": ""
-  },
-  {
-   "ad": "arkaplan",
-   "is": "arkaplan",
-   "sure": "1500",
+   "sure": "3000",
    "ek": ""
   },
   {
    "ad": "buyuk",
    "is": "buyuk",
-   "sure": "1500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "etki",
-   "is": "etki",
-   "sure": "1500",
+   "sure": "7200",
    "ek": ""
   },
   {
-   "ad": "senaryo",
+   "ad": "ackapa-1000",
+   "is": "ackapa",
+   "sure": "19500",
+   "ek": "-e tur 1000"
+  },
+  {
+   "ad": "senaryo-100",
    "is": "senaryo",
-   "sure": "1500",
-   "ek": "-e tur 6"
+   "sure": "19500",
+   "ek": "-e tur 100"
   },
   {
-   "ad": "film",
-   "is": "film",
-   "sure": "900",
-   "ek": ""
+   "ad": "rastgele-a",
+   "is": "rastgele",
+   "sure": "10800",
+   "ek": "-e tohum 11 -e adim 1500"
+  },
+  {
+   "ad": "rastgele-b",
+   "is": "rastgele",
+   "sure": "10800",
+   "ek": "-e tohum 29 -e adim 1500"
+  },
+  {
+   "ad": "profil-7gun",
+   "is": "profil",
+   "sure": "19500",
+   "ek": "-e dakika 25"
   }
  ]
 }

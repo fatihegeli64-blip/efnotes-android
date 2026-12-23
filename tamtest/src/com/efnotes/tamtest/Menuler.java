@@ -21,7 +21,7 @@ final class Menuler extends Ortak {
 
     private void tabanAl() { s.durul(2500); taban = isimler(s.ekran()); tabanResim = s.kucuk(48, 80); }
 
-    private List<Surucu.Dugum> yeniler() { List<Surucu.Dugum> y = new ArrayList<>(); for (Surucu.Dugum d : s.ekran()) if (!d.isim().isEmpty() && !taban.contains(d.isim())) y.add(d); return y; }
+    private List<Surucu.Dugum> yeniler() { List<Surucu.Dugum> y = new ArrayList<>(); for (Surucu.Dugum d : s.ekran()) if (!d.isim().isEmpty() && !taban.contains(d.isim()) && !(defterYeri && d.r.bottom < 125)) y.add(d); return y; }
 
     private boolean acildiMi(long ms) { long son = simdi() + ms; do { if (yeniler().size() >= 2) return true; bekle(15); } while (simdi() < son); return false; }
 
@@ -67,8 +67,11 @@ final class Menuler extends Ortak {
             ui.add(kr.uiEn);
             if (kr.fps > 0) fps.add(kr.fps);
             if (i == 0) incele(ad);
+            boolean kl = klavye();
             t = simdi();
             s.geri();
+            // Klavye açıksa Android'de ilk geri yalnız klavyeyi indirir.
+            if (kl && !kapandiMi(900)) { s.geri(); if (i == 0) s.not("klavye-once-kapandi", ad); }
             if (!kapandiMi(2500)) { s.denetle("menu", ad + "-geri-kapatir", false, "kalan", kalan()); toparla(); break; }
             kapGeri.add((double) (simdi() - t));
             bekle(250);
@@ -80,7 +83,7 @@ final class Menuler extends Ortak {
         a.ac(); acildiMi(3000); bekle(350);
         Rect alan = alan();
         float dx = w * .5f, dy = h * .93f;
-        for (float[] p : new float[][]{{w * .08f, h * .9f}, {w * .92f, h * .9f}, {w * .5f, h * .95f}, {w * .05f, h * .5f}, {w * .95f, h * .5f}}) if (alan == null || !alan.contains((int) p[0], (int) p[1])) { dx = p[0]; dy = p[1]; break; }
+        for (float[] p : new float[][]{{w * .985f, h * .5f}, {w * .015f, h * .5f}, {w * .5f, h * .985f}}) if (alan == null || !alan.contains((int) p[0], (int) p[1])) { dx = p[0]; dy = p[1]; break; }
         long t = simdi();
         s.dokun(dx, dy);
         boolean k = kapandiMi(1800);
@@ -117,6 +120,8 @@ final class Menuler extends Ortak {
         s.denetle("menu", ad + "-acikken-arka-plan", s.ayakta(ad) && temiz(), "donunceAcik", durdu, "kalan", kalan());
     }
 
+    private boolean klavye() { return s.sh("dumpsys input_method").contains("mInputShown=true"); }
+
     private String kalan() { StringBuilder b = new StringBuilder(); for (Surucu.Dugum d : yeniler()) if (b.length() < 200) b.append(d.isim()).append(" / "); return b.toString(); }
 
     private double fark() { return Surucu.fark(tabanResim, s.kucuk(48, 80)); }
@@ -132,6 +137,7 @@ final class Menuler extends Ortak {
         StringBuilder kim = new StringBuilder();
         for (Surucu.Dugum d : s.ekran()) {
             if (taban.contains(d.isim()) && !d.isim().isEmpty()) continue;
+            if (defterYeri && d.r.bottom < 125) continue; // çubuğun kaydırılınca kesilen son düğmesi
             if (d.r.left < -1 || d.r.right > w + 1 || d.r.top < -1 || d.r.bottom > h + 1) tasan++;
             if (d.tik && d.acik) {
                 dokunulur++;
