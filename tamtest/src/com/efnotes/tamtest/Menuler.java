@@ -61,7 +61,7 @@ final class Menuler extends Ortak {
             long t = simdi();
             a.ac();
             if (!acildiMi(3000)) { s.denetle("menu", ad + "-acilir", false, "deneme", i); toparla(); return; }
-            ac.add((double) (simdi() - t));
+            ac.add((double) (simdi() - Math.max(t, s.sonDokunus)));
             bekle(420);
             Surucu.Kare kr = s.kareOku();
             ui.add(kr.uiEn);

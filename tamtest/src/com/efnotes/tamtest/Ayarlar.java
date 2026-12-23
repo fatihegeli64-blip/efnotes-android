@@ -62,11 +62,16 @@ final class Ayarlar extends Ortak {
     }
 
     boolean sayfaAc(String ad) {
-        if (!ayarlaraGit()) return false;
+        if (!ayarlaraGit() || !sayfayaDokun(ad)) return false;
+        s.durul(2000);
+        return true;
+    }
+
+    /** Ayarlar listesindeki [ad] satırına dokunur. */
+    boolean sayfayaDokun(String ad) {
         Surucu.Dugum d = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.tik && (Surucu.uyar(x, ad) || Surucu.uyarGevsek(x, ad))) return x; return Surucu.bul(l, ad); }, 2500);
         if (d == null) return false;
         s.dokun(d.x(), d.y());
-        s.durul(2000);
         return true;
     }
 

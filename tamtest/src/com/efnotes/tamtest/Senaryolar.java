@@ -27,6 +27,9 @@ final class Senaryolar {
             case "kitaplik": new Kitaplik(s).kos(); break;
             case "navigasyon": new Navigasyon(s).kos(); break;
             case "profil": new Profil(s).kos(Integer.parseInt(a.getString("dakika", "25"))); break;
+            case "altdefter": new Alt(s).defterici(); break;
+            case "altkitaplik": new Alt(s).kitaplikici(); break;
+            case "altayar": new Alt(s).ayarSayfalari(); break;
             case "deneme": deneme(s); break;
             default: throw new IllegalArgumentException("Bilinmeyen senaryo: " + is);
         }

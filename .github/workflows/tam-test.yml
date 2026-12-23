@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
   actions: read
+# Her gönderim ayrı çalışma: uzun tur sürerken ek senaryolar onu durdurmadan başlayabilsin.
 concurrency:
-  group: tam-test-${{ github.ref }}
+  group: tam-test-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   plan:

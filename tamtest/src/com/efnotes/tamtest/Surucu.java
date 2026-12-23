@@ -376,7 +376,11 @@ final class Surucu {
         ver(t, MotionEvent.ACTION_DOWN, p, arac, 0.6f, true);
         SystemClock.sleep(ms);
         ver(t, MotionEvent.ACTION_UP, p, arac, 0f, true);
+        sonDokunus = SystemClock.uptimeMillis();
     }
+
+    /** Son dokunuşun parmağın kalktığı an: açılma süreleri sürücünün düğme arama süresini saymasın diye. */
+    long sonDokunus;
 
     void uzunBas(float x, float y) { basKaldir(x, y, 1200, PARMAK); }
 

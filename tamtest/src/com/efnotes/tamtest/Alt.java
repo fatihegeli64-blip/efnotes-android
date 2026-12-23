@@ -1,0 +1,208 @@
+package com.efnotes.tamtest;
+
+import android.view.KeyEvent;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.json.JSONObject;
+
+/** Bölüm 12 D: alt pencereler, listeler, yan panel, ayar sayfaları ve Android'in kendi pencerelerine geçişler. */
+final class Alt extends Ortak {
+    Alt(Surucu s) { super(s); }
+
+    private Set<String> taban;
+
+    private Set<String> isimler() { Set<String> k = new HashSet<>(); for (Surucu.Dugum d : s.ekran()) if (!d.isim().isEmpty()) k.add(d.isim()); return k; }
+
+    private int yeni() { int n = 0; for (String a : isimler()) if (!taban.contains(a)) n++; return n; }
+
+    /** Taban ekrandaki adların en az onda sekizi yerinde ve fazlalık yok. */
+    private boolean tabanda() { Set<String> k = isimler(); int var = 0, fazla = 0; for (String a : taban) if (k.contains(a)) var++; for (String a : k) if (!taban.contains(a)) fazla++; return fazla == 0 && var >= taban.size() * .8; }
+
+    private boolean bek(java.util.function.BooleanSupplier b, long ms) { long son = simdi() + ms; do { if (b.getAsBoolean()) return true; bekle(15); } while (simdi() < son); return false; }
+
+    private boolean klavye() { return s.sh("dumpsys input_method").contains("mInputShown=true"); }
+
+    /** [ust] taban ekranı kurar; [ac] pencereyi açar; [kapat] verilmezse geri tuşu kapatır. */
+    void alt(String ad, Runnable ust, Runnable ac, Runnable kapat) {
+        int hata0 = s.basarisiz, tekrar = 0;
+        List<Double> a = new ArrayList<>(), k = new ArrayList<>(), ui = new ArrayList<>(), fps = new ArrayList<>();
+        JSONObject once = null;
+        try {
+            ust.run(); s.durul(2500); taban = isimler();
+            once = s.bellek();
+            for (int i = 0; i < 5; i++) {
+                s.kareSifirla();
+                long t = simdi();
+                ac.run(); tekrar++;
+                if (!bek(() -> yeni() >= 1, 4000)) { s.denetle("alt", ad + "-acilir", false, "deneme", i); break; }
+                a.add((double) (simdi() - Math.max(t, s.sonDokunus)));
+                bekle(450);
+                Surucu.Kare kr = s.kareOku();
+                ui.add(kr.uiEn);
+                if (kr.fps > 0) fps.add(kr.fps);
+                if (i == 0) incele(ad);
+                boolean kl = kapat == null && klavye();
+                t = simdi();
+                if (kapat == null) s.geri(); else kapat.run();
+                if (kl && !bek(this::tabanda, 900)) s.geri();
+                if (!bek(this::tabanda, 3000)) { s.denetle("alt", ad + "-kapaninca-ust-ekran", false, "fazla", yeni()); ust.run(); s.durul(2500); taban = isimler(); continue; }
+                k.add((double) (simdi() - Math.max(t, kapat == null ? t : s.sonDokunus)));
+                bekle(250);
+            }
+            s.denetle("alt", ad, a.size() == 5 && k.size() == 5, "acilma", seri(a), "kapanma", seri(k));
+            // Hızlı aç kapa: sonunda ekran tabanda ve uygulama ayakta.
+            for (int i = 0; i < 6; i++) { ac.run(); tekrar++; bekle(60 + r.nextInt(200)); if (kapat == null) s.geri(); else kapat.run(); bekle(60 + r.nextInt(150)); if (!bek(this::tabanda, 1200)) { ust.run(); s.durul(1500); taban = isimler(); } }
+            s.denetle("alt", ad + "-hizli-ac-kapa", s.ayakta(ad) && bek(this::tabanda, 4000), "fazla", yeni());
+        } catch (RuntimeException e) { s.denetle("alt", ad + "-surucu-hatasi", false, "hata", String.valueOf(e)); }
+        s.yaz(Surucu.j("tur", "matris", "bilesen", ad, "olcum", Surucu.j("acilma", seri(a), "kapanma", seri(k), "uiEn", seri(ui), "fpsYazilimGpu", seri(fps), "fpsEnAz", fps.isEmpty() ? null : java.util.Collections.min(fps)),
+            "bellekOnce", once, "bellekSonra", s.bellek(), "hata", s.basarisiz - hata0, "tekrar", tekrar));
+    }
+
+    private void incele(String ad) {
+        s.dok("alt-" + ad);
+        int tasan = 0, kucuk = 0, dok = 0;
+        StringBuilder kim = new StringBuilder();
+        for (Surucu.Dugum d : s.ekran()) {
+            if (taban.contains(d.isim()) && !d.isim().isEmpty()) continue;
+            if (d.r.left < -1 || d.r.right > w + 1 || d.r.top < -1 || d.r.bottom > h + 1) tasan++;
+            if (d.tik && d.acik) {
+                dok++;
+                float en = d.r.width() / s.yog, boy = d.r.height() / s.yog;
+                if (Math.min(en, boy) < 32) { kucuk++; if (kim.length() < 300) kim.append(d.isim()).append(' ').append(Math.round(en)).append('x').append(Math.round(boy)).append("; "); }
+            }
+        }
+        s.denetle("alt", ad + "-tasmiyor", tasan == 0, "tasan", tasan);
+        s.yaz(Surucu.j("tur", "dokunma-alani", "menu", ad, "dokunulur", dok, "32dpAlti", kucuk, "kim", kim.toString()));
+    }
+
+    /** Öndeki uygulama biz miyiz (açılır pencerelerin adı uygulamayı taşımadığı için odaktaki uygulamaya bakılır). */
+    private boolean bizde() {
+        String o = "";
+        for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l;
+        return o.contains(Surucu.PKT);
+    }
+
+    /** Android'in kendi penceresini (fotoğraf seçici, paylaşma, dosya) açan satır: açılmalı, geri dönünce aynı yer. */
+    void dis(String ad, Runnable ust, Runnable ac) {
+        for (int i = 0; i < 2; i++) {
+            ust.run(); s.durul(2500);
+            boolean defter = defterde();
+            ac.run();
+            boolean cikti = bek(() -> !bizde(), 8000);
+            bekle(1500);
+            if (i == 0) s.dok("dis-" + ad);
+            for (int g = 0; g < 5 && !bizde(); g++) { s.geri(); bekle(900); }
+            bekle(700);
+            boolean yer = bek(() -> defter ? defterde() || s.var("Geri al") || s.var("Kement") : kitaplikta() || s.var("Yeni"), 5000);
+            s.denetle("alt", "dis-" + ad + "-" + i, cikti && yer && s.ayakta(ad), "acildi", cikti, "dondu", yer);
+        }
+    }
+
+    private void defterTaban() {
+        for (int i = 0; i < 4 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); }
+        if (s.var("Sayfa seçenekleri")) { s.dokunAd("Sayfalar", 1000); bekle(700); }
+        if (!defterde()) { kitapligaDon(); ac("Kucuk1"); bekle(1500); ileri(); bekle(900); }
+        new Araclar(s).sec("Kalem");
+        bekle(300);
+    }
+
+    private void menuUstu(String m) { defterTaban(); s.dokunAd(m, 1500); bekle(700); }
+
+    void defterici() {
+        hazirla("Kucuk0", "Kucuk1");
+        Runnable panel = () -> { defterTaban(); s.dokunAd("Sayfalar", 1500); bekle(900); };
+        alt("Sayfalar paneli", this::defterTaban, () -> s.dokunAd("Sayfalar", 1500), () -> s.dokunAd("Sayfalar", 1500));
+        alt("Sayfa seçenekleri", panel, () -> s.dokunAd("Sayfa seçenekleri", 1500), null);
+        // Panel açıkken: sekmeler, sayfa çevirme, yakınlaştırma, arka plan, kaydırma.
+        panel.run();
+        for (String t : new String[]{"İçindekiler", "Yer imleri"}) { s.kareSifirla(); boolean v = s.dokunAd(t, 1500); bekle(700); s.dok("panel-" + t); s.denetle("alt", "panel-sekme-" + t, v && s.ayakta(t), "uiEn", s.kareOku().uiEn); }
+        panel.run();
+        ileri(); bekle(900); geriSayfa(); bekle(900);
+        s.denetle("alt", "panel-acikken-sayfa-cevirme", s.var("Sayfa seçenekleri") && s.ayakta("panel"));
+        yakin(); bekle(700); s.resim("panel-yakin"); sigdir();
+        s.denetle("alt", "panel-acikken-yakinlastirma", s.var("Sayfa seçenekleri") && s.ayakta("panel"));
+        s.tus(KeyEvent.KEYCODE_HOME); bekle(900); s.baslat(false); bekle(1200);
+        s.denetle("alt", "panel-acikken-arka-plan", s.var("Sayfa seçenekleri") && defterde());
+        s.kaydir(w * .12f, h * .8f, w * .12f, h * .3f, 260); bekle(700); s.resim("panel-kaydi");
+        s.denetle("alt", "panel-kaydirma", s.ayakta("panel") && defterde());
+        alt("Defterde ara", this::defterTaban, () -> s.dokunAd("Ara", 1500), null);
+        for (String a : new String[]{"Stil", "Kenar boşluğu", "Sayfa görünümü"}) alt("Defter ayarları › " + a, () -> menuUstu("Defter ayarları"), () -> s.dokunAd(a, 1500), null);
+        for (String a : new String[]{"Favoriler", "Benimkiler"}) alt("Stickerlar › " + a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500), null);
+        alt("Sayfada uzun basma", () -> { defterTaban(); new Araclar(s).sec("Kaydır"); }, () -> s.uzunBas(w * .72f, h * .6f), null);
+        for (String a : new String[]{"Resim ekle…", "Fotoğraf çek", "Dosyadan ses…"}) dis(a, () -> menuUstu("Ekle"), () -> s.dokunAd(a, 1500));
+        for (String a : new String[]{"Fotoğraftan sticker", "Sticker sayfası"}) dis(a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500));
+        ses();
+    }
+
+    private void ses() {
+        s.sh("pm grant " + Surucu.PKT + " android.permission.RECORD_AUDIO");
+        defterTaban();
+        Defter o = dosya("Kucuk1", 1700);
+        s.dokunAd("Ekle", 1500); bekle(700);
+        boolean v = s.dokunAd("Ses kaydet", 1500);
+        bekle(1500);
+        s.dok("ses-kaydediliyor");
+        yaz(3, w * .56f, h * .5f);
+        bekle(1500);
+        boolean d = s.dokunAd("Durdur ve yerleştir", 1200) || s.dokunAd("Durdur", 1200);
+        bekle(2500);
+        s.dok("ses-bitti");
+        Defter y = dosya("Kucuk1", 3000);
+        s.denetle("alt", "ses-kaydi", v && d && y.hata == null && y.oge() - o.oge() == 4 && s.ayakta("ses"), "eklenen", y.oge() - o.oge(), "ne", String.join(";", y.yeniler(o)));
+    }
+
+    private void kitaplikTaban() {
+        for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("Ayarlar")); i++) { s.geri(); bekle(600); if (s.surec().isEmpty() || !bizde()) { s.baslat(false); bekle(900); } }
+        if (!kitaplikta()) kitapligaDon();
+    }
+
+    private void uzun(String ad) { Surucu.Dugum d = kapak(ad); if (d != null) s.uzunBas(d.x(), d.y() - 150); bekle(700); }
+
+    void kitaplikici() {
+        hazirla("Kucuk0", "Kucuk1", "Kucuk2");
+        // Arama.
+        kitaplikTaban();
+        boolean v = s.dokunAd("Defter adı ara", 1500);
+        bekle(900);
+        s.dok("arama-acik");
+        Surucu.Dugum yz = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 2500);
+        if (yz != null) s.yaziGir(yz, "Kucuk1");
+        bekle(1200);
+        s.dok("arama-sonuc");
+        s.denetle("alt", "kitaplikta-arama", v && yz != null && s.var("Kucuk1") && !s.var("Kucuk0") && !s.var("Kucuk2"));
+        for (int i = 0; i < 3 && !(s.var("Kucuk0") && s.var("Kucuk2")); i++) { s.geri(); bekle(700); }
+        s.denetle("alt", "arama-kapaninca-hepsi", s.var("Kucuk0") && s.var("Kucuk1") && s.var("Kucuk2") && kitaplikta());
+        Runnable bas = () -> { kitaplikTaban(); uzun("Kucuk1"); };
+        for (String a : new String[]{"Diğer", "Yeniden adlandır", "Klasöre taşı", "Renk ver"}) {
+            // Bu satırlar basılı tutma menüsünü kapatıp yerine kendi penceresini açar; taban kitaplığın kendisidir.
+            alt("Kitap › " + a, this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd(a, 1500); }, () -> { s.geri(); if (!bek(this::tabanda, 1100)) { s.geri(); if (!bek(this::tabanda, 1100)) s.geri(); } });
+        }
+        for (String a : new String[]{"Paylaş", "PDF olarak kaydet"}) dis(a, bas, () -> s.dokunAd(a, 1500));
+        // Birden çok seçme.
+        bas.run();
+        v = s.dokunAd("Birden çok seç", 1500);
+        bekle(900);
+        s.dok("cok-secim");
+        Surucu.Dugum d = s.bul("Kucuk2");
+        if (d != null) { s.dokun(d.x(), d.y() - 150); bekle(700); }
+        s.dok("cok-secim-iki");
+        boolean defterAcilmadi = !defterde();
+        s.geri(); bekle(900);
+        s.denetle("alt", "birden-cok-secme", v && defterAcilmadi && kitaplikta() && s.var("Kucuk2") && s.ayakta("secim"));
+        alt("Sıralama listesi", () -> { kitaplikTaban(); s.dokunAd("Görünüm seçenekleri", 1500); bekle(800); }, () -> s.dokunAd("Değiştirilme", 1500), null);
+        Runnable yd = () -> { kitaplikTaban(); s.dokunAd("Yeni", 1500); bekle(500); s.dokunAd("Yeni defter", 1500); bekle(1500); };
+        alt("Yeni defter › Özelleştir", yd, () -> s.dokunAd("Özelleştir", 1500), null);
+        alt("Yeni defter › Sayfa boyutu", yd, () -> { Surucu.Dugum b = s.bul("Sayfa boyutu"); if (b != null) s.dokun(w * .82f, b.y()); }, null);
+        alt("Yeni defter › Şablon süzgeci", yd, () -> s.dokunAd("Tümü", 1500), null);
+        kitaplikTaban();
+    }
+
+    /** On ayar sayfasının her biri: açılma, kapanma, hızlı aç kapa. */
+    void ayarSayfalari() {
+        hazirla("Kucuk0");
+        Ayarlar ay = new Ayarlar(s);
+        for (String p : Ayarlar.SAYFA) alt("Ayarlar › " + p, () -> { if (!s.var("Görünüm ve araçlar")) { kitaplikTaban(); ay.ayarlaraGit(); } }, () -> ay.sayfayaDokun(p), null);
+    }
+}
