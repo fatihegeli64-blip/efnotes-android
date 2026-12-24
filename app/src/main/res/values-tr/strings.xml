@@ -348,6 +348,9 @@
     <string name="tab_unload_body">Bellek açmak için Efnotes en az kullanılan sekmeleri kapatır. Sıradaki “%1$s” ve değişiklikleri dosyasına kaydedilmedi.</string>
     <string name="paste_image">Resmi yapıştır</string>
     <string name="insert_image_ellipsis">Resim ekle…</string>
+    <string name="insert_picture_page">Resmi sayfa yap…</string>
+    <string name="picture_whole">Tamamını göster</string>
+    <string name="picture_fill">Sayfayı doldur</string>
     <string name="toolbar_settings_chip">Ayarlar</string>
     <string name="lbl_pan">Kaydır</string>
     <string name="lbl_select">Seç</string>
@@ -1480,6 +1483,10 @@
     <plurals name="items_count">
         <item quantity="one">%d öğe</item>
         <item quantity="other">%d öğe</item>
+    </plurals>
+    <plurals name="pages_added">
+        <item quantity="one">%d sayfa eklendi</item>
+        <item quantity="other">%d sayfa eklendi</item>
     </plurals>
     <plurals name="pages_count">
         <item quantity="one">%d sayfa</item>

@@ -136,6 +136,8 @@ fun SidePanel(
     onSavePagesAsPdf: (indices: List<Int>) -> Unit = {},
     onSavePagesAsImages: (indices: List<Int>) -> Unit = {},
     onInsertPdf: (after: Int) -> Unit = {},
+    /** Efnotes: pictures picked become pages of their own after that page. */
+    onInsertPicturePages: (after: Int) -> Unit = {},
     onImportTemplate: () -> Unit = {},
     onTemplateFromImage: (com.xnotes.core.template.TemplateKind) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -185,7 +187,7 @@ fun SidePanel(
         val on = SidePanelTab.entries[swap.shown].let { if (it == SidePanelTab.ANNOTATIONS && !editor.hasPdf) SidePanelTab.PAGES else it }
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().then(swap.slide)) {
             when (on) {
-                SidePanelTab.PAGES -> PagesTab(editor, onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf) { pickingCover = true }
+                SidePanelTab.PAGES -> PagesTab(editor, onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf, onInsertPicturePages) { pickingCover = true }
                 SidePanelTab.CONTENTS -> ContentsTab(editor)
                 SidePanelTab.BOOKMARKS -> BookmarksTab(editor)
                 SidePanelTab.ANNOTATIONS -> AnnotationsTab(editor)
@@ -303,6 +305,7 @@ private fun PagesTab(
     onSavePagesAsPdf: (List<Int>) -> Unit,
     onSavePagesAsImages: (List<Int>) -> Unit,
     onInsertPdf: (Int) -> Unit,
+    onInsertPicturePages: (Int) -> Unit,
     onPickCover: () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -467,7 +470,7 @@ private fun PagesTab(
         ) {
             itemsIndexed(pages, key = { _, page -> page.uid }) { index, page ->
                 val carried = drag?.pages?.any { it === page } == true
-                PageThumb(editor, index, page, selecting, settled, carried, reading, Modifier.animateItem(), onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf, onPickCover)
+                PageThumb(editor, index, page, selecting, settled, carried, reading, Modifier.animateItem(), onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf, onInsertPicturePages, onPickCover)
             }
         }
         drag?.let { d ->
@@ -583,6 +586,7 @@ private fun PageThumb(
     onSavePagesAsPdf: (List<Int>) -> Unit,
     onSavePagesAsImages: (List<Int>) -> Unit,
     onInsertPdf: (Int) -> Unit,
+    onInsertPicturePages: (Int) -> Unit,
     onPickCover: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -647,7 +651,7 @@ private fun PageThumb(
                     }
                     PageContextMenu(
                         editor, index, page.cover, page.pdfPage != null, menuOpen, { menuOpen = false }, { sizing = true }, { extracting = it },
-                        onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf, onPickCover,
+                        onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf, onInsertPicturePages, onPickCover,
                     )
                 }
             }
@@ -714,6 +718,7 @@ private fun PageContextMenu(
     onSavePagesAsPdf: (List<Int>) -> Unit,
     onSavePagesAsImages: (List<Int>) -> Unit,
     onInsertPdf: (Int) -> Unit,
+    onInsertPicturePages: (Int) -> Unit,
     onPickCover: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -744,6 +749,7 @@ private fun PageContextMenu(
                     MenuDivider()
                 }
                 MenuItem(stringResource(R.string.add_page), XnotesIcons.plus, onClick = { editor.insertPageAfter(index); onDismiss() })
+                MenuItem(stringResource(R.string.insert_picture_page), XnotesIcons.picturePage, onClick = { onInsertPicturePages(index); onDismiss() })
                 MenuItem(stringResource(R.string.insert_pdf), XnotesIcons.importDoc, onClick = { onInsertPdf(index); onDismiss() })
                 MenuItem(stringResource(R.string.duplicate), XnotesIcons.duplicate, onClick = { onDismiss(); editor.duplicatePages(one) })
                 MenuItem(stringResource(R.string.copy), XnotesIcons.copy, onClick = { editor.copyPages(one); onDismiss() })

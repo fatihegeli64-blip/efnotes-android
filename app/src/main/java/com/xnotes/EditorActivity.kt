@@ -654,6 +654,15 @@ private fun EditorScreen(
         if (uri != null && pane != null) pane.attachAudio(uri)
     }
 
+    // Efnotes: pictures picked to be pages of their own, right after the page they were asked from.
+    var pendingPicturePages by remember { mutableStateOf<PendingPdfInsert?>(null) }
+    val insertPicturePagesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(60)) { uris ->
+        val pending = pendingPicturePages; pendingPicturePages = null
+        if (uris.isNotEmpty() && pending != null) {
+            pending.editor.insertPicturePages(pending.after, uris.map { uri -> { resolver.openInputStream(uri)?.use { it.readBytes() } } })
+        }
+    }
+
     // A PDF picked from a page's menu in the side panel; its pages go in right after that page.
     val insertPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val pending = pendingPdfInsert; pendingPdfInsert = null
@@ -1277,6 +1286,10 @@ private fun EditorScreen(
                     pendingPdfInsert = PendingPdfInsert(pane, after)
                     insertPdfLauncher.launch(arrayOf("application/pdf"))
                 },
+                onInsertPicturePages = { pane, after ->
+                    pendingPicturePages = PendingPdfInsert(pane, after)
+                    insertPicturePagesLauncher.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
             )
             if (!tabs.home && (editor.noteOpen || editor.secondary?.noteOpen == true)) {
                 val keepAwake = remember(editor.prefsVersion) { editor.preferences.keepScreenOn }
@@ -1492,7 +1505,7 @@ private class PendingInsert(val editor: Editor, val at: com.xnotes.core.geometry
 /** Side-panel pages of [editor] waiting on a SAF "Save as" destination. */
 private class PendingPages(val editor: Editor, val pages: List<Int>)
 
-/** A side-panel "Insert PDF" waiting on the picker: the pane, and the page its pages go after. */
+/** A side-panel "Insert PDF", or pictures to be pages, waiting on the picker: the pane, and the page they go after. */
 private class PendingPdfInsert(val editor: Editor, val after: Int)
 
 /** Explorer picks waiting on the file their PDFs go to; [onStarted] runs once one is chosen. */
@@ -1576,6 +1589,8 @@ private class PaneActions(
     val onSavePagesAsPdf: (Editor, List<Int>) -> Unit,
     val onSavePagesAsImages: (Editor, List<Int>) -> Unit,
     val onInsertPdf: (Editor, Int) -> Unit,
+    /** Efnotes: pick pictures that become pages of their own after that page. */
+    val onInsertPicturePages: (Editor, Int) -> Unit,
 )
 
 /** A recording's file name when it leaves the app: its name, made safe for any folder, and its format. */
@@ -1763,6 +1778,7 @@ private fun PaneBar(editor: Editor, actions: PaneActions, closable: Boolean) {
                 onToggleFullscreen = actions.onToggleFullscreen,
                 onOpenBackstage = actions.onOpenBackstage,
                 onInsertImage = { actions.onInsertImage(editor, null) },
+                onInsertPicturePages = { actions.onInsertPicturePages(editor, editor.state.pageToFollow()) },
                 onAddStickers = actions.onAddStickers,
                 onClosePane = onClose,
                 onImportTemplate = actions.onImportTemplate,
@@ -1911,6 +1927,7 @@ private fun EditorPane(
                             onSavePagesAsPdf = { pages -> actions.onSavePagesAsPdf(editor, pages) },
                             onSavePagesAsImages = { pages -> actions.onSavePagesAsImages(editor, pages) },
                             onInsertPdf = { after -> actions.onInsertPdf(editor, after) },
+                            onInsertPicturePages = { after -> actions.onInsertPicturePages(editor, after) },
                             onImportTemplate = actions.onImportTemplate,
                             onTemplateFromImage = actions.onTemplateFromImage,
                             modifier = m,

@@ -285,6 +285,9 @@
     <string name="close_pane">关闭此窗格</string>
     <string name="paste_image">粘贴图片</string>
     <string name="insert_image_ellipsis">插入图片…</string>
+    <string name="insert_picture_page">将图片插入为页面…</string>
+    <string name="picture_whole">显示完整图片</string>
+    <string name="picture_fill">铺满页面</string>
     <string name="take_photo">拍照</string>
     <string name="toolbar_settings_chip">设置</string>
     <string name="lbl_pan">Pan</string>
@@ -873,6 +876,9 @@
     <string name="see_all">查看全部</string>
     <string name="pinned">固定的文件夹</string>
     <string name="in_folder">%1$s 中</string>
+    <plurals name="pages_added">
+        <item quantity="other">已添加 %d 页</item>
+    </plurals>
     <plurals name="pages_count">
         <item quantity="other">%d 页</item>
     </plurals>

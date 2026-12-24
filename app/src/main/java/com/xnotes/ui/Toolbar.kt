@@ -96,6 +96,7 @@ fun Toolbar(
     onInsertImage: () -> Unit,
     onAddStickers: () -> Unit,
     onClosePane: (() -> Unit)? = null,
+    onInsertPicturePages: () -> Unit = {},
     onImportTemplate: () -> Unit = {},
     onInsertAudio: () -> Unit = {},
     onRecordAudio: () -> Unit = {},
@@ -148,6 +149,7 @@ fun Toolbar(
                     setSwitcherIndex = { switcherIndex = it },
                     onOpenBackstage = onOpenBackstage,
                     onInsertImage = onInsertImage,
+                    onInsertPicturePages = onInsertPicturePages,
                     onAddStickers = onAddStickers,
                     onInsertAudio = onInsertAudio,
                     onRecordAudio = onRecordAudio,
@@ -174,6 +176,7 @@ private fun ToolbarItemView(
     setSwitcherIndex: (Int?) -> Unit,
     onOpenBackstage: () -> Unit,
     onInsertImage: () -> Unit,
+    onInsertPicturePages: () -> Unit,
     onAddStickers: () -> Unit,
     onInsertAudio: () -> Unit,
     onRecordAudio: () -> Unit,
@@ -201,7 +204,7 @@ private fun ToolbarItemView(
         ToolbarItem.RULER ->
             ToolbarIcon(XnotesIcons.ruler, stringResource(R.string.tool_ruler), active = editor.rulerVisible, label = stringResource(R.string.lbl_ruler)) { editor.toggleRuler() }
 
-        ToolbarItem.IMAGE -> NoteInsertMenu(editor, onInsertImage, onTakePhoto, onAddStickers, onInsertAudio, onRecordAudio)
+        ToolbarItem.IMAGE -> NoteInsertMenu(editor, onInsertImage, onInsertPicturePages, onTakePhoto, onAddStickers, onInsertAudio, onRecordAudio)
 
         ToolbarItem.UNDO -> ToolbarIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = editor.canUndo, shortcut = Keys.UNDO, label = stringResource(R.string.lbl_undo)) { editor.undo() }
         ToolbarItem.REDO -> ToolbarIcon(XnotesIcons.redo, stringResource(R.string.redo), enabled = editor.canRedo, shortcut = Keys.REDO, label = stringResource(R.string.lbl_redo)) { editor.redo() }
@@ -634,12 +637,13 @@ internal fun Rule() {
 }
 
 @Composable
-private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onTakePhoto: () -> Unit, onAddStickers: () -> Unit, onInsertAudio: () -> Unit, onRecordAudio: () -> Unit) {
+private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onInsertPicturePages: () -> Unit, onTakePhoto: () -> Unit, onAddStickers: () -> Unit, onInsertAudio: () -> Unit, onRecordAudio: () -> Unit) {
     // Efnotes: no stickers here, they have their own button on the bar.
     InsertButton(
         owner = editor,
         imageRows = listOf(
             InsertRow(XnotesIcons.image, stringResource(R.string.insert_image_ellipsis)) { onInsertImage() },
+            InsertRow(XnotesIcons.picturePage, stringResource(R.string.insert_picture_page)) { onInsertPicturePages() },
             InsertRow(XnotesIcons.camera, stringResource(R.string.take_photo)) { onTakePhoto() },
             InsertRow(XnotesIcons.paste, stringResource(R.string.paste_image)) { editor.pasteImage() },
         ),

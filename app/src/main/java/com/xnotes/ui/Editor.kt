@@ -738,7 +738,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val shown = runCatching { state.drawablePageRange() }.getOrNull()
         lockedOf = doc
         lockedOn = shown
-        lockedInView = shown?.sumOf { i -> doc.pages.getOrNull(i)?.items?.count { it.locked } ?: 0 } ?: 0
+        lockedInView = shown?.sumOf { i -> doc.pages.getOrNull(i)?.let { lockedBy(it).size } ?: 0 } ?: 0
+    }
+
+    /** What was locked on [page] by hand: a picture that is the page itself is not, and stays put when the rest is let go. */
+    private fun lockedBy(page: Page): List<com.xnotes.core.model.CanvasItem> {
+        if (page.items.none { it.locked }) return emptyList()
+        val paper = com.xnotes.core.model.PicturePage.of(page.items, state.footprint(page))
+        return page.items.filter { it.locked && it !== paper }
     }
 
     /** The view moved: another count only where other pages came into it, since zooming and panning ask this every frame. */
@@ -749,7 +756,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Efnotes: release every locked item on the pages in view, so stickers pinned earlier can be edited again. */
     fun unlockInView() {
         val pages = state.document.pages
-        val items = state.drawablePageRange().flatMap { i -> pages.getOrNull(i)?.items?.filter { it.locked }.orEmpty() }
+        val items = state.drawablePageRange().flatMap { i -> pages.getOrNull(i)?.let { lockedBy(it) }.orEmpty() }
         for (item in items) controller.unlockItem(item)
         released.addAll(items)
         countLockedInView()
@@ -8915,6 +8922,95 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Insert a blank page right after [index] (sized from it) and reveal it. */
     fun insertPageAfter(index: Int) {
         goToPage(insertBlankPageAt(index + 1, index))
+    }
+
+    /**
+     * Efnotes: each picture [reads] give becomes a page of its own after page [after], in their order and as one undo
+     * step: the note's next page size, the picture lying on it as the paper does (see [com.xnotes.core.model.PicturePage]).
+     * The files are written, measured and read off the main thread. One picture whose shape is not the page's can be
+     * switched between whole and filling from the message.
+     */
+    fun insertPicturePages(after: Int, reads: List<() -> ByteArray?>) {
+        val doc = state.document
+        val before = doc.pages.getOrNull(after.coerceIn(0, doc.pages.lastIndex)) ?: return
+        autosaveScope.launch {
+            placing.withLock {
+                val (w, h) = doc.blankPageSize(before)
+                val scales = state.inkScales(before)
+                val pages = ArrayList<Page>()
+                for (read in reads) {
+                    val item = withContext(Dispatchers.IO) { pictureOf(read) } ?: continue
+                    // Bare paper: where the picture leaves some free, no lines run beside it.
+                    val page = Page(w, h, style = PageStyle(template = com.xnotes.core.model.PageTemplates.NONE))
+                    val paper = state.footprint(page)
+                    com.xnotes.core.model.PicturePage.lay(item, paper, fill = com.xnotes.core.model.PicturePage.fills(item.standingW, item.standingH, paper))
+                    page.items.add(item)
+                    pages.add(page)
+                    withContext(Dispatchers.IO) { readAhead(item, scales) }
+                }
+                val at = state.document.pages.indexOf(before)
+                if (state.document !== doc || !noteOpen || at < 0) {
+                    for (p in pages) (p.items.first() as ImageItem).image.file.delete()
+                    return@withLock
+                }
+                if (pages.isEmpty()) {
+                    message = appContext.getString(R.string.err_read_image)
+                    return@withLock
+                }
+                landPages(pages, at, emptyList())
+                if (pages.size < reads.size) message = appContext.getString(R.string.err_read_image) else sayPicturePages(doc, pages, scales)
+            }
+        }
+    }
+
+    /** What [read] gives, kept in a file and measured, turned the way its camera's EXIF data says; null when it is no picture. */
+    private fun pictureOf(read: () -> ByteArray?): ImageItem? {
+        val file = runCatching { read()?.let { b -> java.io.File.createTempFile("img", null, imageDir).apply { writeBytes(b) } } }.getOrNull() ?: return null
+        val size = imageCodec.probeFile(file.path)
+        if (size == null || size.width <= 0 || size.height <= 0) {
+            file.delete()
+            return null
+        }
+        return ImageItem(ImageData(file, size.width, size.height), Rect(0.0, 0.0, 1.0, 1.0), orientation = com.xnotes.platform.ImageDecoder.exifTurn(file.path))
+            .also { it.locked = true }
+    }
+
+    /** Decode [item] down to the sizes it is about to be drawn at, so drawing it waits for nothing. */
+    private fun readAhead(item: ImageItem, scales: Set<Double>) {
+        for (z in scales) runCatching {
+            val (across, down) = item.boxAt(z)
+            com.xnotes.platform.ImageDecoder.cachedSampledFile(item.image.file.path, across, down)
+        }
+    }
+
+    /** Say that [pages] came; the button takes them back, or switches a lone picture of another shape between whole and filling. */
+    private fun sayPicturePages(doc: Document, pages: List<Page>, scales: Set<Double>) {
+        val added = history.nextUndo
+        val page = pages.singleOrNull()
+        val text = if (page != null) appContext.getString(R.string.page_added) else appContext.resources.getQuantityString(R.plurals.pages_added, pages.size, pages.size)
+        val item = page?.items?.first() as? ImageItem
+        val paper = page?.let { state.footprint(it) }
+        if (item == null || paper == null || com.xnotes.core.model.PicturePage.leftOut(item.standingW, item.standingH, paper) < 0.005) {
+            say(text, appContext.getString(R.string.undo) to { if (state.document === doc && history.nextUndo === added) undo() })
+            return
+        }
+        // Still the same step: undoing takes the page away whichever way the picture lies on it.
+        fun offer(filled: Boolean) {
+            say(text, appContext.getString(if (filled) R.string.picture_whole else R.string.picture_fill) to {
+                if (state.document === doc && page.items.firstOrNull() === item && item.locked) {
+                    com.xnotes.core.model.PicturePage.lay(item, paper, fill = !filled)
+                    autosaveScope.launch {
+                        withContext(Dispatchers.IO) { readAhead(item, scales) }
+                        state.invalidatePage(page)
+                        doc.dirty = true
+                        refreshContent()
+                        view.requestRender()
+                        if (state.document === doc) offer(!filled)
+                    }
+                }
+            })
+        }
+        offer(com.xnotes.core.model.PicturePage.fills(item.standingW, item.standingH, paper))
     }
 
     /** A PDF joined onto the note's source: the source to keep, where its pages start in it, and their sizes. */

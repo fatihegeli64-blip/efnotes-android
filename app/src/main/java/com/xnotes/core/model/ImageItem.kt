@@ -38,6 +38,10 @@ class ImageItem(
     override var group: Int? = null
     override var sync: SyncMark? = null
 
+    /** Efnotes: how wide and high all of [image] is, in its px, once [orientation] has turned it. */
+    val standingW: Double get() = (if (orientation % 180 != 0) image.height else image.width).toDouble()
+    val standingH: Double get() = (if (orientation % 180 != 0) image.width else image.height).toDouble()
+
     override fun paint(r: Renderer) = r.drawImage(image, rect, orientation, angle, flip, part)
 
     override fun bounds(): Rect = if (angle == 0.0) rect else Rect.bounding(corners())

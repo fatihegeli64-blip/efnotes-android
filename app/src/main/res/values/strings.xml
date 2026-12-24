@@ -358,6 +358,9 @@
     <string name="tab_unload_body">To free memory, Efnotes unloads the tabs used least recently. “%1$s” is next, and its changes are not saved to its file.</string>
     <string name="paste_image">Paste image</string>
     <string name="insert_image_ellipsis">Insert image…</string>
+    <string name="insert_picture_page">Insert image as page…</string>
+    <string name="picture_whole">Show whole</string>
+    <string name="picture_fill">Fill page</string>
     <string name="toolbar_settings_chip">Settings</string>
     <string name="lbl_pan">Pan</string>
     <string name="lbl_select">Select</string>
@@ -1151,6 +1154,10 @@
     <string name="see_all">See all</string>
     <string name="pinned">Pinned folders</string>
     <string name="in_folder">In %1$s</string>
+    <plurals name="pages_added">
+        <item quantity="one">%d page added</item>
+        <item quantity="other">%d pages added</item>
+    </plurals>
     <plurals name="pages_count">
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>
