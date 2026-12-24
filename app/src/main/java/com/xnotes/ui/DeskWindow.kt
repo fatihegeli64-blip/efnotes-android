@@ -80,8 +80,7 @@ import kotlinx.coroutines.flow.first
 /*
  * Efnotes: short business is done in a window in the middle of the screen, with the library or the note
  * still there behind it: Settings, Cloud, Trash and About in a small one as high as what it holds, making a
- * notebook or a planner in a large one. A tap beside it, its ✕ and Back all close it. Only what needs the
- * whole screen to work on, the two sticker makers, takes it.
+ * notebook, a planner or stickers in a large one. A tap beside it, its ✕ and Back all close it.
  */
 
 /** The most room a small window takes. */
@@ -192,12 +191,13 @@ internal fun WindowClose(onClose: () -> Unit) = HeaderButton(XnotesIcons.close, 
 internal val BARE_HEIGHT = 340.dp
 
 /**
- * A task's window: a large sheet over the screen, or with [whole], and wherever the sheet would not fit, the
- * screen itself, its system bars hidden when the app hides them. [content] is handed what closes it.
+ * A task's window: a large sheet over the screen, or, wherever the sheet would not fit, the screen itself, its
+ * system bars hidden when the app hides them. [content] is handed what closes it.
+ * Without [closeBeside] a tap beside the sheet does nothing, so what was made in it is not lost to a stray touch.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalTransitionApi::class)
 @Composable
-internal fun TaskWindow(onDismiss: () -> Unit, whole: Boolean = false, closeEnabled: Boolean = true, content: @Composable (close: () -> Unit) -> Unit) {
+internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, closeBeside: Boolean = true, content: @Composable (close: () -> Unit) -> Unit) {
     val up = remember { MutableTransitionState(false).apply { targetState = true } }
     val may by rememberUpdatedState(closeEnabled)
     val leave = { if (may) up.targetState = false }
@@ -211,7 +211,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, whole: Boolean = false, closeEnab
         MatchActivityWindow()
         OwnMotion()
         CompositionLocalProvider(LocalWindowLanded provides landed) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (whole || maxWidth < SHEET_FROM) {
+            if (maxWidth < SHEET_FROM) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen; translationY = (1f - grown) * 24.dp.toPx() }) { content(leave) }
                 return@BoxWithConstraints
             }
@@ -220,7 +220,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, whole: Boolean = false, closeEnab
             val focus = LocalFocusManager.current
             Box(
                 Modifier.fillMaxSize().graphicsLayer { alpha = seen }.background(Color.Black.copy(alpha = SCRIM))
-                    .clickable(remember { MutableInteractionSource() }, indication = null) { if (typing) focus.clearFocus() else leave() },
+                    .clickable(remember { MutableInteractionSource() }, indication = null) { if (typing) focus.clearFocus() else if (closeBeside) leave() },
             )
             Box(
                 Modifier.windowInsetsPadding(WindowInsets.systemBars).padding(24.dp)

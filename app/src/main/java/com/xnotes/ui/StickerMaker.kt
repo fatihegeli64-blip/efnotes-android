@@ -464,6 +464,7 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
 
     TaskScreen(
         stringResource(R.string.sticker_maker_title), onDismiss = { if (!busy) onDismiss() }, closeEnabled = !busy,
+        closeBeside = version == 0, // once something was cut by hand
         actions = {
             BarButton(stringResource(R.string.sticker_maker_done), XnotesIcons.check, enabled = cut != null && !busy) {
                 val c = cut ?: return@BarButton

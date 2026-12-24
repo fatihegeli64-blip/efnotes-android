@@ -170,16 +170,17 @@ internal fun BarButton(
     }
 }
 
-/** A [TaskWindow] on the desk, under the header every such window has: Back, its [title] in the middle, its [actions]. */
+/** A [TaskWindow] on the desk, under the header every such window has: its ✕, its [title] in the middle, its [actions]. */
 @Composable
 internal fun TaskScreen(
     title: String,
     onDismiss: () -> Unit,
     closeEnabled: Boolean = true,
+    closeBeside: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.(gutter: Dp) -> Unit,
 ) {
-    TaskWindow(onDismiss, whole = true, closeEnabled = closeEnabled) { close ->
+    TaskWindow(onDismiss, closeEnabled = closeEnabled, closeBeside = closeBeside) { close ->
         CompositionLocalProvider(LocalOnDesk provides true) {
             Surface(Modifier.fillMaxSize(), color = LocalPalette.current.desk.toComposeColor()) {
                 BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
@@ -188,7 +189,7 @@ internal fun TaskScreen(
                         Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
                             ScreenHeader(
                                 title,
-                                leading = { HeaderButton(XnotesIcons.prev, stringResource(R.string.cancel), onClick = close) },
+                                leading = { WindowClose(close) },
                                 trailing = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = actions) },
                             )
                         }
