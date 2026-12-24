@@ -252,10 +252,10 @@ private fun deskName(desk: Desk): Int = when (desk) {
 }
 
 /** The space between the cards of a page meant to be seen whole. */
-private val CLOSE_CARDS = 10.dp
+private val CLOSE_CARDS = 8.dp
 
 /** The air within such a card. */
-private val CLOSE_CARD = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+private val CLOSE_CARD = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
 
 @Composable
 private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
@@ -282,9 +282,11 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
         }
     }
     @Composable
-    fun deskChoice() = TileGrid(desks.size, 4, gap = 8.dp) { i, m ->
-        val (id, name) = desks[i]
-        DeskTile(id, name, p.deskStyle == id, m) { s.update(p.copy(deskStyle = id)) }
+    fun deskChoice() = Later(2, deskTileHeight() * 2 + 8.dp) {
+        TileGrid(desks.size, 4, gap = 8.dp) { i, m ->
+            val (id, name) = desks[i]
+            DeskTile(id, name, p.deskStyle == id, m) { s.update(p.copy(deskStyle = id)) }
+        }
     }
     @Composable
     fun cornerChoice() = PictureSegments(corners.map { it.second }, corners.indexOfFirst { it.first == p.cornerStyle }, { s.updateHome(p.copy(cornerStyle = corners[it].first)) }) { i, ink ->
@@ -322,16 +324,20 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     )
 }
 
+private val SEGMENT_HIGH = 40.dp
+
 /** A few short answers side by side, each a [picture] in the ink it is given beside its name; a narrow page leaves the pictures out. */
 @Composable
 private fun PictureSegments(names: List<String>, selected: Int, onSelect: (Int) -> Unit, picture: @Composable (index: Int, ink: Color) -> Unit) {
     val palette = LocalPalette.current
     val narrow = LocalPrefNarrow.current
-    PanelSegmented(names.size, selected, onSelect, height = 40.dp, raised = true) { i, on ->
-        val ink by animateColorAsState((if (on) palette.accent else palette.textDim).toComposeColor(), Motion.medium(), label = "segmentInk")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!narrow) picture(i, ink)
-            Text(names[i], color = ink, fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Later(3, SEGMENT_HIGH + 6.dp) {
+        PanelSegmented(names.size, selected, onSelect, height = SEGMENT_HIGH, raised = true) { i, on ->
+            val ink by animateColorAsState((if (on) palette.accent else palette.textDim).toComposeColor(), Motion.medium(), label = "segmentInk")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!narrow) picture(i, ink)
+                Text(names[i], color = ink, fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
