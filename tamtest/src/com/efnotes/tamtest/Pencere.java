@@ -32,14 +32,14 @@ final class Pencere extends Ortak {
         for (String p : new String[]{"Araç çubuğu", "Görünüm", "Yeni defterler"}) {
             boolean v = ay.sayfaAc(p);
             bekle(900);
-            if (v) olc("Ayarlar-" + p); else s.denetle("pencere", p + "-acilir", false);
+            if (v) olc("Ayarlar-" + p, false); else s.denetle("pencere", p + "-acilir", false);
         }
         for (String t : new String[]{"Yeni defter", "Ajanda", "Günlük"}) {
             kitapligaDon(); bekle(700);
-            s.dokunAd("Yeni", 2000); bekle(450); s.dokunAd(t, 2000);
+            s.dokunAd("Yeni", 4000); bekle(700); s.dokunAd(t, 6000);
             boolean v = s.bekle("Oluştur", 6000) != null;
             bekle(3500);
-            if (v) olc(t); else s.denetle("pencere", t + "-acilir", false);
+            if (v) olc(t, true); else s.denetle("pencere", t + "-acilir", false);
             s.geri(); bekle(700);
         }
         kitapligaDon();
@@ -47,11 +47,12 @@ final class Pencere extends Ortak {
 
     /**
      * Sayfa parmak altında biraz yukarı kaydırılıp tutulur; resmi, kayma payı düşülünce dururken alınanla aynı olmalı.
-     * Gölge yerine göre değişiyorsa üst ve alt kenarlarda fark kalır. Uçtan çekilince esneyen hâl göz için saklanır.
+     * Gölge yerine göre değişiyorsa üst ve alt kenarlarda fark kalır. Ayar sayfaları pencereye neredeyse sığar, az kayar. Uçtan çekilince esneyen hâl göz için saklanır.
      */
-    private void olc(String ad) {
+    private void olc(String ad, boolean kayar) {
         s.durul(2500);
         Bitmap a = s.tamResim();
+        for (int i = 0; a == null && i < 5; i++) { bekle(500); a = s.tamResim(); }
         final Bitmap[] b = {null, null};
         s.kalkmadan = () -> b[0] = s.tamResim();
         s.yol(new float[][]{{w * .5f, h * .62f}, {w * .5f, h * .62f - 130}}, 600, Surucu.PARMAK, 700);
@@ -76,7 +77,7 @@ final class Pencere extends Ortak {
         int cok = 0, enCok = 0;
         for (int y = y0 + iyi; y < y1; y++) for (int x = x0; x < x0 + gen; x++) { int f = ayrim(p[y * en + x], q[(y - iyi) * en + x]); if (f > 9) cok++; enCok = Math.max(enCok, f); }
         double pay = 100.0 * cok / (gen * (double) (y1 - y0 - iyi));
-        s.denetle("pencere", "golge-" + ad, iyi > 10 * s.kat && pay < 0.05, "kayma", iyi, "ortFark", enAz, "farkliYuzde", pay, "enCokFark", enCok);
+        s.denetle("pencere", "golge-" + ad, (!kayar || iyi > 10 * s.kat) && pay < 0.05, "kayma", iyi, "ortFark", enAz, "farkliYuzde", pay, "enCokFark", enCok);
     }
 
     /** Üç rengin toplam farkı. */
@@ -109,7 +110,7 @@ final class Pencere extends Ortak {
         Kitaplik k = new Kitaplik(s);
         TreeSet<String> once = k.dosyalar();
         kitapligaDon(); bekle(600);
-        s.dokunAd("Yeni", 2000); bekle(450); s.dokunAd("Yeni defter", 2000);
+        s.dokunAd("Yeni", 4000); bekle(700); s.dokunAd("Yeni defter", 6000);
         s.bekle("Oluştur", 6000); bekle(2500);
         k.onay("Oluştur");
         if (!defterBekle(60000)) { s.denetle("pencere", "kapakli-defter-olusur", false); return; }
