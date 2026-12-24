@@ -133,6 +133,7 @@ final class Kanit extends Ortak {
             acik = acilan;
             kapat(); bekle(2500);
         }
+        s.denetle("kanit", "yazilan-cizgi-dosyada", kaybolan == 0, "yazilan", yazilan, "kaybolan", kaybolan);
         s.denetle("kanit", "acilista-hemen-basinca-dogru-kitap", yanlis == 0, "deneme", deneme, "yanlis", yanlis);
     }
 
@@ -240,11 +241,20 @@ final class Kanit extends Ortak {
         s.denetle("baska-kitap", "basilan-acilir", yanlis == 0, "deneme", deneme, "yanlis", yanlis, "kaybolanCizgi", kayip);
     }
 
+    private int yazilan, kaybolan;
+
     private void yazKapat(String ad, int beklemeMs) {
+        int once = dosya(ad, 0).oge();
         ac(ad); bekle(900);
         new Araclar(s).sec("Kalem");
         yaz(1, w * .3f, h * .5f); bekle(beklemeMs);
         kapat();
+        // Çizgi kaybolduysa rafın kitabı yerinde bırakması doğrudur; kaybolan çizgi ayrıca sayılır.
+        long son = simdi() + 8000;
+        int simdiki;
+        while ((simdiki = dosya(ad, 0).oge()) <= once && simdi() < son) bekle(150);
+        yazilan++;
+        if (simdiki <= once) { kaybolan++; s.not("cizgi-dosyada-yok", ad + " " + beklemeMs); }
     }
 
     private String yerler(String[] k) {

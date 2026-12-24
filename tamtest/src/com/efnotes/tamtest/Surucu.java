@@ -130,6 +130,8 @@ final class Surucu {
         Rect r = new Rect();
         boolean tik, secili, isaretli, isaretlenir, acik, kayar, yazilir, basili;
         int derin, pencere;
+        /** Klavyenin penceresinde: uygulamanın çizdiği bir şey değildir. */
+        boolean klavye;
         AccessibilityNodeInfo n;
 
         /** Üst üste binen dokunma alanlarında yalnız açıkta kalan kısım okunur; kalemin gerçek ortası buradadır. */
@@ -152,7 +154,9 @@ final class Surucu {
             AccessibilityWindowInfo wi = ws.get(w);
             if (wi.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue;
             AccessibilityNodeInfo k = wi.getRoot();
+            int ilk = l.size();
             if (k != null) gez(k, l, 0, w, null);
+            if (wi.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) for (int i = ilk; i < l.size(); i++) l.get(i).klavye = true;
         }
         return l;
     }
@@ -259,7 +263,9 @@ final class Surucu {
         if (d != null && !kaydi) return kalem(l, d);
         if (d != null && !KALEMLER.contains(ad)) { cubukDurul(); return tam(ekran(), ad); }
         if (bul(l, "Kütüphane") == null && bul(l, "Geri al") == null && bul(l, "Kement") == null) return null;
-        for (int yon = 0; yon < 2; yon++) for (int i = 0; i < 4; i++) {
+        int duran = 0;
+        for (int yon = 0; yon < 2; yon++) for (int i = 0; i < 5; i++) {
+            if (i == 0) duran = 0;
             Dugum c = cubuk();
             if (c == null) return null;
             int y = c.y(), a = c.r.left + 120, b = c.r.right - 120;
@@ -278,7 +284,8 @@ final class Surucu {
             l = ekran();
             d = tam(l, ad);
             if (d != null) return kalem(l, d);
-            if (once.equals(adlar())) break;
+            // Yerinden oynamayan çubuk ya sondadır ya da kaydırma yutulmuştur: ikincisi yazılır ve bir kez daha denenir.
+            if (once.equals(adlar())) { if (!kalem && duran == 0) { duran++; not("cubuk-oynamadi", ad + " yon " + yn); continue; } break; }
         }
         return null;
     }

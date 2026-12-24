@@ -31,12 +31,33 @@ final class Kitaplik extends Ortak {
         return false;
     }
 
+    /** Görünen her kitabın rafta durduğu yer. */
+    private java.util.Map<String, int[]> yerleri() {
+        java.util.Map<String, int[]> m = new java.util.TreeMap<>();
+        for (Surucu.Dugum d : s.ekran()) if (d.isim().matches("(K1\\d\\d\\d|Kucuk\\d)")) m.put(d.isim(), new int[]{d.r.left, d.r.top});
+        return m;
+    }
+
+    /** En az altı ortak kitap ve hiçbiri 4 pikselden çok kaymamış. */
+    private boolean ayniYer(java.util.Map<String, int[]> a, java.util.Map<String, int[]> b) {
+        int ortak = 0;
+        for (String k : a.keySet()) { int[] x = a.get(k), y = b.get(k); if (y == null) continue; ortak++; if (Math.abs(x[0] - y[0]) > 4 || Math.abs(x[1] - y[1]) > 4) return false; }
+        return ortak >= 6;
+    }
+
     boolean adYaz(String ad) {
         Surucu.Dugum d = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 2500);
         if (d == null) return false;
-        s.yaziGir(d, ad);
-        bekle(350);
-        return true;
+        for (int i = 0; i < 3; i++) {
+            s.yaziGir(d, ad);
+            bekle(350);
+            Surucu.Dugum y = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir && x.yazi.equals(ad)) return x; return null; }, 1500);
+            if (y != null) return true;
+            s.not("ad-yazilmadi", ad);
+            d = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 1500);
+            if (d == null) return false;
+        }
+        return false;
     }
 
     boolean uzunMenu(String ad, String is) {
@@ -115,8 +136,16 @@ final class Kitaplik extends Ortak {
         if (uzunMenu("Kucuk1", "Yeniden adlandır")) {
             s.dok("yeniden-adlandir");
             adYaz("Yeni ad ğüş");
-            onay("Yeniden adlandır", "Kaydet");
-            bekle(1000);
+            // Kapanan basılı tutma menüsünde de aynı adlı satır var: pencerenin düğmesi "Vazgeç" ile yan yana olandır.
+            s.durul(3000);
+            Surucu.Dugum vz = s.bul("Vazgeç"), dg = null;
+            for (Surucu.Dugum d : s.ekran()) if (vz != null && Surucu.uyar(d, "Yeniden adlandır") && Math.abs(d.y() - vz.y()) < 30) dg = d;
+            s.not("adlandirma-dugmesi", String.valueOf(dg));
+            if (dg != null) s.dokun(dg.x(), dg.y());
+            long bas = simdi();
+            while (simdi() - bas < 6000 && !dosyalar().contains("Yeni ad ğüş.efnotes")) bekle(150);
+            s.yaz(Surucu.j("tur", "adlandirma-suresi", "ms", simdi() - bas));
+            bekle(700);
         }
         Defter yeni = Defter.oku(s, "Yeni ad ğüş");
         s.denetle("kitaplik", "yeniden-adlandirma", yeni.hata == null && yeni.parmakIzi() == iz && !dosyalar().contains("Kucuk1.efnotes") && s.var("Yeni ad ğüş"), "hata", yeni.hata);
@@ -226,10 +255,12 @@ final class Kitaplik extends Ortak {
             List<String> once = sira();
             if (!once.isEmpty()) {
                 String ad = once.get(once.size() / 2);
+                java.util.Map<String, int[]> yer0 = yerleri();
                 List<Double> ac = new ArrayList<>(), kap = new ArrayList<>();
                 for (int i = 0; i < 5; i++) { ac.add((double) ac(ad)); bekle(1100); kap.add((double) kapat()); bekle(900); }
                 List<String> sonra = sira();
-                s.denetle("kitaplik", n + "-kitap-donunce-ayni-yer", sonra.equals(once), "once", String.join(" ", once), "sonra", String.join(" ", sonra), "acma", seri(ac), "kapama", seri(kap));
+                // Üst kenarda yarım görünen sıranın adı bir okunup bir okunmaz; iki okumada da görünen kitapların yeri aynı olmalı.
+                s.denetle("kitaplik", n + "-kitap-donunce-ayni-yer", ayniYer(yer0, yerleri()), "once", String.join(" ", once), "sonra", String.join(" ", sonra), "acma", seri(ac), "kapama", seri(kap));
             } else s.denetle("kitaplik", n + "-kitap-gorunmedi", false);
             s.resim("cok-" + n);
             s.ayakta("cok-" + n);

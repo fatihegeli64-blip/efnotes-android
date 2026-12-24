@@ -20,6 +20,12 @@ final class Alt extends Ortak {
     /** Taban ekrandaki adların en az onda sekizi yerinde ve fazlalık yok. */
     private boolean tabanda() { Set<String> k = isimler(); int var = 0, fazla = 0; for (String a : taban) if (k.contains(a)) var++; for (String a : k) if (!taban.contains(a)) fazla++; return fazla == 0 && var >= taban.size() * .8; }
 
+    /**
+     * Taban ekran yerinde duruyor: sayfa değiştiren menünün iki sayfası arasında kaldığı an, menü ekranda yokmuş gibi görünür;
+     * çeyrek saniye sonra bir daha bakılır.
+     */
+    private boolean tabandaKaldi(long ms) { long son = simdi() + ms; do { if (tabanda()) { bekle(250); if (tabanda()) return true; } bekle(15); } while (simdi() < son); return false; }
+
     private boolean bek(java.util.function.BooleanSupplier b, long ms) { long son = simdi() + ms; do { if (b.getAsBoolean()) return true; bekle(15); } while (simdi() < son); return false; }
 
     private boolean klavye() { return s.sh("dumpsys input_method").contains("mInputShown=true"); }
@@ -47,7 +53,7 @@ final class Alt extends Ortak {
                 t = simdi();
                 if (kapat == null) s.geri(); else kapat.run();
                 if (kl && !bek(this::tabanda, 900)) s.geri();
-                if (!bek(this::tabanda, 3000)) { s.denetle("alt", ad + "-kapaninca-ust-ekran", false, "fazla", yeni()); ust.run(); s.durul(2500); taban = isimler(); continue; }
+                if (!tabandaKaldi(4000)) { s.denetle("alt", ad + "-kapaninca-ust-ekran", false, "fazla", yeni()); ust.run(); s.durul(2500); taban = isimler(); continue; }
                 k.add((double) (simdi() - Math.max(t, kapat == null ? t : s.sonDokunus)));
                 bekle(250);
             }
@@ -66,6 +72,7 @@ final class Alt extends Ortak {
         StringBuilder kim = new StringBuilder(), tasanlar = new StringBuilder();
         for (Surucu.Dugum d : s.ekran()) {
             if (taban.contains(d.isim()) && !d.isim().isEmpty()) continue;
+            if (d.klavye) continue; // klavyenin kendi düğmeleri
             // Adsız ve dokunulmayan düğümler çizim tuvalleridir; pencerenin parçası değildir.
             if (d.isim().isEmpty() && !d.tik) continue;
             if (d.r.left < -1 || d.r.right > w + 1 || d.r.top < -1 || d.r.bottom > h + 1) { tasan++; tasanlar.append(d.isim()).append(' ').append(d.r.toShortString()).append("; "); }
@@ -207,7 +214,7 @@ final class Alt extends Ortak {
     }
 
     private void kitaplikTaban() {
-        for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("Ayarlar")); i++) { s.geri(); bekle(600); if (s.surec().isEmpty() || !bizde()) { s.baslat(false); bekle(900); } }
+        for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("Ayarlar")); i++) { s.geri(); bekle(600); if (s.surec().isEmpty() || !bizde()) { s.baslat(false); bekle(900); } }
         if (!kitaplikta()) kitapligaDon();
     }
 
@@ -252,7 +259,16 @@ final class Alt extends Ortak {
         Runnable bas = () -> { kitaplikTaban(); uzun("Kucuk1"); };
         for (String a : new String[]{"Diğer", "Yeniden adlandır", "Klasöre taşı", "Renk ver"}) {
             // Bu satırlar basılı tutma menüsünü kapatıp yerine kendi penceresini açar; taban kitaplığın kendisidir.
-            alt("Kitap › " + a, this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd(a, 1500); }, () -> { s.geri(); if (!bek(this::tabanda, 1100)) { s.geri(); if (!bek(this::tabanda, 1100)) s.geri(); } });
+            boolean sayfa = a.equals("Diğer") || a.equals("Renk ver");
+            int[] ust = {0, 0};
+            alt("Kitap › " + a, this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd(a, 1500); }, () -> {
+                // Alt sayfada ilk Geri menünün kendisine döner, ikincisi menüyü kapatır; adlandırmada ilki klavyeyi indirir.
+                boolean kl = klavye();
+                s.geri();
+                if (sayfa) { ust[0]++; if (bek(() -> s.var("Birden çok seç"), 3000)) ust[1]++; bekle(250); s.geri(); }
+                else if (kl) { bek(() -> !klavye(), 2500); if (!tabandaKaldi(700)) s.geri(); }
+            });
+            if (sayfa) s.denetle("alt", "Kitap › " + a + "-geri-bir-ust-sayfa", ust[0] > 0 && ust[1] >= 5, "geri", ust[0], "ustSayfa", ust[1]);
         }
         // Paylaş önce biçimi sorar: ".efnotes dosyası" ya da "PDF".
         alt("Kitap › Paylaş biçimi", this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd("Paylaş", 1500); }, () -> s.dokunAd("Vazgeç", 1500));

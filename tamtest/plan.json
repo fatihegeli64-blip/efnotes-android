@@ -1,14 +1,15 @@
 {
- "apk_calismasi": "51456732047",
+ "apk_calismasi": "51468662403",
  "isler": [
   {"ad": "duzeltme", "is": "duzeltme", "sure": "2400", "ek": ""},
+  {"ad": "yarimkayit", "is": "yarimkayit", "sure": "3600", "ek": ""},
+  {"ad": "kayip", "is": "kayip", "sure": "3600", "ek": ""},
+  {"ad": "kesinti", "is": "kesinti", "sure": "2700", "ek": ""},
   {"ad": "oturum", "is": "oturum", "sure": "3600", "ek": ""},
   {"ad": "baskakitap", "is": "baskakitap", "sure": "3600", "ek": ""},
   {"ad": "ekkanit", "is": "ekkanit", "sure": "3600", "ek": "", "ekran": "1200 1920 270"},
   {"ad": "araclar", "is": "araclar", "sure": "3600", "ek": ""},
   {"ad": "kanit", "is": "kanit", "sure": "3600", "ek": ""},
-  {"ad": "kayip", "is": "kayip", "sure": "3600", "ek": ""},
-  {"ad": "kesinti", "is": "kesinti", "sure": "2700", "ek": ""},
   {"ad": "altdefter", "is": "altdefter", "sure": "4500", "ek": "", "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"},
   {"ad": "menudefter", "is": "menudefter", "sure": "5400", "ek": ""},
   {"ad": "menukitaplik", "is": "menukitaplik", "sure": "4500", "ek": ""},
@@ -17,9 +18,8 @@
   {"ad": "rafsoguk", "is": "rafsoguk", "sure": "4500", "ek": ""},
   {"ad": "kitaplik", "is": "kitaplik", "sure": "4500", "ek": ""},
   {"ad": "sayfalar", "is": "sayfalar", "sure": "4500", "ek": ""},
-  {"ad": "navigasyon", "is": "navigasyon", "sure": "7200", "ek": ""},
-  {"ad": "ayar-dokunma", "is": "ayarlar", "sure": "4500", "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"},
-  {"ad": "rastgele-29", "is": "rastgele", "sure": "10800", "ek": "-e tohum 29 -e adim 500"},
-  {"ad": "senaryo-1", "is": "senaryo", "sure": "10800", "ek": "-e tur 15 -e tohum 7"}
+  {"ad": "etki", "is": "etki", "sure": "4500", "ek": ""},
+  {"ad": "rastgele-31", "is": "rastgele", "sure": "10800", "ek": "-e tohum 31 -e adim 500"},
+  {"ad": "senaryo-2", "is": "senaryo", "sure": "10800", "ek": "-e tur 15 -e tohum 11"}
  ]
 }

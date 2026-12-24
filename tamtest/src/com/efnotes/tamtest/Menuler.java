@@ -144,18 +144,19 @@ final class Menuler extends Ortak {
     private void incele(String ad) {
         s.dok("menu-" + ad);
         int tasan = 0, kucuk = 0, dokunulur = 0;
-        StringBuilder kim = new StringBuilder();
+        StringBuilder kim = new StringBuilder(), tasanlar = new StringBuilder();
         for (Surucu.Dugum d : s.ekran()) {
             if (taban.contains(d.isim()) && !d.isim().isEmpty()) continue;
             if (defterYeri && d.r.bottom < 125) continue; // çubuğun kaydırılınca kesilen son düğmesi
-            if (d.r.left < -1 || d.r.right > w + 1 || d.r.top < -1 || d.r.bottom > h + 1) tasan++;
+            if (d.klavye) continue; // klavyenin kendi düğmeleri
+            if (d.r.left < -1 || d.r.right > w + 1 || d.r.top < -1 || d.r.bottom > h + 1) { tasan++; tasanlar.append(d.isim()).append(' ').append(d.r.toShortString()).append("; "); }
             if (d.tik && d.acik) {
                 dokunulur++;
                 float en = d.r.width() / s.yog, boy = d.r.height() / s.yog;
                 if (Math.min(en, boy) < 32) { kucuk++; if (kim.length() < 300) kim.append(d.isim()).append(' ').append(Math.round(en)).append('x').append(Math.round(boy)).append("; "); }
             }
         }
-        s.denetle("menu", ad + "-tasmiyor", tasan == 0, "tasan", tasan);
+        s.denetle("menu", ad + "-tasmiyor", tasan == 0, "tasan", tasan, "kim", tasanlar.toString());
         s.yaz(Surucu.j("tur", "dokunma-alani", "menu", ad, "dokunulur", dokunulur, "32dpAlti", kucuk, "kim", kim.toString()));
     }
 

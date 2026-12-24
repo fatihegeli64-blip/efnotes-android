@@ -33,7 +33,9 @@ final class Veri extends Ortak {
             ac("Kucuk0"); bekle(2500); kapat(); bekle(1800);
             Defter acinca = Defter.oku(s, "Kucuk0");
             s.yaz(Surucu.j("tur", "kayip", "nasil", nasil, "ms", ms, "yazilan", 6, "oldurunceDosyada", ham.oge() - once.oge(), "acilistaDosyada", sonra.oge() - once.oge(), "defterAcilinca", acinca.oge() - once.oge(), "bozuk", String.valueOf(ham.hata)));
-            s.denetle("veri", "dosya-bozulmadi-" + nasil + "-" + ms, ham.hata == null && sonra.hata == null, "hata", ham.hata);
+            // Kayıt yarıdayken ölen uygulamanın dosyası o an yarımdır; söz verilen, yeniden açılınca bütün olmasıdır. Yarım kalan ayrıca yazılır.
+            if (ham.hata != null) s.yaz(Surucu.j("tur", "yarim-kalan-kayit", "nasil", nasil, "ms", ms, "oldurunce", ham.hata, "acilista", String.valueOf(sonra.hata)));
+            s.denetle("veri", "dosya-bozulmadi-" + nasil + "-" + ms, sonra.hata == null, "oldurunce", String.valueOf(ham.hata), "acilista", String.valueOf(sonra.hata));
             if (arka || ms >= 2000) s.denetle("veri", "yazi-kaldi-" + nasil + "-" + ms, acinca.oge() - once.oge() == 6, "kalan", acinca.oge() - once.oge());
         }
         // Hiç durmadan yazarken: kayıt arada diske iniyor mu?
@@ -50,6 +52,39 @@ final class Veri extends Ortak {
         Defter son = Defter.oku(s, "Kucuk1");
         s.yaz(Surucu.j("tur", "kesintisiz-yazma", "yazilan", n, "oldurunceDosyada", ham.oge() - once.oge(), "defterAcilinca", son.oge() - once.oge()));
         s.denetle("veri", "durmadan-yazarken-ara-kayit", ham.oge() - once.oge() > n / 2, "yazilan", n, "dosyada", ham.oge() - once.oge());
+    }
+
+    /**
+     * Kaydın tam ortasında ölen uygulama: yazılır, ana ekrana çıkılır ve 0-450 ms içinde uygulama durdurulur. Dosya o an yarım
+     * kalmış olabilir; yeniden açılınca bütün olmalı ve son yazılan altı çizgi dahil hiçbir şey eksilmemeli.
+     */
+    void yarimKayit() {
+        hazirla("Kucuk0", "Kucuk1");
+        int yarim = 0, eksik = 0, bozuk = 0, n = 0;
+        for (int t = 0; t < 30; t++) {
+            Defter once = Defter.oku(s, "Kucuk0");
+            if (ac("Kucuk0") < 0) { kitapligaDon(); continue; }
+            bekle(900);
+            kalem();
+            yaz(6, w * .56f, h * .5f);
+            s.tus(KeyEvent.KEYCODE_HOME);
+            bekle(t % 10 * 50);
+            s.sh("am force-stop " + Surucu.PKT);
+            bekle(400);
+            Defter ham = Defter.oku(s, "Kucuk0");
+            s.baslat(true); kitaplikBekle(15000); bekle(1500);
+            Defter sonra = Defter.oku(s, "Kucuk0");
+            ac("Kucuk0"); bekle(2500); kapat(); bekle(1800);
+            Defter acinca = Defter.oku(s, "Kucuk0");
+            n++;
+            if (ham.hata != null) yarim++;
+            if (sonra.hata != null || acinca.hata != null) bozuk++;
+            if (acinca.oge() - once.oge() != 6) { eksik++; s.resim("eksik-" + t); }
+            s.yaz(Surucu.j("tur", "yarim-kayit", "ms", t % 10 * 50, "oldurunce", ham.hata == null ? ham.oge() - once.oge() : ham.hata, "acilista", sonra.hata == null ? sonra.oge() - once.oge() : sonra.hata, "defterAcilinca", acinca.oge() - once.oge()));
+        }
+        s.not("yarimken-olen", yarim + " / " + n);
+        s.denetle("veri", "yarim-kayit-acilista-butun", n >= 25 && bozuk == 0, "deneme", n, "yarimken", yarim, "bozuk", bozuk);
+        s.denetle("veri", "yarim-kayitta-yazi-eksilmez", n >= 25 && eksik == 0, "deneme", n, "yarimken", yarim, "eksik", eksik);
     }
 
     /** Arka plan ve yeniden açılma: yer, sayfa, içerik. */

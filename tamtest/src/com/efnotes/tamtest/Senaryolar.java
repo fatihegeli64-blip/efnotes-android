@@ -25,6 +25,7 @@ final class Senaryolar {
             case "sikirastgele": { Karisik k = new Karisik(s); k.siki = true; k.rastgele(Long.parseLong(a.getString("tohum", "5")), Integer.parseInt(a.getString("adim", "120"))); break; }
             case "rastgele": new Karisik(s).rastgele(Long.parseLong(a.getString("tohum", "1")), Integer.parseInt(a.getString("adim", "1500"))); break;
             case "kayip": new Veri(s).kayip(); break;
+            case "yarimkayit": new Veri(s).yarimKayit(); break;
             case "arkaplan": new Veri(s).arkaPlan(); break;
             case "acilis": new Veri(s).acilis(); break;
             case "buyuk": new Veri(s).buyuk(); break;
