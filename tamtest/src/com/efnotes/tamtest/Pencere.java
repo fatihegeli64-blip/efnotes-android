@@ -148,8 +148,23 @@ final class Pencere extends Ortak {
             long t = simdi();
             s.dokun(d.x(), d.y() - 150);
             double ciplak = 0; int cok = 0;
-            Bitmap[] kare = new Bitmap[10];
-            for (int i = 0; i < kare.length; i++) { kare[i] = s.tamResim(); bekle(20); }
+            // Önce "hazırlanıyor" penceresi, gidince kapağıyla kitap: arada boş masa ya da kapaksız kitap yok.
+            Bitmap[] kare = new Bitmap[14];
+            boolean[] penceresiz = new boolean[kare.length];
+            long gorundu = -1, gitti = -1;
+            for (int i = 0; i < kare.length; i++) {
+                boolean var = s.ekran().stream().anyMatch(n -> n.isim().contains("hazırlanıyor"));
+                if (var && gorundu < 0) gorundu = simdi() - t;
+                if (!var && gorundu >= 0 && gitti < 0) { gitti = simdi() - t; bekle(200); }
+                penceresiz[i] = gitti >= 0;
+                kare[i] = s.tamResim();
+                bekle(20);
+            }
+            int ilkKapak = -1;
+            for (int i = 0; i < kare.length && ilkKapak < 0; i++) if (penceresiz[i]) ilkKapak = i;
+            s.denetle("pencere", "hazirlaniyor-yazar-" + tur, gorundu >= 0 && gitti > gorundu, "gorunduMs", gorundu, "gittiMs", gitti);
+            double bordo = ilkKapak < 0 ? 0 : bordo(kare[ilkKapak]);
+            s.denetle("pencere", "pencere-gidince-kapak-orada-" + tur, bordo > 60, "kapakYuzde", bordo, "kare", ilkKapak);
             boolean acildi = defterBekle(20000);
             long acilis = simdi() - t;
             acik = ad;
@@ -160,7 +175,8 @@ final class Pencere extends Ortak {
             int[] sonra = sayfaResmi();
             s.resim("kapakta-" + tur);
             for (int i = 0; i < kare.length; i++) {
-                double c = ciplak(kare[i]);
+                // Pencerenin kendisi beyazdır: kitap ancak o gidince görünür.
+                double c = penceresiz[i] ? ciplak(kare[i]) : 0;
                 saklaKare("acilis-" + tur + "-" + i, kare[i]);
                 if (c > ciplak) { ciplak = c; cok = i; }
             }
@@ -185,6 +201,17 @@ final class Pencere extends Ortak {
         int[] p = new int[gen * yuk];
         b.getPixels(p, 0, gen, x0, y0, gen, yuk);
         for (int c : p) if ((c >> 16 & 255) > 251 && (c >> 8 & 255) > 251 && (c & 255) > 251) n++;
+        return 100.0 * n / p.length;
+    }
+
+    /** Kapağın durduğu yerde bordo bez, yüzde. */
+    private double bordo(Bitmap b) {
+        if (b == null) return 0;
+        int x0 = b.getWidth() * 3 / 10, x1 = b.getWidth() * 7 / 10, y0 = b.getHeight() * 52 / 100, y1 = b.getHeight() * 70 / 100;
+        int gen = x1 - x0, n = 0;
+        int[] p = new int[gen * (y1 - y0)];
+        b.getPixels(p, 0, gen, x0, y0, gen, y1 - y0);
+        for (int c : p) if ((c >> 16 & 255) > (c >> 8 & 255) + 25 && (c >> 16 & 255) > (c & 255) + 25) n++;
         return 100.0 * n / p.length;
     }
 

@@ -234,7 +234,7 @@ final class Menuler extends Ortak {
         }
         s.denetle("menu", "solmenu-oturunca-acilir", acilmayan[0] == 0, "deneme", sayi[0], "acilmayan", acilmayan[0]);
         s.not("solmenu-kayarken", "deneme " + sayi[1] + " acilmayan " + acilmayan[1]);
-        for (float[] n : new float[][]{{.006f, .3f}, {.006f, .6f}, {.006f, .92f}, {.12f, .035f}, {.12f, .985f}}) {
+        for (float[] n : new float[][]{{.006f, .3f}, {.006f, .6f}, {.006f, .92f}, {.12f, .035f}, {.12f, .997f}}) {
             s.dokunAd("Sol menüyü aç", 3000); bekle(1500);
             boolean once = s.var("Favoriler");
             s.dokun(w * n[0], h * n[1]); bekle(1500);

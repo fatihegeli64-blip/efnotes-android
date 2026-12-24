@@ -1,36 +1,36 @@
 {
- "apk_calismasi": "51547713640",
+ "apk_calismasi": "51552737190",
  "isler": [
-  {
-   "ad": "solmenu",
-   "is": "solmenu",
-   "sure": "2700",
-   "ek": "-e tur 40"
-  },
-  {
-   "ad": "menukitaplik",
-   "is": "menukitaplik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "altkitaplik",
-   "is": "altkitaplik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "duzeltme",
-   "is": "duzeltme",
-   "sure": "2400",
-   "ek": ""
-  },
   {
    "ad": "pencere",
    "is": "pencere",
    "sure": "4500",
    "ek": "",
    "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "kesinti",
+   "is": "kesinti",
+   "sure": "4500",
+   "ek": ""
+  },
+  {
+   "ad": "ackapa",
+   "is": "ackapa",
+   "sure": "3600",
+   "ek": "-e tur 120"
+  },
+  {
+   "ad": "kanit",
+   "is": "kanit",
+   "sure": "3600",
+   "ek": ""
+  },
+  {
+   "ad": "solmenu",
+   "is": "solmenu",
+   "sure": "2400",
+   "ek": "-e tur 20"
   }
  ]
 }
