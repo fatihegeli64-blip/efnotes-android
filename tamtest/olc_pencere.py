@@ -96,7 +96,7 @@ def izle(ad, hal, y):
         for i in range(2):
             f = f'{CIKTI}/iz-{ad}-{hal}-{p.replace(" ", "")}-{i}.txt'
             ac(y, p, f)
-            subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/iz_oku.py', f, f + '.ozet'])
+            subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/iz_oku.py', f, f + '.ozet', sh(f'pidof {PKT}')])
             os.remove(f)
 
 
@@ -119,4 +119,4 @@ for ad, apk in APK.items():
         print(hal, sh(f'dumpsys package dexopt | grep -A6 "\\[{PKT}\\]"')[:400])
         baslat()
         tur(ad, hal, y, KEZ, 'olcum')
-        if ad == list(APK)[-1]: izle(ad, hal, y)
+        izle(ad, hal, y)

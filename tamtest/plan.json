@@ -2,17 +2,10 @@
  "apk_calismasi": "51509704988",
  "isler": [
   {
-   "ad": "pencereolc-1",
+   "ad": "pencereiz-1",
    "is": "pencereolc",
    "sure": "3300",
-   "ek": "kur,gun",
-   "apk2": "51380463142"
-  },
-  {
-   "ad": "pencereolc-2",
-   "is": "pencereolc",
-   "sure": "3300",
-   "ek": "tam,kur",
+   "ek": "kur,tam",
    "apk2": "51380463142"
   }
  ]

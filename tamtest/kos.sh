@@ -71,7 +71,7 @@ de "senaryo başlıyor: $IS ${EK:-}"
 B=$(date +%s)
 if [ "$IS" = pencereolc ]; then
   A2=$(ls "$HERE"/../apk2/*.apk 2>/dev/null | head -1)
-  HAL=${EK:-kur,gun,tam} timeout "$SURE" python3 "$HERE/olc_pencere.py" "$C" "$SURUCU" ${A2:+eski="$A2"} yeni="$APK" 2>&1 | tee "$C/sonuc.txt"
+  KEZ=4 HAL=${EK:-kur,gun,tam} timeout "$SURE" python3 "$HERE/olc_pencere.py" "$C" "$SURUCU" ${A2:+eski="$A2"} yeni="$APK" 2>&1 | tee "$C/sonuc.txt"
 else
 SN="$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu > "$C/sonuc.txt" 2>&1
 fi

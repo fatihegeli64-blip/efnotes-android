@@ -3,20 +3,18 @@
 import re, sys
 
 SATIR = re.compile(r'^\s*(.+?)-(\d+)\s+(?:\(\s*(-+|\d+)\)\s+)?\[(\d+)\].*?\s(\d+\.\d+): (\w+): (.*)$')
-pid = None
 yigin, kok = [], []
 calisma, basladi = [], None
 with open(sys.argv[1], errors='replace') as f: satirlar = f.readlines()
-say = {}
-for s in satirlar:
-    m = SATIR.match(s)
-    if m and m[6] == 'tracing_mark_write' and m[7].startswith('B|') and 'Choreographer#doFrame' in m[7] and 'notes' in m[1]:
-        p = m[7].split('|')[1]
-        if m[2] == p: say[p] = say.get(p, 0) + 1
-pid = max(say, key=say.get) if say else None
+pid = sys.argv[3].strip() if len(sys.argv) > 3 else None
 cik = open(sys.argv[2], 'w')
 if not pid:
     cik.write(f'kare bulunamadı, satır {len(satirlar)}\n' + ''.join(satirlar[:30])); sys.exit()
+# Asıl satırlar da saklanır: yalnız uygulamanın kendi işleri ve ana iş parçacığının sırası.
+with open(sys.argv[2] + '.iz', 'w') as iz:
+    for s in satirlar:
+        m = SATIR.match(s)
+        if m and (m[6] == 'tracing_mark_write' and (re.match(r'[BESFC]\|' + pid + r'\b', m[7]) or m[2] == pid) or m[6] == 'sched_switch' and re.search(r'(next|prev)_pid=' + pid + r' ', m[7] + ' ')): iz.write(f'{m[2]} {m[5]} {m[6][:5]} {m[7]}\n')
 for s in satirlar:
     m = SATIR.match(s)
     if not m: continue
