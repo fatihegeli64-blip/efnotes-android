@@ -1069,7 +1069,7 @@
     <string name="prefs_files_device">文件与设备</string>
     <string name="look_mode_black">纯黑</string>
     <string name="look_custom">自定义</string>
-    <string name="pref_glass_desc">页面会透过工具栏和菜单显示。实验性。</string>
+    <string name="pref_glass_desc">页面会透过工具栏和菜单显示。</string>
     <string name="glass_clear">通透</string>
     <string name="glass_tinted">着色</string>
     <string name="pref_arrange_tools">排列工具</string>

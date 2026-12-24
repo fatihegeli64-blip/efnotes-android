@@ -1786,7 +1786,7 @@
     <string name="prefs_files_device">Dosyalar ve cihaz</string>
     <string name="look_mode_black">Tam siyah</string>
     <string name="look_custom">Özel</string>
-    <string name="pref_glass_desc">Araç çubuğu ve menülerin altından sayfa görünür. Deneysel.</string>
+    <string name="pref_glass_desc">Araç çubuğu ve menülerin altından sayfa görünür.</string>
     <string name="glass_clear">Şeffaf</string>
     <string name="glass_tinted">Renkli</string>
     <string name="pref_arrange_tools">Araçları düzenle</string>
