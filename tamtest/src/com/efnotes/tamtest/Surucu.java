@@ -416,7 +416,9 @@ final class Surucu {
 
     static final int PARMAK = MotionEvent.TOOL_TYPE_FINGER, KALEM = MotionEvent.TOOL_TYPE_STYLUS, SILGI = MotionEvent.TOOL_TYPE_ERASER;
 
-    private MotionEvent olay(long bas, int eylem, float[][] p, int arac, float basinc) {
+    private MotionEvent olay(long bas, int eylem, float[][] p, int arac, float basinc) { return olay(bas, SystemClock.uptimeMillis(), eylem, p, arac, basinc); }
+
+    private MotionEvent olay(long bas, long an, int eylem, float[][] p, int arac, float basinc) {
         MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[p.length];
         MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[p.length];
         for (int i = 0; i < p.length; i++) {
@@ -430,7 +432,7 @@ final class Surucu {
             pc[i].size = 0.05f;
         }
         int kaynak = arac == PARMAK ? InputDevice.SOURCE_TOUCHSCREEN : InputDevice.SOURCE_STYLUS | InputDevice.SOURCE_TOUCHSCREEN;
-        return MotionEvent.obtain(bas, SystemClock.uptimeMillis(), eylem, p.length, pp, pc, 0, 0, 1f, 1f, 0, 0, kaynak, 0);
+        return MotionEvent.obtain(bas, an, eylem, p.length, pp, pc, 0, 0, 1f, 1f, 0, 0, kaynak, 0);
     }
 
     private boolean ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) {
@@ -462,17 +464,19 @@ final class Surucu {
     void uzunBas(float x, float y) { basKaldir(x, y, 1200, PARMAK); }
 
     /**
-     * Gerçek parmak gibi: uygulamanın cevabını beklemeden, dokunuşlar kendi zamanlarıyla gider. Cevap beklenirse yavaş
-     * emülatörde iki dokunuşun arası 1-2 saniyeye çıkıyor ve çift dokunuş sayılmıyordu.
+     * Gerçek parmak gibi: dokunuşlar ekrana değdikleri anın damgasını taşır (0, 30, 100, 130 ms). Android'in deneme kanalı
+     * yavaş emülatörde her olayı yüzlerce ms geç verebiliyor; damga geç anı taşırsa parmak yavaş dokunmuş sayılıyordu.
      */
     void ciftDokun(float x, float y) {
         float[][] p = {{x, y}};
-        for (int i = 0; i < 2; i++) {
-            if (i == 1) SystemClock.sleep(70);
-            long t = SystemClock.uptimeMillis();
-            ver(t, MotionEvent.ACTION_DOWN, p, PARMAK, 0.6f, false);
-            SystemClock.sleep(30);
-            ver(t, MotionEvent.ACTION_UP, p, PARMAK, 0f, false);
+        long t = SystemClock.uptimeMillis();
+        int[] an = {0, 30, 100, 130};
+        for (int i = 0; i < 4; i++) {
+            long kal = t + an[i] - SystemClock.uptimeMillis();
+            if (kal > 0) SystemClock.sleep(kal);
+            MotionEvent e = olay(t + (i < 2 ? 0 : 100), t + an[i], i % 2 == 0 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, p, PARMAK, i % 2 == 0 ? 0.6f : 0f);
+            ui.injectInputEvent(e, false);
+            e.recycle();
         }
         sonDokunus = SystemClock.uptimeMillis();
     }
