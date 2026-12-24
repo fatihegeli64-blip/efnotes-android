@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.pdf.PdfDocument;
+import android.os.SystemClock;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -74,6 +75,7 @@ final class Ek extends Ortak {
                     "ekranda", String.valueOf(m), "ortada", String.valueOf(orta[0]), "sonunda", String.valueOf(m2));
             if (m2 == null) continue;
             if (i < 4) seciliyken(m2, arac + "-" + i);
+            if (i < 2) kayanDokunus(m2, arac + "-" + i);
             Rect q = durgunMagenta(3000);
             if (q != null && !s.var("Kilitle")) sec(q, "Kalem");
             s.dokunAd("Sil", 1500); bekle(1500);
@@ -107,6 +109,27 @@ final class Ek extends Ortak {
         Rect geri = durgunMagenta(3000);
         de("geri-donunce-yerinde-" + ad, geri != null && once != null && Math.abs(geri.centerX() - once.centerX()) < 6 && Math.abs(geri.centerY() - once.centerY()) < 6 && !s.var("Kilitle"), "once", String.valueOf(once), "sonra", String.valueOf(geri), "secili", s.var("Kilitle"));
         s.resim("secili-geri-" + ad);
+    }
+
+    /** Gerçek parmak hiç kıpırdamadan dokunmaz: seçimi kaldıran dokunuş ve çift dokunuşun ikincisi birkaç piksel kayar. */
+    private void kayanDokunus(Rect m, String ad) {
+        sec(durgunMagenta(3000) == null ? m : durgunMagenta(3000), "Kaydır");
+        boolean secili = s.var("Kilitle");
+        float x = w * .92f, y = h * .70f;
+        s.kaydir(x, y, x - 4, y, 60); bekle(1500);
+        boolean kalkti = !s.var("Kilitle");
+        int[] kaymis = sayfaResmi();
+        s.dokun(x, y); bekle(1500);
+        double f = Surucu.fark(kaymis, sayfaResmi());
+        de("kayan-dokunusta-sayfa-cekili-kalmaz-" + ad, secili && kalkti && f < .005, "seciliydi", secili, "kalkti", kalkti, "fark", f);
+        s.resim("kayan-dokunus-" + ad);
+        int[] once = sayfaResmi();
+        s.dokun(x - 60, y); SystemClock.sleep(80); s.kaydir(x - 60, y, x - 64, y, 50); bekle(1500);
+        double g = Surucu.fark(once, sayfaResmi());
+        s.resim("kayan-cift-dokunus-" + ad);
+        s.ciftDokun(w / 2, h * .5f); bekle(1500);
+        double g2 = Surucu.fark(once, sayfaResmi());
+        de("kayan-cift-dokunus-yakinlastirir-" + ad, g > 2 && g2 < 1.5, "yakinlasinca", g, "donunce", g2);
     }
 
     private void tutma() {
