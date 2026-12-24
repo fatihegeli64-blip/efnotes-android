@@ -80,6 +80,8 @@ kill $NOB 2>/dev/null
 [ -f "$C/donma.txt" ] && { de "EMÜLATÖR DONDU"; head -60 "$C/donma.txt"; }
 de "toplanıyor"
 SN=600 adb pull "/sdcard/Android/data/com.efnotes.tamtest/files" "$C/cihaz" > /dev/null
+# Yöntem izleri büyük: yerlerine okunur özetleri kalır.
+find "$C/cihaz" -name '*.trace' 2>/dev/null | while read -r f; do ls -la "$f"; timeout 120 python3 "$HERE/metot_oku.py" "$f" $(ls "$HERE"/../esleme/mapping.txt 2>/dev/null) > "${f%.trace}.txt" 2>&1; rm -f "$f"; done
 adb shell "logcat -b crash -d" > "$C/cokme.txt"
 adb shell "ls -la /data/anr 2>/dev/null" > "$C/anr.txt"
 adb shell "dumpsys gfxinfo $PKT" | head -40 > "$C/gfx-son.txt"

@@ -39,6 +39,7 @@ final class Senaryolar {
             case "menukitaplik": new Menuler(s).kitaplik(); break;
             case "etki": new Etki(s).kos(); break;
             case "masa": new Masa(s).kos(); break;
+            case "secim": new Secim(s).kos(!"yok".equals(a.getString("iz", "var"))); break;
             case "kitaplik": new Kitaplik(s).kos(); break;
             case "navigasyon": new Navigasyon(s).kos(); break;
             case "profil": new Profil(s).kos(Integer.parseInt(a.getString("dakika", "25"))); break;
