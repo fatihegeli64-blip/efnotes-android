@@ -52,10 +52,17 @@ def yerler():
     return y
 
 
-def bas(p): sh(f'input tap {p[0]} {p[1]}')
+# Sürücü her ekranı 1200 nokta genişliğinde sayar; dokunuşlar gerçek ekrana göre küçültülür.
+OLCEK = int(re.search(r'(\d+)x\d+', sh('wm size')).group(1)) / 1200
 
 
-def ac(y, ad, iz=None):
+def bas(p): sh(f'input tap {p[0] * OLCEK:.0f} {p[1] * OLCEK:.0f}')
+
+
+def pencereler(): return len(set(re.findall(r'Window #\d+ Window\{(\w+) u0 com\.efnotes\.defter/', sh('dumpsys window windows'))))
+
+
+def ac(y, ad, iz=None, resim=None):
     bas(y['Yeni']); time.sleep(1.1)
     if iz: sh(f'atrace --async_start -b 24576 -a {PKT} view gfx dalvik am wm input res sched')
     sh(f'dumpsys gfxinfo {PKT} reset')
@@ -63,9 +70,10 @@ def ac(y, ad, iz=None):
     k = kareler()
     if iz:
         with open(iz, 'w') as f: subprocess.run(['adb', 'shell', 'atrace --async_stop'], stdout=f, stderr=subprocess.DEVNULL, timeout=120)
-    odak = re.search(r'mCurrentFocus=.*', sh('dumpsys window windows | grep mCurrentFocus') or sh('dumpsys window | grep mCurrentFocus'))
+    acik = pencereler()
+    if resim: subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=open(resim, 'wb'), timeout=60)
     sh('input keyevent 4'); time.sleep(1.0)
-    return k, odak.group(0) if odak else ''
+    return k, acik
 
 
 def baslat():
@@ -76,10 +84,11 @@ def baslat():
 def tur(ad, hal, y, kez, etiket):
     for i in range(kez):
         for p in PENCERE:
-            k, odak = ac(y, p)
+            k, acik = ac(y, p, resim=f'{CIKTI}/{ad}-{hal}-{p.replace(" ", "")}.png' if i == 0 else None)
+            if acik < 2 or not k: yaz(apk=ad, hal=hal, hata='pencere açılmadı', ad=p, pencere_sayisi=acik, kare=len(k)); baslat(); continue
             sure = [x[1] for x in k]
             yaz(apk=ad, hal=hal, tur=etiket, pencere=p, kez=i, kare=len(k), en=round(max(sure, default=0), 1),
-                ilk=[round(x, 1) for x in sure[:14]], ust16=sum(x > 16.7 for x in sure), ust33=sum(x > 33.4 for x in sure), toplam=round(sum(sure), 1), odak=odak[-60:])
+                ilk=[round(x, 1) for x in sure[:14]], ust16=sum(x > 16.7 for x in sure), ust33=sum(x > 33.4 for x in sure), toplam=round(sum(sure), 1))
 
 
 def izle(ad, hal, y):
