@@ -127,7 +127,12 @@ final class Menuler extends Ortak {
         s.tus(KeyEvent.KEYCODE_HOME); bekle(800); s.baslat(false); bekle(900);
         boolean durdu = !yeniler().isEmpty();
         toparla();
-        s.denetle("menu", ad + "-acikken-arka-plan", s.ayakta(ad) && temiz(), "donunceAcik", durdu, "kalan", kalan());
+        boolean temizdi = s.ayakta(ad) && temiz();
+        String kalanlar = kalan();
+        // Tutmadıysa kendiliğinden mi geç kapandı, yoksa açık mı kaldı: sonuç değişmez, yalnız yazılır.
+        long gec = -1;
+        if (!temizdi) { long t = simdi(); while (simdi() - t < 5000) { if (temiz()) { gec = simdi() - t; break; } bekle(50); } }
+        s.denetle("menu", ad + "-acikken-arka-plan", temizdi, "donunceAcik", durdu, "kalan", kalanlar, "kendiligindenKapanmaMs", gec);
     }
 
     private boolean klavye() { return s.sh("dumpsys input_method").contains("mInputShown=true"); }
