@@ -270,6 +270,9 @@ internal fun PagesTab(editor: Editor, actions: PageActions) {
                         if (tapped && editor.inPageSelectionMode) editor.clearPageSelection()
                         return@awaitEachGesture
                     }
+                    // A scroll begun while the app was busy must not carry a page off.
+                    var lifted = false
+                    if (!liesStill(down) { lifted = true }) return@awaitEachGesture
                     val (index, lies) = pageAt(down.position) ?: return@awaitEachGesture
                     val page = lay.value.pages.getOrNull(index) ?: return@awaitEachGesture
                     // Claim the gesture to the up, ahead of the page, so its click can't undo what the press did.
@@ -285,7 +288,11 @@ internal fun PagesTab(editor: Editor, actions: PageActions) {
                     // A cover is never carried, only selected.
                     if (page.cover || carried.isEmpty()) {
                         if (!chosen) editor.togglePageSelection(index)
-                        holdToUp()
+                        if (!lifted) holdToUp()
+                        return@awaitEachGesture
+                    }
+                    if (lifted) {
+                        if (!chosen) editor.togglePageSelection(index)
                         return@awaitEachGesture
                     }
                     finger = down.position

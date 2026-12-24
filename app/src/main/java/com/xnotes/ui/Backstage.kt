@@ -1956,6 +1956,8 @@ private fun ExplorerSection(
                             true
                         }
                         if (!longPress) return@awaitEachGesture
+                        // A scroll begun while the app was busy must not pick a file up.
+                        if (lifted == null && !liesStill(down) { lifted = it }) return@awaitEachGesture
                         // Long-press fired. Find the file tile under the finger; folders answer for themselves.
                         val winDown = boxCoords?.localToWindow(down.position) ?: return@awaitEachGesture
                         val spot = fileSpots.entries.firstOrNull { it.value.isAttached && it.value.boundsInWindow().contains(winDown) } ?: return@awaitEachGesture
