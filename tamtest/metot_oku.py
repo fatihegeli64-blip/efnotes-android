@@ -53,6 +53,17 @@ sys.setrecursionlimit(100000)
 ara(kok)
 isler.sort(key=lambda d: -d.sure)
 
+# Döngünün ileti dışında yaptırdığı işler (boşta çalışanlar, yerel geri çağrılar): beklemenin kendisi sayılmaz.
+bosta = defaultdict(lambda: [0, 0, 0])
+def arada(d, yol):
+    for c in d.alt:
+        if c.ad.endswith(('Handler.dispatchMessage', 'InputEventReceiver.dispatchInputEvent')): continue
+        ic = sum(x.sure for x in c.alt)
+        if not c.ad.endswith('nativePollOnce'):
+            a = bosta[' > '.join((yol + [c.ad])[-4:])]; k = c.sure - ic; a[0] += k; a[1] = max(a[1], k); a[2] += 1
+        arada(c, yol + [c.ad])
+arada(kok, [])
+
 def birlestir(dugumler):
     o = defaultdict(lambda: [0, []])
     for d in dugumler: o[d.ad][0] += d.sure; o[d.ad][1].extend(d.alt)
@@ -68,6 +79,9 @@ def yaz(dugumler, der, esik, zincir):
         yaz(alt, der + 1, esik, [])
 
 print(f"iz {sys.argv[1].split('/')[-1]}  sürüm {surum}  ana iş parçacığı {ana}  ileti {len(isler)}")
+print('  ileti dışı, kendi süresi (toplam / en uzun ms, kez):')
+for y, (t, e, n) in sorted(bosta.items(), key=lambda x: -x[1][1])[:6]:
+    if e >= 1500: print(f'    {t / 1000:7.1f} / {e / 1000:.1f}  {n} kez  {y}')
 def karede(d): return d.ad.endswith('Choreographer.doFrame') or any(karede(c) for c in d.alt)
 # Kare çizmeyen iletiler ayrıca: ekran kartını beklemeyen, doğrudan uygulamanın yaptırdığı iş bunlarda.
 disi = [d for d in isler[3:] if 'Input' not in d.ad and d.sure > 2000 and not karede(d)][:5]
