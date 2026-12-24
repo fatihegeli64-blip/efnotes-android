@@ -68,8 +68,11 @@ def yaz(dugumler, der, esik, zincir):
         yaz(alt, der + 1, esik, [])
 
 print(f"iz {sys.argv[1].split('/')[-1]}  sürüm {surum}  ana iş parçacığı {ana}  ileti {len(isler)}")
-for d in isler[:3] + [d for d in isler[3:] if 'Input' in d.ad][:2]:
-    print(f"\n==== {d.sure / 1000:.1f} ms  (+{(d.bas) / 1000:.0f} ms)  {d.ad}")
+def karede(d): return d.ad.endswith('Choreographer.doFrame') or any(karede(c) for c in d.alt)
+# Kare çizmeyen iletiler ayrıca: ekran kartını beklemeyen, doğrudan uygulamanın yaptırdığı iş bunlarda.
+disi = [d for d in isler[3:] if 'Input' not in d.ad and d.sure > 2000 and not karede(d)][:5]
+for d in isler[:3] + [d for d in isler[3:] if 'Input' in d.ad][:2] + disi:
+    print(f"\n==== {d.sure / 1000:.1f} ms  (+{(d.bas) / 1000:.0f} ms)  {'KARE DIŞI ' if d in disi else ''}{d.ad}")
     yaz([d], 0, max(1500, d.sure * .025), [])
     # Toplam: kendi içinde geçen süreye göre en pahalı yöntemler.
     kendi, icte = defaultdict(int), defaultdict(int)

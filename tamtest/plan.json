@@ -2,46 +2,22 @@
  "apk_calismasi": "51571119507",
  "isler": [
   {
-   "ad": "stk-main-1",
+   "ad": "iz-tam-main-1",
    "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
+   "sure": "2400",
+   "ek": "-e yalniz iz",
+   "ekran": "1200 1920 270",
    "apk": "51571119507",
    "derle": "gece"
   },
   {
-   "ad": "stk-main-2",
+   "ad": "iz-tam-main-2",
    "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
+   "sure": "2400",
+   "ek": "-e yalniz iz",
+   "ekran": "1200 1920 270",
    "apk": "51571119507",
    "derle": "gece"
-  },
-  {
-   "ad": "stk-main-3",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "apk": "51571119507",
-   "derle": "gece"
-  },
-  {
-   "ad": "stk-tam-main-1",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "apk": "51571119507",
-   "derle": "gece",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "stk-tam-main-2",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "apk": "51571119507",
-   "derle": "gece",
-   "ekran": "1200 1920 270"
   }
  ]
 }

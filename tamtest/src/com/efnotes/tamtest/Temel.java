@@ -19,11 +19,15 @@ final class Temel extends Ortak {
     /** Yalnız sticker: fotoğraf dokulu, 1400 piksellik; koyma, taşıma, büyütme, bırakma, daha çok tekrarla. */
     boolean yalnizSticker;
 
+    /** Yalnız yöntem izleri: ölçüm yapmaz, birkaç dakikada biter. */
+    boolean yalnizIz;
+
     Temel(Surucu s) { super(s); ek = new Ek(s); }
 
     void kos(boolean hepsi) {
         hazirla("Kucuk0", "Yogun");
-        ek.stickerKur(yalnizSticker ? 1400 : 1200, yalnizSticker ? 1000 : 800, yalnizSticker);
+        boolean foto = yalnizSticker || yalnizIz;
+        ek.stickerKur(foto ? 1400 : 1200, foto ? 1000 : 800, foto);
         String a = ajanda();
         List<String> l = new ArrayList<>();
         if (a != null) l.add(a);
@@ -51,6 +55,7 @@ final class Temel extends Ortak {
     private TreeSet<String> dosyalar() { TreeSet<String> t = new TreeSet<>(); for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.contains(".")) t.add(x.trim()); return t; }
 
     private void tur() {
+        if (yalnizIz) { ac(defter); bekle(2000); panel(false); izler(); kitapligaDon(); bekle(2500); return; }
         if (yalnizSticker) {
             if (ac(defter) < 0) return;
             bekle(2500);
@@ -165,11 +170,21 @@ final class Temel extends Ortak {
         iz("acma", () -> { s.dokun(k.x(), k.y() - (k.r.height() < 120 ? 150 : 0)); bekle(7000); });
         ileri(); bekle(2500);
         iz("hizli-geri-cevirme", () -> { for (int i = 0; i < 4; i++) { ileri(); bekle(170); } for (int i = 0; i < 4; i++) { geriSayfa(); bekle(170); } bekle(1500); });
+        iz("cevirme", () -> { for (int i = 0; i < 4; i++) { ileri(); bekle(1800); } });
+        iz("cift-dokunus", () -> { for (int i = 0; i < 4; i++) { s.ciftDokun(w * .62f, h * .45f); bekle(2000); } });
+        sigdir(); yakin(); bekle(1500);
+        iz("kaydirma", () -> { for (int i = 0; i < 4; i++) { int j = i % 2 == 0 ? 1 : -1; s.kaydir(w * (.5f + .3f * j), h * (.5f + .25f * j), w * (.5f - .3f * j), h * (.5f - .25f * j), 900); bekle(1500); } });
+        sigdir(); bekle(1500);
         new Araclar(s).sec("Kalem"); bekle(700);
         iz("kaydederken", () -> { for (int i = 0; i < 2; i++) { yaz(2, w * .1f, h * (.5f + .08f * i)); bekle(4000); } });
         iz("araliksiz-yazma", () -> { for (int i = 0; i < 6; i++) yaz(6, w * .56f, h * (.25f + .06f * i)); bekle(1500); });
         Surucu.Dugum c = ek.stickerAra();
-        if (c != null) { bekle(900); iz("sticker-koyma", () -> { s.dokun(c.x(), c.y()); bekle(3000); }); }
+        if (c == null) return;
+        bekle(900); iz("sticker-koyma", () -> { s.dokun(c.x(), c.y()); bekle(3000); });
+        Rect q = ek.durgunMagenta(5000);
+        if (q == null) return;
+        iz("sticker-buyutme", () -> { for (int n = 0; n < 4; n++) { boolean b = n % 2 == 0; s.kistir(q.centerX(), q.centerY(), b ? 70 : 125, b ? 125 : 70, 0, 0, 0, 0, 1100); bekle(900); } });
+        iz("sticker-birakma", () -> { s.dokun(w * .5f, h * .9f); bekle(1500); });
     }
 
     private void iz(String ad, Runnable is) {
