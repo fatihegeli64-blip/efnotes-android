@@ -73,6 +73,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.xnotes.R
 import com.xnotes.core.util.DocumentKind
+import com.xnotes.ui.glass.LocalOnGlass
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -158,12 +159,22 @@ internal fun SheetDialog(
     }
 }
 
+/** What lies on a dialog's own sheet: not the desk, the grey sheet or the glass of whatever opened it. */
+@Composable
+private fun OnOwnSheet(content: @Composable () -> Unit) = CompositionLocalProvider(
+    LocalOnDesk provides false,
+    LocalOnGreySheet provides false,
+    LocalOnGlass provides false,
+    // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
+    LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
+    content = content,
+)
+
 /** A dialog's frame: the panel's sheet, [width] across unless the window is narrower. */
 @Composable
 private fun DialogSheet(width: Dp, gap: Dp, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.large
-    // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
-    CompositionLocalProvider(LocalOnDesk provides false, LocalOnGreySheet provides false, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+    OnOwnSheet {
         Column(
             Modifier
                 .width(width)
@@ -473,7 +484,7 @@ private fun WorkDialog(
             }
         }
         val shape = MaterialTheme.shapes.large
-        CompositionLocalProvider(LocalOnDesk provides false, LocalOnGreySheet provides false, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+        OnOwnSheet {
             val sheet = panelColors().sheet
             val wash = palette.accent.toComposeColor().copy(alpha = if (palette.isDark) 0.16f else 0.10f).compositeOver(sheet)
             Column(

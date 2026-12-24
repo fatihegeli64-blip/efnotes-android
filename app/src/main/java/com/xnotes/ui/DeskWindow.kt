@@ -70,6 +70,7 @@ import com.xnotes.ui.glass.GlassMenuLayer
 import com.xnotes.ui.glass.GlassMenus
 import com.xnotes.ui.glass.LocalGlassBackdrop
 import com.xnotes.ui.glass.LocalGlassMenus
+import com.xnotes.ui.glass.LocalOnGlass
 import com.xnotes.ui.glass.LocalMenuMark
 import com.xnotes.ui.glass.MenuHost
 import com.xnotes.ui.icons.XnotesIcons
@@ -194,7 +195,7 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
                     .windowSheet().solid()
                     .animateContentSize(Motion.medium())
                     .padding(horizontal = 16.dp),
-            ) { CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalMenuMark provides null, content = content) }
+            ) { CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
             GlassMenuLayer(menus)
         }
     }

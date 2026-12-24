@@ -91,7 +91,7 @@ internal fun MenuHost(modifier: Modifier = Modifier, mark: Shape? = null, conten
     val window = androidx.compose.ui.platform.LocalView.current
     val menus = remember(window) { GlassMenus(window) }
     // No page passes under a window's menus, so they are solid sheets.
-    CompositionLocalProvider(LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalMenuMark provides mark) {
+    CompositionLocalProvider(LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides mark) {
         Box(modifier) {
             content()
             GlassMenuLayer(menus, Modifier.matchParentSize().imePadding())
