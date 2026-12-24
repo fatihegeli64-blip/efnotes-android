@@ -134,8 +134,10 @@ class Ortak {
     void sigdir() {
         StringBuilder iz = new StringBuilder();
         for (int i = 0; i < 5; i++) {
-            yakin(); bekle(600);
+            int[] ilk = sayfaResmi();
+            yakin(); bekle(900);
             int[] once = sayfaResmi();
+            boolean yakinlasti = Surucu.fark(ilk, once) > 2;
             long bas = simdi();
             s.ciftDokun(w / 2, h * .5f);
             long dokunus = simdi() - bas;
@@ -145,6 +147,9 @@ class Ortak {
                 bekle(100);
                 if (s.bul(x -> x.r.top > h * .8f && (x.yazi.contains("sığdır") || x.yazi.matches("Genişlik|Yükseklik"))) != null) { bekle(500); return; }
             }
+            // Yavaş emülatörde gösterge aranırken sönebiliyor. Az önce yakınlaştığı görülen sayfa çift dokunuşla değiştiyse
+            // dönebileceği tek yer sığmış halidir; yakınlaşma görülmediyse emin olunamaz, yeniden denenir.
+            if (yakinlasti && Surucu.fark(once, sayfaResmi()) > 2) { bekle(500); return; }
             // Gösterge hiç görülmediyse nedeni ayrılabilsin: dokunuş kaç ms sürdü, sayfa değişti mi, altta ne yazıyordu.
             StringBuilder alt = new StringBuilder();
             for (Surucu.Dugum x : s.ekran()) if (x.r.top > h * .8f && !x.isim().isEmpty()) alt.append(x.isim()).append(',');

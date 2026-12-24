@@ -2,16 +2,23 @@
  "apk_calismasi": "51476579878",
  "isler": [
   {
-   "ad": "menudefter-1",
-   "is": "menudefter",
+   "ad": "ek-3",
+   "is": "ek",
    "sure": "4500",
    "ek": "",
    "ekran": "1200 1920 270"
   },
   {
-   "ad": "menudefter-2",
-   "is": "menudefter",
+   "ad": "ek-4",
+   "is": "ek",
    "sure": "4500",
+   "ek": "",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "ilksurukleme-4",
+   "is": "ilksurukleme",
+   "sure": "3600",
    "ek": "",
    "ekran": "1200 1920 270"
   }

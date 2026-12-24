@@ -461,7 +461,21 @@ final class Surucu {
 
     void uzunBas(float x, float y) { basKaldir(x, y, 1200, PARMAK); }
 
-    void ciftDokun(float x, float y) { basKaldir(x, y, 30, PARMAK); SystemClock.sleep(70); basKaldir(x, y, 30, PARMAK); }
+    /**
+     * Gerçek parmak gibi: uygulamanın cevabını beklemeden, dokunuşlar kendi zamanlarıyla gider. Cevap beklenirse yavaş
+     * emülatörde iki dokunuşun arası 1-2 saniyeye çıkıyor ve çift dokunuş sayılmıyordu.
+     */
+    void ciftDokun(float x, float y) {
+        float[][] p = {{x, y}};
+        for (int i = 0; i < 2; i++) {
+            if (i == 1) SystemClock.sleep(70);
+            long t = SystemClock.uptimeMillis();
+            ver(t, MotionEvent.ACTION_DOWN, p, PARMAK, 0.6f, false);
+            SystemClock.sleep(30);
+            ver(t, MotionEvent.ACTION_UP, p, PARMAK, 0f, false);
+        }
+        sonDokunus = SystemClock.uptimeMillis();
+    }
 
     /** Noktalardan geçen tek hareket; ms toplam süre, sonunda tut kadar bekler. */
     void yol(float[][] n, long ms, int arac, long tut) {
