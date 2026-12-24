@@ -412,7 +412,7 @@ final class Ek extends Ortak {
         if (c == null || m3 == null) return;
         // Döndürme: çeyrek tur, sonra tam tur. Sticker, parmaklar 24 px kayıp (aralarındaki 220 pikselde) 8 derece daha
         // dönünce dönmeye başlar ve o payı geriden izler; sıçramasın diye bilerek böyledir (ItemPinch, PinchGate).
-        double pay = 24.0 / 220 + Math.toRadians(8);
+        double pay = 24.0 / (220 * s.kat) + Math.toRadians(8); // 24, cihazın kendi pikseli
         s.kistir(m3.centerX(), m3.centerY(), 110, 110, 0, Math.PI / 2, 0, 0, 700); bekle(900);
         double[] d = son();
         de("ceyrek-tur-doner", d != null && Math.abs(fark(d[4] - c[4], Math.PI / 2 - pay)) < .12 && Math.abs(d[2] - c[2]) < c[2] * .1, "once", yaz(c), "sonra", yaz(d));
