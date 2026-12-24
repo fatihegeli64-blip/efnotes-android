@@ -2,105 +2,40 @@
  "apk_calismasi": "51596028014",
  "isler": [
   {
-   "ad": "secim-main-1",
+   "ad": "iz-yeni-1",
    "is": "secim",
    "sure": "3600",
-   "ek": "-e iz yok",
-   "ekran": "1200 1920 270",
-   "apk": "51571119507"
-  },
-  {
-   "ad": "secim-yeni-1",
-   "is": "secim",
-   "sure": "3600",
-   "ek": "-e iz yok",
-   "ekran": "1200 1920 270",
-   "apk": "51596028014"
-  },
-  {
-   "ad": "secim-main-2",
-   "is": "secim",
-   "sure": "3600",
-   "ek": "-e iz yok",
-   "ekran": "1200 1920 270",
-   "apk": "51571119507"
-  },
-  {
-   "ad": "secim-yeni-2",
-   "is": "secim",
-   "sure": "3600",
-   "ek": "-e iz yok",
-   "ekran": "1200 1920 270",
-   "apk": "51596028014"
-  },
-  {
-   "ad": "masa",
-   "is": "masa",
-   "sure": "4500",
    "ek": "",
-   "ekran": "1200 1920 270"
+   "ekran": "1200 1920 270",
+   "apk": "51596028014",
+   "derle": "speed"
   },
   {
-   "ad": "pencere",
-   "is": "pencere",
-   "sure": "4500",
+   "ad": "iz-yeni-2",
+   "is": "secim",
+   "sure": "3600",
    "ek": "",
-   "ekran": "1200 1920 270"
+   "ekran": "1200 1920 270",
+   "apk": "51596028014",
+   "derle": "speed"
   },
   {
-   "ad": "pencere-kucuk",
-   "is": "pencere",
-   "sure": "4500",
-   "ek": ""
+   "ad": "iz-main-1",
+   "is": "secim",
+   "sure": "3600",
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51571119507",
+   "derle": "speed"
   },
   {
-   "ad": "ayar-cubuk",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Araç_çubuğu,Kalem"
-  },
-  {
-   "ad": "ayar-dokunma",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"
-  },
-  {
-   "ad": "ayar-gorunum",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Görünüm",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ayar-dosya",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"
-  },
-  {
-   "ad": "ayar-yeni",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Yeni_defterler,Metin_ve_kod"
-  },
-  {
-   "ad": "altayar",
-   "is": "altayar",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "ayardayanik",
-   "is": "ayardayanik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "etki",
-   "is": "etki",
-   "sure": "4500",
-   "ek": ""
+   "ad": "iz-main-2",
+   "is": "secim",
+   "sure": "3600",
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51571119507",
+   "derle": "speed"
   }
  ]
 }

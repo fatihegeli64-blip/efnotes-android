@@ -129,6 +129,6 @@ final class Secim extends Ortak {
         for (int i = 0; i < 2; i++) { sifirdan(false); izBasla("arac-cubugu"); acilis("Araç çubuğu", "iz"); izBitir("arac-cubugu"); }
         sifirdan(false); secimler("kitaplik", 2, false);
         sifirdan(true); secimler("defterden", 2, false);
-        sifirdan(true); secimler("iz", 1, true);
+        sifirdan(true); secimler("iz", 2, true);
     }
 }
