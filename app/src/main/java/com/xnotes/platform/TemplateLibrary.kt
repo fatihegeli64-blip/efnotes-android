@@ -105,7 +105,9 @@ object TemplateLibrary {
         cacheDir = File(app.cacheDir, "template-library").apply { mkdirs() }
         assets = app.assets
         apkStamp = File(app.applicationInfo.sourceDir).lastModified()
-        bundled = loadBundled(app.assets)
+        // Efnotes: once for as long as the app is in memory: come back to after Back left it, the covers
+        // and pages that are packages would be thrown out here and never read again.
+        if (bundled.isEmpty()) bundled = loadBundled(app.assets)
         readImports(null)
     }
 
