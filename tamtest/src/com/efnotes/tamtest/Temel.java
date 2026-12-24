@@ -16,11 +16,14 @@ final class Temel extends Ortak {
     /** Yalnız düzeneği denemek için: her hareketten bir tane. */
     boolean kisa;
 
+    /** Yalnız sticker: fotoğraf dokulu, 1400 piksellik; koyma, taşıma, büyütme, bırakma, daha çok tekrarla. */
+    boolean yalnizSticker;
+
     Temel(Surucu s) { super(s); ek = new Ek(s); }
 
     void kos(boolean hepsi) {
         hazirla("Kucuk0", "Yogun");
-        ek.stickerKur(1200, 800);
+        ek.stickerKur(yalnizSticker ? 1400 : 1200, yalnizSticker ? 1000 : 800, yalnizSticker);
         String a = ajanda();
         List<String> l = new ArrayList<>();
         if (a != null) l.add(a);
@@ -48,6 +51,15 @@ final class Temel extends Ortak {
     private TreeSet<String> dosyalar() { TreeSet<String> t = new TreeSet<>(); for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.contains(".")) t.add(x.trim()); return t; }
 
     private void tur() {
+        if (yalnizSticker) {
+            if (ac(defter) < 0) return;
+            bekle(2500);
+            for (int i = 0; i < 4; i++) { ileri(); bekle(1500); }
+            panel(false); bekle(1500);
+            stickerlar(6);
+            kitapligaDon(); bekle(2500);
+            return;
+        }
         // Süreyle: dokunuştan araç çubuğu görünene kadar. Burada ekran sorgulanır, o yüzden iş ölçülmez.
         List<Double> ac = new ArrayList<>(), kap = new ArrayList<>();
         for (int i = 0; i < (kisa ? 2 : 12); i++) { double t = ac(defter); if (t < 0) break; ac.add(t); bekle(1500); kap.add((double) kapat()); bekle(900); }
@@ -102,8 +114,16 @@ final class Temel extends Ortak {
         if (g != null) for (int i = 0; i < 4; i++) olc("geri-al", i, () -> { s.dokun(g.x(), g.y()); bekle(700); });
         arac.sec("Kalem"); bekle(500);
 
+        stickerlar(kisa ? 1 : 3);
+        s.resim("son-" + defter);
+        if (!kisa) izler();
+        s.not("bellek-" + defter, s.bellek());
+        kitapligaDon(); bekle(2500);
+    }
+
+    private void stickerlar(int tekrar) {
         int kondu = 0;
-        for (int i = 0; i < (kisa ? 1 : 3); i++) {
+        for (int i = 0; i < tekrar; i++) {
             Surucu.Dugum c = ek.stickerAra();
             if (c == null) { s.not("sticker-bulunamadi", defter); break; }
             bekle(900);
@@ -127,15 +147,11 @@ final class Temel extends Ortak {
             Rect q = ek.durgunMagenta(3000);
             // Kalan sticker sonrakiyle karışmasın diye her biri başka yaprağa.
             olc("sticker-birakma", i, () -> { s.dokun(w * .5f, h * .9f); bekle(900); });
-            if (q != null && i < 2) { ileri(); bekle(1800); }
+            if (q != null && i < tekrar - 1) { ileri(); bekle(1800); }
         }
         s.not("sticker-sayisi", kondu);
         sigdir(); bekle(900);
         for (int i = 0; i < 6; i++) { int j = i; olc("stickerli-cevirme", i, () -> { if (j % 2 == 0) geriSayfa(); else ileri(); bekle(1500); }); }
-        s.resim("son-" + defter);
-        if (!kisa) izler();
-        s.not("bellek-" + defter, s.bellek());
-        kitapligaDon(); bekle(2500);
     }
 
     private int izNo;

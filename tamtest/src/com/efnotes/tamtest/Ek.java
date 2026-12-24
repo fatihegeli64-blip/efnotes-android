@@ -240,13 +240,22 @@ final class Ek extends Ortak {
     // ---- hazırlık ----
 
     /** Magenta bir sticker paketi: ekranda yeri rengiyle bulunur. */
-    void stickerKur() { stickerKur(300, 200); }
+    void stickerKur() { stickerKur(300, 200, false); }
 
-    void stickerKur(int en, int boy) {
+    /** [foto]: rengi yine magenta, ama her noktası bir parça ayrı; düz renk, gerçek bir fotoğraftan kat kat çabuk açılır. */
+    void stickerKur(int en, int boy, boolean foto) {
         s.sh("am force-stop " + Surucu.PKT);
         for (int i = 0; i < 2; i++) {
             Bitmap b = Bitmap.createBitmap(en, boy, Bitmap.Config.ARGB_8888);
             b.eraseColor(i == 0 ? Color.rgb(255, 0, 255) : Color.rgb(0, 200, 90));
+            if (foto) {
+                java.util.Random r = new java.util.Random(i);
+                int[] p = new int[en];
+                for (int y = 0; y < boy; y++) {
+                    for (int x = 0; x < en; x++) { int n = r.nextInt(); p[x] = i == 0 ? Color.rgb(255 - (n & 15), n >> 4 & 15, 255 - (n >> 8 & 15)) : Color.rgb(n & 15, 200 + (n >> 4 & 15), 90 + (n >> 8 & 15)); }
+                    b.setPixels(p, 0, en, 0, y, en, 1);
+                }
+            }
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             b.compress(Bitmap.CompressFormat.PNG, 100, o);
             s.dosya("s-1-00" + i + ".png", o.toByteArray());
