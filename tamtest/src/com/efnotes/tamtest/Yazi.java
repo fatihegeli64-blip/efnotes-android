@@ -110,8 +110,10 @@ final class Yazi extends Ortak {
         }
         int once = kutular().size();
         if (!pencereAc()) { de("pencere-acilir", false); return; }
+        // Düğmenin kendisi: üstündeki yazı ayrı bir düğümdür ve kapalı olduğunu söylemez. Boşken basmak da bir şey yapmamalı.
         Surucu.Dugum ekle = ekleDugmesi();
-        de("bosken-ekle-kapali", ekle != null && !ekle.acik, "dugum", String.valueOf(ekle));
+        if (ekle != null) { s.dokun(ekle.x(), ekle.y()); bekle(700); }
+        de("bosken-ekle-kapali", ekle != null && pencere(), "dugum", String.valueOf(ekle));
         de("dokuz-tip", s.var("Düz") && s.var("El yazısı") && s.var("Kaligrafi") && s.var("Defter") && s.var("İnce başlık") && s.var("Retro") && s.var("Zarif") && s.var("Yuvarlak") && s.var("Daktilo") && s.var("Tüm yazı tipleri"));
         s.dokunAd("El yazısı", 1500); bekle(300);
         s.dokunAd("Yeşil", 1500); bekle(300);
@@ -130,6 +132,8 @@ final class Yazi extends Ortak {
         List<JSONObject> l = kutular();
         JSONObject k = l.isEmpty() ? null : l.get(l.size() - 1);
         de("sayfaya-eklenir", l.size() == once + 1 && m != null && k.optString("text").equals(SOZ) && k.optString("font_face").equals("Caveat"), "dosyada", yaz(k), "ekranda", String.valueOf(m));
+        // Pencerede 22 yazan yazı ekranda da o boydadır: harflerin boyu, sayfa ne kadar uzaktan görünürse görünsün.
+        de("gorunen-boyda", m != null && m.height() > 26 && m.height() < 52, "ekranda", String.valueOf(m), "nokta", boy(k));
         de("ortaya-gelir", m != null && Math.abs(m.centerX() - w / 2) < w * .3 && Math.abs(m.centerY() - h / 2) < h * .15, "ekranda", String.valueOf(m));
         de("sticker-menusu-cikar", s.var("Sil") && s.var("Kopyala") && s.var("Kilitle") && s.var("Metni düzenle"));
         if (k == null || m == null) return;
@@ -198,8 +202,9 @@ final class Yazi extends Ortak {
         new Araclar(s).sec("Kalem");
         pencereAc();
         Surucu.Dugum b = alan();
-        Surucu.Dugum tip = s.bul("El yazısı");
-        de("pencere-son-tipi-hatirlar", tip != null && (tip.secili || tip.isaretli) && b != null && !b.yazi.contains(SOZ), "tip", String.valueOf(tip), "alan", String.valueOf(b));
+        // Başlığın sağında seçili tipin adı yazar; kutucukların adı ise yazı değil, açıklamadır.
+        Surucu.Dugum tip = s.bul(d -> d.yazi.equals("El yazısı"));
+        de("pencere-son-tipi-hatirlar", tip != null && b != null && !b.yazi.contains(SOZ), "tip", String.valueOf(tip), "alan", String.valueOf(b));
         s.geri(); bekle(600);
         if (!defterde()) defterAc();
         for (int i = 0; i < 3; i++) {
