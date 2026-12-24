@@ -843,8 +843,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      */
     var openingNote by mutableStateOf<OpeningNote?>(null)
         private set
-    /** [atOnce] for one tapped in the library: the dialog answers the tap, however fast the note is read. */
-    class OpeningNote(val uri: String, val name: String, val atOnce: Boolean = false)
+    class OpeningNote(val uri: String, val name: String) {
+        /** Set once the note is read and on its way to the screen: no dialog comes up for it any more. */
+        var read = false
+    }
 
     /** Efnotes: whether the note opened shows by now, its cover painted; so too where none is on its way. */
     internal val bookUp: Boolean get() = !noteOpen || canvasOpen || state.bookShown === state.document
@@ -4417,7 +4419,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (opening) return
         openCancelled.set(false)
         opening = true
-        openingNote = name?.let { OpeningNote(uri, it, atOnce = app.tabs.home) }
+        openingNote = name?.let { OpeningNote(uri, it) }
         // The desk is read along with the note, so the book is not seen first on a bare one.
         preferences.deskStyle.picture?.let { com.xnotes.platform.DeskPictures.fetch(appContext, it) {} }
         val t0 = System.nanoTime()
@@ -4442,6 +4444,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 }
             }
             readMs = (System.nanoTime() - readStart) / 1_000_000
+            openingNote?.read = true
             state.lastOpenInflateMs = timing.inflateMs
             state.lastOpenParseMs = timing.parseMs
             state.lastOpenAssetsMs = timing.assetsMs
@@ -4452,8 +4455,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     " + assets ${timing.assetsMs} + compact ${timing.compactMs}, $fileBytes bytes",
             )
             if (doc == null) { message = appContext.getString(R.string.err_open_that_note); return }
-            // Putting the note up keeps the screen busy: the dialog that answers the tap is on it first.
-            if (openingNote?.atOnce == true) kotlinx.coroutines.delay(OpeningPace.ahead((System.nanoTime() - t0) / 1_000_000))
             if (openCancelled.get()) { doc.pdfFile?.delete(); deleteImageTemps(doc); return } // tapped Cancel mid-read; stay put
             doc.path = uri
             doc.displayName = name

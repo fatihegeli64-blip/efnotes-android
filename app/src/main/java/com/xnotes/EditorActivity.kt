@@ -1443,26 +1443,20 @@ private fun EditorScreen(
             onCancel = { importer.cancelImportInProgress() }, // the stream-copy stops at its next buffer
         )
     }
-    // Tapping a note reads it off-thread (editor.opening). Efnotes: one tapped in the library is answered by the
-    // dialog at once, which stands until the book is on screen with its cover on; another only gets it once the
-    // read has run long enough to matter, so going between tabs never flashes one.
+    // Tapping a note reads it off-thread (editor.opening). Only show the dialog once the read has run long
+    // enough to matter, so a note that opens at once just opens. Efnotes: up, it stands until the book is on
+    // screen with its cover on, and not a moment longer.
     var showOpening by remember { mutableStateOf(false) }
     val opening = editor.opening || editor.secondary?.opening == true
     var openingIn by remember { mutableStateOf(editor) }
-    var openingSince by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedEffect(opening) {
         if (opening) {
-            val pane = if (editor.opening) editor else editor.secondary ?: editor
-            if (pane.openingNote?.atOnce != true) delay(160)
-            openingIn = pane
-            if (!showOpening) openingSince = android.os.SystemClock.uptimeMillis()
-            showOpening = true
+            openingIn = if (editor.opening) editor else editor.secondary ?: editor
+            delay(com.xnotes.ui.OpeningPace.COMES_AFTER_MS)
+            if (openingIn.openingNote?.read != true) showOpening = true
         } else if (showOpening) {
             val read = android.os.SystemClock.uptimeMillis()
-            while (true) {
-                val now = android.os.SystemClock.uptimeMillis()
-                val atOnce = openingIn.openingNote?.atOnce == true
-                if (!com.xnotes.ui.OpeningPace.stays(now - openingSince, now - read, openingIn.bookUp, atOnce)) break
+            while (com.xnotes.ui.OpeningPace.stays(android.os.SystemClock.uptimeMillis() - read, openingIn.bookUp)) {
                 androidx.compose.runtime.withFrameNanos { }
             }
             showOpening = false

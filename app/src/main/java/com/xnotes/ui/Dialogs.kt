@@ -399,13 +399,10 @@ internal fun ProgressDialog(
     }
 }
 
-/** Efnotes: how long the dialog of a note being opened stands (ms). */
+/** Efnotes: when the dialog of a note being opened comes and goes (ms). It is for a note that takes a while, never for its own sake. */
 internal object OpeningPace {
-    /** What the dialog gets to come up in before the note is put on screen, which holds the screen up a moment. */
-    private const val AHEAD_MS = 120L
-
-    /** Shorter than this it could not be read: it would only flash. */
-    private const val LEAST_MS = 500L
+    /** A note read sooner than this opens with no dialog at all. */
+    const val COMES_AFTER_MS = 160L
 
     /** The longest it waits for the book to show once the note is read. */
     private const val MOST_MS = 1200L
@@ -413,10 +410,8 @@ internal object OpeningPace {
     /** The bar stands still at first: a short opening is over before anything moves, or stops moving, in it. */
     const val MOVES_AFTER_MS = 900L
 
-    fun ahead(sinceTap: Long): Long = (AHEAD_MS - sinceTap).coerceAtLeast(0L)
-
-    /** Whether it stands on, up for [shown], the note read [read] ago; [up] once its book is on screen, [atOnce] if it came with the tap. */
-    fun stays(shown: Long, read: Long, up: Boolean, atOnce: Boolean): Boolean = (atOnce && shown < LEAST_MS) || (!up && read < MOST_MS)
+    /** Whether it stands on, the note read [read] ago: only until its book is on screen, [up]. */
+    fun stays(read: Long, up: Boolean): Boolean = !up && read < MOST_MS
 }
 
 /** Efnotes: a note being read by [editor], shown as the book it stands as in the library. */
