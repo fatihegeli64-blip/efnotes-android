@@ -2,19 +2,102 @@
  "apk_calismasi": "51571119507",
  "isler": [
   {
-   "ad": "deneme-kucuk",
+   "ad": "temel-bugun-1",
    "is": "temel",
-   "sure": "3600",
-   "ek": "-e kisa var",
-   "derle": "speed"
+   "sure": "6600",
+   "ek": "",
+   "apk": "51571119507",
+   "derle": "gece"
   },
   {
-   "ad": "deneme-tam",
+   "ad": "temel-dun-1",
    "is": "temel",
-   "sure": "3600",
-   "ek": "-e kisa var",
+   "sure": "6600",
+   "ek": "",
+   "apk": "51380463142",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-bugun-2",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "apk": "51571119507",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-dun-2",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "apk": "51380463142",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-bugun-3",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "apk": "51571119507",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-dun-3",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "apk": "51380463142",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-tam-bugun-1",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
    "ekran": "1200 1920 270",
-   "derle": "speed"
+   "apk": "51571119507",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-tam-dun-1",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51380463142",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-tam-bugun-2",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51571119507",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-tam-dun-2",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51380463142",
+   "derle": "gece"
+  },
+  {
+   "ad": "temel-kur-bugun-1",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "apk": "51571119507"
+  },
+  {
+   "ad": "temel-kur-dun-1",
+   "is": "temel",
+   "sure": "6600",
+   "ek": "",
+   "apk": "51380463142"
   }
  ]
 }

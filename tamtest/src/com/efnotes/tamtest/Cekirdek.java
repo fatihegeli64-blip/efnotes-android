@@ -47,12 +47,60 @@ final class Cekirdek {
         s.sh("su 0 atrace --async_start -b 48000 -a " + Surucu.PKT + " sched view input am");
     }
 
-    static Cekirdek bitir(Surucu s) {
+    /** İş parçacığı → 250 ms'lik dilimlerde işlemcide geçen ms; yalnız [bitir]e izlekler istenince dolar. */
+    final java.util.TreeMap<String, double[]> izlekler = new java.util.TreeMap<>();
+
+    static Cekirdek bitir(Surucu s) { return bitir(s, 0); }
+
+    /** [bastan] 0 değilse uygulamanın bütün iş parçacıkları da o andan (uptimeMillis) başlayarak dökülür. */
+    static Cekirdek bitir(Surucu s, long bastan) {
         s.sh("su 0 atrace --async_stop -o " + DOSYA);
         String p = s.surec();
+        java.util.Map<String, String> ad = new java.util.HashMap<>();
+        String hepsi = "";
+        if (bastan > 0) {
+            for (String l : s.sh("su 0 ps -T -p " + p + " -o TID,CMD").split("\n")) {
+                String[] x = l.trim().split("\\s+", 2);
+                if (x.length == 2 && x[0].matches("\\d+")) ad.put(x[0], x[0].equals(p) ? "0-ana" : x[1].replaceAll("[-_ #]?\\d+$", ""));
+            }
+            hepsi = s.sh("su 0 grep -E -e _pid=(" + String.join("|", ad.keySet()) + ")[[:space:]] " + DOSYA);
+        }
         String m = s.sh("su 0 grep -E -e -" + p + "[[:space:]]|_pid=" + p + "[[:space:]] " + DOSYA);
         s.sh("su 0 rm -f " + DOSYA);
-        return oku(m, p);
+        Cekirdek c = oku(m, p);
+        if (bastan > 0) c.izlekOku(hepsi, ad, bastan);
+        return c;
+    }
+
+    private void izlekOku(String m, java.util.Map<String, String> ad, long bastan) {
+        java.util.Map<String, Double> girdi = new java.util.HashMap<>();
+        for (String l : m.split("\n")) {
+            Matcher x = SATIR.matcher(l);
+            if (!x.matches() || !x.group(3).equals("sched_switch")) continue;
+            Matcher y = GECIS.matcher(x.group(4));
+            if (!y.find()) continue;
+            double t = Double.parseDouble(x.group(2)) * 1000 - bastan;
+            Double g = girdi.remove(y.group(1));
+            String a = ad.get(y.group(1));
+            if (g != null && a != null) {
+                double[] k = izlekler.computeIfAbsent(a, z -> new double[32]);
+                for (double b = Math.max(0, g); b < t; ) { int i = (int) (b / 250); if (i >= k.length) break; double e = Math.min(t, (i + 1) * 250); k[i] += e - b; b = e; }
+            }
+            if (ad.containsKey(y.group(3))) girdi.put(y.group(3), t);
+        }
+    }
+
+    /** "ana 12,0,3 | RenderThread …": her 250 ms'de çalışılan ms; toplamı 15 ms'yi geçmeyenler yazılmaz. */
+    String izlekYaz() {
+        StringBuilder o = new StringBuilder();
+        for (java.util.Map.Entry<String, double[]> e : izlekler.entrySet()) {
+            double top = 0; int son = 0;
+            for (int i = 0; i < 32; i++) { top += e.getValue()[i]; if (e.getValue()[i] >= 1) son = i; }
+            if (top < 15) continue;
+            o.append(o.length() > 0 ? " | " : "").append(e.getKey()).append(String.format(Locale.ROOT, " [%.0f] ", top));
+            for (int i = 0; i <= son; i++) o.append(i > 0 ? "," : "").append(Math.round(e.getValue()[i]));
+        }
+        return o.toString();
     }
 
     static Cekirdek oku(String m, String ana) {

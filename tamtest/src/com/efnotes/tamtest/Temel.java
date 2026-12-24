@@ -133,8 +133,36 @@ final class Temel extends Ortak {
         sigdir(); bekle(900);
         for (int i = 0; i < 6; i++) { int j = i; olc("stickerli-cevirme", i, () -> { if (j % 2 == 0) geriSayfa(); else ileri(); bekle(1500); }); }
         s.resim("son-" + defter);
+        if (!kisa) izler();
         s.not("bellek-" + defter, s.bellek());
         kitapligaDon(); bekle(2500);
+    }
+
+    private int izNo;
+
+    /** En ağır hareketlerin yöntem izi: süreleri şişirir, o yüzden ölçümden ayrı ve en sonda; işin hangi yöntemde geçtiğini söyler. */
+    private void izler() {
+        kitapligaDon(); bekle(2500);
+        Surucu.Dugum k = kapak(defter);
+        if (k == null) return;
+        bekle(1500);
+        iz("acma", () -> { s.dokun(k.x(), k.y() - (k.r.height() < 120 ? 150 : 0)); bekle(7000); });
+        ileri(); bekle(2500);
+        iz("hizli-geri-cevirme", () -> { for (int i = 0; i < 4; i++) { ileri(); bekle(170); } for (int i = 0; i < 4; i++) { geriSayfa(); bekle(170); } bekle(1500); });
+        new Araclar(s).sec("Kalem"); bekle(700);
+        iz("kaydederken", () -> { for (int i = 0; i < 2; i++) { yaz(2, w * .1f, h * (.5f + .08f * i)); bekle(4000); } });
+        iz("araliksiz-yazma", () -> { for (int i = 0; i < 6; i++) yaz(6, w * .56f, h * (.25f + .06f * i)); bekle(1500); });
+        Surucu.Dugum c = ek.stickerAra();
+        if (c != null) { bekle(900); iz("sticker-koyma", () -> { s.dokun(c.x(), c.y()); bekle(3000); }); }
+    }
+
+    private void iz(String ad, Runnable is) {
+        String f = "/data/local/tmp/" + ad + ".trace";
+        s.sh("su 0 am profile start --sampling 500 " + Surucu.PKT + " " + f);
+        bekle(500);
+        is.run();
+        s.sh("su 0 am profile stop " + Surucu.PKT); bekle(3000);
+        s.sh("su 0 cp " + f + " /data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/" + String.format("%02d", izNo++) + "-" + ad + ".trace");
     }
 
     private static float[][] sarmal(float x, float y, float r, int tur) {
@@ -146,12 +174,14 @@ final class Temel extends Ortak {
     /** Tek hareketi çekirdek iziyle ölçer; kare ve kare dışı işler ayrı yazılır. */
     private void olc(String ne, int i, Runnable is) {
         if (kisa && i > 0) return;
+        boolean izlek = ne.equals("acma") || ne.equals("kaydederken");
         Cekirdek.basla(s);
         bekle(150);
+        String an = String.format(java.util.Locale.ROOT, "%.3f", System.currentTimeMillis() / 1000.0);
         long t0 = simdi();
         is.run();
         long sure = simdi() - t0;
-        Cekirdek c = Cekirdek.bitir(s);
+        Cekirdek c = Cekirdek.bitir(s, izlek ? t0 : 0);
         List<Double> k = new ArrayList<>();
         int y8 = 0, y16 = 0, y33 = 0;
         Cekirdek.Dilim en = null;
@@ -159,7 +189,8 @@ final class Temel extends Ortak {
         Cekirdek.Mesgul mu = null; double disi = 0; int d16 = 0;
         for (Cekirdek.Mesgul m : c.mesgul) { double x = Cekirdek.kareDisi(m); if (x > 16.7) d16++; if (x > disi) { disi = x; mu = m; } }
         s.yaz(Surucu.j("tur", "temel", "defter", defter, "islem", ne, "i", i, "sure", sure, "satir", c.satir, "toplam", yuv(c.toplam), "kare", seri(k), "y8", y8, "y16", y16, "y33", y33, "disi", yuv(disi), "disi16", d16,
-            "enKare", en == null ? "" : en.agir(1.5, 7), "enKareAn", en == null ? -1 : Math.round(en.bas - t0), "enDisi", mu == null || disi < 5 ? "" : Cekirdek.anlat(mu, 1.5)));
+            "enKare", en == null ? "" : en.agir(1.5, 7), "enKareAn", en == null ? -1 : Math.round(en.bas - t0), "enDisi", mu == null || disi < 5 ? "" : Cekirdek.anlat(mu, 1.5), "disiAn", mu == null ? -1 : Math.round(mu.bas - t0),
+            "izlek", c.izlekYaz(), "gunluk", izlek || ne.contains("yazma") ? s.sh("logcat -d -v time -T " + an + " -s xnotes.save:I").replaceAll("(?m)^-----.*\n", "").trim() : ""));
     }
 
     private static double yuv(double d) { return Math.round(d * 10) / 10.0; }
