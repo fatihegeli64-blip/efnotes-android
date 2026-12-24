@@ -83,6 +83,24 @@ class PaperEdgeTest {
     }
 
     @Test
+    fun ofAnOpenPairTheOneGoneToIsCurrent() {
+        assertEquals("lying even, the later one", 1, st.currentPageIndex())
+        st.goToPage(0)
+        assertEquals(0, st.currentPageIndex())
+        st.goToPage(1)
+        assertEquals(1, st.currentPageIndex())
+        st.goToPage(0)
+        assertEquals(0, st.currentPageIndex())
+        st.holdPageAt(st.pageRects[1].center)
+        assertEquals("worked on, it is the one meant", 1, st.currentPageIndex())
+        st.zoom = 1.5
+        st.scrollX = 0.0
+        st.scrollY = 300.0
+        st.clampScroll()
+        assertEquals("but not once another is looked at", 0, st.currentPageIndex())
+    }
+
+    @Test
     fun zoomedInThePageLookedAtIsTheOneMeant() {
         st.zoom = 1.5
         st.scrollX = st.pageRects[1].left * 1.5 + 200.0

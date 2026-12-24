@@ -964,6 +964,7 @@ class InteractionController(
             toolType == MotionEvent.TOOL_TYPE_FINGER && !fingerDraws && tool.fingerPansWhenOff -> Tool.PAN
             else -> tool
         }
+        if (effectiveTool != Tool.PAN) state.holdPageAt(content)
         val isFinger = toolType == MotionEvent.TOOL_TYPE_FINGER
         val free = readOnly || FreePointer.isFree(tool, effectiveTool, isFinger)
 

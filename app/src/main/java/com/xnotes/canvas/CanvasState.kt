@@ -1253,15 +1253,36 @@ class CanvasState(
         return index to Pt(p.x.coerceIn(0.0, page.width), p.y.coerceIn(0.0, page.height))
     }
 
-    /** The current page (spec 05 §4): contains the viewport vertical centre, biased by half a gap.
-     *  Paginated mode reads it from [currentRow] instead (the page under the viewport centre). */
+    /** Efnotes: the page last gone to or worked on. */
+    private var heldPage: Page? = null
+
+    /** Efnotes: the page at [content] is being worked on, so of an open pair it is the current one. */
+    fun holdPageAt(content: Pt) {
+        pageIndexAtContent(content)?.let { heldPage = document.pages.getOrNull(it) }
+    }
+
+    /**
+     * The page in view; of two side by side that show as much of themselves, the one last gone to or
+     * worked on, else the one in the middle.
+     */
     fun currentPageIndex(): Int {
+        val centre = centrePageIndex()
+        val held = heldPage?.let { indexOfPage[it] } ?: return centre
+        if (held == centre || held !in pageRects.indices || held !in rowOf(centre)) return centre
+        val visible = visibleContentRect()
+        return if (areaSeen(held, visible) >= areaSeen(centre, visible) * 0.99) held else centre
+    }
+
+    /** The page in the middle (spec 05 §4): contains the viewport vertical centre, biased by half a gap.
+     *  Paginated mode reads it from [currentRow] instead (the page under the viewport centre). */
+    private fun centrePageIndex(): Int {
         if (pageRects.isEmpty()) return 0
         if (!verticalScroll) {
             val rows = rowRanges()
             val row = rows[currentRow.coerceIn(0, rows.lastIndex)]
             val cx = viewportToContent(Pt(viewportW / 2.0, viewportH / 2.0)).x
-            for (i in row) if (pageRects[i].right + spreadGap / 2.0 > cx) return i
+            // Half a pixel, so a pair lying even about the middle never goes by a rounding: it is the later one then.
+            for (i in row) if (pageRects[i].right + spreadGap / 2.0 > cx + 0.5) return i
             return row.last
         }
         val centerY = viewportToContent(Pt(viewportW / 2.0, viewportH / 2.0)).y
@@ -1294,6 +1315,7 @@ class CanvasState(
     fun goToPage(index: Int) {
         if (pageRects.isEmpty()) return
         val i = index.coerceIn(0, pageRects.size - 1)
+        heldPage = document.pages.getOrNull(i)
         if (!verticalScroll) {
             // Paginated: jump the scroll window to the page's row and land at its top.
             currentRow = rowIndexOf(i)
