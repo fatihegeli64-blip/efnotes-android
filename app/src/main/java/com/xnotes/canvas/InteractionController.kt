@@ -82,6 +82,7 @@ import com.xnotes.core.stroke.Stabilizer
 import com.xnotes.core.stroke.StrokeEngine
 import com.xnotes.core.stroke.StrokeSimplify
 import com.xnotes.core.text.FlowRange
+import com.xnotes.core.text.TableStyle
 import com.xnotes.core.tools.EraseMode
 import com.xnotes.core.tools.InkPalette
 import com.xnotes.core.tools.ShapeConfig
@@ -4254,7 +4255,8 @@ class InteractionController(
 
     /**
      * Efnotes: [words] as a text box in [look] on page [pageIndex], in the middle of what is seen of it,
-     * picked as a sticker just put there is. Lines longer than that part of the page wrap.
+     * picked as a sticker just put there is. Its size is what is seen of it now, in dp, however far the page
+     * is zoomed, so the words land as large as they were written. Lines longer than that part of the page wrap.
      */
     fun placeWords(pageIndex: Int, words: String, look: com.xnotes.core.model.BoxDefaults) {
         val page = state.document.pages.getOrNull(pageIndex) ?: return
@@ -4262,7 +4264,8 @@ class InteractionController(
         val seen = state.visibleContentRect()
         val part = Rect.ltrb(maxOf(pr.left, seen.left), maxOf(pr.top, seen.top), minOf(pr.right, seen.right), minOf(pr.bottom, seen.bottom)).takeIf { it.w > 0.0 && it.h > 0.0 } ?: pr
         val room = Rect.fromPoints(state.toPageSpace(pageIndex, part.topLeft), state.toPageSpace(pageIndex, Pt(part.right, part.bottom)))
-        val item = TextItem(Pt.ZERO, text = words, rgba = look.color, pointSize = look.sizePt, face = look.face, measurer = textMeasurer, autoWidth = true)
+        val points = Math.round(look.sizePt * state.devicePxPerDp / (state.zoom * TableStyle.PX_PER_PT)).toDouble().coerceIn(WORDS_LEAST_PT, WORDS_MOST_PT)
+        val item = TextItem(Pt.ZERO, text = words, rgba = look.color, pointSize = points, face = look.face, measurer = textMeasurer, autoWidth = true)
         val widest = (room.w * WORDS_MOST_WIDE - 2 * TextItem.PAD_X).coerceAtLeast(MIN_BOX_TEXT_WIDTH)
         if (item.content.w > widest) item.wrap(widest, false)
         val at = item.bounds().center
@@ -5882,6 +5885,10 @@ class InteractionController(
 
         /** Efnotes: how much of the page seen words put on it may run across before they wrap. */
         private const val WORDS_MOST_WIDE = 0.8
+
+        /** Efnotes: the points such words are set in at least and at most, from however near or far they are put down. */
+        private const val WORDS_LEAST_PT = 4.0
+        private const val WORDS_MOST_PT = 288.0
 
         /** Efnotes: how far (dp) beside a selected sticker a finger still drags it. */
         const val FINGER_REACH_DP = 24.0

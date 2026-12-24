@@ -65,12 +65,23 @@ class WordsTouchTest {
         assertEquals((maxOf(seen.top, st.pageRects[0].top) + minOf(seen.bottom, st.pageRects[0].bottom)) / 2.0, c.y, 1e-6)
         assertEquals(FontFace("Caveat"), t.face)
         assertEquals(Rgba(200, 30, 90), t.rgba)
-        assertEquals(22.0, t.pointSize, 0.0)
         assertTrue(t.autoWidth)
         assertEquals(listOf(t), ctrl.selectedItems())
         assertNotNull(menu)
         history.undo()
         assertTrue(page.items.isEmpty())
+    }
+
+    /** 22 dp on the screen, wherever the page is zoomed to: at 150 dpi a point is 150/72 px. */
+    @Test
+    fun theyAreAsLargeAsTheyWereWritten() {
+        assertEquals(11.0, put().pointSize, 0.0)
+        st.zoom = 0.5
+        assertEquals(21.0, put().pointSize, 0.0)
+        st.zoom = 2.0
+        assertEquals(5.0, put().pointSize, 0.0)
+        st.zoom = 8.0
+        assertEquals("never too small to be found again", 4.0, put().pointSize, 0.0)
     }
 
     @Test
@@ -110,14 +121,14 @@ class WordsTouchTest {
         touch.lift(1).lift(0)
         // The turn begins past the still zone, the growing once the fingers mean it.
         assertTrue("turned ${Math.toDegrees(t.angle)}", Math.toDegrees(t.angle) in 45.0..60.0)
-        assertTrue("grown to ${t.pointSize}", t.pointSize in 40.0..46.0)
+        assertTrue("grown to ${t.pointSize}", t.pointSize in 20.0..23.0)
         assertEquals(c.x, t.frame().center.x, 1.0)
         assertEquals(c.y, t.frame().center.y, 1.0)
         assertEquals("the page kept still", 1.0, st.zoom, 1e-9)
         val lean = t.angle
         history.undo()
         assertEquals(0.0, t.angle, 0.0)
-        assertEquals(22.0, t.pointSize, 0.0)
+        assertEquals(11.0, t.pointSize, 0.0)
         history.redo()
         assertEquals(lean, t.angle, 0.0)
     }
@@ -135,7 +146,7 @@ class WordsTouchTest {
         touch.lift(1).lift(0)
         assertTrue("it went through upside down", most > 3.0)
         assertEquals("and is caught on upright", 0.0, t.angle, 1e-6)
-        assertEquals(22.0, t.pointSize, 0.05)
+        assertEquals(11.0, t.pointSize, 0.05)
     }
 
     @Test
