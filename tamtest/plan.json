@@ -1,72 +1,54 @@
 {
- "apk_calismasi": "51613029138",
+ "apk_calismasi": "51615254167",
  "isler": [
   {
-   "ad": "stk-yeni-1",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "apk": "51613029138",
-   "derle": "gece"
+   "ad": "pencere-kucuk",
+   "is": "pencere",
+   "sure": "4500",
+   "ek": ""
   },
   {
-   "ad": "stk-yeni-2",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "apk": "51613029138",
-   "derle": "gece"
-  },
-  {
-   "ad": "stk-yeni-3",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "apk": "51613029138",
-   "derle": "gece"
-  },
-  {
-   "ad": "stk-tam-yeni-1",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "ekran": "1200 1920 270",
-   "apk": "51613029138",
-   "derle": "gece"
-  },
-  {
-   "ad": "stk-tam-yeni-2",
-   "is": "temel",
-   "sure": "3600",
-   "ek": "-e yalniz sticker",
-   "ekran": "1200 1920 270",
-   "apk": "51613029138",
-   "derle": "gece"
-  },
-  {
-   "ad": "iz-tam-yeni-1",
-   "is": "temel",
-   "sure": "2400",
-   "ek": "-e yalniz iz",
-   "ekran": "1200 1920 270",
-   "apk": "51613029138",
-   "derle": "gece"
-  },
-  {
-   "ad": "iz-tam-yeni-2",
-   "is": "temel",
-   "sure": "2400",
-   "ek": "-e yalniz iz",
-   "ekran": "1200 1920 270",
-   "apk": "51613029138",
-   "derle": "gece"
-  },
-  {
-   "ad": "ek-yeni",
-   "is": "ek",
+   "ad": "pencere-tam",
+   "is": "pencere",
    "sure": "4500",
    "ek": "",
-   "apk": "51613029138"
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "secim-son",
+   "is": "secim",
+   "sure": "3600",
+   "ek": "-e iz yok"
+  },
+  {
+   "ad": "ackapa",
+   "is": "ackapa",
+   "sure": "4500",
+   "ek": "-e tur 100"
+  },
+  {
+   "ad": "kesinti",
+   "is": "kesinti",
+   "sure": "3600",
+   "ek": ""
+  },
+  {
+   "ad": "ek-son",
+   "is": "ek",
+   "sure": "4500",
+   "ek": ""
+  },
+  {
+   "ad": "duzeltme",
+   "is": "duzeltme",
+   "sure": "4500",
+   "ek": ""
+  },
+  {
+   "ad": "oturum",
+   "is": "oturum",
+   "sure": "3600",
+   "ek": ""
   }
  ]
 }
