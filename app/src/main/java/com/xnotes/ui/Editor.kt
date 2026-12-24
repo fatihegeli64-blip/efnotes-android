@@ -730,9 +730,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Efnotes: how many locked items lie on the pages in view, for the bar's unlock button. */
     var lockedInView by mutableStateOf(0)
 
+    private var lockedOf: Document? = null
+    private var lockedOn: IntRange? = null
+
     private fun countLockedInView() {
-        val pages = state.document.pages
-        lockedInView = runCatching { state.drawablePageRange().sumOf { i -> pages.getOrNull(i)?.items?.count { it.locked } ?: 0 } }.getOrDefault(0)
+        val doc = state.document
+        val shown = runCatching { state.drawablePageRange() }.getOrNull()
+        lockedOf = doc
+        lockedOn = shown
+        lockedInView = shown?.sumOf { i -> doc.pages.getOrNull(i)?.items?.count { it.locked } ?: 0 } ?: 0
+    }
+
+    /** The view moved: another count only where other pages came into it, since zooming and panning ask this every frame. */
+    private fun recountLockedIfTurned() {
+        if (lockedOf !== state.document || lockedOn != runCatching { state.drawablePageRange() }.getOrNull()) countLockedInView()
     }
 
     /** Efnotes: release every locked item on the pages in view, so stickers pinned earlier can be edited again. */
@@ -3724,7 +3735,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun refreshView() {
-        countLockedInView()
+        recountLockedIfTurned()
         if (editingTable != null || tableMenu != null) tableChromeTick++
         followNotePeek()
         if (!canvasTouched) settlePdfTextMenu()
