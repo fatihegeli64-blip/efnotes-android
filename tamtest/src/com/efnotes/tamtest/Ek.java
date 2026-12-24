@@ -29,6 +29,7 @@ final class Ek extends Ortak {
     void kos() {
         hazirla(K, "Kucuk1");
         stickerKur();
+        bolum("silgide-sticker", this::silgideSticker);
         bolum("sticker", this::sticker);
         bolum("yakinda-sticker", this::yakinda);
         bolum("bosluk", this::bosluk);
@@ -141,8 +142,9 @@ final class Ek extends Ortak {
             long t = SystemClock.uptimeMillis();
             dokunus.run();
             long ms = SystemClock.uptimeMillis() - t;
-            bekle(1500);
-            double f = Surucu.fark(once, sayfaResmi());
+            // Yavaş emülatörde yakınlaşma ekrana saniyeler sonra düşebilir: beklenen görüntü gelene kadar bakılır.
+            double f = -1;
+            for (int k = 0; k < 10; k++) { bekle(600); f = Surucu.fark(once, sayfaResmi()); if (degismeli ? f > 2 : f < 1.5) break; }
             iz.append(ms).append(" ms fark ").append(String.format(java.util.Locale.US, "%.2f", f));
             if (degismeli ? f > 2 : f < 1.5) return iz.append(" oldu").toString();
             if (ms < 280) return iz.append(" olmadi").toString();
@@ -348,6 +350,21 @@ final class Ek extends Ortak {
 
     // ---- sticker ----
 
+    /** Silgi eldeyken basılı tutmak sticker seçmez (bilerek); yeni konan ise seçili gelir ve o an taşınabilmelidir. */
+    private void silgideSticker() {
+        defterAc();
+        new Araclar(s).sec("Silgi");
+        if (!stickerKoy()) { de("kondu-Silgi", false); return; }
+        Rect m = magenta(); double[] a = son();
+        boolean secili = s.var("Kilitle");
+        if (m == null || a == null) { de("kondu-Silgi", false, "ekranda", String.valueOf(m)); return; }
+        s.kaydir(m.centerX(), m.centerY(), m.centerX(), m.centerY() + 150, 500); bekle(900);
+        Rect m2 = durgunMagenta(3000); double[] b = son();
+        de("tek-parmakla-tasinir-Silgi", secili && m2 != null && b != null && Math.abs(b[1] - a[1]) > 60 && Math.abs(m2.width() - m.width()) < 6, "secili", secili, "once", yaz(a), "sonra", yaz(b), "ekran", m + " → " + m2);
+        s.dokunAd("Sil", 1500); bekle(1200);
+        if (magenta() != null) s.not("silinmedi", "Silgi");
+    }
+
     private void sticker() {
         defterAc();
         new Araclar(s).sec("Kalem");
@@ -366,7 +383,7 @@ final class Ek extends Ortak {
         de("tek-parmakla-tasinir", b != null && m2 != null && Math.abs(m2.centerX() - m.centerX() + 150) < 40 && Math.abs(m2.centerY() - m.centerY() - 200) < 40 && Math.abs(b[2] - a[2]) < 1, "once", yaz(a), "sonra", yaz(b), "ekranKaymasi", m2 == null ? "-" : (m2.centerX() - m.centerX()) + "," + (m2.centerY() - m.centerY()), "uiEn", kr.uiEn);
         if (b == null || m2 == null) return;
         // Uygulama Kaydır aracıyla açılır: aynı hareket o araç eldeyken de sticker'ı taşımalı, iki parmak da çalışmalı.
-        for (String arac : new String[]{"Kaydır", "Fosforlu kalem", "Silgi", "Kalem"}) {
+        for (String arac : new String[]{"Kaydır", "Fosforlu kalem", "Kalem"}) {
             Rect q0 = magenta();
             if (q0 == null) break;
             sec(q0, arac);
@@ -387,20 +404,25 @@ final class Ek extends Ortak {
         de("iki-parmakla-buyur", c != null && c[2] > b[2] * 1.6 && c[2] < b[2] * 2.4 && Math.abs(c[2] / c[3] - b[2] / b[3]) < .02, "once", yaz(b), "sonra", yaz(c), "uiEn", kr.uiEn);
         s.resim("sticker-buyudu");
         if (c == null || m3 == null) return;
-        // Döndürme: çeyrek tur, sonra tam tur.
+        // Döndürme: çeyrek tur, sonra tam tur. Sticker, parmaklar 24 px kayıp (aralarındaki 220 pikselde) 8 derece daha
+        // dönünce dönmeye başlar ve o payı geriden izler; sıçramasın diye bilerek böyledir (ItemPinch, PinchGate).
+        double pay = 24.0 / 220 + Math.toRadians(8);
         s.kistir(m3.centerX(), m3.centerY(), 110, 110, 0, Math.PI / 2, 0, 0, 700); bekle(900);
         double[] d = son();
-        de("ceyrek-tur-doner", d != null && Math.abs(fark(d[4] - c[4], Math.PI / 2)) < .15 && Math.abs(d[2] - c[2]) < c[2] * .1, "once", yaz(c), "sonra", yaz(d));
+        de("ceyrek-tur-doner", d != null && Math.abs(fark(d[4] - c[4], Math.PI / 2 - pay)) < .12 && Math.abs(d[2] - c[2]) < c[2] * .1, "once", yaz(c), "sonra", yaz(d));
         s.resim("sticker-dondu");
         Rect m4 = magenta();
         if (d == null || m4 == null) return;
         s.kistir(m4.centerX(), m4.centerY(), 110, 110, 0, Math.PI * 2, 0, 0, 1600); bekle(900);
         double[] e = son();
-        de("tam-tur-doner", e != null && Math.abs(fark(e[4], d[4])) < .2, "once", yaz(d), "sonra", yaz(e));
+        de("tam-tur-doner", e != null && Math.abs(fark(e[4] - d[4], -pay)) < .12, "once", yaz(d), "sonra", yaz(e));
         // Seçiliyken yanından tek parmakla taşıma: sayfa kaymamalı, sticker gitmeli.
+        // Dönmüş sticker'ın kendi kenarının hemen dışından: ekrandaki çerçevesinin köşesi gövdeden çok uzakta kalır.
         Rect m5 = magenta();
-        int[] on = sayfaResmi();
-        s.kaydir(m5.right + 45, m5.centerY(), m5.right + 45, m5.centerY() + 160, 500); bekle(900);
+        // Kulplara değmesin diye alt kenarın çeyreğinden, sticker'ın kendi eksenlerinde ölçülerek.
+        double kat = m3.width() / c[2], aci = e == null ? 0 : e[4], yx = e == null ? 0 : -e[2] * kat / 4, yy = e == null ? 0 : e[3] * kat / 2 + 24;
+        float bx = (float) (m5.centerX() + yx * Math.cos(aci) - yy * Math.sin(aci)), by = (float) (m5.centerY() + yx * Math.sin(aci) + yy * Math.cos(aci));
+        s.kaydir(bx, by, bx, by + 160, 500); bekle(900);
         double[] f = son(); Rect m6 = magenta();
         de("yanindan-tasinir", f != null && e != null && m6 != null && Math.abs(m6.centerY() - m5.centerY() - 160) < 45, "once", yaz(e), "sonra", yaz(f), "ekran", String.valueOf(m5) + " → " + m6);
         // Geri al: son adım tam olarak geri gelir; Yinele yeniden yapar.
