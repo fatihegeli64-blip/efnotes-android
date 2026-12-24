@@ -1,0 +1,8 @@
+HSPLcom/xnotes/ui/**;->**(**)**
+HSPLcom/xnotes/canvas/**;->**(**)**
+HSPLcom/xnotes/core/**;->**(**)**
+HSPLcom/xnotes/settings/**;->**(**)**
+Lcom/xnotes/ui/**;
+Lcom/xnotes/canvas/**;
+Lcom/xnotes/core/**;
+Lcom/xnotes/settings/**;

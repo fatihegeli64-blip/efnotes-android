@@ -76,9 +76,9 @@ android {
         }
         release {
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
-            // R8 shrinks/optimises release builds (see proguard-rules.pro for the few keeps). R8
-            // output is reproducible (pinned AGP fixes the R8 version + mapping); the one
-            // non-reproducible artefact, the baseline profile, is dropped below (see ArtProfile).
+            // R8 shrinks/optimises release builds (see proguard-rules.pro for the few keeps). The APK
+            // carries a baseline profile (baseline-prof.txt with the libraries' own): the device
+            // compiles that code ahead, so a screen does not run slow the first times it opens.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -107,14 +107,6 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
-}
-
-// F-Droid runs verified builds: its from-source APK must byte-match the released one. AGP's
-// auto-merged baseline profile (assets/dexopt/baseline.prof, built from the Compose/AndroidX
-// library profiles) is not reproducible across build hosts, so omit it from release builds.
-// Tradeoff: slightly slower first-run startup (no ART pre-warm profile).
-tasks.configureEach {
-    if (name.contains("ArtProfile")) enabled = false
 }
 
 dependencies {

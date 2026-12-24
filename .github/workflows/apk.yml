@@ -64,6 +64,7 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk out/Efnotes-defter.apk
           ls -la out
+          unzip -l out/Efnotes-defter.apk | grep dexopt || echo "::warning::APK'da hazır derleme listesi (baseline.prof) yok."
       - uses: actions/upload-artifact@v4
         with:
           name: Efnotes-defter-apk
