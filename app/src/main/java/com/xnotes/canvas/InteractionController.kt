@@ -4138,9 +4138,10 @@ class InteractionController(
             text.prefetch(pageIndex)
         }
         // Arm to grab an item, to unlock one, to select text, or (on empty space) to open the paste
-        // menu when there is content to paste.
-        val showEmptyMenu = !readOnly && hit == null && (hasClipboardItems() || clipboardHasImage())
-        if (longPressCandidate == null && longPressLocked == null && longPressTextPage < 0 && !showEmptyMenu) return
+        // menu. Whether there is anything to paste is asked once the press has held: the clipboard is
+        // the system's, and a touch that only turns the page or writes must not wait for its answer.
+        val emptySpace = !readOnly && hit == null
+        if (longPressCandidate == null && longPressLocked == null && longPressTextPage < 0 && !emptySpace) return
         val r = Runnable { triggerLongPress() }
         longPressRunnable = r
         handler.postDelayed(r, LONG_PRESS_MS)
@@ -4160,6 +4161,8 @@ class InteractionController(
 
     private fun triggerLongPress() {
         longPressRunnable = null
+        // Empty space with nothing to paste: the press goes on as whatever it is.
+        if (longPressCandidate == null && longPressLocked == null && longPressTextPage < 0 && !hasClipboardItems() && !clipboardHasImage()) return
         val candidate = longPressCandidate
         longPressCandidate = null
         val locked = longPressLocked
