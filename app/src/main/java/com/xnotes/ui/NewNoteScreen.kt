@@ -169,7 +169,7 @@ internal fun NewNoteScreen(
     onClose: () -> Unit,
     coverEdit: CoverEdit? = null,
 ) {
-    TaskWindow(onClose) { close ->
+    TaskWindow(onClose, inParts = true) { close ->
         val palette = LocalPalette.current
         val panel = panelColors()
         val text = palette.text.toComposeColor()

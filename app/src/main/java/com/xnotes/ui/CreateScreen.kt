@@ -146,16 +146,24 @@ internal fun Modifier.typesHere(name: String): Modifier {
 /** The parts a [CreatePage] is laid out in as it opens, one more with each frame: its bar, the first card, the settings, the pictures. */
 private const val PARTS = 4
 
-/** How many of the [PARTS] there are by now, so no single frame has to hold the whole page. */
+/**
+ * How many of the [PARTS] there are by now, so no single frame has to hold the whole page. Its window hears of the
+ * last one a frame later, once that is drawn too, and only then starts to open.
+ */
 @Composable
 private fun partsLaid(): Int {
+    val window = LocalWindowParts.current
     var laid by remember { mutableIntStateOf(1) }
-    LaunchedEffect(Unit) { while (laid < PARTS) withFrameNanos { laid++ } }
+    LaunchedEffect(Unit) {
+        while (laid < PARTS) withFrameNanos { laid++ }
+        withFrameNanos { }
+        window.laid = true
+    }
     return laid
 }
 
 /**
- * The page itself, inside a [TaskWindow]. [hero] and [options] come first and [pages] after them. A
+ * The page itself, inside a [TaskWindow] that opens in parts. [hero] and [options] come first and [pages] after them. A
  * wide screen lying flat has a second column for the [pages], and for the [options] too with
  * [optionsBeside], where the pages are few. [over] lies on top of it all.
  */

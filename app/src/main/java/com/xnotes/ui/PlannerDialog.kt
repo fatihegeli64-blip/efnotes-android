@@ -84,7 +84,7 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
         )
     }
 
-    TaskWindow(onDismiss, closeEnabled = busy == null) { close ->
+    TaskWindow(onDismiss, closeEnabled = busy == null, inParts = true) { close ->
         CreatePage(
             title = stringResource(if (planner) R.string.planner_title else R.string.diary_title),
             onClose = close,

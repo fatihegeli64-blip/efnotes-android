@@ -37,8 +37,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -76,6 +78,7 @@ import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.sqrt
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /*
  * Efnotes: short business is done in a window in the middle of the screen, with the library or the note
@@ -98,6 +101,20 @@ internal val LocalWindowLanded = staticCompositionLocalOf<() -> Boolean> { { tru
 
 /** Waits for the window to be done opening ([LocalWindowLanded]), so what is drawn for it never competes with its motion. */
 internal suspend fun awaitLanded(landed: () -> Boolean) { if (!landed()) snapshotFlow(landed).first { it } }
+
+/**
+ * How far a [TaskWindow] laid out in parts has come. It stays out of sight until [laid], so the work of making it
+ * is over before anything moves and its motion never skips.
+ */
+internal class WindowParts(laid: Boolean) { var laid by mutableStateOf(laid) }
+
+internal val LocalWindowParts = staticCompositionLocalOf { WindowParts(true) }
+
+/** The longest a window waits for its parts, however slow the device. */
+private const val PARTS_WAIT_MS = 500L
+
+/** How faint a window is while it waits: too faint to be seen, yet drawn, so its letters and shapes are ready as it starts to move. */
+private const val UNSEEN = 0.004f
 
 /** How dark the screen behind a window goes. */
 private const val SCRIM = 0.32f
@@ -194,15 +211,22 @@ internal val BARE_HEIGHT = 340.dp
  * A task's window: a large sheet over the screen, or, wherever the sheet would not fit, the screen itself, its
  * system bars hidden when the app hides them. [content] is handed what closes it.
  * Without [closeBeside] a tap beside the sheet does nothing, so what was made in it is not lost to a stray touch.
+ * [inParts], it opens once its content says all of it is laid out ([LocalWindowParts]).
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalTransitionApi::class)
 @Composable
-internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, closeBeside: Boolean = true, content: @Composable (close: () -> Unit) -> Unit) {
-    val up = remember { MutableTransitionState(false).apply { targetState = true } }
+internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, closeBeside: Boolean = true, inParts: Boolean = false, content: @Composable (close: () -> Unit) -> Unit) {
+    val parts = remember { WindowParts(!inParts) }
+    val up = remember { MutableTransitionState(false).apply { targetState = parts.laid } }
+    var leaving by remember { mutableStateOf(false) }
     val may by rememberUpdatedState(closeEnabled)
-    val leave = { if (may) up.targetState = false }
+    val leave = { if (may) { leaving = true; up.targetState = false } }
     val gone by rememberUpdatedState(onDismiss)
-    LaunchedEffect(up.isIdle, up.currentState) { if (up.isIdle && !up.currentState) gone() }
+    LaunchedEffect(Unit) {
+        withTimeoutOrNull(PARTS_WAIT_MS) { snapshotFlow { parts.laid }.first { it } }
+        if (!leaving) up.targetState = true
+    }
+    LaunchedEffect(leaving, up.isIdle, up.currentState) { if (leaving && up.isIdle && !up.currentState) gone() }
     val landed = remember { { up.isIdle && up.currentState } }
     val t = rememberTransition(up, label = "task")
     val seen by t.animateFloat({ if (targetState) Motion.small() else Motion.medium(out = true) }, label = "seen") { if (it) 1f else 0f }
@@ -210,9 +234,9 @@ internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, clo
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MatchActivityWindow()
         OwnMotion()
-        CompositionLocalProvider(LocalWindowLanded provides landed) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalWindowLanded provides landed, LocalWindowParts provides parts) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (maxWidth < SHEET_FROM) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen; translationY = (1f - grown) * 24.dp.toPx() }) { content(leave) }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.coerceAtLeast(UNSEEN); translationY = (1f - grown) * 24.dp.toPx() }) { content(leave) }
                 return@BoxWithConstraints
             }
             // While something is being typed a tap beside the sheet only ends that.
@@ -226,7 +250,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, clo
                 Modifier.windowInsetsPadding(WindowInsets.systemBars).padding(24.dp)
                     .size(if (maxWidth > maxHeight) SHEET_WIDE else SHEET_W, SHEET_H)
                     .graphicsLayer {
-                        alpha = seen
+                        alpha = seen.coerceAtLeast(UNSEEN)
                         val s = GROWS_FROM + (1f - GROWS_FROM) * grown
                         scaleX = s
                         scaleY = s
