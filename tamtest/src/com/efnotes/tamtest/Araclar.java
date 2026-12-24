@@ -20,7 +20,8 @@ final class Araclar extends Ortak {
         if (d == null) return null;
         s.dokun(d.x(), d.y());
         bekle(400);
-        if (menuAcik()) { s.geri(); bekle(450); }
+        // Klavyesi de açık olan menüde ilk Geri yalnız klavyeyi indirir.
+        for (int i = 0; i < 3 && menuAcik(); i++) { s.geri(); bekle(450); }
         return d;
     }
 
