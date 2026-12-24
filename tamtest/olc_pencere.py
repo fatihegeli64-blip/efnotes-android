@@ -101,19 +101,19 @@ def izle(ad, hal, y):
 
 
 def raf(ad, hal):
-    """100 kitaplık rafta üç hızlı kaydırma, iz dökümüyle."""
+    """100 kitaplık rafta üç hızlı kaydırma, iz dökümüyle; kitap açılmasın diye sayfanın boş kenarından."""
     yol = f'/sdcard/Android/data/{PKT}/files/Notes'
     sh(f'for i in $(seq 1 100); do cp /data/local/tmp/veri/Kucuk0.efnotes {yol}/Raf$i.efnotes; done; chown -R $(stat -c %u:%g {yol}) {yol}/', 300)
     baslat(); time.sleep(6)
     w, h = (int(x) for x in re.search(r'(\d+)x(\d+)', sh('wm size')).groups())
-    for tekrar in range(2):
+    for tekrar in range(4):
         f = f'{CIKTI}/iz-{ad}-{hal}-Raf100-{tekrar}.txt'
         sh(f'atrace --async_start -b 24576 -a {PKT} view gfx dalvik input res sched')
-        for a, b in ((.8, .25), (.8, .25), (.25, .8)): sh(f'input swipe {w // 2} {int(h * a)} {w // 2} {int(h * b)} 140'); time.sleep(.9)
+        for a, b in ((.8, .25), (.8, .25), (.25, .8)): sh(f'input swipe {w // 100} {int(h * a)} {w // 100} {int(h * b)} 220'); time.sleep(.9)
         with open(f, 'w') as o: subprocess.run(['adb', 'shell', 'atrace --async_stop'], stdout=o, stderr=subprocess.DEVNULL, timeout=120)
         subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/iz_oku.py', f, f + '.ozet', sh(f'pidof {PKT}')])
         os.remove(f)
-    subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=open(f'{CIKTI}/{ad}-{hal}-raf.png', 'wb'), timeout=60)
+        subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=open(f'{CIKTI}/{ad}-{hal}-raf-{tekrar}.png', 'wb'), timeout=60)
     sh(f'rm -f {yol}/Raf*.efnotes')
 
 
@@ -137,7 +137,8 @@ for ad, apk in APK.items():
             print(sh(f'am force-stop {PKT}; cmd package compile -m speed-profile -f {PKT}', 400)[-80:])
         if hal == 'tam': print(sh(f'am force-stop {PKT}; cmd package compile -m speed -f {PKT}', 600)[-80:])
         print(hal, sh(f'dumpsys package dexopt | grep -A6 "\\[{PKT}\\]"')[:400])
-        baslat()
-        tur(ad, hal, y, KEZ, 'olcum')
-        izle(ad, hal, y)
+        if KEZ:
+            baslat()
+            tur(ad, hal, y, KEZ, 'olcum')
+            izle(ad, hal, y)
         raf(ad, hal)

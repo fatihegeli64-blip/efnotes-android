@@ -62,6 +62,7 @@ jobs:
       - name: Senaryo
         env:
           EK: ${{ matrix.is.ek }}
+          KEZ: ${{ matrix.is.kez || '4' }}
           API: ${{ matrix.is.api || '34' }}
           EKRAN: ${{ matrix.is.ekran || '600 960 135' }}
           BELLEK: ${{ matrix.is.bellek || '6144' }}
