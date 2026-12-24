@@ -500,8 +500,6 @@ object XnotesIcons {
     val penHover = icon("M14 4l6 6L10 20H4v-6Z", "M4 23h16")
     /** A plain upright page; turned a quarter it lies on its side. */
     val sheet = icon(roundRect(5.5, 3.0, 13.0, 18.0, 1.5))
-    /** Two pages one under the other. */
-    val pagesDown = icon(roundRect(6.0, 3.0, 12.0, 7.0, 1.0), roundRect(6.0, 14.0, 12.0, 7.0, 1.0))
     /** A page with a scroll bar down its side. */
     val scrollbar = icon(roundRect(4.0, 4.0, 11.0, 16.0, 1.5), "M20 5v9")
     /** A round brush, painting back what was erased. */

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,12 +40,10 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -207,39 +204,6 @@ internal fun PanelGap() {
     Spacer(Modifier.height(10.dp))
 }
 
-/** A panel's title row: Back when it is a sub-page, the [title], and an optional Reset. */
-@Composable
-internal fun PanelHeader(title: String, onBack: (() -> Unit)? = null, onReset: (() -> Unit)? = null) {
-    val palette = LocalPalette.current
-    if (onBack != null) PageBack(onBack)
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) RoundButton(XnotesIcons.prev, stringResource(R.string.back), 38.dp, onClick = onBack)
-        Text(
-            title,
-            color = palette.text.toComposeColor(),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(horizontal = if (onBack != null) 10.dp else 8.dp),
-        )
-        if (onReset != null) ResetChip(title, ask = false, onReset = onReset)
-    }
-}
-
-/** A setting's [label] with its control beside it, every control of a card starting level; [note] is the small print under the label. */
-@Composable
-internal fun PanelRow(label: String, note: String? = null, control: @Composable RowScope.() -> Unit) {
-    val palette = LocalPalette.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(112.dp).padding(end = 8.dp)) {
-            Text(label, color = palette.text.toComposeColor(), fontSize = 14.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (note != null) Text(note, color = palette.textDim.toComposeColor(), fontSize = 11.sp, maxLines = 1)
-        }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = control)
-    }
-}
-
 /** A small heading over a group, with room for a value or a link at its [end]. */
 @Composable
 internal fun PanelCaption(text: String, modifier: Modifier = Modifier, end: (@Composable RowScope.() -> Unit)? = null) {
@@ -265,12 +229,6 @@ internal fun PanelCaption(text: String, modifier: Modifier = Modifier, end: (@Co
 @Composable
 internal fun CaptionValue(text: String) {
     Text(text, color = LocalPalette.current.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-}
-
-/** A quiet hint at a caption's end. */
-@Composable
-internal fun CaptionHint(text: String) {
-    Text(text, color = LocalPalette.current.textDim.toComposeColor().copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
 }
 
 /** A circular button on a card, such as the page arrows. */
@@ -424,30 +382,6 @@ internal fun PanelSwitch(label: String, checked: Boolean, enabled: Boolean = tru
     }
 }
 
-/** A front-page tile that opens a page: a small [preview] over its [title] and what it is set to now. */
-@Composable
-internal fun PageTile(title: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit, preview: @Composable () -> Unit) {
-    val palette = LocalPalette.current
-    Column(
-        modifier
-            .clip(MaterialTheme.shapes.medium)
-            .background(panelColors().well)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 3.dp, end = 3.dp, top = 12.dp, bottom = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.height(62.dp), contentAlignment = Alignment.Center) { preview() }
-        Spacer(Modifier.height(8.dp))
-        // A name too long for its tile is set smaller, down to a floor, before it is cut.
-        var nameSize by remember(title) { mutableFloatStateOf(13f) }
-        Text(
-            title, color = palette.text.toComposeColor(), fontSize = nameSize.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (it.hasVisualOverflow && nameSize > 11f) nameSize -= 0.5f },
-        )
-        Text(value, color = palette.textDim.toComposeColor(), fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 /** The hairline between rows of a card, inset from its start and, no further than the rows' ends, from its end. */
 @Composable
 internal fun CardDivider(start: Dp = 16.dp) {
@@ -466,147 +400,63 @@ internal fun PanelCheck(label: String, checked: Boolean, onChange: (Boolean) -> 
     }
 }
 
-/** A labelled slider with its value at the caption's end. */
-@Composable
-internal fun PanelSlider(
-    label: String,
-    value: String,
-    position: Float,
-    range: ClosedFloatingPointRange<Float>,
-    enabled: Boolean = true,
-    onChangeFinished: (() -> Unit)? = null,
-    onChange: (Float) -> Unit,
-) {
-    PanelCaption(label) { CaptionValue(value) }
-    Slider(
-        value = position.coerceIn(range.start, range.endInclusive),
-        onValueChange = onChange,
-        onValueChangeFinished = onChangeFinished,
-        valueRange = range,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(32.dp),
-    )
-}
-
-/** A front-page row that opens a page: a small [preview], its [title] and what it is set to now. */
-@Composable
-internal fun NavRow(title: String, subtitle: String, onClick: () -> Unit, preview: @Composable () -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 14.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(Modifier.size(32.dp, 42.dp), contentAlignment = Alignment.Center) { preview() }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(subtitle, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-    }
-}
-
 /** Whether the gear offers Hide tabs: tabs are in use, or the strip is hidden. */
 internal fun tabTileShown(tabs: OpenTabs): Boolean = tabs.enabled || tabs.hidden
 
 /** Hides the tab strip or brings it back. */
 @Composable
-internal fun HideTabsSwitch(tabs: OpenTabs) =
-    PanelSwitch(stringResource(R.string.hide_tabs), tabs.hidden, icon = XnotesIcons.tabs) { tabs.toggleHidden() }
+internal fun HideTabsToggle(tabs: OpenTabs, modifier: Modifier) =
+    ToggleCard(stringResource(R.string.hide_tabs), XnotesIcons.tabs, tabs.hidden, modifier) { tabs.toggleHidden() }
 
-/** Full screen's row, its key named where there is a keyboard. */
+/** Full screen, its key named where there is a keyboard. */
 @Composable
-internal fun FullscreenSwitch(on: Boolean, onToggle: () -> Unit) =
-    PanelSwitch(stringResource(R.string.toolbar_fullscreen), on, icon = XnotesIcons.fullscreen, note = if (keyboardAttached()) Keys.FULLSCREEN else null) { onToggle() }
+internal fun FullscreenToggle(on: Boolean, modifier: Modifier, onToggle: () -> Unit) {
+    val name = stringResource(R.string.toolbar_fullscreen)
+    Tooltip(name, modifier, shortcut = Keys.FULLSCREEN) { ToggleCard(name, XnotesIcons.fullscreen, on, Modifier.fillMaxWidth()) { onToggle() } }
+}
 
 /** The zoom stepper: out, the percentage, in. */
 @Composable
-internal fun ZoomStepper(percent: Int, enabled: Boolean, onOut: () -> Unit, onIn: () -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    val tint = (if (enabled) palette.text else palette.disabled).toComposeColor()
-    Row(
-        modifier
-            .height(44.dp)
-            .clip(shape)
-            .background(panelColors().well)
-            .border(1.dp, palette.border.toComposeColor(), shape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val out = stringResource(R.string.zoom_out)
-        Tooltip(out, shortcut = Keys.ZOOM_OUT) {
-            Box(Modifier.width(42.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onOut), contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.minus, out, tint = tint, modifier = Modifier.size(18.dp))
-            }
-        }
-        Text(
-            percentText(percent),
-            color = palette.text.toComposeColor(),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.weight(1f),
-        )
-        val inLabel = stringResource(R.string.zoom_in)
-        Tooltip(inLabel, shortcut = Keys.ZOOM_IN) {
-            Box(Modifier.width(42.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onIn), contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.plus, inLabel, tint = tint, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
-}
+internal fun ZoomStepper(percent: Int, enabled: Boolean, onOut: () -> Unit, onIn: () -> Unit, modifier: Modifier = Modifier) = StepBox(
+    XnotesIcons.minus, stringResource(R.string.zoom_out), onOut, XnotesIcons.plus, stringResource(R.string.zoom_in), onIn,
+    modifier, enabled, lessKey = Keys.ZOOM_OUT, moreKey = Keys.ZOOM_IN,
+) { PanelText(percentText(percent), size = 15f, weight = FontWeight.SemiBold) }
 
-/** The zoom lock beside the stepper, filled while locked. */
+/** Holds the zoom where it is, beside the fits; filled while it does. */
 @Composable
-internal fun ZoomLockButton(locked: Boolean, onToggle: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    val label = stringResource(if (locked) R.string.unlock_zoom else R.string.lock_zoom)
-    Tooltip(label) {
-        Box(
-            Modifier
-                .size(44.dp)
-                .clip(shape)
-                .background(if (locked) palette.selectionBackground.toComposeColor() else panelColors().well)
-                .border(1.dp, (if (locked) palette.accent else palette.border).toComposeColor(), shape)
-                .clickable(role = Role.Button, onClick = onToggle),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (locked) XnotesIcons.lock else XnotesIcons.unlock,
-                label,
-                tint = (if (locked) palette.selectionForeground else palette.text).toComposeColor(),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
+internal fun ZoomLockTile(locked: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) = FitTile(
+    stringResource(if (locked) R.string.lock_state_locked else R.string.zoom_hold_lock), if (locked) XnotesIcons.lock else XnotesIcons.unlock, modifier,
+    on = locked, name = stringResource(if (locked) R.string.unlock_zoom else R.string.lock_zoom), onClick = onToggle,
+)
 
-/** A fit button: the [icon] of what it fits over its [label]. */
+/** A button of the zoom's: its [icon] over its [label], in the accent while [on]. [name] says in full what a tap does. */
 @Composable
-internal fun FitTile(label: String, icon: ImageVector, modifier: Modifier = Modifier, enabled: Boolean = true, shortcut: String? = null, onClick: () -> Unit) {
+internal fun FitTile(
+    label: String, icon: ImageVector, modifier: Modifier = Modifier, enabled: Boolean = true, on: Boolean = false,
+    shortcut: String? = null, name: String = label, onClick: () -> Unit,
+) {
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.small
-    Tooltip(label, modifier, shortcut = shortcut) {
+    val ink = when {
+        !enabled -> palette.disabled
+        on -> palette.accent
+        else -> palette.text
+    }.toComposeColor()
+    Tooltip(name, modifier, shortcut = shortcut) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(58.dp)
                 .clip(shape)
-                .background(panelColors().well)
-                .border(1.dp, palette.border.toComposeColor(), shape)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+                .background(if (on) softAccent() else panelColors().well)
+                .border(1.dp, (if (on) palette.accent else palette.border).toComposeColor(), shape)
+                .clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = onClick),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, null, tint = (if (enabled) palette.accent else palette.disabled).toComposeColor(), modifier = Modifier.size(24.dp, 20.dp))
-            Spacer(Modifier.height(4.dp))
-            Text(label, color = (if (enabled) palette.text else palette.disabled).toComposeColor().copy(alpha = 0.8f), fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 1)
+            Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.height(5.dp))
+            PanelText(label, size = 12f, color = if (on || !enabled) ink else ink.copy(alpha = 0.82f), weight = if (on) FontWeight.Medium else FontWeight.Normal)
         }
     }
 }

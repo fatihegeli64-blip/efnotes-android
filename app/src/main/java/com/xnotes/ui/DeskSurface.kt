@@ -94,7 +94,7 @@ internal fun readDeskPictures(context: Context, desk: Desk) {
 
 /** The pictures [ids], each null until it has been read away from the main thread. */
 @Composable
-private fun picturesOf(ids: List<Int>): List<ImageBitmap?> {
+internal fun picturesOf(ids: List<Int>): List<ImageBitmap?> {
     val context = LocalContext.current
     var pictures by remember(ids) { mutableStateOf(ids.map { DeskPictures.ready(it)?.asImageBitmap() }) }
     LaunchedEffect(ids) { if (null in pictures) pictures = ids.map { DeskPictures.await(context, it)?.asImageBitmap() } }

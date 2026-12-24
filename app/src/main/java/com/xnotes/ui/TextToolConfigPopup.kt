@@ -100,7 +100,7 @@ internal fun TextToolConfigPopup(editor: Editor, onDismiss: () -> Unit) {
             MenuCard(buildList<MenuGroup> {
                 add {
                     MenuSwitch(
-                        stringResource(R.string.default_for_new_notes),
+                        stringResource(R.string.text_default_for_new_notes),
                         checked = editor.newNoteFlow != editor.factoryFlow && config == editor.newNoteFlow,
                     ) { on -> editor.saveNewNoteFlow(if (on) config else editor.factoryFlow) }
                 }

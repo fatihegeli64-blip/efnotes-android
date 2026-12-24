@@ -9,23 +9,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,9 +49,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +71,6 @@ import com.xnotes.core.model.TemplateMemory
 import com.xnotes.core.model.TemplateSettings
 import com.xnotes.core.template.Template
 import com.xnotes.settings.Preferences
-import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -83,12 +80,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
- * The note bar's gear and the panel it opens. The front page holds the page, the zoom and the
- * toggles reached for while writing; its rows open Styles, Margins and View, which keep every
- * control their popups had.
+ * The note bar's gear and the panel it opens. The front page shows how the note stands, its paper, its
+ * margins and how its pages lie, each a picture that opens a page of its own, and under them the page,
+ * the zoom and the toggles reached for while writing.
  */
 
-private enum class NotePage(val depth: Int) { HOME(0), STYLES(1), MARGINS(1), VIEW(1), LIMITS(1), CUSTOMIZE(2), FILTERS(2) }
+private enum class NotePage(val depth: Int) { HOME(0), STYLES(1), MARGINS(1), VIEW(1), CUSTOMIZE(2), FILTERS(2) }
 
 /** The gear and its panel; [onOpenChange] hears it open and shut, as the reading islands must to stay up meanwhile. */
 @Composable
@@ -108,6 +105,12 @@ internal fun NoteSettingsButton(
         if (!v) pinned = false
     }
     PrewarmTemplateThumbs(editor, open)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Read a while after the note is up, so opening one and the gear stay as quick as they were.
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(PICTURES_DELAY_MS)
+        readPagePictures(context)
+    }
     DisposableEffect(open) {
         onOpenChange(open)
         onDispose { if (open) onOpenChange(false) }
@@ -145,7 +148,6 @@ private fun NotePanel(
             NotePage.MARGINS -> MarginsPage(editor, margins) { page = NotePage.HOME }
             NotePage.VIEW -> ViewPage(editor, view, onBack = { page = NotePage.HOME }, onFilters = { page = NotePage.FILTERS })
             NotePage.FILTERS -> FiltersPage(editor, view) { page = NotePage.VIEW }
-            NotePage.LIMITS -> LimitsPage(editor) { page = NotePage.HOME }
         }
     }
 }
@@ -155,151 +157,107 @@ private fun NotePanel(
 @Composable
 private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, go: (NotePage) -> Unit, close: () -> Unit) {
     val vs = editor.viewSettings
-    PanelHeader(stringResource(R.string.note_settings))
-    PanelCard(padding = PaddingValues(14.dp)) {
-        PageRow(editor)
-        Spacer(Modifier.height(12.dp))
-        PagePosition(editor.pageIndex, editor.pageCount)
-        Spacer(Modifier.height(14.dp))
-        CardDivider(0.dp)
-        Spacer(Modifier.height(14.dp))
-        PanelRow(stringResource(R.string.title_zoom)) {
-            ZoomStepper(editor.zoomPercent, enabled = !editor.zoomLocked, onOut = editor::zoomOut, onIn = editor::zoomIn, modifier = Modifier.weight(1f))
-            ZoomLockButton(editor.zoomLocked) { editor.toggleZoomLock() }
+    PanelFrontTitle(stringResource(R.string.note_settings), editor.title)
+    PanelCard(padding = PaddingValues(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            // Paper and margins change the pages, which a read-only note leaves as they are.
+            if (!editor.readOnly) {
+                DoorTile(stringResource(R.string.tile_style), Modifier.weight(1f), onClick = { go(NotePage.STYLES) }) { StylesPreview(editor, 50.dp) }
+                DoorTile(stringResource(R.string.tile_margins), Modifier.weight(1f), onClick = { go(NotePage.MARGINS) }) { MarginsPreview(editor) }
+            }
+            DoorTile(stringResource(R.string.title_view), Modifier.weight(1f), onClick = { go(NotePage.VIEW) }) { LayoutPicture(vs.mode) }
         }
-        Spacer(Modifier.height(10.dp))
-        PanelRow(stringResource(R.string.zoom_fit)) {
+    }
+    PanelGap()
+    PanelCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.weight(1f)) {
+                PanelLabel(stringResource(R.string.caption_page), Modifier.padding(bottom = 6.dp))
+                PageStepper(editor)
+            }
+            Column(Modifier.weight(1f)) {
+                PanelLabel(stringResource(R.string.title_zoom), Modifier.padding(bottom = 6.dp))
+                ZoomStepper(editor.zoomPercent, enabled = !editor.zoomLocked, onOut = editor::zoomOut, onIn = editor::zoomIn, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        PagePosition(editor.pageIndex, editor.pageCount)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PanelLabel(stringResource(R.string.zoom_fit), Modifier.weight(3f))
+            PanelLabel(stringResource(R.string.zoom_hold), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FitTile(stringResource(R.string.fit_page_tile), XnotesIcons.fitPage, Modifier.weight(1f)) { editor.fitPage() }
             FitTile(stringResource(R.string.fit_width_tile), XnotesIcons.fitWidth, Modifier.weight(1f), shortcut = Keys.FIT_ALL) { editor.fitWidth() }
             FitTile(stringResource(R.string.fit_height_tile), XnotesIcons.fitHeight, Modifier.weight(1f)) { editor.fitHeight() }
-        }
-        Spacer(Modifier.height(6.dp))
-        val prefs = editor.preferences
-        LimitsLink(prefs.minZoomEnabled || prefs.maxZoomEnabled) { go(NotePage.LIMITS) }
-    }
-    PanelGap()
-    PanelCard(padding = PaddingValues(vertical = 2.dp)) {
-        FullscreenSwitch(fullscreen, onToggleFullscreen)
-        CardDivider(14.dp)
-        if (tabTileShown(editor.tabs)) {
-            HideTabsSwitch(editor.tabs)
-            CardDivider(14.dp)
-        }
-        // Turning it either way shuts the panel, so the page is in view as the bar or the islands come.
-        val reading = editor.readOnly
-        PanelSwitch(stringResource(R.string.read_only), reading, enabled = reading || editor.canReadOnly, icon = XnotesIcons.bookOpen) {
-            close()
-            editor.toggleReadOnly()
-        }
-        if (vs.verticalScroll) {
-            CardDivider(14.dp)
-            AutoscrollSwitch(editor)
+            ZoomLockTile(editor.zoomLocked, Modifier.weight(1f)) { editor.toggleZoomLock() }
         }
     }
     PanelGap()
-    val view: @Composable () -> Unit = { SpreadPicture(if (vs.mode == ViewingMode.DOUBLE) 2 else 1, vs.mode == ViewingMode.COVER, on = true) }
-    // Styles and Margins change the pages, which a read-only note leaves as they are.
-    if (editor.readOnly) PanelCard(padding = PaddingValues(0.dp)) {
-        NavRow(stringResource(R.string.title_view), viewSubtitle(editor), onClick = { go(NotePage.VIEW) }) { ViewPreview(vs.mode) }
-    } else PanelCard(padding = PaddingValues(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PageTile(stringResource(R.string.tile_style), stylesSubtitle(editor), Modifier.weight(1f), { go(NotePage.STYLES) }) { StylesPreview(editor, 44.dp) }
-            PageTile(stringResource(R.string.tile_margins), marginsSubtitle(editor), Modifier.weight(1f), { go(NotePage.MARGINS) }) { MarginsPreview(editor) }
-            PageTile(stringResource(R.string.title_view), viewSubtitle(editor), Modifier.weight(1f), { go(NotePage.VIEW) }, view)
-        }
-    }
+    ToggleCards(
+        buildList {
+            add { m -> FullscreenToggle(fullscreen, m, onToggleFullscreen) }
+            // Turning it either way shuts the panel, so the page is in view as the bar or the islands come.
+            add { m ->
+                val reading = editor.readOnly
+                ToggleCard(stringResource(R.string.read_only), XnotesIcons.bookOpen, reading, m, enabled = reading || editor.canReadOnly) {
+                    close()
+                    editor.toggleReadOnly()
+                }
+            }
+            if (tabTileShown(editor.tabs)) add { m -> HideTabsToggle(editor.tabs, m) }
+            // Only where pages scroll: turned pages have nothing to roll.
+            if (vs.verticalScroll) add { m ->
+                ToggleCard(stringResource(R.string.caption_autoscroll), XnotesIcons.autoscroll, editor.autoScrollOn, m) { editor.setAutoScroll(it) }
+            }
+        },
+    )
 }
 
-/** Autoscroll's row, the same on the front page and on View, with how fast it goes while it does. Shown only where pages scroll: turned pages have nothing to roll. */
+/** The page in view of them all, between the page before and the one after; a tap on it turns it into a field. */
 @Composable
-private fun AutoscrollSwitch(editor: Editor) = PanelSwitch(
-    stringResource(R.string.caption_autoscroll),
-    editor.autoScrollOn,
-    icon = XnotesIcons.autoscroll,
-    note = if (editor.autoScrollOn) stringResource(R.string.speed_mm_s, tenths(editor.autoScrollSpeed)) else null,
-) { editor.setAutoScroll(it) }
-
-/** "Zoom limit   Off ›", the foot of the zoom's card. */
-@Composable
-private fun LimitsLink(on: Boolean, onClick: () -> Unit) {
+private fun PageStepper(editor: Editor) {
     val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
-    Row(
-        Modifier.fillMaxWidth().height(36.dp).clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.zoom_limit), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(stringResource(if (on) R.string.on else R.string.off), color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.width(4.dp))
-        Icon(XnotesIcons.next, null, tint = accent, modifier = Modifier.size(16.dp))
-    }
-}
-
-/** Prev and next at the ends of a "3 / 12" that turns into a field when tapped. */
-@Composable
-private fun PageRow(editor: Editor) {
-    val palette = LocalPalette.current
+    val dim = palette.textDim.toComposeColor()
     var editing by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
     fun jump() {
         text.toIntOrNull()?.let { editor.goToPage((it - 1).coerceIn(0, (editor.pageCount - 1).coerceAtLeast(0))) }
         editing = false
     }
-    @Composable
-    fun arrow(icon: ImageVector, label: String, shortcut: String, onClick: () -> Unit) = Tooltip(label, shortcut = shortcut) {
-        Box(Modifier.width(46.dp).fillMaxHeight().clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = palette.text.toComposeColor(), modifier = Modifier.size(18.dp))
-        }
-    }
-    PanelRow(stringResource(if (editing) R.string.title_go_to_page else R.string.caption_page)) {
-        val shape = MaterialTheme.shapes.small
+    if (!editing) StepBox(
+        XnotesIcons.prev, stringResource(R.string.previous_page), { editor.prevPage() },
+        XnotesIcons.next, stringResource(R.string.next_page), { editor.nextPage() },
+        Modifier.fillMaxWidth(), lessKey = Keys.PREV_PAGE, moreKey = Keys.NEXT_PAGE,
+    ) {
         Row(
-            Modifier
-                .weight(1f)
-                .height(44.dp)
-                .clip(shape)
-                .background(panelColors().well)
-                .border(if (editing) 2.dp else 1.dp, (if (editing) palette.accent else palette.border).toComposeColor(), shape),
+            Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = stringResource(R.string.title_go_to_page)) {
+                text = "${editor.pageIndex + 1}"
+                editing = true
+            },
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!editing) arrow(XnotesIcons.prev, stringResource(R.string.previous_page), Keys.PREV_PAGE) { editor.prevPage() }
-            Row(
-                Modifier.weight(1f).fillMaxHeight().clickable(enabled = !editing, role = Role.Button) {
-                    text = "${editor.pageIndex + 1}"
-                    editing = true
-                },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (editing) {
-                    NativeField(
-                        value = text,
-                        onText = { text = it },
-                        modifier = Modifier.width(56.dp),
-                        numeric = true,
-                        maxLen = 5,
-                        endAlign = true,
-                        autoFocus = true,
-                        textSp = 16f,
-                        onDone = ::jump,
-                    )
-                } else {
-                    Text("${editor.pageIndex + 1}", color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-                Text(" / ${editor.pageCount}", color = palette.textDim.toComposeColor(), fontSize = 15.sp, maxLines = 1)
-            }
-            if (!editing) arrow(XnotesIcons.next, stringResource(R.string.next_page), Keys.NEXT_PAGE) { editor.nextPage() }
+            PanelText("${editor.pageIndex + 1}", size = 15f, weight = FontWeight.SemiBold)
+            PanelText(" / ${editor.pageCount}", size = 15f, color = dim)
         }
-        if (editing) Box(
-            Modifier
-                .height(44.dp)
-                .clip(shape)
-                .background(palette.accent.toComposeColor())
-                .clickable(role = Role.Button, onClick = ::jump)
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
+    } else {
+        val shape = MaterialTheme.shapes.small
+        Row(
+            Modifier.fillMaxWidth().height(44.dp).clip(shape).background(panelColors().well).border(2.dp, palette.accent.toComposeColor(), shape),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.go), color = palette.onAccent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            NativeField(
+                value = text, onText = { text = it }, modifier = Modifier.weight(1f).padding(start = 8.dp),
+                numeric = true, maxLen = 5, endAlign = true, autoFocus = true, textSp = 16f, onDone = ::jump,
+            )
+            PanelText(" / ${editor.pageCount}", Modifier.weight(1f), size = 15f, color = dim)
+            Box(
+                Modifier.fillMaxHeight().background(palette.accent.toComposeColor()).clickable(role = Role.Button, onClick = ::jump).padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { PanelText(stringResource(R.string.go), color = palette.onAccent.toComposeColor(), weight = FontWeight.Medium) }
         }
     }
 }
@@ -333,10 +291,13 @@ private fun PagePosition(index: Int, count: Int) {
     }
 }
 
+/** How long after the note's bar is up its settings' pictures are read. */
+private const val PICTURES_DELAY_MS = 1500L
+
 /** Tenths as the autoscroll slider shows them: "1.2", "5". */
 private fun tenths(v: Int): String = if (v % 10 == 0) "${v / 10}" else "%.1f".format(v / 10f)
 
-// What the front page's rows say and show
+// What the front page shows
 
 /** How the current page draws its template: the Styles popup's current-page reading of it. */
 private class PageLook(val key: String, val template: Template?, val drawing: TemplateDrawing)
@@ -355,20 +316,21 @@ private fun currentPageLook(editor: Editor): PageLook {
 }
 
 @Composable
-private fun StylesPreview(editor: Editor, width: Dp) {
-    val look = currentPageLook(editor)
+private fun StylesPreview(editor: Editor, width: Dp) = PaperPreview(editor, currentPageLook(editor), width)
+
+/** The page in view as [look] draws it, a sheet [width] wide lying on the wash. */
+@Composable
+private fun PaperPreview(editor: Editor, look: PageLook, width: Dp) {
     val t = look.template
-    if (t != null) {
-        val d = look.drawing
-        TemplatePreview(t, look.key, editor.currentPageMm, d.look.ink, d.look.accent, d.look.paper, d.values, width)
-    } else {
-        val (w, h) = editor.currentPageMm
-        Box(
-            Modifier
-                .size(width, width * (h / w).coerceIn(0.5, 1.4).toFloat())
-                .clip(RoundedCornerShape(3.dp))
-                .background(look.drawing.look.paper.toComposeColor())
-                .border(1.dp, previewEdge(), RoundedCornerShape(3.dp)),
+    val (w, h) = editor.currentPageMm
+    val shape = RoundedCornerShape(3.dp)
+    Box(Modifier.paintedShade(4.dp, shape).clip(shape)) {
+        if (t != null) {
+            val d = look.drawing
+            TemplatePreview(t, look.key, editor.currentPageMm, d.look.ink, d.look.accent, d.look.paper, d.values, width)
+        } else Box(
+            Modifier.size(width, width * (h / w).coerceIn(0.5, 2.0).toFloat())
+                .background(look.drawing.look.paper.toComposeColor()).border(1.dp, previewEdge(), shape),
         )
     }
 }
@@ -376,13 +338,6 @@ private fun StylesPreview(editor: Editor, width: Dp) {
 /** The outline of a front-page preview, strong enough to hold a page the colour of the card. */
 @Composable
 private fun previewEdge(): Color = LocalPalette.current.textDim.toComposeColor().copy(alpha = 0.4f)
-
-@Composable
-private fun stylesSubtitle(editor: Editor): String {
-    val name = currentPageLook(editor).template?.let { templateName(it) } ?: stringResource(R.string.no_template)
-    val size = editor.newPageSize?.let { stringResource(R.string.new_pages_size, pageSizeLabel(it.size)) }
-    return listOfNotNull(name, size).joinToString(" · ")
-}
 
 /** The current page's margins as fractions: its own edges over the note's. */
 private fun effectiveMargins(editor: Editor): FloatArray {
@@ -401,14 +356,6 @@ private val EDGE_ORDER = listOf(PageEdge.LEFT, PageEdge.TOP, PageEdge.RIGHT, Pag
 private fun FloatArray.of(e: PageEdge): Float = this[EDGE_ORDER.indexOf(e)]
 
 @Composable
-private fun marginsSubtitle(editor: Editor): String {
-    val f = effectiveMargins(editor)
-    val set = PageEdge.entries.filter { f.of(it) > 0f }
-    if (set.isEmpty()) return stringResource(R.string.none)
-    return set.map { stringResource(R.string.margin_edge_value, stringResource(it.labelRes), (f.of(it) * 100).roundToInt()) }.joinToString(" · ")
-}
-
-@Composable
 private fun MarginsPreview(editor: Editor) {
     val palette = LocalPalette.current
     val look = currentPageLook(editor)
@@ -417,17 +364,7 @@ private fun MarginsPreview(editor: Editor) {
     val (w, h) = editor.currentPageMm
     val f = effectiveMargins(editor)
     val ink = MarginInk(paper, color, previewEdge(), palette.textDim.toComposeColor().copy(alpha = 0.25f), palette.accent.toComposeColor())
-    Canvas(Modifier.size(46.dp, 60.dp)) { marginPage(Rect(Offset.Zero, size), (h / w).toFloat(), f, ink, null, 1.dp.toPx(), rules = 6) }
-}
-
-@Composable
-private fun viewSubtitle(editor: Editor): String {
-    val vs = editor.viewSettings
-    val parts = mutableListOf(stringResource(modeLabel(vs.mode)))
-    if (vs.verticalScroll) parts += stringResource(R.string.vertical_scrolling_lower)
-    if (vs.rotation != 0) parts += stringResource(R.string.rotated_degrees, vs.rotation)
-    if (vs.filtersOn) parts += stringResource(R.string.filters_on)
-    return parts.joinToString(" · ")
+    Canvas(Modifier.size(62.dp, 71.dp)) { marginPage(Rect(Offset.Zero, size), (h / w).toFloat(), f, ink, null, 1.dp.toPx(), rules = 8) }
 }
 
 private fun modeLabel(m: ViewingMode) = when (m) {
@@ -436,36 +373,9 @@ private fun modeLabel(m: ViewingMode) = when (m) {
     ViewingMode.COVER -> R.string.view_cover
 }
 
-@Composable
-private fun ViewPreview(mode: ViewingMode) {
-    val palette = LocalPalette.current
-    // Drawn pages, not the note's paper, which can be the well's own colour.
-    val paper = palette.textDim.toComposeColor().copy(alpha = 0.6f)
-    val well = palette.bg.toComposeColor()
-    val edge = previewEdge()
-    Canvas(Modifier.size(32.dp, 42.dp)) {
-        val r = CornerRadius(3.dp.toPx())
-        drawRoundRect(well, cornerRadius = r)
-        drawRoundRect(edge, cornerRadius = r, style = Stroke(1.dp.toPx()))
-        val u = size.width / 32f
-        val pr = CornerRadius(1.5f * u)
-        when (mode) {
-            ViewingMode.SINGLE -> {
-                drawRoundRect(paper, Offset(8 * u, 4 * u), Size(16 * u, 15 * u), pr)
-                drawRoundRect(paper, Offset(8 * u, 22 * u), Size(16 * u, 20 * u), pr)
-            }
-            ViewingMode.DOUBLE -> {
-                drawRoundRect(paper, Offset(3.5f * u, 12 * u), Size(12 * u, 18 * u), pr)
-                drawRoundRect(paper, Offset(16.5f * u, 12 * u), Size(12 * u, 18 * u), pr)
-            }
-            ViewingMode.COVER -> drawRoundRect(paper, Offset(16.5f * u, 12 * u), Size(12 * u, 18 * u), pr)
-        }
-    }
-}
+// Paper
 
-// Styles
-
-/** The Styles page's working copy, kept above the pages so Customize shares it. */
+/** The Paper page's working copy, kept above the pages so Customize shares it. */
 private class StylesState(editor: Editor) {
     var tab by mutableIntStateOf(0) // 0 = All Pages, 1 = Current Page
     var docStyle by mutableStateOf(editor.documentStyle)
@@ -505,7 +415,6 @@ private fun StylesState.view(editor: Editor, defaultPaper: Rgba): StylesView {
     return StylesView(shownKey, shown, lower, TemplateLook.of(style, lower, defaultPaper, below = if (tab == 1) docStyle else null))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StylesPage(editor: Editor, s: StylesState, onImportTemplate: () -> Unit, onBack: () -> Unit, onCustomize: () -> Unit) {
     val palette = LocalPalette.current
@@ -515,61 +424,87 @@ private fun StylesPage(editor: Editor, s: StylesState, onImportTemplate: () -> U
         val kept = if (s.tab == 0) s.memory.recall(null, e.key) else editor.currentPage?.let { s.memory.recall(it, e.key) }
         return TemplateDrawing.inStrip(e, style, v.shownKey, kept, s.docStyle.takeIf { s.tab == 1 }, v.look.paper, editor.documentDpi)
     }
-
-    PanelHeader(stringResource(R.string.title_styles), onBack, onReset = if (s.tab == 0) ({ editor.resetDocumentStyle(s.memory); s.synced(editor) }) else null)
-    PanelSegmented(listOf(stringResource(R.string.all_pages), stringResource(R.string.current_page)), s.tab, { s.tab = it })
-
-    Spacer(Modifier.height(12.dp))
-    MenuCard(listOf {
-        ColourRow(stringResource(R.string.caption_page_colour), style.pageColor, v.look.paper, editor, SwatchRole.PAPER) { s.apply(editor, style.copy(pageColor = it)) }
-    })
-
-    Spacer(Modifier.height(16.dp))
-    PanelCaption(stringResource(R.string.caption_template))
-    val libraryVersion = TemplateLibraryUi.version
     // On the cover, its own tab lists cover designs instead of page templates.
     val coverPage = s.tab == 1 && editor.currentPageIsCover
-    val choices = remember(libraryVersion, s.tab, coverPage) {
-        editor.templateChoices(if (coverPage) com.xnotes.core.template.TemplateKind.COVER else com.xnotes.core.template.TemplateKind.PAGE)
-    }
-    TemplateGrid(
-        entries = choices,
-        selected = style.template,
-        withDefault = s.tab == 1,
-        inheritedKey = s.docStyle.template ?: PageTemplates.NONE,
-        paper = v.look.paper,
-        pageMm = editor.currentPageMm,
-        drawing = ::drawing,
-        onSelect = { s.pick(editor, it) },
-        onImport = onImportTemplate,
-        onRemove = { editor.removeTemplate(it) },
-        onKeep = { editor.keepNoteTemplate(it) },
-    )
-    val shown = v.shown
-    if (shown != null) {
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                shown.name,
-                color = palette.text.toComposeColor(),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-            )
-            PanelChip(stringResource(R.string.customize), icon = XnotesIcons.sliders, onClick = onCustomize)
-        }
-    }
-    if (s.tab == 0 && s.showNewNoteRow && !s.docStyle.isEmpty) {
-        Spacer(Modifier.height(4.dp))
-        PanelCheck(stringResource(R.string.default_for_new_notes), !editor.newNoteStyle.isEmpty && s.docStyle == editor.newNoteStyle) { on ->
-            editor.saveNewNoteStyle(if (on) s.docStyle else PageStyle())
-        }
-    }
 
-    Box(Modifier.padding(vertical = 16.dp).fillMaxWidth().height(1.dp).background(palette.border.toComposeColor()))
-    NewPageSize(editor)
+    PanelTitle(stringResource(R.string.title_styles), onBack, onReset = if (s.tab == 0) ({ editor.resetDocumentStyle(s.memory); s.synced(editor) }) else null)
+    PanelSegmented(listOf(stringResource(R.string.all_pages), stringResource(R.string.current_page)), s.tab, { s.tab = it })
+    PanelGap()
+    val shown = v.shown
+    PanelCard(padding = PaddingValues(0.dp)) {
+        Row(Modifier.fillMaxWidth().height(148.dp).background(previewWash()), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(140.dp), contentAlignment = Alignment.Center) {
+                val drawn = if (shown != null) TemplateDrawing.of(shown, style.settings, v.lower?.settings, v.look.paper, editor.documentDpi)
+                else TemplateDrawing(v.look, com.xnotes.core.template.TemplateValues(emptyMap(), emptyMap()))
+                PaperPreview(editor, PageLook(v.shownKey, shown, drawn), fitted(editor.currentPageMm, 88.dp, 124.dp))
+            }
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                PanelText(shown?.let { templateName(it) } ?: stringResource(R.string.paper_plain), size = 18f, weight = FontWeight.SemiBold, maxLines = 2)
+                if (shown != null) {
+                    Spacer(Modifier.height(10.dp))
+                    CardButton(stringResource(if (coverPage) R.string.customize else R.string.paper_spacing_ink), XnotesIcons.sliders, onCustomize)
+                }
+            }
+        }
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 10.dp)) {
+            CardLabel(stringResource(R.string.caption_page_colour))
+            // A page with no colour of its own takes the note's, and a note with none the theme's.
+            PaperColours(
+                stringResource(if (s.tab == 0) R.string.paper_theme else R.string.margin_same),
+                (if (s.tab == 0) null else s.docStyle.pageColor) ?: palette.paper, style.pageColor, editor,
+            ) { s.apply(editor, style.copy(pageColor = it)) }
+        }
+    }
+    PanelGap()
+    PanelCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 4.dp)) {
+        CardLabel(stringResource(R.string.paper_pattern))
+        val libraryVersion = TemplateLibraryUi.version
+        val choices = remember(libraryVersion, s.tab, coverPage) {
+            editor.templateChoices(if (coverPage) com.xnotes.core.template.TemplateKind.COVER else com.xnotes.core.template.TemplateKind.PAGE)
+        }
+        TemplateGrid(
+            entries = choices,
+            selected = style.template,
+            withDefault = s.tab == 1,
+            inheritedKey = s.docStyle.template ?: PageTemplates.NONE,
+            paper = v.look.paper,
+            pageMm = editor.currentPageMm,
+            drawing = ::drawing,
+            onSelect = { s.pick(editor, it) },
+            onImport = onImportTemplate,
+            onRemove = { editor.removeTemplate(it) },
+            onKeep = { editor.keepNoteTemplate(it) },
+        )
+    }
+    PanelGap()
+    PanelCard(padding = PaddingValues(vertical = 2.dp)) {
+        NewPageSize(editor)
+        if (s.tab == 0 && s.showNewNoteRow && !s.docStyle.isEmpty) {
+            CardDivider(14.dp)
+            SwitchLine(stringResource(R.string.default_for_new_notes), !editor.newNoteStyle.isEmpty && s.docStyle == editor.newNoteStyle) { on ->
+                editor.saveNewNoteStyle(if (on) s.docStyle else PageStyle())
+            }
+        }
+    }
+}
+
+/** How wide a page of [mm] is drawn to lie within [width] and [height]. */
+private fun fitted(mm: Pair<Double, Double>, width: Dp, height: Dp): Dp = minOf(width, height * (mm.first / mm.second).coerceIn(0.5, 2.0).toFloat())
+
+/** A button standing on a picture's wash. */
+@Composable
+private fun CardButton(text: String, icon: ImageVector, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val shape = MaterialTheme.shapes.small
+    Row(
+        Modifier.height(36.dp).clip(shape).background(cardFill()).border(1.dp, palette.border.toComposeColor(), shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(icon, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(15.dp))
+        PanelText(text, size = 13f, weight = FontWeight.Medium)
+    }
 }
 
 /** The size of pages added to the note: the page before's, a named size turned either way, or Custom's sides. */
@@ -580,28 +515,21 @@ private fun NewPageSize(editor: Editor) {
         choice = next
         editor.setNewPageSize(next)
     }
-    PanelCaption(stringResource(R.string.caption_new_page_size))
     val c = choice
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    PanelLine(stringResource(R.string.caption_new_page_size)) {
         // A first pick starts from the Preferences size, so Custom opens on the sides typed there.
-        SizeField(c?.size, stringResource(R.string.same_as_previous), Modifier.weight(1f)) { size ->
+        SizeField(c?.size, stringResource(R.string.same_as_previous)) { size ->
             apply(size?.let { (choice ?: editor.preferences.defaultPageChoice).copy(size = it) })
         }
-        if (c != null && c.size != PageSize.CUSTOM) {
-            Box(Modifier.width(104.dp)) {
-                PanelSegmented(2, if (c.orientation == Orientation.PORTRAIT) 0 else 1, { i ->
-                    apply(c.copy(orientation = if (i == 0) Orientation.PORTRAIT else Orientation.LANDSCAPE))
-                }, height = 32.dp) { i, on ->
-                    val tint = LocalPalette.current.let { (if (on) it.selectionForeground else it.textDim).toComposeColor() }
-                    Box(Modifier.size(if (i == 0) 11.dp else 15.dp, if (i == 0) 15.dp else 11.dp).border(1.6.dp, tint, RoundedCornerShape(2.dp)))
-                }
-            }
-        }
     }
-    if (c != null && c.size == PageSize.CUSTOM) {
-        Spacer(Modifier.height(10.dp))
-        // The fields keep the callback they were built with, so it reads the choice as it is now.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (c == null) return
+    Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 11.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (c.size != PageSize.CUSTOM) PanelSegmented(
+            listOf(stringResource(R.string.orientation_portrait), stringResource(R.string.orientation_landscape)),
+            if (c.orientation == Orientation.PORTRAIT) 0 else 1,
+            { i -> apply(c.copy(orientation = if (i == 0) Orientation.PORTRAIT else Orientation.LANDSCAPE)) },
+        ) else {
+            // The fields keep the callback they were built with, so it reads the choice as it is now.
             SideField(stringResource(R.string.width_mm), c.customWidthMm, Modifier.weight(1f)) { mm -> choice?.let { apply(it.copy(customWidthMm = mm)) } }
             SideField(stringResource(R.string.height_mm), c.customHeightMm, Modifier.weight(1f)) { mm -> choice?.let { apply(it.copy(customHeightMm = mm)) } }
         }
@@ -610,24 +538,24 @@ private fun NewPageSize(editor: Editor) {
 
 /** The page size menu dressed as a panel field; [unset] picks null. */
 @Composable
-private fun SizeField(size: PageSize?, unset: String, modifier: Modifier, onSelect: (PageSize?) -> Unit) {
+private fun SizeField(size: PageSize?, unset: String, onSelect: (PageSize?) -> Unit) {
     val palette = LocalPalette.current
     var expanded by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.small
-    Box(modifier) {
+    Box {
         Row(
             Modifier
-                .fillMaxWidth()
-                .height(40.dp)
+                .height(36.dp)
                 .clip(shape)
-                .background(palette.bg.toComposeColor())
+                .background(panelColors().well)
                 .border(1.dp, palette.border.toComposeColor(), shape)
                 .clickable(role = Role.DropdownList) { expanded = true }
-                .padding(start = 14.dp, end = 10.dp),
+                .padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(size?.let { pageSizeLabel(it) } ?: unset, color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
-            Icon(XnotesIcons.chevronDown, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
+            PanelText(size?.let { pageSizeLabel(it) } ?: unset, size = 13f)
+            Spacer(Modifier.width(8.dp))
+            Icon(XnotesIcons.chevronDown, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(15.dp))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ChoiceMenuItem(size == null, onClick = { onSelect(null); expanded = false }) { fg -> Text(unset, color = fg) }
@@ -638,8 +566,7 @@ private fun SizeField(size: PageSize?, unset: String, modifier: Modifier, onSele
     }
 }
 
-/** The Styles page's second page: the shown template's colours and every parameter it declares. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The Paper page's second page: the shown template's colours and every parameter it declares. */
 @Composable
 private fun CustomizePage(editor: Editor, s: StylesState, onBack: () -> Unit) {
     val palette = LocalPalette.current
@@ -654,7 +581,7 @@ private fun CustomizePage(editor: Editor, s: StylesState, onBack: () -> Unit) {
     val dpi = editor.documentDpi
     fun apply(next: PageStyle) = s.apply(editor, next)
 
-    PanelHeader(templateName(t), onBack, onReset = { apply(style.withSettings(TemplateSettings())) })
+    PanelTitle(templateName(t), onBack, onReset = { apply(style.withSettings(TemplateSettings())) })
     Text(
         listOfNotNull(stringResource(if (s.tab == 0) R.string.all_pages else R.string.current_page), templateAbout(t)).joinToString(" · "),
         color = palette.textDim.toComposeColor(),
@@ -687,7 +614,6 @@ private class MarginsState(editor: Editor) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MarginsPage(editor: Editor, s: MarginsState, onBack: () -> Unit) {
     val palette = LocalPalette.current
@@ -697,45 +623,54 @@ private fun MarginsPage(editor: Editor, s: MarginsState, onBack: () -> Unit) {
     // An unset edge inherits: the current page falls back to the document, the document to none.
     val below = if (s.tab == 1) s.docMargins else null
     fun fraction(e: PageEdge) = (margins.edge(e) ?: below?.edge(e) ?: 0.0).toFloat()
-    val own = margins.edge(s.edge)
     val percent = (fraction(s.edge) * 100f).coerceIn(0f, 100f)
 
-    PanelHeader(stringResource(R.string.title_margins), onBack, onReset = { s.apply(editor, PageMargins()) })
+    PanelTitle(stringResource(R.string.title_margins), onBack, onReset = { s.apply(editor, PageMargins()) })
     PanelSegmented(listOf(stringResource(R.string.all_pages), stringResource(R.string.current_page)), s.tab, { s.tab = it })
-
-    Spacer(Modifier.height(16.dp))
-    PanelCaption(stringResource(R.string.caption_edge)) { CaptionHint(stringResource(R.string.tap_an_edge)) }
-    val paper = currentPageLook(editor).drawing.look.paper.toComposeColor()
-    val color = (margins.color ?: below?.color)?.toComposeColor() ?: paper
-    val (w, h) = editor.currentPageMm
-    EdgePicker(
-        aspect = (h / w).toFloat(),
-        fractions = FloatArray(4) { fraction(EDGE_ORDER[it]) },
-        selected = s.edge,
-        ink = MarginInk(paper, color, palette.border.toComposeColor(), palette.textDim.toComposeColor().copy(alpha = 0.25f), palette.accent.toComposeColor()),
-        label = { e -> stringResource(R.string.margin_edge_value, stringResource(e.labelRes), (fraction(e) * 100).roundToInt()) },
-        onPick = { s.edge = it },
-    )
-
-    Spacer(Modifier.height(16.dp))
-    PanelCaption(stringResource(s.edge.labelRes)) {
-        CaptionValue(percentText(percent.roundToInt()) + if (own == null) stringResource(R.string.default_suffix) else "")
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PanelChip(stringResource(R.string.default_choice), own == null) { s.apply(editor, margins.withEdge(s.edge, null)) }
-        androidx.compose.material3.Slider(
-            value = percent,
-            onValueChange = { s.apply(editor, margins.withEdge(s.edge, it.toDouble() / 100.0)) },
-            valueRange = 0f..100f,
-            modifier = Modifier.weight(1f),
+    PanelGap()
+    val paper = currentPageLook(editor).drawing.look.paper
+    val belowColor = below?.color ?: paper
+    PanelCard(padding = PaddingValues(0.dp)) {
+        val (w, h) = editor.currentPageMm
+        EdgePicker(
+            aspect = (h / w).toFloat(),
+            fractions = FloatArray(4) { fraction(EDGE_ORDER[it]) },
+            selected = s.edge,
+            ink = MarginInk(
+                paper.toComposeColor(), (margins.color ?: belowColor).toComposeColor(), palette.border.toComposeColor(),
+                palette.textDim.toComposeColor().copy(alpha = 0.25f), palette.accent.toComposeColor(),
+            ),
+            onPick = { s.edge = it },
         )
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp)) {
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (e in EDGE_ORDER) EdgeButton(stringResource(e.labelRes), e == s.edge, Modifier.weight(1f)) { s.edge = e }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                PanelText(stringResource(R.string.margin_of_edge, stringResource(s.edge.labelRes)), Modifier.weight(1f), size = 13.5f)
+                // Back to the edge the other pages have.
+                if (s.tab == 1 && margins.edge(s.edge) != null) {
+                    val tip = stringResource(R.string.use_default)
+                    Tooltip(tip) {
+                        Box(Modifier.size(28.dp, 22.dp).clip(CircleShape).clickable(role = Role.Button) { s.apply(editor, margins.withEdge(s.edge, null)) }, contentAlignment = Alignment.Center) {
+                            Icon(XnotesIcons.restore, tip, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+                PanelText(percentText(percent.roundToInt()), Modifier.padding(start = 6.dp), color = palette.accent.toComposeColor(), weight = FontWeight.SemiBold)
+            }
+            androidx.compose.material3.Slider(
+                value = percent,
+                onValueChange = { s.apply(editor, margins.withEdge(s.edge, it.toDouble() / 100.0)) },
+                valueRange = 0f..100f,
+                modifier = Modifier.fillMaxWidth().height(34.dp),
+            )
+        }
     }
-
-    Spacer(Modifier.height(12.dp))
-    PanelCaption(stringResource(R.string.caption_colour))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        PanelChip(stringResource(R.string.default_choice), margins.color == null) { s.apply(editor, margins.copy(color = null)) }
-        SwatchCircles(editor, SwatchRole.PAPER, margins.color) { s.apply(editor, margins.copy(color = it)) }
+    PanelGap()
+    PanelCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 10.dp)) {
+        CardLabel(stringResource(R.string.margin_colour))
+        PaperColours(stringResource(R.string.margin_same), belowColor, margins.color, editor) { s.apply(editor, margins.copy(color = it)) }
     }
 }
 
@@ -786,63 +721,41 @@ private fun DrawScope.marginPage(area: Rect, aspect: Float, f: FloatArray, ink: 
     }
 }
 
-/** The page drawn with its margins; tapping near an edge, or its label, picks that edge. */
+/** The page drawn with its margins on the wash; a tap near an edge picks it. */
 @Composable
-private fun EdgePicker(aspect: Float, fractions: FloatArray, selected: PageEdge, ink: MarginInk, label: @Composable (PageEdge) -> String, onPick: (PageEdge) -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    Box(
+private fun EdgePicker(aspect: Float, fractions: FloatArray, selected: PageEdge, ink: MarginInk, onPick: (PageEdge) -> Unit) {
+    Canvas(
         Modifier
             .fillMaxWidth()
-            .height(206.dp)
-            .clip(shape)
-            .background(palette.bg.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), shape),
+            .height(196.dp)
+            .background(previewWash())
+            .pointerInput(Unit) {
+                detectTapGestures { p ->
+                    val dx = (p.x - size.width / 2f) / (size.width / 2f)
+                    val dy = (p.y - size.height / 2f) / (size.height / 2f)
+                    onPick(
+                        if (abs(dx) > abs(dy)) (if (dx < 0) PageEdge.LEFT else PageEdge.RIGHT)
+                        else (if (dy < 0) PageEdge.TOP else PageEdge.BOTTOM),
+                    )
+                }
+            },
     ) {
-        Canvas(
-            Modifier
-                .matchParentSize()
-                .pointerInput(Unit) {
-                    detectTapGestures { p ->
-                        val dx = (p.x - size.width / 2f) / (size.width / 2f)
-                        val dy = (p.y - size.height / 2f) / (size.height / 2f)
-                        onPick(
-                            if (abs(dx) > abs(dy)) (if (dx < 0) PageEdge.LEFT else PageEdge.RIGHT)
-                            else (if (dy < 0) PageEdge.TOP else PageEdge.BOTTOM),
-                        )
-                    }
-                },
-        ) {
-            val area = Rect(84.dp.toPx(), 30.dp.toPx(), size.width - 84.dp.toPx(), size.height - 30.dp.toPx())
-            marginPage(area, aspect, fractions, ink, selected, 1.dp.toPx())
-        }
-        EdgeLabel(label(PageEdge.TOP), selected == PageEdge.TOP, Modifier.align(Alignment.TopCenter).padding(top = 4.dp)) { onPick(PageEdge.TOP) }
-        EdgeLabel(label(PageEdge.BOTTOM), selected == PageEdge.BOTTOM, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)) { onPick(PageEdge.BOTTOM) }
-        EdgeLabel(label(PageEdge.LEFT), selected == PageEdge.LEFT, Modifier.align(Alignment.CenterStart).padding(start = 8.dp)) { onPick(PageEdge.LEFT) }
-        EdgeLabel(label(PageEdge.RIGHT), selected == PageEdge.RIGHT, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) { onPick(PageEdge.RIGHT) }
+        val area = Rect(40.dp.toPx(), 13.dp.toPx(), size.width - 40.dp.toPx(), size.height - 13.dp.toPx())
+        marginPage(area, aspect, fractions, ink, selected, 1.dp.toPx(), rules = 15)
     }
 }
 
 @Composable
-private fun EdgeLabel(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun EdgeButton(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val accent = palette.accent.toComposeColor()
+    val shape = MaterialTheme.shapes.small
     Box(
-        modifier
-            .height(24.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp),
+        modifier.height(42.dp).clip(shape).background(if (on) softAccent() else Color.Transparent)
+            .border(if (on) 2.dp else 1.dp, if (on) accent else palette.border.toComposeColor(), shape)
+            .selectable(on, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            color = (if (selected) palette.selectionForeground else palette.textDim).toComposeColor(),
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            maxLines = 1,
-        )
-    }
+    ) { PanelText(text, size = 13.5f, color = if (on) accent else palette.text.toComposeColor(), weight = FontWeight.Medium) }
 }
 
 // View
@@ -865,215 +778,152 @@ private fun ViewPage(editor: Editor, s: ViewState, onBack: () -> Unit, onFilters
     val vs = editor.viewSettings
     fun set(f: (ViewOverrides) -> ViewOverrides) = s.apply(editor, f(editor.viewOverrides))
 
-    PanelHeader(stringResource(R.string.title_view), onBack, onReset = { s.apply(editor, ViewOverrides()) })
-    PanelCard(padding = PaddingValues(14.dp)) {
+    PanelTitle(stringResource(R.string.title_view), onBack, onReset = { s.apply(editor, ViewOverrides()) })
+    PanelCard(padding = PaddingValues(12.dp)) {
         CardLabel(stringResource(R.string.page_layout))
-        val modes = ViewingMode.entries
-        TileGrid(modes.size, modes.size) { i, m ->
-            val mode = modes[i]
-            val on = vs.mode == mode
-            PictureTile(stringResource(modeLabel(mode)), on, m, onClick = { set { it.copy(mode = mode) } }) {
-                SpreadPicture(if (mode == ViewingMode.DOUBLE) 2 else 1, mode == ViewingMode.COVER, on)
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            for (mode in ViewingMode.entries) PictureChoice(stringResource(modeLabel(mode)), vs.mode == mode, Modifier.weight(1f), onClick = { set { it.copy(mode = mode) } }) { LayoutPicture(mode) }
+        }
+    }
+    PanelGap()
+    PanelCard(padding = PaddingValues(12.dp)) {
+        CardLabel(stringResource(R.string.page_turning))
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            PictureChoice(stringResource(R.string.page_turning_turn), !vs.verticalScroll, Modifier.weight(1f), 96.dp, { set { it.copy(verticalScroll = false) } }) { TurningPicture() }
+            PictureChoice(stringResource(R.string.page_turning_scroll), vs.verticalScroll, Modifier.weight(1f), 96.dp, { set { it.copy(verticalScroll = true) } }) { ScrollingPicture() }
+        }
+        // It lives outside the View settings, so it never stirs the row that hands these to every note.
+        if (vs.verticalScroll) {
+            Spacer(Modifier.height(12.dp))
+            CardDivider(0.dp)
+            Row(Modifier.fillMaxWidth().height(50.dp).switches(editor.autoScrollOn) { editor.setAutoScroll(it) }, verticalAlignment = Alignment.CenterVertically) {
+                PanelText(stringResource(R.string.caption_autoscroll), Modifier.weight(1f))
+                RowSwitch(editor.autoScrollOn)
+            }
+            if (editor.autoScrollOn) Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                val speed = editor.autoScrollSpeed
+                PanelText(stringResource(R.string.caption_autoscroll_speed), Modifier.width(48.dp))
+                androidx.compose.material3.Slider(
+                    value = speed.toFloat(), onValueChange = { editor.pickAutoScrollSpeed(it.roundToInt()) }, modifier = Modifier.weight(1f).height(34.dp),
+                    valueRange = Preferences.AUTOSCROLL_MIN.toFloat()..Preferences.AUTOSCROLL_MAX.toFloat(),
+                )
+                PanelText(stringResource(R.string.speed_mm_s, tenths(speed)), Modifier.width(76.dp), size = 13.5f, color = palette.accent.toComposeColor(), weight = FontWeight.SemiBold, align = TextAlign.End)
             }
         }
     }
+    PanelGap()
+    ToggleCards(
+        listOf(
+            { m -> ToggleCard(stringResource(R.string.caption_free_movement), XnotesIcons.pan, vs.freeMovement, m) { on -> set { it.copy(freeMovement = on) } } },
+            { m -> ToggleCard(stringResource(R.string.caption_scrollbar), XnotesIcons.scrollbar, vs.scrollbar, m) { on -> set { it.copy(scrollbar = on) } } },
+        ),
+    )
     PanelGap()
     PanelCard(padding = PaddingValues(vertical = 2.dp)) {
-        // Turning and scrolling rule each other out, so they are one choice of two.
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 14.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(if (vs.verticalScroll) XnotesIcons.pagesDown else XnotesIcons.bookOpen, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.page_turning), color = palette.text.toComposeColor(), fontSize = 14.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
-            Box(Modifier.width(186.dp)) {
-                PanelSegmented(
-                    listOf(stringResource(R.string.page_turning_turn), stringResource(R.string.page_turning_scroll)),
-                    if (vs.verticalScroll) 1 else 0,
-                    { i -> set { it.copy(verticalScroll = i == 1) } },
-                )
-            }
+        PanelLine(stringResource(R.string.rotate)) {
+            fun turn(by: Int) = set { it.copy(rotation = ViewSettings.normalizeRotation(vs.rotation + by)) }
+            StepBox(
+                XnotesIcons.rotateLeft, stringResource(R.string.rotate_left), { turn(-90) },
+                XnotesIcons.rotateRight, stringResource(R.string.rotate_right), { turn(90) }, Modifier.width(150.dp),
+            ) { PanelText("${vs.rotation}°", size = 15f, weight = FontWeight.SemiBold) }
         }
         CardDivider(14.dp)
-        PanelSwitch(
-            stringResource(R.string.caption_free_movement), vs.freeMovement, icon = XnotesIcons.pan,
-            note = stringResource(if (vs.verticalScroll) R.string.free_movement_desc else R.string.free_movement_turn_desc),
-        ) { on -> set { it.copy(freeMovement = on) } }
-        CardDivider(14.dp)
-        PanelSwitch(stringResource(R.string.caption_scrollbar), vs.scrollbar, icon = XnotesIcons.scrollbar, note = stringResource(R.string.scrollbar_desc)) { on -> set { it.copy(scrollbar = on) } }
-        // Autoscroll lives outside the View settings, so it never stirs the "Default for all notes" row.
-        if (vs.verticalScroll) {
+        PanelLine(stringResource(R.string.caption_pdf_filters), Modifier.clickable(role = Role.Button, onClick = onFilters)) {
+            val accent = palette.accent.toComposeColor()
+            PanelText(stringResource(PdfLook.of(vs)?.label ?: R.string.pdf_own), size = 13.5f, color = accent, weight = FontWeight.Medium)
+            Spacer(Modifier.width(5.dp))
+            Icon(XnotesIcons.next, null, tint = accent, modifier = Modifier.size(16.dp))
+        }
+        if (s.showDefaultRow && editor.viewOverrides != ViewOverrides()) {
             CardDivider(14.dp)
-            AutoscrollSwitch(editor)
-        }
-        if (editor.autoScrollOn) {
-            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp)) {
-                val speed = editor.autoScrollSpeed
-                PanelSlider(
-                    stringResource(R.string.caption_autoscroll_speed),
-                    stringResource(R.string.speed_mm_s, tenths(speed)),
-                    speed.toFloat(),
-                    Preferences.AUTOSCROLL_MIN.toFloat()..Preferences.AUTOSCROLL_MAX.toFloat(),
-                ) { editor.pickAutoScrollSpeed(it.roundToInt()) }
+            SwitchLine(stringResource(R.string.default_for_all_notes), vs == editor.viewDefaults) { on ->
+                editor.updateViewDefaults(if (on) vs else s.openedDefaults.takeIf { it != vs } ?: editor.factoryViewDefaults)
             }
-        }
-    }
-    PanelGap()
-    PanelCard(padding = PaddingValues(14.dp)) {
-        CardLabel(stringResource(R.string.rotate))
-        val turns = ViewSettings.ROTATIONS
-        TileGrid(turns.size, turns.size) { i, m ->
-            val on = vs.rotation == turns[i]
-            PictureTile("${turns[i]}°", on, m, badge = false, onClick = { set { it.copy(rotation = turns[i]) } }) { TurnedPage(turns[i], on) }
-        }
-    }
-    PanelGap()
-    PanelCard(padding = PaddingValues(0.dp)) {
-        NavRow(stringResource(R.string.caption_pdf_filters), filtersSummary(vs), onClick = onFilters) {
-            Icon(XnotesIcons.contrast, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
-        }
-    }
-    if (s.showDefaultRow && editor.viewOverrides != ViewOverrides()) {
-        Spacer(Modifier.height(6.dp))
-        PanelCheck(stringResource(R.string.default_for_all_notes), vs == editor.viewDefaults) { on ->
-            editor.updateViewDefaults(if (on) vs else s.openedDefaults.takeIf { it != vs } ?: editor.factoryViewDefaults)
         }
     }
 }
 
-@Composable
-private fun filtersSummary(vs: ViewSettings): String {
-    val parts = buildList {
-        if (vs.contrast != 100) add(stringResource(R.string.filter_contrast) + " " + percentText(vs.contrast))
-        if (vs.invert != 0) add(stringResource(R.string.filter_invert) + " " + percentText(vs.invert))
-        if (vs.brightness != 100) add(stringResource(R.string.filter_brightness) + " " + percentText(vs.brightness))
-        if (vs.sepia != 0) add(stringResource(R.string.filter_sepia) + " " + percentText(vs.sepia))
-        if (vs.multiply != PdfColorFilter.MULTIPLY_OFF) add(stringResource(R.string.filter_multiply))
-        if (vs.screen != PdfColorFilter.SCREEN_OFF) add(stringResource(R.string.filter_screen))
+/** Ready-made colours for a PDF: as printed, on warm paper, light on dark, and a little darker. */
+private enum class PdfLook(val label: Int, val contrast: Int = 100, val invert: Int = 0, val brightness: Int = 100, val tint: Rgba = PdfColorFilter.MULTIPLY_OFF) {
+    NORMAL(R.string.pdf_normal),
+    WARM(R.string.pdf_warm, tint = MULTIPLY_START),
+    NIGHT(R.string.pdf_night, invert = 90),
+    DIM(R.string.pdf_dim, brightness = 80);
+
+    /** These colours for [vs], whose layout and pictures stay as they are. */
+    fun on(vs: ViewSettings): ViewSettings = vs.copy(
+        contrast = contrast, invert = invert, brightness = brightness, sepia = 0, multiply = tint, screen = PdfColorFilter.SCREEN_OFF, keepHues = this == NIGHT,
+    )
+
+    companion object {
+        /** The one [vs] stands at, if any: a night a shade darker, as the dark theme's own is, is still a night. */
+        fun of(vs: ViewSettings): PdfLook? = entries.firstOrNull { it.on(vs) == vs } ?: NIGHT.takeIf {
+            vs.invert >= NIGHT.invert && NIGHT.on(vs) == vs.copy(invert = NIGHT.invert, keepHues = true)
+        }
     }
-    return if (parts.isEmpty()) stringResource(R.string.off) else parts.joinToString(" · ")
 }
 
 @Composable
 private fun FiltersPage(editor: Editor, s: ViewState, onBack: () -> Unit) {
-    val palette = LocalPalette.current
     val vs = editor.viewSettings
+    // What a slider under the finger stands at. The pages take it on release, since every change draws the PDF anew.
+    var held by remember { mutableStateOf<ViewSettings?>(null) }
+    val shown = held ?: vs
     fun set(f: (ViewOverrides) -> ViewOverrides) = s.apply(editor, f(editor.viewOverrides))
-
-    PanelHeader(stringResource(R.string.caption_pdf_filters), onBack)
-    // The gap between sliders is twice the one under a label, so each reads with its own.
-    PanelCard(padding = PaddingValues(start = 12.dp, top = 14.dp, end = 12.dp, bottom = 12.dp)) {
-        HeldSlider(stringResource(R.string.filter_contrast), vs.contrast, 200) { v -> set { it.copy(contrast = v) } }
-        Spacer(Modifier.height(16.dp))
-        HeldSlider(stringResource(R.string.filter_invert), vs.invert, 100) { v -> set { it.copy(invert = v) } }
-        Spacer(Modifier.height(16.dp))
-        HeldSlider(stringResource(R.string.filter_brightness), vs.brightness, 200) { v -> set { it.copy(brightness = v) } }
-        Spacer(Modifier.height(16.dp))
-        HeldSlider(stringResource(R.string.filter_sepia), vs.sepia, 200) { v -> set { it.copy(sepia = v) } }
+    fun take(to: ViewSettings) = set {
+        it.copy(
+            contrast = to.contrast, invert = to.invert, brightness = to.brightness, sepia = to.sepia,
+            multiply = to.multiply, screen = to.screen, keepHues = to.keepHues,
+        )
     }
-    Spacer(Modifier.height(10.dp))
+
+    PanelTitle(stringResource(R.string.caption_pdf_filters), onBack, onReset = {
+        set { it.copy(contrast = null, invert = null, brightness = null, sepia = null, multiply = null, screen = null, keepImages = null, keepHues = null) }
+    })
+    PanelCard(padding = PaddingValues(0.dp)) {
+        Box(Modifier.fillMaxWidth().height(170.dp).background(previewWash()), contentAlignment = Alignment.Center) { BookPicture(shown, 186.dp, 148.dp, both = true) }
+        Row(Modifier.padding(12.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val at = PdfLook.of(shown)
+            for (look in PdfLook.entries) PictureChoice(stringResource(look.label), at == look, Modifier.weight(1f), 84.dp, { take(look.on(vs)) }) {
+                BookPicture(look.on(vs), 43.dp, 68.dp, both = false)
+            }
+        }
+    }
+    PanelGap()
+    PanelCard(padding = PaddingValues(vertical = 4.dp)) {
+        @Composable
+        fun line(label: Int, value: Int, max: Int, to: (Int) -> ViewSettings) = SliderLine(
+            stringResource(label), percentText(value), value.toFloat(), 0f..max.toFloat(),
+            onDone = {
+                held?.let(::take)
+                held = null
+            },
+        ) { held = to(it.roundToInt()) }
+        line(R.string.filter_brightness, shown.brightness, 200) { shown.copy(brightness = it) }
+        line(R.string.filter_contrast, shown.contrast, 200) { shown.copy(contrast = it) }
+        line(R.string.filter_sepia, shown.sepia, 200) { shown.copy(sepia = it) }
+        line(R.string.filter_invert, shown.invert, 100) { shown.copy(invert = it) }
+    }
+    PanelGap()
     PanelCard(padding = PaddingValues(vertical = 2.dp)) {
-        BlendRow(stringResource(R.string.filter_multiply), vs.multiply, PdfColorFilter.MULTIPLY_OFF, MULTIPLY_START) { c -> set { it.copy(multiply = c) } }
-        CardDivider()
-        BlendRow(stringResource(R.string.filter_screen), vs.screen, PdfColorFilter.SCREEN_OFF, SCREEN_START) { c -> set { it.copy(screen = c) } }
-        CardDivider()
-        PanelSwitch(stringResource(R.string.caption_keep_images), vs.keepImages) { on -> set { it.copy(keepImages = on) } }
+        TintLine(stringResource(R.string.filter_multiply), vs.multiply, PdfColorFilter.MULTIPLY_OFF, MULTIPLY_START) { c -> set { it.copy(multiply = c) } }
+        CardDivider(14.dp)
+        TintLine(stringResource(R.string.filter_screen), vs.screen, PdfColorFilter.SCREEN_OFF, SCREEN_START) { c -> set { it.copy(screen = c) } }
+        CardDivider(14.dp)
+        SwitchLine(stringResource(R.string.caption_keep_images), vs.keepImages) { on -> set { it.copy(keepImages = on) } }
     }
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.filters_hint), color = palette.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp))
 }
 
-/** A filter's percentage slider. It applies on release, since every change re-renders the PDF. */
-@Composable
-private fun HeldSlider(label: String, value: Int, max: Int, onSet: (Int) -> Unit) {
-    var held by remember { mutableStateOf<Int?>(null) }
-    val shown = held ?: value
-    PanelSlider(label, percentText(shown), shown.toFloat(), 0f..max.toFloat(), onChangeFinished = { held?.let(onSet); held = null }) { held = it.roundToInt() }
-}
-
-/** What a blend's colour side offers before one is picked: warm paper to multiply, deep blue to screen. */
+/** What a tint's colour side offers before one is picked: warm paper, and deep blue ink. */
 private val MULTIPLY_START = Rgba(0xF4, 0xE8, 0xCC, 255)
 private val SCREEN_START = Rgba(0x1B, 0x2A, 0x41, 255)
 
 /**
- * A blend filter's row. Off writes the blend's identity colour (white for multiply, black for
- * screen), so "no filter" needs no flag of its own.
+ * A tint's row. None is written as the colour that changes nothing (white laid over the paper, black under
+ * the ink), so "no tint" needs no flag of its own.
  */
 @Composable
-private fun BlendRow(label: String, value: Rgba, off: Rgba, suggested: Rgba, onChange: (Rgba) -> Unit) {
-    val palette = LocalPalette.current
-    val on = value != off
-    Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = palette.text.toComposeColor(), fontSize = 14.sp, modifier = Modifier.weight(1f))
-        val own = value.takeIf { on }
-        ColorOrNone(stringResource(R.string.off), own, suggested, onChange = { onChange(it ?: off) }) { d, p -> PageColorGridPopup(own ?: suggested, d, p) }
-    }
-}
-
-// Zoom limits
-
-/** Optional min and max zoom. While a limit is on, every zoom path (pinch, buttons, keys, fit) clamps to it. */
-@Composable
-private fun LimitsPage(editor: Editor, onBack: () -> Unit) {
-    val palette = LocalPalette.current
-    val base = remember { editor.preferences }
-    var minOn by remember { mutableStateOf(base.minZoomEnabled) }
-    var minPct by remember { mutableStateOf(base.minZoomPercent) }
-    var maxOn by remember { mutableStateOf(base.maxZoomEnabled) }
-    var maxPct by remember { mutableStateOf(base.maxZoomPercent) }
-    fun emit() = editor.applyPreferences(
-        editor.preferences.copy(minZoomEnabled = minOn, minZoomPercent = minPct, maxZoomEnabled = maxOn, maxZoomPercent = maxPct),
-    )
-
-    PanelHeader(stringResource(R.string.title_zoom_limits), onBack)
-    PanelCard(padding = PaddingValues(vertical = 2.dp)) {
-        LimitRow(stringResource(R.string.caption_min_zoom), minOn, minPct, onToggle = {
-            minOn = it
-            if (minOn && maxOn && minPct > maxPct) minPct = maxPct
-            emit()
-        }) {
-            minPct = it.coerceIn(Preferences.ZOOM_LIMIT_MIN_PCT, Preferences.ZOOM_LIMIT_MAX_PCT)
-                .coerceAtMost(if (maxOn) maxPct else Preferences.ZOOM_LIMIT_MAX_PCT)
-            emit()
-        }
-        CardDivider()
-        LimitRow(stringResource(R.string.caption_max_zoom), maxOn, maxPct, onToggle = {
-            maxOn = it
-            if (maxOn && minOn && maxPct < minPct) maxPct = minPct
-            emit()
-        }) {
-            maxPct = it.coerceIn(Preferences.ZOOM_LIMIT_MIN_PCT, Preferences.ZOOM_LIMIT_MAX_PCT)
-                .coerceAtLeast(if (minOn) minPct else Preferences.ZOOM_LIMIT_MIN_PCT)
-            emit()
-        }
-    }
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(R.string.zoom_limits_hint), color = palette.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp))
-}
-
-/** One limit: its name, a stepper by tens (greyed while off) and its switch. */
-@Composable
-private fun LimitRow(label: String, enabled: Boolean, value: Int, onToggle: (Boolean) -> Unit, onValue: (Int) -> Unit) {
-    val palette = LocalPalette.current
-    val color = (if (enabled) palette.text else palette.textDim).toComposeColor()
-    val tint = (if (enabled) palette.text else palette.disabled).toComposeColor()
-    val shape = MaterialTheme.shapes.small
-    Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = color, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Row(
-            Modifier.height(36.dp).clip(shape).background(palette.bg.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(36.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button) { onValue(value - 10) }, contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.minus, stringResource(R.string.decrease), tint = tint, modifier = Modifier.size(16.dp))
-            }
-            Text(percentText(value), color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(60.dp))
-            Box(Modifier.width(36.dp).fillMaxHeight().clickable(enabled = enabled, role = Role.Button) { onValue(value + 10) }, contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.plus, stringResource(R.string.increase), tint = tint, modifier = Modifier.size(16.dp))
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = label })
-    }
+private fun TintLine(label: String, value: Rgba, off: Rgba, suggested: Rgba, onChange: (Rgba) -> Unit) = PanelLine(label) {
+    val own = value.takeIf { it != off }
+    ColorOrNone(stringResource(R.string.off), own, suggested, onChange = { onChange(it ?: off) }) { d, p -> PageColorGridPopup(own ?: suggested, d, p) }
 }

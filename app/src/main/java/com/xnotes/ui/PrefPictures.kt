@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -313,38 +312,3 @@ internal fun PageShape(width: Double, height: Double, on: Boolean, dashed: Boole
     }
 }
 
-/** How a note lays its pages out: one, two side by side, or a cover alone and then pairs. */
-@Composable
-internal fun SpreadPicture(pages: Int, cover: Boolean, on: Boolean) {
-    val line = pictureInk(on)
-    val paper = if (LocalPalette.current.isDark) panelColors().well else PREVIEW_PAPER
-    val accent = LocalPalette.current.accent.toComposeColor()
-    Canvas(Modifier.size(62.dp, 50.dp)) {
-        val s = size.width / 62f
-        fun sheet(x: Float, fill: Color?, dashed: Boolean = false) {
-            val at = Offset(x * s, 2 * s)
-            if (fill != null) drawRoundRect(fill, at, Size(28 * s, 46 * s), CornerRadius(4 * s))
-            drawRoundRect(line, at, Size(28 * s, 46 * s), CornerRadius(4 * s), style = Stroke(1.6f * s, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(3 * s, 3 * s)) else null))
-        }
-        when {
-            cover -> { sheet(2f, null, dashed = true); sheet(32f, accent.copy(alpha = 0.28f)) }
-            pages == 2 -> { sheet(2f, paper); sheet(32f, paper) }
-            else -> sheet(17f, paper)
-        }
-    }
-}
-
-/** A page with two lines of writing, turned by [degrees]. */
-@Composable
-internal fun TurnedPage(degrees: Int, on: Boolean) {
-    val line = pictureInk(on)
-    Canvas(Modifier.size(30.dp)) {
-        val s = size.width / 30f
-        rotate(degrees.toFloat()) {
-            val t = Stroke(1.7f * s, cap = StrokeCap.Round)
-            drawRoundRect(line, Offset(7 * s, 3 * s), Size(16 * s, 24 * s), CornerRadius(3 * s), style = t)
-            drawLine(line, Offset(11 * s, 9 * s), Offset(19 * s, 9 * s), 1.7f * s, StrokeCap.Round)
-            drawLine(line, Offset(11 * s, 13 * s), Offset(16 * s, 13 * s), 1.7f * s, StrokeCap.Round)
-        }
-    }
-}

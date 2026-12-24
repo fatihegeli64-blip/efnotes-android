@@ -6,21 +6,21 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,18 +33,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.PageStyle
@@ -72,9 +70,10 @@ internal object TemplateLibraryUi {
 }
 
 
-/** A template tile of the settings panel, sized so four fit with a peek of the fifth. */
-internal val GRID_TILE_W = 74.dp
-private val GRID_THUMB_W = 68.dp
+/** How wide a tile of [TemplateGrid] draws its page, how many go side by side, and how many show before the rest are asked for. */
+private val GRID_THUMB_W = 66.dp
+private const val GRID_COLUMNS = 4
+private const val GRID_FIRST = 8
 
 /** One tile of [TemplateGrid]. */
 private sealed interface GridTile {
@@ -85,12 +84,12 @@ private sealed interface GridTile {
 }
 
 /**
- * Every template two rows deep, scrolling sideways: Default first on a page level (the document's
- * template, as this page would show it), then None, the library, and an Import tile. [selected] is
- * the level's own template key, null for Default. A long press on an imported template offers to
- * remove it, and on one only this note carries, to add it to the library.
+ * The templates four to a row: Default first on a page level (the document's template, as this page would
+ * show it), then plain paper and the library. The first two rows show, with the one in use among them; the
+ * rest, and Import at their end, open below. [selected] is the level's own template key, null for Default.
+ * A long press on an imported template offers to remove it, and on one only this note carries, to add it to
+ * the library.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TemplateGrid(
     entries: List<TemplateLibrary.Entry>,
@@ -109,10 +108,11 @@ internal fun TemplateGrid(
     val aspect = (pageMm.second / pageMm.first).coerceIn(0.5, 2.0)
     val thumbH = GRID_THUMB_W * aspect.toFloat()
     val wPx = thumbPx(GRID_THUMB_W)
+    var all by remember { mutableStateOf(false) }
     val tiles = buildList {
         if (withDefault) add(GridTile.Default)
         add(GridTile.None)
-        entries.forEach { add(GridTile.Library(it)) }
+        entries.sortedBy { templatePlace(it.template) }.forEach { add(GridTile.Library(it)) }
         add(GridTile.Import)
     }
     fun isSelected(t: GridTile) = when (t) {
@@ -121,69 +121,61 @@ internal fun TemplateGrid(
         is GridTile.Library -> t.entry.key == selected
         GridTile.Import -> false
     }
-    val gap = 8.dp
-    val scroll = rememberScrollState()
-    val colPx = with(LocalDensity.current) { (GRID_TILE_W + gap).toPx() }
-    LaunchedEffect(Unit) {
-        val i = tiles.indexOfFirst(::isSelected)
-        if (i >= 4) scroll.scrollTo(((i / 2 - 1) * colPx).toInt())
+    // The one in use as the grid opens stands in the first rows, wherever the library has it.
+    val first = remember(entries, withDefault) {
+        val at = tiles.indexOfFirst(::isSelected)
+        if (at < GRID_FIRST) tiles.take(GRID_FIRST) else tiles.take(GRID_FIRST - 1) + tiles[at]
     }
+    val shown = if (all || tiles.size <= GRID_FIRST) tiles else first
     val inherited = entries.firstOrNull { it.key == inheritedKey }
     // Not a lazy grid: the menu measures its content's intrinsic size, which lazy layouts refuse.
-    Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(gap)) {
-        tiles.chunked(2).forEach { column ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                column.forEach { t ->
-                    when (t) {
-                        GridTile.Default -> GridCell(stringResource(R.string.default_choice), isSelected(t), thumbH, onClick = { onSelect(null) }) {
-                            if (inherited != null) TemplateThumb(inherited, pageMm, drawing(inherited), wPx, thumbH)
-                            else Box(Modifier.size(GRID_THUMB_W, thumbH).background(paper.toComposeColor()))
-                        }
-                        GridTile.None -> GridCell(stringResource(R.string.none), isSelected(t), thumbH, onClick = { onSelect(PageTemplates.NONE) }) {
-                            Box(Modifier.size(GRID_THUMB_W, thumbH).background(paper.toComposeColor()))
-                        }
-                        is GridTile.Library -> key(t.entry.key) {
-                            val e = t.entry
-                            var menu by remember { mutableStateOf(false) }
-                            val removable = e.source == TemplateLibrary.Source.IMPORTED || e.source == TemplateLibrary.Source.NOTE
-                            Box {
-                                GridCell(templateName(e.template), isSelected(t), thumbH, onClick = { onSelect(e.key) }, onLongClick = if (removable) ({ menu = true }) else null) {
-                                    TemplateThumb(e, pageMm, drawing(e), wPx, thumbH)
-                                }
-                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    if (e.source == TemplateLibrary.Source.IMPORTED) {
-                                        MenuItem(stringResource(R.string.remove_template), XnotesIcons.trash, danger = true, onClick = { menu = false; onRemove(e.key) })
-                                    } else {
-                                        MenuItem(stringResource(R.string.keep_template), XnotesIcons.download, onClick = { menu = false; onKeep(e.key) })
-                                    }
-                                }
-                            }
-                        }
-                        GridTile.Import -> GridCell(stringResource(R.string.import_template), false, thumbH, onClick = onImport) {
-                            val line = palette.textDim.toComposeColor()
-                            Box(
-                                Modifier
-                                    .size(GRID_THUMB_W, thumbH)
-                                    .drawBehind {
-                                        val w = 1.5.dp.toPx()
-                                        drawRoundRect(
-                                            line.copy(alpha = 0.6f),
-                                            topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
-                                            size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
-                                            style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                androidx.compose.material3.Icon(com.xnotes.ui.icons.XnotesIcons.plus, null, tint = line, modifier = Modifier.size(22.dp))
-                            }
+    TileGrid(shown.size, GRID_COLUMNS, Modifier.selectableGroup(), gap = 9.dp) { i, m ->
+        when (val t = shown[i]) {
+            GridTile.Default -> GridCell(stringResource(R.string.margin_same), isSelected(t), m, onClick = { onSelect(null) }) {
+                if (inherited != null) TemplateThumb(inherited, pageMm, drawing(inherited), wPx, thumbH)
+                else Box(Modifier.size(GRID_THUMB_W, thumbH).background(paper.toComposeColor()))
+            }
+            GridTile.None -> GridCell(stringResource(R.string.paper_plain), isSelected(t), m, onClick = { onSelect(PageTemplates.NONE) }) {
+                Box(Modifier.size(GRID_THUMB_W, thumbH).background(paper.toComposeColor()))
+            }
+            is GridTile.Library -> key(t.entry.key) {
+                val e = t.entry
+                var menu by remember { mutableStateOf(false) }
+                val removable = e.source == TemplateLibrary.Source.IMPORTED || e.source == TemplateLibrary.Source.NOTE
+                Box(m) {
+                    GridCell(templateName(e.template), isSelected(t), Modifier.fillMaxWidth(), onClick = { onSelect(e.key) }, onLongClick = if (removable) ({ menu = true }) else null) {
+                        TemplateThumb(e, pageMm, drawing(e), wPx, thumbH)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (e.source == TemplateLibrary.Source.IMPORTED) {
+                            MenuItem(stringResource(R.string.remove_template), XnotesIcons.trash, danger = true, onClick = { menu = false; onRemove(e.key) })
+                        } else {
+                            MenuItem(stringResource(R.string.keep_template), XnotesIcons.download, onClick = { menu = false; onKeep(e.key) })
                         }
                     }
                 }
             }
+            GridTile.Import -> GridCell(stringResource(R.string.import_template), false, m, onClick = onImport) {
+                Box(Modifier.size(GRID_THUMB_W, thumbH).background(panelColors().well), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(XnotesIcons.plus, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(22.dp))
+                }
+            }
         }
     }
+    if (tiles.size > GRID_FIRST) {
+        val accent = palette.accent.toComposeColor()
+        Spacer(Modifier.height(6.dp))
+        CardDivider(0.dp)
+        Row(
+            Modifier.fillMaxWidth().height(42.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { all = !all },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PanelText(if (all) stringResource(R.string.paper_fewer_patterns) else stringResource(R.string.paper_all_patterns, tiles.size - 1), size = 13.5f, color = accent, weight = androidx.compose.ui.text.font.FontWeight.Medium)
+            Spacer(Modifier.width(5.dp))
+            androidx.compose.material3.Icon(XnotesIcons.chevronDown, null, tint = accent, modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = if (all) 180f else 0f })
+        }
+    } else Spacer(Modifier.height(8.dp))
 }
 
 @Composable
@@ -195,37 +187,28 @@ private fun TemplateThumb(e: TemplateLibrary.Entry, pageMm: Pair<Double, Double>
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GridCell(label: String, selected: Boolean, thumbH: Dp, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, thumb: @Composable () -> Unit) {
+private fun GridCell(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, thumb: @Composable () -> Unit) {
     val palette = LocalPalette.current
+    val accent = palette.accent.toComposeColor()
+    val ring = RoundedCornerShape(8.dp)
     Column(
-        Modifier
-            .width(GRID_TILE_W)
-            .clip(MaterialTheme.shapes.extraSmall)
+        modifier
             .semantics { this.selected = selected }
-            .combinedClickable(role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick, onLongClick = onLongClick,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val ring = RoundedCornerShape(6.dp)
-        Box(
-            Modifier
-                .size(GRID_TILE_W, thumbH + 6.dp)
-                .then(if (selected) Modifier.border(2.dp, palette.accent.toComposeColor(), ring) else Modifier)
-                .padding(3.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .border(1.dp, palette.border.toComposeColor(), RoundedCornerShape(3.dp)),
-            contentAlignment = Alignment.Center,
-        ) { thumb() }
+        Box {
+            Box(Modifier.border(if (selected) 2.dp else 1.dp, if (selected) accent else palette.border.toComposeColor(), ring).padding(4.dp).clip(RoundedCornerShape(4.dp))) { thumb() }
+            if (selected) ChosenBadge(Modifier.align(Alignment.TopEnd).offset(7.dp, (-7).dp), size = 17.dp)
+        }
         Spacer(Modifier.height(5.dp))
-        Text(
-            label,
-            color = (if (selected) palette.accent else palette.textDim).toComposeColor(),
-            fontSize = 11.sp,
-            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal,
-            // Two lines hold every bundled name; all cells keep both so the rows stay level.
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+        PanelText(
+            label, size = 11.5f, color = if (selected) accent else palette.text.toComposeColor().copy(alpha = 0.8f),
+            weight = if (selected) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal,
+            align = TextAlign.Center, maxLines = 2,
         )
     }
 }
@@ -265,7 +248,7 @@ internal fun rememberTemplateThumb(t: Template, spec: TemplateThumbs.Spec, keep:
     return state.value
 }
 
-/** Strip thumbnails drawn ahead by [prewarm], so the Styles popup opens with them in place. */
+/** Grid thumbnails drawn ahead by [prewarm], so the Paper page opens with them in place. */
 internal object TemplateThumbs {
 
     data class Spec(
@@ -311,7 +294,7 @@ internal object TemplateThumbs {
         return img
     }
 
-    /** Draw the strip's [tiles] that are not kept yet, one at a time. */
+    /** Draw the grid's [tiles] that are not kept yet, one at a time. */
     suspend fun prewarm(tiles: List<Pair<TemplateLibrary.Entry, TemplateDrawing>>, pageMm: Pair<Double, Double>, wPx: Int) =
         withContext(Dispatchers.Default) {
             for ((e, d) in tiles) {
@@ -360,11 +343,13 @@ internal class TemplateDrawing(val look: TemplateLook, val values: TemplateValue
     }
 }
 
-/** Keeps the Styles popup's thumbnails drawn for the open note, again after each close. */
+/** Keeps the Paper page's thumbnails drawn for the open note, again after each close. */
 @Composable
 internal fun PrewarmTemplateThumbs(editor: Editor, popupOpen: Boolean) {
     val defaultPaper = LocalPalette.current.paper
-    val wPx = thumbPx(GRID_THUMB_W)
+    // As wide as the panel draws them, at its own smaller size.
+    val d = LocalDensity.current
+    val wPx = with(androidx.compose.ui.unit.Density(d.density * PANEL_SCALE, d.fontScale)) { GRID_THUMB_W.toPx() }.toInt().coerceAtLeast(8)
     val version = TemplateLibraryUi.version
     LaunchedEffect(popupOpen, editor.noteOpen, editor.title, editor.pageIndex, version, defaultPaper, wPx) {
         if (popupOpen || !editor.noteOpen) return@LaunchedEffect
