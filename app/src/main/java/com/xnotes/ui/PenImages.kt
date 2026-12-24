@@ -56,12 +56,14 @@ internal val EFNOTES_INKS: List<com.xnotes.core.model.Rgba> = listOf(
 internal fun EfnotesInkGrid(
     selected: com.xnotes.core.model.Rgba?,
     recents: List<com.xnotes.core.model.Rgba>,
+    inks: List<com.xnotes.core.model.Rgba> = EFNOTES_INKS,
     onPick: (com.xnotes.core.model.Rgba) -> Unit,
 ) {
     var pickerOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val own = androidx.compose.ui.res.stringResource(R.string.material_custom_colour)
     val ring = com.xnotes.ui.theme.LocalPalette.current.accent.toComposeColor()
-    val cells = EFNOTES_INKS.map<com.xnotes.core.model.Rgba, com.xnotes.core.model.Rgba?> { it } + null
+    val edge = com.xnotes.ui.theme.LocalPalette.current.border.toComposeColor()
+    val cells = inks.map<com.xnotes.core.model.Rgba, com.xnotes.core.model.Rgba?> { it } + null
     androidx.compose.foundation.layout.Column(
         androidx.compose.ui.Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
@@ -70,7 +72,7 @@ internal fun EfnotesInkGrid(
             androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 row.forEach { c ->
                     val on = c != null && selected != null && c.r == selected.r && c.g == selected.g && c.b == selected.b
-                    val custom = c == null && selected != null && EFNOTES_INKS.none { it.r == selected.r && it.g == selected.g && it.b == selected.b }
+                    val custom = c == null && selected != null && inks.none { it.r == selected.r && it.g == selected.g && it.b == selected.b }
                     androidx.compose.foundation.layout.Box(
                         androidx.compose.ui.Modifier
                             .size(36.dp)
@@ -88,6 +90,8 @@ internal fun EfnotesInkGrid(
                                     ),
                                 ),
                             )
+                            // An ink as pale as the card needs an edge to be seen on it.
+                            .then(if (c != null && c.r + c.g + c.b > 690) Modifier.border(1.dp, edge, androidx.compose.foundation.shape.CircleShape) else Modifier)
                             .then(if (c != null) Modifier.saysColour(c.toComposeColor(), on) else Modifier.semantics { contentDescription = own; this.selected = custom })
                             .clickable(role = androidx.compose.ui.semantics.Role.Button) { if (c != null) onPick(c) else pickerOpen = true },
                     )

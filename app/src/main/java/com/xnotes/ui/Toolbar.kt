@@ -262,7 +262,8 @@ private fun ToolButton(
                 setConfigForTool(tool)
             } else {
                 editor.selectTool(tool)
-                setConfigForTool(null)
+                // Efnotes: Metin opens what it writes with straight away; put aside, a tap writes on the page itself.
+                setConfigForTool(tool.takeIf { it == Tool.TEXT })
             }
         }
         if (configForTool == tool) {
@@ -270,7 +271,7 @@ private fun ToolButton(
                 tool == Tool.SHAPE -> ShapeConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.ERASER -> EraserConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.SELECT -> SelectConfigPopup(editor) { setConfigForTool(null) }
-                tool == Tool.TEXT -> TextToolConfigPopup(editor) { setConfigForTool(null) }
+                tool == Tool.TEXT -> TextToolPopup(editor) { setConfigForTool(null) }
                 tool == Tool.TEXT_BOX -> TextBoxConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.MARKUP -> MarkupToolPopup(editor) { setConfigForTool(null) }
                 tool == Tool.TAPE -> TapeConfigPopup(editor) { setConfigForTool(null) }

@@ -29,6 +29,8 @@ object FontCatalog {
         val mono: Boolean,
         val variable: Boolean,
         val hasItalic: Boolean = true,
+        /** Efnotes: one file for all, its bold and slant made by the framework. */
+        val single: Boolean = false,
     )
 
     /** What a face resolves to; fake flags are paint-level bold/slant synthesis. */
@@ -57,6 +59,14 @@ object FontCatalog {
         Family(FontFace("Roboto Mono"), "roboto-mono", mono = true, variable = true),
         Family(FontFace("Source Code Pro"), "source-code-pro", mono = true, variable = true),
         Family(FontFace("Ubuntu Mono"), "ubuntu-mono", mono = true, variable = false),
+        // Efnotes: the hands of its text menu.
+        Family(FontFace("Amatic SC"), "amatic-sc", mono = false, variable = false, single = true),
+        Family(FontFace("Caveat"), "caveat", mono = false, variable = false, single = true),
+        Family(FontFace("Comfortaa"), "comfortaa", mono = false, variable = false, single = true),
+        Family(FontFace("Courier Prime"), "courier-prime", mono = true, variable = false, single = true),
+        Family(FontFace("Dancing Script"), "dancing-script", mono = false, variable = false, single = true),
+        Family(FontFace("Pacifico"), "pacifico", mono = false, variable = false, single = true),
+        Family(FontFace("Patrick Hand"), "patrick-hand", mono = false, variable = false, single = true),
     )
 
     /** A user-imported font: one file, [mono] encoded in its name (`Name.mono.ttf`). */
@@ -119,6 +129,13 @@ object FontCatalog {
                 } ?: fallback()
             }
         }
+    }
+
+    /** Efnotes: reads the files of [faces] off this thread, ahead of a menu that is to show them all at once. */
+    fun warm(faces: List<FontFace>) {
+        val wanted = faces.filter { generic(it) == null && cache["${it.id}/false/false"] == null }
+        if (wanted.isEmpty() || assets == null) return
+        Thread({ for (f in wanted) runCatching { resolve(f, bold = false, italic = false) } }, "xnotes-fonts").apply { isDaemon = true }.start()
     }
 
     // --- user-imported fonts (filesDir/fonts; the file name carries family + mono) ---
@@ -253,6 +270,7 @@ object FontCatalog {
 
     private fun loadBundled(f: Family, bold: Boolean, italic: Boolean, am: AssetManager): Resolved {
         val dir = "fonts/${f.slug}"
+        if (f.single) return Resolved(Typeface.create(Typeface.createFromAsset(am, "$dir/regular.ttf"), style(bold, italic)), false, false)
         val slantFake = italic && !f.hasItalic
         if (f.variable) {
             val path = "$dir/${if (italic && f.hasItalic) "italic" else "regular"}.ttf"

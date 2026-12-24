@@ -91,6 +91,8 @@ data class Settings(
     val newNoteFlow: FlowDefaults? = null,
     /** What a new text box starts as; null is the factory's. */
     val textBox: BoxDefaults? = null,
+    /** Efnotes: the hand, ink and size the text menu last wrote with; null before it has. */
+    val textAdd: BoxDefaults? = null,
     /** Background stamped onto every newly created canvas; null ⇒ none saved. */
     val newCanvasBackground: CanvasBackground? = null,
     /** Size and look the insert-table dialog starts from ("Default for new tables"). */
@@ -161,6 +163,7 @@ data class Settings(
             .apply { if (!newNoteStyle.isEmpty) put("new_note_style", pageStyleJson(newNoteStyle)) }
             .apply { newNoteFlow?.let { put("new_note_flow", flowDefaultsJson(it)) } }
             .apply { textBox?.let { put("text_box", boxDefaultsJson(it)) } }
+            .apply { textAdd?.let { put("text_add", boxDefaultsJson(it)) } }
             .apply { newCanvasBackground?.let { put("new_canvas_background", canvasBackgroundJson(it)) } }
             .apply { if (!newTable.isFactory) put("new_table", tableDefaultsJson(newTable)) }
             .put("prefs", prefs.toJson())
@@ -233,6 +236,7 @@ data class Settings(
                 newNoteStyle = pageStyle(o.optJSONObject("new_note_style")),
                 newNoteFlow = o.optJSONObject("new_note_flow")?.let { flowDefaults(it) },
                 textBox = o.optJSONObject("text_box")?.let { boxDefaults(it) },
+                textAdd = o.optJSONObject("text_add")?.let { boxDefaults(it) },
                 newCanvasBackground = canvasBackground(o.optJSONObject("new_canvas_background")),
                 newTable = tableDefaults(o.optJSONObject("new_table")),
                 prefs = Preferences.fromJson(o.optJSONObject("prefs")),

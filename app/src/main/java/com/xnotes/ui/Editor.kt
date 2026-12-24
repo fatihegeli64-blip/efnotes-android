@@ -3160,6 +3160,28 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         noteStickerUsed(file)
     }
 
+    /** Efnotes: what the text menu holds: words not put on a page yet stay in it, and the look stays for the next. */
+    internal var textDraft by mutableStateOf(TextDraft.of(settings.textAdd))
+
+    /**
+     * Efnotes: the text menu's words on the page, in the middle of what is seen of it, picked as a new
+     * sticker is: to be moved, sized and turned. The tool goes back to the one before the menu's.
+     */
+    internal fun addDraftedText() {
+        val d = textDraft
+        val words = d.text.trim()
+        if (words.isEmpty() || readOnly || !noteOpen || canvasOpen) return
+        textDraft = d.copy(text = "")
+        if (settings.textAdd != d.look) {
+            settings = settings.copy(textAdd = d.look).let { if (d.color in TEXT_INKS) it else it.rememberColor(d.color) }
+            saveSettingsSoon()
+        }
+        selectTool(controller.previousTool?.takeIf { it != Tool.TEXT && it != Tool.TEXT_BOX } ?: Tool.PAN)
+        val seen = state.visibleContentRect()
+        val index = (state.pageIndexAtContent(seen.center) ?: state.currentPageIndex()).coerceIn(0, state.document.pages.lastIndex)
+        controller.placeWords(index, words, d.look)
+    }
+
     fun pasteImage() = pasteClipboardImage(null)
 
     /**
@@ -11446,6 +11468,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun nowShowing() {
         holding = true
         onShowing?.invoke(this)
+        // The text menu shows its nine hands at once, which are not to be read off the disk as it opens.
+        if (!canvasOpen) com.xnotes.platform.FontCatalog.warm(TEXT_STYLES.map { it.first })
     }
 
     /** With tabs, the document on screen is set aside for its tab before another takes the pane. */

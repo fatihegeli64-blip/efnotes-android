@@ -777,4 +777,11 @@ class SettingsTest {
         // Unset, it stays the factory's and is not written.
         assertEquals(null, Settings.fromJson(Settings().toJson()).textBox)
     }
+
+    @Test
+    fun `the text menu's last look comes back`() {
+        val look = com.xnotes.core.model.BoxDefaults(com.xnotes.core.pal.FontFace("Caveat"), 30.0, com.xnotes.core.model.Rgba(233, 30, 99, 255))
+        assertEquals(look, Settings.fromJson(Settings().copy(textAdd = look).toJson()).textAdd)
+        assertEquals(null, Settings.fromJson(Settings().toJson()).textAdd)
+    }
 }
