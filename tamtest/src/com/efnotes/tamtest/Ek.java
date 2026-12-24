@@ -51,34 +51,62 @@ final class Ek extends Ortak {
     void ilkSurukleme() {
         hazirla(K, "Kucuk1");
         stickerKur();
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 8; i++) {
             String arac = i % 2 == 0 ? "Kaydır" : "Kalem";
             s.sh("am force-stop " + Surucu.PKT); bekle(700);
             s.baslat(false); acik = null; kitaplikBekle(20000); bekle(1200);
             defterAc();
             new Araclar(s).sec(arac);
+            if (magenta() != null) { de("ilk-kondu-" + i, false, "neden", "önceki turdan sticker kalmış"); return; }
             if (!stickerKoy()) { de("ilk-kondu-" + i, false); continue; }
-            Rect m = magenta(); double[] a = son();
-            if (m == null || a == null) { de("ilk-kondu-" + i, false, "ekranda", String.valueOf(m)); continue; }
+            Rect m = magenta();
+            if (m == null) { de("ilk-kondu-" + i, false, "ekranda", "yok"); continue; }
             Rect[] orta = new Rect[1];
             int tur = i;
+            // Önce sol sayfada kalır, sonra sağ sayfaya geçer: çevrilen yaprağın üstünde de denensin.
+            int yana = i % 4 < 2 ? -60 : 220;
             s.kalkmadan = () -> { orta[0] = magenta(); s.resim("ilk-orta-" + tur); };
-            s.kaydir(m.centerX(), m.centerY(), m.centerX() - 60, m.centerY() + 150, 500);
+            s.kaydir(m.centerX(), m.centerY(), m.centerX() + yana, m.centerY() + 150, 500);
             String yol = s.sonYol;
             bekle(1500);
-            Rect m2 = magenta(); double[] b = son();
-            de("ilk-surukleme-" + arac + "-" + i, m2 != null && Math.abs(m2.centerY() - m.centerY()) > 80, "yol", yol, "secili", s.var("Kilitle"),
-                    "ekranda", m.centerY(), "ortada", orta[0] == null ? -1 : orta[0].centerY(), "sonunda", m2 == null ? -1 : m2.centerY(), "once", yaz(a), "sonra", yaz(b));
+            Rect m2 = durgunMagenta(4000);
+            de("ilk-surukleme-" + arac + "-" + i, m2 != null && Math.abs(m2.centerY() - m.centerY() - 150) < 40 && Math.abs(m2.centerX() - m.centerX() - yana) < 40, "yol", yol, "secili", s.var("Kilitle"),
+                    "ekranda", String.valueOf(m), "ortada", String.valueOf(orta[0]), "sonunda", String.valueOf(m2));
             if (m2 == null) continue;
-            if (Math.abs(m2.centerY() - m.centerY()) <= 80) {
-                s.kaydir(m2.centerX(), m2.centerY(), m2.centerX() - 60, m2.centerY() + 150, 500); bekle(1500);
-                Rect m3 = magenta();
-                s.not("ikinci-deneme", s.sonYol + (m3 == null ? " yok" : " " + m2.centerY() + " > " + m3.centerY()));
-                if (m3 != null) m2 = m3;
-            }
-            if (!s.var("Kilitle")) sec(m2, "Kalem");
+            if (i < 4) seciliyken(m2, arac + "-" + i);
+            Rect q = durgunMagenta(3000);
+            if (q != null && !s.var("Kilitle")) sec(q, "Kalem");
             s.dokunAd("Sil", 1500); bekle(1500);
         }
+    }
+
+    /** Sticker seçiliyken sayfa boş yerinden çekilir, bırakılır, sonra çevrilip geri gelinir. */
+    private void seciliyken(Rect m, String ad) {
+        new Araclar(s).sec("Kaydır"); bekle(600);
+        sec(m, "Kaydır");
+        Rect once = durgunMagenta(3000);
+        boolean menuOnce = s.var("Kilitle");
+        Rect[] orta = new Rect[1];
+        boolean[] menu = new boolean[1];
+        float x = w * .92f, y = h * .70f;
+        s.kalkmadan = () -> { bekle(600); orta[0] = magenta(); menu[0] = s.var("Kilitle"); s.resim("secili-cekme-" + ad); };
+        // Yavaş ve kısa: bırakınca sayfa geri döner.
+        s.kaydir(x, y, x - 70, y, 700);
+        bekle(1500);
+        Rect sonra = durgunMagenta(3000);
+        boolean menuSonra = s.var("Kilitle");
+        de("cekilirken-sticker-gorunur-" + ad, once != null && menuOnce && orta[0] != null && Math.abs(orta[0].width() - once.width()) < 12, "once", String.valueOf(once), "ortada", String.valueOf(orta[0]), "seciliydi", menuOnce);
+        de("cekilirken-menu-havada-kalmaz-" + ad, menuOnce && !menu[0], "ortada", menu[0]);
+        de("birakinca-yerinde-" + ad, sonra != null && once != null && Math.abs(sonra.centerX() - once.centerX()) < 6 && Math.abs(sonra.centerY() - once.centerY()) < 6 && menuSonra, "once", String.valueOf(once), "sonra", String.valueOf(sonra), "menu", menuSonra);
+        s.kaydir(w * .92f, y, w * .2f, y, 350); bekle(3000);
+        Rect oteki = durgunMagenta(3000);
+        boolean menuOteki = s.var("Kilitle");
+        s.resim("secili-cevrildi-" + ad);
+        de("cevrilince-menu-kalmaz-" + ad, oteki == null && !menuOteki, "magenta", String.valueOf(oteki), "menu", menuOteki);
+        s.kaydir(w * .1f, y, w * .85f, y, 350); bekle(3000);
+        Rect geri = durgunMagenta(3000);
+        de("geri-donunce-yerinde-" + ad, geri != null && once != null && Math.abs(geri.centerX() - once.centerX()) < 6 && Math.abs(geri.centerY() - once.centerY()) < 6 && !s.var("Kilitle"), "once", String.valueOf(once), "sonra", String.valueOf(geri), "secili", s.var("Kilitle"));
+        s.resim("secili-geri-" + ad);
     }
 
     private void tutma() {
@@ -251,8 +279,24 @@ final class Ek extends Ortak {
         Surucu.Dugum d = hucre(0);
         if (d == null) return false;
         s.dokun(d.x(), d.y());
-        bekle(1500);
+        // Paketteki küçük resim de magenta: menü kapanıp ekran durulmadan ölçülen yer sticker'ınki değildir.
+        long son = simdi() + 12000;
+        while (s.var("Eklemek için dokun") && simdi() < son) bekle(250);
+        durgunMagenta(8000);
         return true;
+    }
+
+    /** Magenta alan art arda iki görüntüde aynı yerdeyse o yer; süre dolarsa sonuncusu. */
+    private Rect durgunMagenta(long ms) {
+        long son = simdi() + ms;
+        Rect a = magenta();
+        while (simdi() < son) {
+            bekle(400);
+            Rect b = magenta();
+            if (b == null ? a == null : b.equals(a)) return b;
+            a = b;
+        }
+        return a;
     }
 
     private Surucu.Dugum hucre(int i) {
