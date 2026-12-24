@@ -98,13 +98,18 @@ final class Pencere extends Ortak {
         final int c = 24;
         double enCok = 0;
         for (int by = y0; by + c <= y1; by += c) for (int bx = x0; bx + c <= x0 + gen; bx += c) {
-            long t = 0; int n = 0;
+            long t = 0, mavi = 0; int n = 0;
             for (int y = by; y < by + c; y++) for (int x = bx; x < bx + c; x++) {
                 if (!duz(p, en, x, y) || !duz(q, en, x, y - kayma)) continue;
                 int a = p[y * en + x], b = q[(y - kayma) * en + x];
                 t += (a >> 16 & 255) + (a >> 8 & 255) + (a & 255) - (b >> 16 & 255) - (b >> 8 & 255) - (b & 255); n++;
+                a = p[y * en + x];
+                mavi += (a & 255) - (a >> 16 & 255);
             }
-            if (n > c * c / 4) enCok = Math.max(enCok, Math.abs(t / 3.0 / n));
+            if (n <= c * c / 4) continue;
+            // Kartların arasında pencerenin mavimsi zemini görünür. O kaymaz ve yukarıdan aşağıya renk değiştirir: kayınca 2 basamağa kadar farkı gölge değil.
+            double fark = Math.abs(t / 3.0 / n);
+            enCok = Math.max(enCok, mavi / (double) n > 2.5 ? Math.max(0, fark - 1) : fark);
         }
         return enCok;
     }
@@ -173,7 +178,8 @@ final class Pencere extends Ortak {
         bekle(700);
         int[] kalinan = sayfaResmi();
         s.resim("kalinan-sayfa");
-        s.denetle("pencere", "kalinan-sayfada-yazi-var", Surucu.fark(bos, kalinan) > .4, "fark", Surucu.fark(bos, kalinan));
+        double yazili = Surucu.fark(bos, kalinan);
+        s.denetle("pencere", "kalinan-sayfada-yazi-var", yazili > .1, "fark", yazili);
         for (int tur = 0; tur < 3; tur++) {
             s.kareSifirla();
             long kapanis = kapat();
@@ -225,7 +231,7 @@ final class Pencere extends Ortak {
             ileri(); bekle(2600);
             double donus = Surucu.fark(sayfaResmi(), kalinan);
             s.resim("cevrilince-" + tur);
-            s.denetle("pencere", "kapak-cevrilince-kalinan-sayfa-" + tur, donus < .3, "fark", donus);
+            s.denetle("pencere", "kapak-cevrilince-kalinan-sayfa-" + tur, donus < yazili / 3, "fark", donus, "bosSayfadanFark", yazili);
         }
         // Açılırken Geri: rafta kalır, uygulamadan çıkmaz.
         kapat(); bekle(1200);

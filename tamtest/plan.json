@@ -1,12 +1,31 @@
 {
- "apk_calismasi": "51552737190",
+ "apk_calismasi": "51559600809",
  "isler": [
+  {
+   "ad": "masa",
+   "is": "masa",
+   "sure": "4500",
+   "ek": "",
+   "ekran": "1200 1920 270"
+  },
   {
    "ad": "pencere",
    "is": "pencere",
    "sure": "4500",
    "ek": "",
    "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "ayarlar-gorunum",
+   "is": "ayarlar",
+   "sure": "3600",
+   "ek": "-e sayfa Görünüm"
+  },
+  {
+   "ad": "etki",
+   "is": "etki",
+   "sure": "3600",
+   "ek": ""
   },
   {
    "ad": "ackapa",
