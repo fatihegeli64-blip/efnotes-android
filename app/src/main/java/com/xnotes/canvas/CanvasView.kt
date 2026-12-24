@@ -14,6 +14,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
+import com.xnotes.core.model.Document
 import com.xnotes.core.model.Page
 import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.TapeItem
@@ -440,6 +441,8 @@ class CanvasView @JvmOverloads constructor(
         asideExecutor?.shutdown()
         mainHandler.removeCallbacks(leavesAhead)
         faces.forget()
+        bookShown = null
+        bookAwaited = null
         mainHandler.removeCallbacks(debugTick)
         mainHandler.removeCallbacks(sharpDebounce)
         super.onDetachedFromWindow()
@@ -520,6 +523,7 @@ class CanvasView @JvmOverloads constructor(
         val pinching = st.zoomingInProgress
         val turnRow = if (room == null && !pinching && !st.verticalScroll && st.flipOffsetX != 0.0) st.linkedNeighbourRow() else null
         if (turnRow != null) {
+            bookShown = st.document
             drawBookTurn(canvas, st, turnRow)
             drawScrollbar(canvas, st)
             st.prefetchAndPrune()
@@ -532,6 +536,12 @@ class CanvasView @JvmOverloads constructor(
         // shut it goes with its cover.
         val pulled = !pinching && st.flipOffsetX != 0.0
         val lies = if (st.verticalScroll) null else lie(st, st.currentRow, st.origin())
+        // Efnotes: all of it is gone through, so what it takes is asked for, but nothing shows.
+        val held = awaitsCover(st, lies)
+        if (held) {
+            canvas.save()
+            canvas.clipRect(0f, 0f, 0f, 0f)
+        }
         if (lies != null) drawBook(canvas, st, if (pulled && !lies.shut) lies.at(lies.spine + st.flipOffsetX) else lies, pinching)
 
         // On a shut book's cover the print goes on round the page: the page's own soft edge would draw a line there.
@@ -685,6 +695,8 @@ class CanvasView @JvmOverloads constructor(
             neighbour?.let { (row, offset) -> drawSpineShade(canvas, st, st.rowRanges()[row], origin + offset) }
         }
 
+        if (held) canvas.restore()
+
         drawOverlay?.invoke(r, canvas)
 
         // Elastic "pull past the end to add a page" affordance, on top of everything (viewport space).
@@ -712,6 +724,43 @@ class CanvasView @JvmOverloads constructor(
     }
 
     // ---- Efnotes book: the boards and leaves round a paginated row, the spine's shade, and the page turn ----
+
+    /** The note whose book has been on screen since the view was put up. */
+    private var bookShown: Document? = null
+    private var bookAwaited: Document? = null
+    private var awaitedFrom = 0L
+
+    /**
+     * Whether the shut book a note opens as is still being painted: it comes up with its cover on, not
+     * as a bare sheet that turns into it. Past [COVER_WAIT_MS] it is shown as far as it is.
+     */
+    private fun awaitsCover(st: CanvasState, lie: Lie?): Boolean {
+        val doc = st.document
+        if (bookShown === doc) return false
+        val half = lie?.takeIf { it.shut && hurried }?.alone
+        if (half != null) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (bookAwaited !== doc) {
+                bookAwaited = doc
+                awaitedFrom = now
+                postInvalidateDelayed(COVER_WAIT_MS)
+            }
+            val ready = coverBuilt(st, half) && st.highlightersBuilt(doc.pages[half.page]) && faces.last(coverRole(doc.pages[half.page], lie)) != null
+            if (!ready && now - awaitedFrom < COVER_WAIT_MS) return true
+        }
+        bookShown = doc
+        bookAwaited = null
+        return false
+    }
+
+    /** Whether what shows of the page on a shut book's cover is drawn. */
+    private fun coverBuilt(st: CanvasState, half: Half): Boolean {
+        val pr = st.pageRects.getOrNull(half.page) ?: return true
+        val page = st.document.pages[half.page]
+        return st.shownBuilt(page, st.displayRectToPage(page, st.visibleContentRect().translate(-pr.left, -pr.top)))
+    }
+
+    private fun coverRole(page: Page, lie: Lie) = "cover|${page.uid}|${lie.turn}"
 
     private val shadePaint = Paint(Paint.DITHER_FLAG)
     private val bindingPaint = Paint()
@@ -1170,7 +1219,10 @@ class CanvasView @JvmOverloads constructor(
         val n = st.document.pages.size
         block.set(0.0, page.w, page.h, n, if (lie.turn > 0) inner.page else n - 1 - inner.page)
         val origin = Pt(lie.spine - (st.pageRects[page.page].let { if (lie.turn > 0) it.left else it.right }) * st.zoom, lie.top - st.pageRects[page.page].top * st.zoom)
-        turnCover(canvas, st, lie, coverFace(canvas, st, page, origin, lie, moving)?.bmp, null, inner, rest, null)
+        // Of a page not drawn yet the print would go on round it as bare paper: the one there was serves till it is.
+        val face = if (canvas.isHardwareAccelerated && !coverBuilt(st, page)) faces.last(coverRole(st.document.pages[page.page], lie))?.bmp
+        else coverFace(canvas, st, page, origin, lie, moving)?.bmp
+        turnCover(canvas, st, lie, face, null, inner, rest, null)
     }
 
     /** The fold of a shut book's cover, over the page printed on it. */
@@ -1378,7 +1430,7 @@ class CanvasView @JvmOverloads constructor(
     private fun coverFace(on: Canvas?, st: CanvasState, half: Half, origin: Pt, lie: Lie, moving: Boolean): Face? {
         val pr = st.pageRects.getOrNull(half.page) ?: return null
         val page = st.document.pages[half.page]
-        val role = "cover|${page.uid}|${lie.turn}"
+        val role = coverRole(page, lie)
         // A pinch draws the one there is larger or smaller.
         if (moving && on?.isHardwareAccelerated == true) faces.last(role)?.let { return Face(it.bmp, true) }
         val top = -BookBlock.COVER_TOP
@@ -1940,6 +1992,9 @@ private val BARE_SPOTS = listOf(0.03 to 0.02, 0.5 to 0.015, 0.97 to 0.02, 0.03 t
 
 /** How many pictures of pages are kept: the two leaves that may turn next, the cover, and one to spare. */
 private const val KEPT = 6
+
+/** The longest a note's book is kept back for its cover to be painted (ms). */
+private const val COVER_WAIT_MS = 600L
 
 /** How long the book lies still before the leaves that may turn next are painted: longer than between two words. */
 private const val LEAVES_AHEAD_MS = 600L

@@ -445,6 +445,15 @@ class CanvasState(
     /** Efnotes: how much of [page]'s layers is built; more once another band lands. */
     fun bandsBuilt(page: Page): Int = (ink.now[page]?.built() ?: 0) + (bg.now[page]?.built() ?: 0)
 
+    /** Efnotes: whether all [page] shows in [seen] (page space) but its highlighters is drawn, from its layers as they are now or were before. */
+    fun shownBuilt(page: Page, seen: Rect): Boolean {
+        fun drawn(store: Layers): Boolean {
+            val now = store.now[page] ?: return false
+            return covers(now, seen) || store.before[page]?.let { it.cover == now.cover && it.grid.sideways == now.grid.sideways && covers(it, seen) } == true
+        }
+        return drawn(ink) && (!hasPageBackground(page) || drawn(bg))
+    }
+
     /**
      * The room [view] drew has been made: keep its old caches showing it until rebuilds that hold it
      * land, which the changed footprint schedules, and lay the note out round the page as it now is.

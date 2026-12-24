@@ -13,6 +13,7 @@ import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolDefaults
 import com.xnotes.ui.theme.Palette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -86,6 +87,38 @@ class BandedLayerTest {
         val after = layer.bands.map { it!!.ribbons() }
         assertEquals("the band holding that ink painted it once more", before[2] + 1, after[2])
         assertEquals("and no other band was touched", before.filterIndexed { k, _ -> k != 2 }, after.filterIndexed { k, _ -> k != 2 })
+    }
+
+    @Test fun aPageIsBuiltOnceTheBandsItShowsAre() {
+        val st = state(3000.0)
+        val page = st.document.pages[0]
+        val jobs = ArrayDeque<() -> Unit>()
+        st.runAsync = { jobs.addLast(it) }
+        val seen = Rect(0.0, 0.0, 300.0, 700.0)
+        assertFalse("nothing of it yet", st.shownBuilt(page, seen))
+        st.drawInk(FakeRenderer(), page, seen)
+        jobs.removeFirst()()
+        assertFalse("the second band it shows is still being made", st.shownBuilt(page, seen))
+        while (jobs.isNotEmpty()) jobs.removeFirst()()
+        assertTrue("the four below the screen are not waited for", st.shownBuilt(page, seen))
+        st.zoom = 1.5
+        st.drawInk(FakeRenderer(), page, seen)
+        assertTrue("zoomed, the layer before shows it till the new one is made", st.shownBuilt(page, seen))
+    }
+
+    @Test fun aPageWithABackgroundWaitsForThatToo() {
+        val st = state(400.0)
+        val page = st.document.pages[0].also { it.pdfPage = 0 }
+        st.paintPageBackground = { _, _, _, _ -> }
+        val jobs = ArrayDeque<() -> Unit>()
+        st.runAsync = { jobs.addLast(it) }
+        val seen = Rect(0.0, 0.0, 300.0, 400.0)
+        st.drawInk(FakeRenderer(), page, seen)
+        while (jobs.isNotEmpty()) jobs.removeFirst()()
+        assertFalse(st.shownBuilt(page, seen))
+        st.drawBackground(FakeRenderer(), page, seen)
+        while (jobs.isNotEmpty()) jobs.removeFirst()()
+        assertTrue(st.shownBuilt(page, seen))
     }
 
     @Test fun aFrameAsksOnlyForTheBandsItShows() {
