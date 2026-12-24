@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -112,11 +113,9 @@ private fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures 
 /** A small window over everything in its box while [open], [content] in it as high as it is. */
 @Composable
 internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
+    val beside = Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
     AnimatedVisibility(open, enter = fadeIn(Motion.medium()), exit = fadeOut(Motion.medium(out = true))) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = SCRIM))
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose),
-        )
+        Box(beside.background(Color.Black.copy(alpha = SCRIM)))
     }
     AnimatedVisibility(
         open,
@@ -129,6 +128,9 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
         val menus = remember(view) { GlassMenus(view) }
         BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
             val margin = if (maxWidth >= SHEET_FROM) 24.dp else 12.dp
+            // The layer its menus open in lies over all of this and lets a touch by only to what lies here
+            // with it, so a tap beside the window is taken here as well.
+            Box(beside.clearAndSetSemantics { })
             Box(
                 Modifier.padding(horizontal = margin).widthIn(max = WINDOW_W).fillMaxWidth()
                     .heightIn(max = minOf(maxHeight - margin * 2, WINDOW_H))
