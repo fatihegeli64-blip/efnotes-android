@@ -62,19 +62,31 @@ final class ResimSayfa extends Ortak {
 
     private static String yer(JSONArray p, int i) { JSONObject r = ilk(p, i); return r == null ? "-" : i + ": " + r.optJSONArray("rect") + " part " + r.optJSONArray("part") + " / " + p.optJSONObject(i).optDouble("width") + "x" + p.optJSONObject(i).optDouble("height"); }
 
-    /** Fotoğraf renklerinden [i]'ninkinin ekrandaki çerçevesi; -1: herhangi biri. */
-    private Rect renk(int i) {
+    /**
+     * Ekranda en çok görünen fotoğraf renginin çerçevesi; yoksa null. Kapağın kenarı ve yazıların kenar yumuşatması da tek tek
+     * benzer renkte nokta verir: yalnız renge eninin ve boyunun en az yirmide biri kadar değen satır ve sütunlar sayılır.
+     */
+    private Rect renk() {
         Bitmap b = s.tamResim();
         if (b == null) return null;
-        int en = b.getWidth(), boy = b.getHeight(), x0 = en, x1 = -1, y0 = boy, y1 = -1;
-        int[] p = new int[en];
-        for (int y = Math.round(boy * .08f); y < boy; y++) {
+        int en = b.getWidth(), boy = b.getHeight(), ust = Math.round(boy * .08f);
+        int[][] satir = new int[3][boy], sutun = new int[3][en];
+        int[] p = new int[en], say = new int[3];
+        for (int y = ust; y < boy; y++) {
             b.getPixels(p, 0, en, 0, y, en, 1);
-            for (int x = 0; x < en; x++) for (int k = 0; k < 3; k++) if ((i < 0 || i == k) && Math.abs(Color.red(p[x]) - RENK[k][0]) < 22 && Math.abs(Color.green(p[x]) - RENK[k][1]) < 22 && Math.abs(Color.blue(p[x]) - RENK[k][2]) < 22) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+            for (int x = 0; x < en; x++) for (int k = 0; k < 3; k++) if (Math.abs(Color.red(p[x]) - RENK[k][0]) < 22 && Math.abs(Color.green(p[x]) - RENK[k][1]) < 22 && Math.abs(Color.blue(p[x]) - RENK[k][2]) < 22) { satir[k][y]++; sutun[k][x]++; say[k]++; }
         }
         b.recycle();
+        int c = say[0] >= say[1] && say[0] >= say[2] ? 0 : say[1] >= say[2] ? 1 : 2;
+        int[] yx = uclar(sutun[c], boy / 20), yy = uclar(satir[c], en / 20);
         float o = w / en;
-        return x1 < 0 ? null : new Rect(Math.round(x0 * o), Math.round(y0 * o), Math.round(x1 * o), Math.round(y1 * o));
+        return yx == null || yy == null ? null : new Rect(Math.round(yx[0] * o), Math.round(yy[0] * o), Math.round(yx[1] * o), Math.round(yy[1] * o));
+    }
+
+    private static int[] uclar(int[] n, int az) {
+        int a = -1, z = -1;
+        for (int i = 0; i < n.length; i++) if (n[i] >= az) { if (a < 0) a = i; z = i; }
+        return a < 0 ? null : new int[]{a, z};
     }
 
     private List<Surucu.Dugum> galeri() {
@@ -123,7 +135,7 @@ final class ResimSayfa extends Ortak {
         int i = l.isEmpty() ? -1 : l.get(0);
         de("resim-sayfa-olur", kondu && p.length() == once + 1 && l.size() == 1 && ilk(p, i) != null && p.optJSONObject(i).optJSONArray("items").length() == 1, "sayfa", p.length(), "once", once, "yer", yer(p, i));
         de("sayfayi-kaplar", i >= 0 && yatis(p, i) == 0 && ilk(p, i).has("part"), "yer", yer(p, i));
-        Rect r = renk(-1);
+        Rect r = renk();
         de("ekrana-gelir", r != null && r.width() > w * .3f && r.height() > h * .2f, "ekranda", String.valueOf(r));
 
         // Düğme bütününü gösterir, yeniden basınca yine doldurur.
@@ -132,7 +144,7 @@ final class ResimSayfa extends Ortak {
             Surucu.Dugum geri = s.bekle("Sayfayı doldur", 6000);
             bekle(1500);
             JSONArray q = sayfalar(once + 1);
-            Rect r2 = renk(-1);
+            Rect r2 = renk();
             de("tamamini-gosterir", geri != null && i >= 0 && yatis(q, i) == 1 && !ilk(q, i).has("part") && r2 != null && r != null && r2.height() < r.height(), "yer", yer(q, i), "ekranda", String.valueOf(r2));
             s.resim("tamami");
             geri = s.bul("Sayfayı doldur");
@@ -142,7 +154,7 @@ final class ResimSayfa extends Ortak {
         } else de("tamamini-goster-dugmesi", false);
 
         // Üstüne yazılır; Seç ile dokununca zemindeki resim tutulmaz, Kilit de onu çözmez.
-        r = renk(-1);
+        r = renk();
         if (r != null) {
             float x = r.exactCenterX(), y = r.exactCenterY();
             new Araclar(s).sec("Kalem");
@@ -191,17 +203,17 @@ final class ResimSayfa extends Ortak {
         new Araclar(s).sec("Seç");
         if (galeriden("Resim ekle…", 1)) {
             bekle(6000);
-            Rect a = renk(-1);
+            Rect a = renk();
             s.resim("resim-kondu");
             de("resim-konur", a != null, "ekranda", String.valueOf(a));
             if (a != null) {
                 s.basKaldir(a.exactCenterX(), a.exactCenterY(), 45, Surucu.KALEM); bekle(2500);
                 boolean secili = s.var("Kilitle");
-                for (int k = 0; k < 2; k++) { s.kistir(a.exactCenterX(), a.exactCenterY(), 60, 200, .4, .4, 0, 0, 900); bekle(1500); }
-                Rect elde = renk(-1);
+                s.kistir(a.exactCenterX(), a.exactCenterY(), 60, 200, .4, .4, 0, 0, 900); bekle(2000);
+                Rect elde = renk();
                 s.resim("buyuk-resim-elde");
                 s.basKaldir(w * .5f, h * .95f, 45, Surucu.KALEM); bekle(2500);
-                Rect birakildi = renk(-1);
+                Rect birakildi = renk();
                 s.resim("buyuk-resim-birakildi");
                 de("elde-de-sayfadan-tasmaz", secili && elde != null && birakildi != null && birakildi.height() > a.height() * 1.3 && elde.left >= birakildi.left - 5 && elde.right <= birakildi.right + 5 && elde.top >= birakildi.top - 5 && elde.bottom <= birakildi.bottom + 5, "secili", secili, "konunca", String.valueOf(a), "elde", String.valueOf(elde), "birakinca", String.valueOf(birakildi));
             }
@@ -210,7 +222,7 @@ final class ResimSayfa extends Ortak {
             s.kistir(w * .75f, h * .5f, 90, 330, .3, .3, 0, 0, 900); bekle(3000);
             if (galeriden("Resim ekle…", 1)) {
                 bekle(6000);
-                Rect b = renk(-1);
+                Rect b = renk();
                 s.resim("yakinken-kondu");
                 de("yakinken-gorunen-yere", b != null && b.left > 4 && b.right < w - 4 && b.bottom < h - 4 && b.width() > w * .2f, "ekranda", String.valueOf(b));
             } else de("yakinken-secilir", false);
