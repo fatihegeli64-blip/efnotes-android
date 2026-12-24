@@ -700,10 +700,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         onMessage?.invoke(appContext.getString(if (ok) R.string.image_copied else R.string.err_copy_image), null)
     }
 
-    override fun selectionImageForShare(): java.io.File? {
+    override fun shareSelectionAsImage(share: (java.io.File) -> Unit) {
         val file = renderSelectionBitmap()?.let { com.xnotes.platform.ShareFiles.png(appContext, it, document.title) }
-        if (file == null) onMessage?.invoke(appContext.getString(R.string.err_share_image), null)
-        return file
+        if (file == null) onMessage?.invoke(appContext.getString(R.string.err_share_image), null) else share(file)
     }
 
     /**

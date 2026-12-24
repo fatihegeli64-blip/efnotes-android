@@ -156,8 +156,8 @@ interface SelectionMenuHost : SwatchHost {
     /** Put the selection, drawn alone over what lies beneath it and cut to its bounds, on the clipboard as a picture. */
     fun copySelectionAsImage()
 
-    /** That picture as a PNG ready for the share sheet, or null (with a message) when it could not be made. */
-    fun selectionImageForShare(): java.io.File?
+    /** Hand [share] that picture as a PNG ready for the share sheet, or leave a message when it could not be made. */
+    fun shareSelectionAsImage(share: (java.io.File) -> Unit)
 
     /** True when the selection is two or more items not already one group. */
     fun canGroupSelection(): Boolean
@@ -301,7 +301,7 @@ fun SelectionMenu(
                     MenuDivider()
                     MenuItem(stringResource(R.string.copy_as_image), XnotesIcons.image) { overflowOpen = false; host.copySelectionAsImage() }
                     onShareImage?.let { share ->
-                        MenuItem(stringResource(R.string.share_as_image), XnotesIcons.share) { overflowOpen = false; host.selectionImageForShare()?.let(share) }
+                        MenuItem(stringResource(R.string.share_as_image), XnotesIcons.share) { overflowOpen = false; host.shareSelectionAsImage(share) }
                     }
                 }
                 if (styleOpen) {
@@ -555,7 +555,7 @@ fun ScreenshotMenu(editor: Editor, onShare: (java.io.File) -> Unit) {
         }
         Box(Modifier.width(1.dp).height(24.dp).background(palette.border.toComposeColor()))
         ActionIcon(XnotesIcons.duplicate, stringResource(R.string.duplicate)) { editor.duplicateScreenshot() }
-        ActionIcon(XnotesIcons.share, stringResource(R.string.share)) { editor.screenshotImageForShare()?.let(onShare) }
+        ActionIcon(XnotesIcons.share, stringResource(R.string.share)) { editor.shareScreenshot(onShare) }
     }
 }
 

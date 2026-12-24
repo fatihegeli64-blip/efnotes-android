@@ -2334,38 +2334,66 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Render the screenshot tool's capture rectangle to a PNG and put it on the system clipboard. */
     fun copyScreenshotAsImage() {
         val rect = controller.screenshotRect ?: return
-        val bmp = renderRegionBitmap(rect)
-        val ok = bmp != null && com.xnotes.platform.SystemClipboard.putImage(appContext, bmp, "xnotes capture")
+        val shot = regionShot(rect)
         controller.clearScreenshot()
         controller.switchBackAfterScreenshot() // return to the previous pen, like the eraser
-        message = if (ok) appContext.getString(R.string.image_copied) else appContext.getString(R.string.err_copy_image)
+        copyAsImage(shot, "xnotes capture")
+    }
+
+    /** Efnotes: draws [shot] and puts it on the clipboard, off the main thread: with photos in it that takes seconds. */
+    private fun copyAsImage(shot: (() -> android.graphics.Bitmap?)?, label: String) {
+        autosaveScope.launch {
+            val ok = shot != null && withContext(Dispatchers.IO) {
+                shot()?.let { com.xnotes.platform.SystemClipboard.putImage(appContext, it, label) } == true
+            }
+            message = appContext.getString(if (ok) R.string.image_copied else R.string.err_copy_image)
+        }
+    }
+
+    /** Efnotes: draws [shot] into a PNG for [share], off the main thread like [copyAsImage]. */
+    private fun shareAsImage(shot: (() -> android.graphics.Bitmap?)?, share: (java.io.File) -> Unit) {
+        val title = state.document.title
+        autosaveScope.launch {
+            val file = shot?.let { withContext(Dispatchers.IO) { it()?.let { bmp -> com.xnotes.platform.ShareFiles.png(appContext, bmp, title) } } }
+            if (file == null) message = appContext.getString(R.string.err_share_image) else share(file)
+        }
     }
 
     /** The screenshot tool's capture placed beside it as a picture, selected, as one undo step. */
     fun duplicateScreenshot() {
         val rect = controller.screenshotRect ?: return
-        val bmp = renderRegionBitmap(rect)
-        val file = bmp?.let { b ->
-            runCatching {
-                java.io.File.createTempFile("img", ".png", imageDir).also { f ->
-                    java.io.FileOutputStream(f).use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                }
-            }.getOrNull()
-        }
+        val shot = regionShot(rect)
         controller.clearScreenshot()
         controller.switchBackAfterScreenshot()
-        val index = state.pageIndexAtContent(rect.center) ?: state.currentPageIndex()
-        val page = state.document.pages.getOrNull(index)
-        if (file == null || bmp == null || page == null) {
-            file?.delete()
-            message = appContext.getString(R.string.err_copy_image)
-            return
+        val doc = state.document
+        val page = doc.pages.getOrNull(state.pageIndexAtContent(rect.center) ?: state.currentPageIndex())
+        val at = page?.let { state.toPageSpace(doc.pages.indexOf(it), rect.topLeft) }
+        autosaveScope.launch {
+            val shown = if (shot == null || page == null) null else withContext(Dispatchers.IO) {
+                shot()?.let { b ->
+                    runCatching {
+                        val f = java.io.File.createTempFile("img", ".png", imageDir)
+                        java.io.FileOutputStream(f).use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                        ImageData(f, b.width, b.height)
+                    }.getOrNull()
+                }
+            }
+            if (shown == null || page == null || at == null) {
+                message = appContext.getString(R.string.err_copy_image)
+                return@launch
+            }
+            // Another note, or none, came on screen meanwhile, or the page went: it has nowhere to go.
+            val index = state.document.pages.indexOf(page)
+            if (state.document !== doc || !noteOpen || index < 0) shown.file.delete() else placeBeside(shown, page, index, rect, at)
         }
+    }
+
+    /** [image], what the capture of [rect] shows, put on [page] beside [at], where that capture was, and selected. */
+    private fun placeBeside(image: ImageData, page: Page, index: Int, rect: Rect, at: com.xnotes.core.geometry.Pt) {
         val cover = state.footprint(page)
         val scale = minOf(1.0, cover.w * 0.9 / rect.w, cover.h * 0.9 / rect.h)
         val w = rect.w * scale
         val h = rect.h * scale
-        val at = state.toPageSpace(index, rect.topLeft)
         val gap = 24.0 // content px between the capture and its copy
         val x = when {
             at.x + rect.w + gap + w <= cover.right -> at.x + rect.w + gap
@@ -2378,7 +2406,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             y.coerceIn(cover.top, (cover.bottom - h).coerceAtLeast(cover.top)),
             w, h,
         )
-        val item = ImageItem(ImageData(file, bmp.width, bmp.height), placed)
+        val item = ImageItem(image, placed)
         page.items.add(item)
         state.appendToCache(page, item)
         history.push(AddItem(page, item))
@@ -2388,14 +2416,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         view.requestRender()
     }
 
-    /** The screenshot tool's capture as a PNG for the share sheet, putting the capture away; null when it failed. */
-    fun screenshotImageForShare(): java.io.File? {
-        val rect = controller.screenshotRect ?: return null
-        val file = renderRegionBitmap(rect)?.let { com.xnotes.platform.ShareFiles.png(appContext, it, state.document.title) }
+    /** The screenshot tool's capture as a PNG for the share sheet, putting the capture away. */
+    fun shareScreenshot(share: (java.io.File) -> Unit) {
+        val rect = controller.screenshotRect ?: return
+        val shot = regionShot(rect)
         controller.clearScreenshot()
         controller.switchBackAfterScreenshot()
-        if (file == null) message = appContext.getString(R.string.err_share_image)
-        return file
+        shareAsImage(shot, share)
     }
 
     // --- crop: a lone picture cut down to part of itself, for good ---
@@ -2444,20 +2471,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }
 
-    override fun copySelectionAsImage() {
-        val bmp = renderSelectionBitmap()
-        val ok = bmp != null && com.xnotes.platform.SystemClipboard.putImage(appContext, bmp, "xnotes selection")
-        message = appContext.getString(if (ok) R.string.image_copied else R.string.err_copy_image)
-    }
+    override fun copySelectionAsImage() = copyAsImage(selectionShot(), "xnotes selection")
 
-    override fun selectionImageForShare(): java.io.File? {
-        val file = renderSelectionBitmap()?.let { com.xnotes.platform.ShareFiles.png(appContext, it, state.document.title) }
-        if (file == null) message = appContext.getString(R.string.err_share_image)
-        return file
-    }
+    override fun shareSelectionAsImage(share: (java.io.File) -> Unit) = shareAsImage(selectionShot(), share)
 
-    /** The selected items alone over the pages beneath them, cut to their bounds; null with nothing selected. */
-    private fun renderSelectionBitmap(): android.graphics.Bitmap? {
+    /** [regionShot] of the selected items alone over the pages beneath them, cut to their bounds; null with nothing selected. */
+    private fun selectionShot(): (() -> android.graphics.Bitmap?)? {
         val picked = controller.selectedItems()
         if (picked.isEmpty()) return null
         val locate = itemPageLocator()
@@ -2469,56 +2488,69 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val box = item.paintBounds().translate(pr.left - cover.left, pr.top - cover.top)
             bounds = bounds?.union(box) ?: box
         }
-        return bounds?.let { renderRegionBitmap(it, HashSet(picked)) }
+        return bounds?.let { regionShot(it, HashSet(picked)) }
     }
 
-    /** Render a content-space rectangle (whatever it overlaps: pages, backgrounds, ink, the gap)
+    /** A page as [regionShot] found it. */
+    private class ShotPage(val page: Page, val at: Rect, val cover: Rect, val paper: Rgba, val strips: List<com.xnotes.core.model.PaperStrips>, val items: List<CanvasItem>)
+
+    /** What renders a content-space rectangle (whatever it overlaps: pages, backgrounds, ink, the gap)
      *  into a bitmap, the screenshot tool's "what I see" capture. With [only], just those items
-     *  are drawn over the pages, and no typed text. */
-    private fun renderRegionBitmap(
+     *  are drawn over the pages, and no typed text. Efnotes: what is there is noted now, on the main
+     *  thread; the rendering itself is for any other. */
+    private fun regionShot(
         content: com.xnotes.core.geometry.Rect,
         only: Set<com.xnotes.core.model.CanvasItem>? = null,
-    ): android.graphics.Bitmap? {
+    ): (() -> android.graphics.Bitmap?)? {
         if (content.w <= 0.0 || content.h <= 0.0) return null
         // 2x content for crispness, but cap the longest side so a big capture can't blow up memory.
         val maxDim = 4096.0
         val res = minOf(2.0, maxDim / content.w, maxDim / content.h).coerceAtLeast(0.05)
         val w = kotlin.math.ceil(content.w * res).toInt().coerceIn(1, maxDim.toInt())
         val h = kotlin.math.ceil(content.h * res).toInt().coerceIn(1, maxDim.toInt())
-        val surface = com.xnotes.platform.AndroidRasterSurface.create(w, h)
-        surface.fill(state.palette.deskGround()) // the canvas/gap colour shows through any off-page area
-        val r = surface.renderer()
-        r.scale(res, res)
-        r.translate(-content.left, -content.top) // content (left, top) -> output (0, 0)
-        for (i in state.document.pages.indices) {
-            val pr = state.pageRects.getOrNull(i) ?: continue
-            if (!pr.intersects(content)) continue
-            val page = state.document.pages[i]
-            r.withSave {
-                r.clipRect(pr)
-                val paper = state.paperColor(page)
-                r.fillRect(pr, paper)
-                val cover = state.footprint(page)
-                r.translate(pr.left - cover.left, pr.top - cover.top) // into page space (past the margins)
-                paintPaperStrips(r, page.paperStrips(state.document, paper))
-                val local = com.xnotes.core.geometry.Rect.ltrb(
-                    (content.left - pr.left).coerceAtLeast(0.0) + cover.left,
-                    (content.top - pr.top).coerceAtLeast(0.0) + cover.top,
-                    (content.right - pr.left).coerceAtMost(cover.w) + cover.left,
-                    (content.bottom - pr.top).coerceAtMost(cover.h) + cover.top,
-                )
-                if (local.w > 0.0 && local.h > 0.0) {
-                    // The user is waiting on this capture, so it skips ahead of other PDF renders.
-                    com.xnotes.platform.PdfSource.withPriority(com.xnotes.platform.PdfPriority.INTERACTIVE) {
-                        state.paintPageBackground?.invoke(page, r, res, local)
+        val desk = state.palette.deskGround()
+        val pages = state.document.pages.mapIndexedNotNull { i, page ->
+            val pr = state.pageRects.getOrNull(i)?.takeIf { it.intersects(content) } ?: return@mapIndexedNotNull null
+            val paper = state.paperColor(page)
+            val items = itemsSnapshot(page).forExport().let { all -> if (only == null) all else all.filter { it in only } }
+            ShotPage(page, pr, state.footprint(page), paper, page.paperStrips(state.document, paper), items)
+        }
+        val paintBackground = state.paintPageBackground
+        val paintFlow = state.paintFlow
+        return {
+            runCatching {
+                val surface = com.xnotes.platform.AndroidRasterSurface.create(w, h)
+                surface.fill(desk) // the canvas/gap colour shows through any off-page area
+                val r = surface.renderer()
+                r.scale(res, res)
+                r.translate(-content.left, -content.top) // content (left, top) -> output (0, 0)
+                for (p in pages) {
+                    val pr = p.at
+                    val cover = p.cover
+                    r.withSave {
+                        r.clipRect(pr)
+                        r.fillRect(pr, p.paper)
+                        r.translate(pr.left - cover.left, pr.top - cover.top) // into page space (past the margins)
+                        paintPaperStrips(r, p.strips)
+                        val local = com.xnotes.core.geometry.Rect.ltrb(
+                            (content.left - pr.left).coerceAtLeast(0.0) + cover.left,
+                            (content.top - pr.top).coerceAtLeast(0.0) + cover.top,
+                            (content.right - pr.left).coerceAtMost(cover.w) + cover.left,
+                            (content.bottom - pr.top).coerceAtMost(cover.h) + cover.top,
+                        )
+                        if (local.w > 0.0 && local.h > 0.0) {
+                            // The user is waiting on this capture, so it skips ahead of other PDF renders.
+                            com.xnotes.platform.PdfSource.withPriority(com.xnotes.platform.PdfPriority.INTERACTIVE) {
+                                paintBackground?.invoke(p.page, r, res, local)
+                            }
+                        }
+                        val showFlow = only == null && local.w > 0.0 && local.h > 0.0
+                        PageLayers.paint(p.items, { if (showFlow) paintFlow?.invoke(p.page, r, local) }) { it.paint(r) }
                     }
                 }
-                val showFlow = only == null && local.w > 0.0 && local.h > 0.0
-                val items = itemsSnapshot(page).forExport().let { all -> if (only == null) all else all.filter { it in only } }
-                PageLayers.paint(items, { if (showFlow) state.paintFlow?.invoke(page, r, local) }) { it.paint(r) }
-            }
+                surface.bitmap
+            }.getOrNull()
         }
-        return surface.bitmap
     }
 
     override fun pasteItemsAt(content: com.xnotes.core.geometry.Pt) {
