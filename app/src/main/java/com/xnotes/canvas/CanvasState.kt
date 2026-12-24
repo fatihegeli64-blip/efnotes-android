@@ -5,6 +5,7 @@ import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.Document
+import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.Page
 import com.xnotes.core.model.PageInsets
 import com.xnotes.core.audio.InkFade
@@ -2170,9 +2171,32 @@ class CanvasState(
         repairSharpInk(page, dirtyRect) // erase from the sharp ink layer in place, no re-render
         if (pendingSharp) pendingSharpEdits.add(page to dirtyRect)
         val now = ink.now[page]
-        now?.let { repaintLayer(it, page, dirtyRect) }
-        ink.before[page]?.let { repaintLayer(it, page, dirtyRect) }
+        val pictures = page.items.any { it is ImageItem && it.paintBounds().intersects(dirtyRect) }
+        now?.let { if (pictures && underSharp()) outdate(it, page, dirtyRect) else repaintLayer(it, page, dirtyRect) }
+        ink.before[page]?.let { if (pictures && now != null && now.holds(dirtyRect)) letGo(it, dirtyRect) else repaintLayer(it, page, dirtyRect) }
         return now != null
+    }
+
+    /*
+     * Efnotes: photos laid over one another take long to paint, and a tap waits for it, so with any in the region only
+     * what the screen shows is painted there and then. The caches under the sharp view are built again off the main
+     * thread; what a zoom left behind goes, and what replaced it stands in should the view go back.
+     */
+
+    /** Whether the sharp view covers the screen for the very view it was rendered for. */
+    private fun underSharp(): Boolean = sharpViewportBlit()?.let { it.scale == 1.0 && it.dx == 0.0 && it.dy == 0.0 } == true
+
+    private fun PageLayer.holds(rect: Rect): Boolean = grid.meeting(rect, held = true).all { bands[it] != null }
+
+    private fun outdate(layer: PageLayer, page: Page, rect: Rect) {
+        for (k in layer.grid.meeting(rect, held = true)) {
+            layer.bands[k]?.stale = true
+            noteMeanwhile(page, k, rect)
+        }
+    }
+
+    private fun letGo(layer: PageLayer, rect: Rect) {
+        for (k in layer.grid.meeting(rect, held = true)) layer.free(k)
     }
 
     private fun repaintLayer(layer: PageLayer, page: Page, rect: Rect) {

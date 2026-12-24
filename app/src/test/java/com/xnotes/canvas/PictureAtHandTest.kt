@@ -134,4 +134,71 @@ class PictureAtHandTest {
         settle()
         assertFalse(st.sharpViewportBlit()!!.standsIn)
     }
+
+    @Test
+    fun `under the sharp view the page's own picture is built again off the thread of the tap`() {
+        val st = state(vw = 100)
+        st.requestSharpViewport()
+        settle()
+        val held = band(st)
+        shelf.hasty = 0
+        st.repairRegion(page, page.items[1].paintBounds())
+        assertTrue("the sharp view is painted there and then", shelf.hasty in 1..3 * 2)
+        assertSame(held, band(st))
+        assertTrue(held.stale)
+        assertFalse(st.sharpViewportBlit()!!.standsIn)
+        st.askFor(page, Rect(0.0, 0.0, 200.0, 200.0))
+        settle()
+        assertFalse(band(st).stale)
+    }
+
+    @Test
+    fun `an edit made while that is built is in it too`() {
+        val st = state(vw = 100)
+        st.requestSharpViewport()
+        settle()
+        st.repairRegion(page, page.items[1].paintBounds())
+        st.askFor(page, Rect(0.0, 0.0, 200.0, 200.0))
+        val late = page.items.removeAt(1)
+        st.repairRegion(page, late.paintBounds())
+        shelf.hasty = 0
+        settle()
+        assertTrue("the edit is painted onto the band as it lands", shelf.hasty > 0)
+        assertFalse(band(st).stale)
+    }
+
+    @Test
+    fun `off the sharp view it is painted at once`() {
+        val st = state(vw = 100)
+        st.requestSharpViewport()
+        settle()
+        st.scrollX += 5.0
+        st.repairRegion(page, page.items[1].paintBounds())
+        assertFalse(band(st).stale)
+    }
+
+    @Test
+    fun `what a zoom left behind is let go of, not painted`() {
+        val st = state()
+        st.zoom /= 2
+        st.invalidateCachesForZoom()
+        st.cacheForOrSchedule(page)
+        settle()
+        assertEquals(2, st.layersOf(page).count { it.built() > 0 })
+        st.repairRegion(page, page.items[1].paintBounds())
+        assertEquals(1, st.layersOf(page).count { it.built() > 0 })
+        assertFalse(band(st).stale)
+    }
+
+    @Test
+    fun `it is painted while it still shows`() {
+        val st = state()
+        st.zoom /= 2
+        st.invalidateCachesForZoom()
+        st.cacheForOrSchedule(page) // the new size is only asked for
+        st.repairRegion(page, page.items[1].paintBounds())
+        assertEquals(1, st.layersOf(page).count { it.built() > 0 })
+        settle()
+        assertFalse(band(st).stale)
+    }
 }
