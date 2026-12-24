@@ -66,7 +66,7 @@ nobet() {
   done
 }
 nobet & NOB=$!
-SN=240 adb shell cmd package compile -m speed-profile -f $PKT > /dev/null 2>&1
+SN=240 adb shell cmd package compile -m ${DERLE:-speed-profile} -f $PKT > /dev/null 2>&1
 de "senaryo başlıyor: $IS ${EK:-}"
 B=$(date +%s)
 if [ "$IS" = pencereolc ]; then

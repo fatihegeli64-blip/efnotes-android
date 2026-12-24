@@ -47,7 +47,7 @@ while len(yigin) > 1: d = yigin.pop(); d.sure = z - d.bas
 isler = []
 def ara(d):
     for c in d.alt:
-        if c.ad.endswith('Handler.dispatchMessage'): isler.append(c)
+        if c.ad.endswith(('Handler.dispatchMessage', 'InputEventReceiver.dispatchInputEvent')): isler.append(c)
         else: ara(c)
 sys.setrecursionlimit(100000)
 ara(kok)
@@ -68,8 +68,8 @@ def yaz(dugumler, der, esik, zincir):
         yaz(alt, der + 1, esik, [])
 
 print(f"iz {sys.argv[1].split('/')[-1]}  sürüm {surum}  ana iş parçacığı {ana}  ileti {len(isler)}")
-for d in isler[:3]:
-    print(f"\n==== {d.sure / 1000:.1f} ms  (+{(d.bas) / 1000:.0f} ms)")
+for d in isler[:3] + [d for d in isler[3:] if 'Input' in d.ad][:2]:
+    print(f"\n==== {d.sure / 1000:.1f} ms  (+{(d.bas) / 1000:.0f} ms)  {d.ad}")
     yaz([d], 0, max(1500, d.sure * .025), [])
     # Toplam: kendi içinde geçen süreye göre en pahalı yöntemler.
     kendi, icte = defaultdict(int), defaultdict(int)

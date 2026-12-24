@@ -2,18 +2,42 @@
  "apk_calismasi": "51571119507",
  "isler": [
   {
-   "ad": "secim-iz",
-   "is": "secim",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "secim",
+   "ad": "sade-bugun",
    "is": "secim",
    "sure": "3600",
    "ek": "-e iz yok",
    "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "sade-hepsi",
+   "is": "secim",
+   "sure": "3600",
+   "ek": "-e iz yok",
+   "ekran": "1200 1920 270",
+   "derle": "speed"
+  },
+  {
+   "ad": "sade-bugun2",
+   "is": "secim",
+   "sure": "3600",
+   "ek": "-e iz yok",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "sade-hepsi2",
+   "is": "secim",
+   "sure": "3600",
+   "ek": "-e iz yok",
+   "ekran": "1200 1920 270",
+   "derle": "speed"
+  },
+  {
+   "ad": "iz-hepsi",
+   "is": "secim",
+   "sure": "3600",
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "derle": "speed"
   }
  ]
 }

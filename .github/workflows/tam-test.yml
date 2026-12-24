@@ -66,6 +66,7 @@ jobs:
           API: ${{ matrix.is.api || '34' }}
           EKRAN: ${{ matrix.is.ekran || '600 960 135' }}
           BELLEK: ${{ matrix.is.bellek || '6144' }}
+          DERLE: ${{ matrix.is.derle || 'speed-profile' }}
           EMU_EK: ${{ matrix.is.emu || '-gpu guest -cores 4' }}
         run: |
           [ -f tamtest/uret.py ] && python3 tamtest/uret.py tamtest/veri

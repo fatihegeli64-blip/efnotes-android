@@ -31,7 +31,7 @@ final class Secim extends Ortak {
         long t = s.sonDokunus;
         bekle(1500);
         Surucu.Kare k = s.kareOku();
-        s.not("sayfa-acilis", Surucu.j("sayfa", sayfa, "hal", hal, "acildi", oldu, "uiEn", k.uiEn, "uiOrt", k.uiOrt, "kare", k.kare, "uzunlar", k.uzunlar(t)));
+        s.not("sayfa-acilis", Surucu.j("sayfa", sayfa, "hal", hal, "acildi", oldu, "uiEn", k.uiEn, "uiOrt", k.uiOrt, "kare", k.kare, "tumOrt", k.tumOrt, "uzunlar", k.uzunlar(t)));
         return k.uiEn;
     }
 
@@ -76,6 +76,27 @@ final class Secim extends Ortak {
         if (iz) izBitir(ne);
     }
 
+    /** Resim almadan: yalnız uygulamanın kare başına işi ve karenin ekrana kaç ms'de vardığı. */
+    private void secSade(String ne, Surucu.Dugum d, String hal, int tur) {
+        s.durul(2500); bekle(300);
+        s.kareSifirla();
+        s.dokun(d.x(), d.y());
+        long t = s.sonDokunus;
+        bekle(1800);
+        Surucu.Kare k = s.kareOku();
+        s.not("secim-sade", Surucu.j("ne", ne, "hal", hal, "tur", tur, "uiEn", k.uiEn, "uiOrt", k.uiOrt, "kare", k.kare, "tumOrt", k.tumOrt, "uzunlar", k.uzunlar(t)));
+    }
+
+    private void sade(String hal, int tur) {
+        acilis("Görünüm", hal);
+        s.durul(2500);
+        List<Surucu.Dugum> l = s.ekran();
+        for (int i = 0; i < tur; i++) for (String x : new String[]{"Keskin", "Yumuşak", "Yuvarlak", "Koyu", "Tam siyah", "Açık", "Keten", "Gece", "Düz"}) {
+            Surucu.Dugum d = Surucu.bul(l, x);
+            if (d == null) s.not("bulunamadi", x); else secSade(x, d, hal, i);
+        }
+    }
+
     private void secimler(String hal, int tur, boolean iz) {
         acilis("Görünüm", hal);
         s.durul(2500);
@@ -101,9 +122,13 @@ final class Secim extends Ortak {
             acilis(p, tur == 3 ? "ilk-defterden" : "ilk");
             if (tur < 2) { s.geri(); bekle(800); s.durul(2000); acilis(p, "ikinci"); }
         }
-        if (iz) for (int i = 0; i < 2; i++) { sifirdan(false); izBasla("arac-cubugu"); acilis("Araç çubuğu", "iz"); izBitir("arac-cubugu"); }
+        if (!iz) {
+            for (int i = 0; i < 3; i++) { sifirdan(false); sade("kitaplik", 2); sifirdan(true); sade("defterden", 2); }
+            return;
+        }
+        for (int i = 0; i < 2; i++) { sifirdan(false); izBasla("arac-cubugu"); acilis("Araç çubuğu", "iz"); izBitir("arac-cubugu"); }
         sifirdan(false); secimler("kitaplik", 2, false);
         sifirdan(true); secimler("defterden", 2, false);
-        if (iz) { sifirdan(true); secimler("iz", 1, true); }
+        sifirdan(true); secimler("iz", 1, true);
     }
 }
