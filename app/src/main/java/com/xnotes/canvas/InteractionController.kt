@@ -680,6 +680,31 @@ class InteractionController(
                 }
             }
         }
+        state.paintLiftedOverInk = { page, r ->
+            for (sel in selection) {
+                if (sel.item in followed || state.document.pages.getOrNull(sel.pageIndex) !== page || state.isUnderText(page, sel.item)) continue
+                r.withSave {
+                    r.translate(moveOffset.x, moveOffset.y)
+                    state.applyPageTransform(r, page)
+                    state.paintItem(sel.item, r)
+                }
+            }
+            r.withSave {
+                state.applyPageTransform(r, page)
+                editingText?.takeIf { state.document.pages.getOrNull(editingPageIndex) === page }?.let { state.paintItem(it, r) }
+                editingLabel?.takeIf { state.document.pages.getOrNull(labelPageIndex) === page }?.paint(r)
+            }
+        }
+        state.liftedLook = { page ->
+            var h = 0
+            fun add(item: CanvasItem) { h = (h * 31 + System.identityHashCode(item)) * 31 + item.paintBounds().hashCode() }
+            for (sel in selection) if (state.document.pages.getOrNull(sel.pageIndex) === page) add(sel.item)
+            // What it looks like, its colours and all, changes only by an edit that can be undone.
+            if (h != 0) h = h * 31 + System.identityHashCode(history.nextUndo)
+            editingText?.takeIf { state.document.pages.getOrNull(editingPageIndex) === page }?.let { add(it); h = h * 31 + it.flow.plainText().hashCode() }
+            editingLabel?.takeIf { state.document.pages.getOrNull(labelPageIndex) === page }?.let { add(it) }
+            h
+        }
     }
 
     val hasSelection: Boolean get() = selection.isNotEmpty()
@@ -782,6 +807,7 @@ class InteractionController(
             }
             MotionEvent.ACTION_CANCEL -> takeBackTouch()
         }
+        followSelectionMenu()
         return true
     }
 
@@ -2471,7 +2497,7 @@ class InteractionController(
         val lone = loneConnector()
         looseBefore = lone?.item?.snapshotGeometry()
         beginFollow(rigid = true, pin = lone == null)
-        onSelectionMenu(null) // hide while dragging
+        showSelectionMenu(null) // hide while dragging
     }
 
     private fun extendMove(content: Pt) {
@@ -2556,7 +2582,7 @@ class InteractionController(
         resizePageIndex = sel.pageIndex
         resizeOldGeom = (sel.item as Resizable).geometry()
         mode = PointerMode.RESIZE
-        onSelectionMenu(null) // hide while resizing
+        showSelectionMenu(null) // hide while resizing
     }
 
     private fun extendResize(content: Pt) {
@@ -2636,7 +2662,7 @@ class InteractionController(
             vertexMoved = false
             vertexWasEdge = false
             mode = PointerMode.VERTEX
-            onSelectionMenu(null)
+            showSelectionMenu(null)
             requestRender()
             return true
         }
@@ -2657,7 +2683,7 @@ class InteractionController(
         vertexWasEdge = edge != null
         selObb = selectionBox()
         mode = PointerMode.VERTEX
-        onSelectionMenu(null)
+        showSelectionMenu(null)
         requestRender()
         return true
     }
@@ -2787,7 +2813,7 @@ class InteractionController(
             txStartAngle = selObb?.angle ?: 0.0
         }
         mode = PointerMode.TRANSFORM
-        onSelectionMenu(null) // hide while transforming
+        showSelectionMenu(null) // hide while transforming
     }
 
     private fun extendTransform(content: Pt) {
@@ -2904,7 +2930,7 @@ class InteractionController(
         itemPinchBefore = before
         selObb = box
         bakeTransform(before)
-        onSelectionMenu(null) // hide while transforming
+        showSelectionMenu(null) // hide while transforming
         requestRender()
         return true
     }
@@ -3156,7 +3182,7 @@ class InteractionController(
         connectorPage = pi
         connectHot = listOfNotNull(draft.connector.start.takeIf { it.glued }?.let { pi to it.at })
         mode = PointerMode.CONNECT
-        onSelectionMenu(null)
+        showSelectionMenu(null)
         requestRender()
     }
 
@@ -3687,7 +3713,7 @@ class InteractionController(
         slideSel = sel
         slideBefore = item.snapshotGeometry()
         mode = PointerMode.SLIDE
-        onSelectionMenu(null)
+        showSelectionMenu(null)
         return true
     }
 
@@ -3726,7 +3752,7 @@ class InteractionController(
         jointMoved = false
         beginFollow(rigid = false, pin = false)
         mode = PointerMode.JOINT
-        onSelectionMenu(null)
+        showSelectionMenu(null)
         requestRender()
     }
 
@@ -4031,6 +4057,7 @@ class InteractionController(
     private var dtZoomStart = 0L
     private var dtZoomFocus = Pt.ZERO
     private var dtZoomOut = false
+    private var dtZooming = false
     private val dtZoomFrame = Choreographer.FrameCallback { stepDoubleTapZoom(it) }
 
     private fun toggleDoubleTapZoom(viewport: Pt) {
@@ -4042,6 +4069,8 @@ class InteractionController(
         dtZoomTo = if (dtZoomOut) rest else rest * DOUBLE_TAP_ZOOM
         dtZoomFocus = viewport
         dtZoomStart = System.nanoTime()
+        dtZooming = true
+        followSelectionMenu()
         choreographer.removeFrameCallback(dtZoomFrame)
         choreographer.postFrameCallback(dtZoomFrame)
     }
@@ -4053,11 +4082,13 @@ class InteractionController(
         val z = dtZoomFrom * Math.pow(dtZoomTo / dtZoomFrom, eased)
         state.setZoomAnchored(dtZoomFocus, z)
         if (t >= 1.0) {
+            dtZooming = false
             // Back out, the page lands squarely fitted the way it opened.
             if (dtZoomOut) {
                 if (state.fitHeightZoom() > 0.0 && state.fitHeightZoom() <= state.fitWidthZoom()) state.fitHeight() else state.fitWidth()
             }
             onViewChanged()
+            followSelectionMenu()
         } else {
             choreographer.postFrameCallback(dtZoomFrame)
         }
@@ -4191,7 +4222,7 @@ class InteractionController(
             longPressPrevTool = null
             onToolChanged(tool)
         }
-        onSelectionMenu(null)
+        showSelectionMenu(null)
         selObb = null
         if (selection.isEmpty()) return
         val regions = dirtyRegions(selection) // where the now-unlifted items sit (before clearing)
@@ -4624,8 +4655,46 @@ class InteractionController(
 
     /** Show the selection menu when a selection is settled (idle), else hide it. */
     private fun refreshSelectionMenu() {
-        onSelectionMenu(if (selection.isNotEmpty() && mode == PointerMode.IDLE) selectionBoundsViewport() else null)
+        showSelectionMenu(if (selection.isNotEmpty() && mode == PointerMode.IDLE) selectionBoundsViewport() else null)
     }
+
+    /** Whether the selection's menu is up, and whether it is only away until the page comes to rest. */
+    private var selectionMenuUp = false
+    private var selectionMenuWaits = false
+
+    private fun showSelectionMenu(at: Rect?) {
+        selectionMenuUp = at != null
+        selectionMenuWaits = false
+        onSelectionMenu(at)
+    }
+
+    /** The menu was put away by the host itself, once something on it was used. */
+    fun selectionMenuDismissed() {
+        selectionMenuUp = false
+        selectionMenuWaits = false
+    }
+
+    /** The page is on the move, under a finger or by itself. */
+    private fun viewMoves(): Boolean = flinging || pageFlipAnimating || dtZooming || overscrollSettling || state.flipOffsetX != 0.0 ||
+        (mode == PointerMode.PAN && viewDragged) || (mode == PointerMode.PINCH && pinchGate.engaged)
+
+    /** Keep the selection's menu with what it is for: away while the page moves, back over the selection where that comes to rest. */
+    fun followSelectionMenu() {
+        if (!selectionMenuUp && !selectionMenuWaits) return
+        if (viewMoves()) {
+            if (!selectionMenuUp) return
+            showSelectionMenu(null)
+            selectionMenuWaits = true
+        } else if (mode == PointerMode.IDLE) {
+            // Gone to other pages than the selection's, it stays away until they are back.
+            if (selectionInView()) refreshSelectionMenu() else if (selectionMenuUp) {
+                showSelectionMenu(null)
+                selectionMenuWaits = true
+            }
+        }
+    }
+
+    private fun selectionInView(): Boolean = state.drawablePageRange().let { shown -> selection.any { it.pageIndex in shown } }
 
     private fun selectionBoundsViewport(): Rect? {
         val content = selectionBoundsContent() ?: return null
@@ -4855,7 +4924,10 @@ class InteractionController(
         destination?.let { state.landFlip(it) }
         state.flipOffsetX = 0.0
         state.flipGripY = Double.NaN
+        // What was selected went away with its page.
+        if (destination != null && selection.isNotEmpty() && !selectionInView()) clearSelection()
         onViewChanged()
+        followSelectionMenu()
         requestRender()
     }
 
@@ -4875,6 +4947,7 @@ class InteractionController(
         pageFlipFromRest = durationMs != null
         pageFlipAnimating = true
         state.pageFlipAnimating = true
+        followSelectionMenu()
         choreographer.postFrameCallback(pageFlipFrame)
     }
 
@@ -4948,6 +5021,7 @@ class InteractionController(
         val moved = state.scrollX != beforeX || state.scrollY != beforeY
         if (flingVel.length() < FLING_MIN_STOP || !moved) {
             flinging = false
+            followSelectionMenu()
         } else {
             choreographer.postFrameCallback(flingFrame)
         }
@@ -5083,6 +5157,7 @@ class InteractionController(
             choreographer.postFrameCallback(overscrollFrame)
         }
         onViewChanged()
+        followSelectionMenu()
         requestRender()
     }
 

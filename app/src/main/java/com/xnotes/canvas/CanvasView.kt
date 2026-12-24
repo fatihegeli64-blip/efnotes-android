@@ -978,6 +978,12 @@ class CanvasView @JvmOverloads constructor(
             val page = st.document.pages[i]
             drawPage(r, st, page, pr, pr)
             drawHighlighters(r, st, page, pr, st.displayRectToPage(page, pr.translate(-pr.left, -pr.top)))
+            // At rest the overlay draws what is selected; on a page that turns it lies like the rest.
+            r.withSave {
+                r.clipRect(pr)
+                r.translate(pr.left, pr.top)
+                st.paintLiftedOverInk?.invoke(page, r)
+            }
         }
         r.restore()
         if (borders) {
@@ -1427,6 +1433,7 @@ class CanvasView @JvmOverloads constructor(
             add(System.identityHashCode(item)); add(st.highlighterStamp(item)); add(item.bounds().hashCode()); add(item.renderColor.hashCode()); add(if (st.isLiftedItem(item)) 1 else 0)
         }
         add(System.identityHashCode(st.fade))
+        add(st.liftedLook(page))
         return "$h|${st.zoom}|${st.pageBorders}|${st.flowLifted}|${page.items.size}"
     }
 

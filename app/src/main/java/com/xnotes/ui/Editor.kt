@@ -2306,7 +2306,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     override fun duplicateSelection() = controller.duplicateSelection()
     override fun lockSelection() = controller.lockSelection()
     override fun unlockItem(item: com.xnotes.core.model.CanvasItem) = controller.unlockItem(item)
-    override fun dismissSelectionMenu() { selectionMenu = null }
+    override fun dismissSelectionMenu() {
+        selectionMenu = null
+        controller.selectionMenuDismissed()
+    }
     override fun dismissContextMenu() { contextMenu = null }
     fun dismissScreenshot() = controller.clearScreenshot()
 
@@ -3662,6 +3665,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (editingTable != null || tableMenu != null) tableChromeTick++
         followNotePeek()
         if (!canvasTouched) settlePdfTextMenu()
+        controller.followSelectionMenu()
         zoomPercent = (state.zoom * 100).roundToInt()
         zoomFit = when {
             state.fitWidthActive -> R.string.fit_width_short
@@ -3766,7 +3770,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     override fun selectedTextBox(): TextItem? = if (hasSelection) controller.selectedItems().singleOrNull() as? TextItem else null
 
     override fun editSelectedTextBox() {
-        selectionMenu = null
+        dismissSelectionMenu()
         controller.editSelectedText()
     }
 

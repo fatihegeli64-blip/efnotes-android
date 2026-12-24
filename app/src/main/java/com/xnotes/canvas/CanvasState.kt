@@ -2221,6 +2221,16 @@ class CanvasState(
      */
     var paintLiftedUnderText: ((page: Page, r: Renderer) -> Unit)? = null
 
+    /**
+     * Paints what of [page] is lifted out of its caches and lies over its ink, a selection or a box
+     * being typed in: for a page that turns, which goes with all that is on it. Called at the page's
+     * display origin, before its page transform.
+     */
+    var paintLiftedOverInk: ((page: Page, r: Renderer) -> Unit)? = null
+
+    /** Tells one state of what is lifted out of a page's caches from another; 0 for nothing. */
+    var liftedLook: (page: Page) -> Int = { 0 }
+
     fun invalidatePage(page: Page) {
         ink.drop(page)
         if (roomView?.page === page && roomView?.live == false) roomView = null
