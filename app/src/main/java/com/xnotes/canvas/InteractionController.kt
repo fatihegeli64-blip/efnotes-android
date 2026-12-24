@@ -4893,26 +4893,6 @@ class InteractionController(
         return true
     }
 
-    private var openBookRow: Int? = null
-    private val openBookRun = Runnable {
-        val row = openBookRow
-        openBookRow = null
-        // Only if the cover still shows, untouched, and the book still waits to open there.
-        if (row != null && state.openRow == row && state.currentRow == 0 && !state.verticalScroll &&
-            !pageFlipAnimating && state.flipOffsetX == 0.0 && row in state.rowRanges().indices
-        ) {
-            flipTo(row, OPEN_BOOK_TURN_MS)
-            requestRender()
-        }
-    }
-
-    /** Efnotes: with the cover showing, open the book on [row] once [afterMs] is over, as the cover would be lifted. */
-    fun openBookTo(row: Int, afterMs: Long = OPEN_BOOK_DELAY_MS) {
-        handler.removeCallbacks(openBookRun)
-        openBookRow = row
-        handler.postDelayed(openBookRun, afterMs)
-    }
-
     /** A cancelled drag simply slides the same two pages back into their starting positions. */
     private fun animateFlipPullBack() {
         if (state.flipOffsetX == 0.0) return
@@ -5960,9 +5940,7 @@ class InteractionController(
 
         // Paginated page-flip tuning.
         const val ADD_PAGE_PULL_GAIN = 0.85
-        const val OPEN_BOOK_DELAY_MS = 260L // how long the cover shows before the book opens
         const val LEAF_TURN_MS = 620.0 // a leaf turned by a button or key
-        const val OPEN_BOOK_TURN_MS = 680.0 // the cover lifting onto the page it was left at
         const val FLIP_RESIST = 0.48 // keep movement free near the edge without arming the flip too soon
         const val FLIP_MAX_FRACTION = 0.78 // maximum visual pull before the page settles
     }

@@ -123,7 +123,7 @@ internal val LocalBar = staticCompositionLocalOf { barMetrics(ToolbarSize.REGULA
 internal val LocalMenuOffset = compositionLocalOf { DpOffset.Zero }
 
 /** How far a floating bar sits in from the canvas edge. */
-internal val FLOAT_MARGIN = 8.dp
+private val FLOAT_MARGIN = 8.dp
 
 /** How far the pill of a folded bar sits in from its edge, and what it and its air take there. */
 private val PILL_MARGIN = 10.dp
@@ -365,12 +365,9 @@ private fun barLeaving(reading: Boolean, position: ToolbarPosition): Pair<Boolea
     val drift by animateFloatAsState(if (reading) 1f else 0f, tween(BAR_DRIFT_MS, easing = Ease), label = "barDrift")
     // The bar stays only to fade, and takes no touch meanwhile.
     val up = !reading || fade > 0f
-    val here = LocalBarUp.current
     return up to Modifier.graphicsLayer {
-        // Efnotes: with a book just opened the bar comes in from its edge.
-        val come = here()
-        alpha = fade * come
-        val d = BAR_DRIFT.toPx() * drift + 22.dp.toPx() * (1f - come)
+        alpha = fade
+        val d = BAR_DRIFT.toPx() * drift
         when (position) {
             ToolbarPosition.TOP -> translationY = -d
             ToolbarPosition.BOTTOM -> translationY = d

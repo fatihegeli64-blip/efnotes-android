@@ -24,23 +24,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -48,7 +40,6 @@ import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** Width over height of every cover in the library: a notebook, planner, PDF, canvas or folder takes the same frame. */
 internal const val BOOK_RATIO = 5f / 7f
@@ -112,7 +103,7 @@ internal fun meanColour(px: IntArray): Int? {
 }
 
 /** The colour the back board takes from a cover: that of its outer quarter, read off a few of its rows. */
-internal fun boardColour(img: ImageBitmap): Color? = runCatching {
+private fun boardColour(img: ImageBitmap): Color? = runCatching {
     val w = img.width / 4
     val rows = 9
     val px = IntArray(w * rows)
@@ -157,9 +148,9 @@ internal fun BookCover(
 }
 
 /** What stands behind a cover: the back board [depth] down and to the right, then the leaves between, each a sheet with its line of shade. */
-private fun DrawScope.drawBlock(depth: Float, board: Color, sheet: Color, line: Color, all: Size = size) {
-    val w = all.width - depth
-    val h = all.height - depth
+private fun DrawScope.drawBlock(depth: Float, board: Color, sheet: Color, line: Color) {
+    val w = size.width - depth
+    val h = size.height - depth
     val leaf = Path()
     fun lay(at: Float, inset: Float, bound: Dp, free: Dp, color: Color) {
         val l = CornerRadius(bound.toPx())
@@ -183,97 +174,6 @@ private fun DrawScope.drawBlock(depth: Float, board: Color, sheet: Color, line: 
         at -= step
     }
 }
-
-/** The colours a book off its shelf is drawn in: the paper and ink of the theme, its cloth, and its cover's own [board]. */
-internal class FaceInk(val paper: Color, val ink: Color, val dark: Boolean, val cloth: Color, val board: Color?)
-
-/** Whether nothing is drawn on [img] yet. */
-internal fun isPlainPicture(img: ImageBitmap): Boolean {
-    val px = IntArray(img.width * img.height)
-    return runCatching { img.readPixels(px); isPlain(px, img.width, img.height) }.getOrDefault(false)
-}
-
-/** The shade under a book at [r]: [alpha] dark, [blur] wide and [drop] further down, on corners [round]. */
-internal fun DrawScope.drawFall(r: Rect, alpha: Float, blur: Float, drop: Float, round: Float) {
-    if (alpha <= 0.004f || blur < 1f) return
-    drawSoft(r.translate(0f, drop), round, blur, Color(0xFF341C2C).copy(alpha = alpha.coerceAtMost(1f)))
-}
-
-/** [drawBlock] for a cover at [r], a book grown [scale] times: what [BookCover] stands on, off its shelf. */
-internal fun DrawScope.drawShelfBlock(r: Rect, depth: Float, scale: Float, face: FaceInk, alpha: Float, kind: CoverKind) {
-    if (alpha <= 0f || scale <= 0f) return
-    val own = face.dark && kind == CoverKind.BARE
-    val board = lerp(face.board ?: face.cloth, Color.Black, 0.28f)
-    val sheet = if (own) lerp(face.paper, face.ink, 0.34f) else if (face.dark) Color(0xFFD9D3C7) else Color(0xFFFAF6EC)
-    val line = if (own) lerp(face.paper, face.ink, 0.14f) else if (face.dark) Color(0xFFA39C8E) else Color(0xFFCFC6B4)
-    val all = Size(r.width / scale + depth, r.height / scale + depth)
-    asOne(Rect(r.left - 2f, r.top - 2f, r.right + depth * scale + 2f, r.bottom + depth * scale + 2f), alpha) {
-        withTransform({ translate(r.left, r.top); scale(scale, scale, Offset.Zero) }) { drawBlock(depth, board, sheet, line, all) }
-    }
-}
-
-/**
- * The front of the book in [slot] as [BookCover] shows it, at [r] and grown [scale] times, [crop] of it cut to the
- * shelf's frame and [body] of the way to lying on the desk, where a bare page has no cloth. Only [alpha] of it.
- */
-internal fun DrawScope.drawShelfFace(slot: ShelfSlot, plain: Boolean, r: Rect, scale: Float, crop: Float, face: FaceInk, alpha: Float, body: Float) {
-    if (alpha <= 0f) return
-    val rest = 1f - body
-    val free = (if (slot.square) 12f else if (slot.kind == CoverKind.CANVAS) 9f else 12f).dp.toPx() * scale * rest + 2f * body
-    val bound = (if (slot.square) 12f else if (slot.kind == CoverKind.CANVAS) 9f else 5f).dp.toPx() * scale * rest + 2f * body
-    val path = Path().apply { addRoundRect(RoundRect(r, CornerRadius(bound), CornerRadius(free), CornerRadius(free), CornerRadius(bound))) }
-    asOne(r.inflate(1f), alpha) {
-        clipPath(path) {
-            drawRect(face.paper, r.topLeft, r.size)
-            val img = slot.picture
-            val cloth = if (slot.kind == CoverKind.BARE && !slot.square) CLOTH * r.width * crop else 0f
-            val on = Rect(r.left + cloth, r.top, r.right, r.bottom)
-            when {
-                img != null && !plain -> {
-                    val across = on.width / img.width
-                    val down = on.height / img.height
-                    // One that lies on its side stands whole on a mount there, as it does on its shelf.
-                    val mounted = !slot.square && slot.kind == CoverKind.BOOK && !fillsBook(pageRatio(img, BOOK_RATIO))
-                    if (mounted) drawRect(lerp(face.cloth, face.paper, 0.82f), on.topLeft, on.size)
-                    val fits = minOf((on.width - 20.dp.toPx() * scale) / img.width, down)
-                    val k = if (mounted) maxOf(across, down) + (fits - maxOf(across, down)) * crop else maxOf(across, down)
-                    val w = img.width * k
-                    val h = img.height * k
-                    val top = if (slot.square) on.top else on.center.y - h / 2f
-                    drawImage(img, dstOffset = IntOffset((on.center.x - w / 2f).roundToInt(), top.roundToInt()), dstSize = IntSize(w.roundToInt(), h.roundToInt()), filterQuality = FilterQuality.Medium)
-                }
-                slot.kind == CoverKind.BARE -> {
-                    val rule = lerp(face.paper, face.ink, 0.09f)
-                    val step = on.height / 14f
-                    for (i in 1..13) drawLine(rule, Offset(on.left, on.top + i * step), Offset(on.right, on.top + i * step), 1.dp.toPx())
-                }
-                else -> Unit
-            }
-            if (cloth > 0f) {
-                val edge = lerp(face.cloth, Color.Black, 0.12f)
-                drawRect(Brush.horizontalGradient(0f to edge, 0.3f to face.cloth, 0.75f to face.cloth, 1f to edge, startX = r.left, endX = r.left + cloth), r.topLeft, Size(cloth, r.height))
-            }
-            if (slot.kind == CoverKind.BOOK && !slot.square && rest > 0f) drawRect(bindingLight(r.left, r.width, rest), r.topLeft, r.size)
-        }
-        if (rest > 0f) drawPath(path, face.ink.copy(alpha = (if (face.dark) 0.18f else 0.10f) * rest), style = Stroke(1.dp.toPx()))
-    }
-}
-
-/** A picture of open pages at [r], its corners [round]: as much of it as the frame takes, from the top. */
-internal fun DrawScope.drawSheet(img: ImageBitmap, r: Rect, round: Float) {
-    val path = Path().apply { addRoundRect(RoundRect(r, CornerRadius(round))) }
-    val k = maxOf(r.width / img.width, r.height / img.height)
-    clipPath(path) {
-        drawImage(img, dstOffset = IntOffset((r.center.x - img.width * k / 2f).roundToInt(), r.top.roundToInt()), dstSize = IntSize((img.width * k).roundToInt(), (img.height * k).roundToInt()), filterQuality = FilterQuality.Medium)
-    }
-}
-
-/** The binding of a cover [w] wide from [x]: light on the board's edge, then the fold it opens at; [of] as strong as it is. */
-private fun bindingLight(x: Float, w: Float, of: Float): Brush = Brush.horizontalGradient(
-    0f to Color.Black.copy(alpha = 0.10f * of), 0.016f to Color.White.copy(alpha = 0.18f * of), 0.034f to Color.Transparent,
-    0.05f to Color.Black.copy(alpha = 0.11f * of), 0.075f to Color.Transparent, 1f to Color.Transparent,
-    startX = x, endX = x + w,
-)
 
 /** A book's cover, bound on the left. */
 private val BOUND = RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 12.dp, bottomEnd = 12.dp)

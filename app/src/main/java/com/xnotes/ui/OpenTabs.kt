@@ -144,7 +144,6 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     private fun rest() {
         if (home && resting) return
-        app.stage.close()
         app.leavingForHome()
         app.secondary?.leavingForHome()
         resting = true
@@ -235,12 +234,23 @@ class OpenTabs internal constructor(private val app: Editor) {
     private fun leaveHomeFor(id: Long) {
         // Sent Home meanwhile, it stays there.
         if (!resting && id in strip && paneOf(id) != null) home = false
-        app.stage.answered(!home)
     }
 
     /** Efnotes: back to Home as its button goes there: every tab set aside, or with tabs off closed. */
     fun leave() {
         if (enabled) showHome() else closeAll()
+    }
+
+    /**
+     * Efnotes: Back was pressed on the library: true when a note was on its way out of it, which is called off
+     * instead of leaving the app. The library hears of it for the moment between the tap and the note having
+     * the screen and a Back of its own.
+     */
+    internal fun backWhileOpening(): Boolean {
+        if (!app.opening && !settling && home) return false
+        app.cancelOpenInProgress()
+        leave()
+        return true
     }
 
     /** Opens the file at [uri] in place of every tab, as with tabs off; the caller has asked about the ones on screen, and any other with unsaved edits stays. */
@@ -316,7 +326,6 @@ class OpenTabs internal constructor(private val app: Editor) {
             showHome()
             return
         }
-        if (next.order.isEmpty()) app.stage.close()
         change(next)
     }
 
@@ -483,12 +492,6 @@ class OpenTabs internal constructor(private val app: Editor) {
         heldPdfs.remove(id) // on screen the pane holds its PDF
         val parked = tab.parked
         if (parked != null) {
-            // Efnotes: sent back before its book reached the desk, it stays set aside.
-            if (pane === app && !app.stage.landing()) {
-                expecting.remove(pane.pane)
-                showHome()
-                return null
-            }
             tab.parked = null
             pane.unpark(parked)
         } else {

@@ -150,12 +150,10 @@ class CanvasState(
 
     /**
      * Efnotes: when a notebook opens on a page past its cover, the cover shows first and this is the
-     * row the book then opens to, with the view it takes there. Called back through [onOpenBook].
+     * row turning it opens the book to, with the view it takes there.
      */
     private var openView: ViewSnapshot? = null
     var openRow: Int? = null
-    /** Efnotes: set by whoever turns pages, to open the book on [openRow] once the cover has shown. */
-    var onOpenBook: ((Int) -> Unit)? = null
     /**
      * Efnotes: true just before a notebook is opened (not when a tab is shown again): its cover shows
      * first, and the page it was left at fits the screen's width however far in it was zoomed.
@@ -1539,9 +1537,8 @@ class CanvasState(
         pendingInitialView = null
         didInitialFit = true
         if (withCover && restored) fitOpenedPage()
-        // Efnotes: a notebook with a cover opens on it, and goes on from there straight to the page it
-        // was left at ([onOpenBook]; turned by hand it goes there too, see [linkedNeighbourRow]). One
-        // without a cover shows that page at once.
+        // Efnotes: a notebook with a cover opens on it and stays there; turning the cover goes straight
+        // to the page it was left at (see [linkedNeighbourRow]). One without a cover shows that page at once.
         val row = currentRow
         if (withCover && restored && !verticalScroll && row > 0 && isCover(0)) {
             openView = snapshotView()
@@ -1550,7 +1547,6 @@ class CanvasState(
             // A cover wider than the pages behind it shows whole too: zoomed, a drag would pan it instead of turning it.
             val fit = fitWidthZoom()
             if (fit > 0.0 && zoom > fit) resetViewToFitWidth()
-            onOpenBook?.invoke(row)
         }
     }
 
@@ -1559,9 +1555,6 @@ class CanvasState(
         viewingMode == ViewingMode.COVER &&
             (i == 0 || (i == document.pages.lastIndex && rowRanges().lastOrNull()?.let { it.first == it.last } == true))
         )
-
-    /** Efnotes: whether the book's first page lies shut on the desk as its cover, for its spreads to open from. */
-    fun opensOnCover(): Boolean = !verticalScroll && paired && isCover(0) && rowRanges().firstOrNull()?.let { it.first == it.last } == true
 
     /**
      * Efnotes: the page a notebook was left at, just restored, fits the screen's width again and keeps

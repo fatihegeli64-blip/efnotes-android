@@ -220,9 +220,6 @@ data class ImportProgress(val done: Int, val total: Int)
 /** Which version of a PDF changed in another app a note is made from: the note xnotes left in it, or its pages now. */
 enum class PdfVersion { OURS, THEIRS }
 
-/** Efnotes: a page's width in the layout that tells where a note will lie before it is read: A4 at the usual resolution. */
-private const val LANDING_PAGE = 1240.0
-
 /** Per-folder colour sidecar: a hidden ".xnote" dir holding "colors.json" (item name -> hex). */
 private const val SIDECAR_DIR = ".xnote"
 private const val SIDECAR_FILE = "colors.json"
@@ -1133,7 +1130,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 }?.also { it.created = settleCreated(uri, it.created) }
             }.getOrNull()
         } ?: return false
-        if (pane == Pane.PRIMARY && !stage.landing()) return false
         openCanvasDocument(doc, uri, name)
         rememberOpened(uri, name)
         // Saved by a newer xnotes: what this one cannot read would be lost writing it back, so it is never written.
@@ -2012,9 +2008,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     init {
         com.xnotes.platform.MathRendering.addListener(mathLanded)
-        // Efnotes: a notebook opened past its cover shows the cover, then turns to the page it was left at.
-        // A book on its way from the shelf turns its cover once it lies there ([turnCover]).
-        state.onOpenBook = { row -> if (!(pane == Pane.PRIMARY && stage.opening)) controller.openBookTo(row) }
         if (pane == Pane.PRIMARY) reloadTemplateLibrary()
         view.input = input@{ ev ->
             // Efnotes: a touch on the page puts the side panel away and does nothing else, so it leaves
@@ -4389,8 +4382,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     " + assets ${timing.assetsMs} + compact ${timing.compactMs}, $fileBytes bytes",
             )
             if (doc == null) { message = appContext.getString(R.string.err_open_that_note); return }
-            // Efnotes: put on screen once its book lies on the desk, so the work of it never holds up the flight.
-            if (pane == Pane.PRIMARY) stage.landing()
             if (openCancelled.get()) { doc.pdfFile?.delete(); deleteImageTemps(doc); return } // tapped Cancel mid-read; stay put
             doc.path = uri
             doc.displayName = name
@@ -11302,55 +11293,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** The open files as tabs; one set for the app, held by the primary editor. */
     val tabs: OpenTabs get() = app.let { p -> p.tabsOrNull ?: OpenTabs(p).also { p.tabsOrNull = it; it.enabled = p.settings.prefs.openInTabs } }
-
-    private var stageOrNull: BookStage? = null
-
-    /** Efnotes: the books on their way between the shelf and the desk; one for the app, held by the primary editor. */
-    val stage: BookStage get() = app.let { p -> p.stageOrNull ?: BookStage(p).also { p.stageOrNull = it } }
-
-    /** Efnotes: the book lies there: its cover turns to the page it was left at. */
-    internal fun turnCover() {
-        state.openRow?.let { controller.openBookTo(it, 0L) }
-    }
-
-    /**
-     * Efnotes: where the first page of the note at [uri] will lie once it is open, before it has been read, in a
-     * desk [width] by [height] of which the toolbar covers [bars]: a [ratio] wide page of [pages], a cover if [bound].
-     * What it depends on is read here; the reckoning handed back may be done on any thread.
-     */
-    internal fun landingOf(uri: String, ratio: Double, pages: Int, bound: Boolean, width: Int, height: Int, bars: FloatArray): () -> androidx.compose.ui.geometry.Rect? {
-        val vs = viewSettingsFor(uri)
-        val now = palette
-        val margin = state.sideMargin
-        val least = state.minZoom
-        val most = state.maxZoom
-        return { runCatching { landing(vs, now, margin, least, most, ratio, pages, bound, width, height, bars) }.getOrNull() }
-    }
-
-    private fun landing(
-        vs: com.xnotes.canvas.ViewSettings, palette: Palette, margin: Double, least: Double, most: Double,
-        ratio: Double, pages: Int, bound: Boolean, width: Int, height: Int, bars: FloatArray,
-    ): androidx.compose.ui.geometry.Rect {
-        val doc = Document.blankPixels(pages.coerceIn(3, 1000), LANDING_PAGE, LANDING_PAGE / ratio)
-        doc.pages[0].cover = bound
-        val st = CanvasState(doc, AndroidSurfaceFactory(), palette)
-        st.sideMargin = margin
-        st.minZoom = least
-        st.maxZoom = most
-        st.viewingMode = vs.mode
-        st.verticalScroll = vs.verticalScroll
-        st.viewportW = width
-        st.viewportH = height
-        st.insetLeft = bars[0].toDouble()
-        st.insetTop = bars[1].toDouble()
-        st.insetRight = bars[2].toDouble()
-        st.insetBottom = bars[3].toDouble()
-        st.relayout()
-        st.resetViewToFitWidth()
-        val r = st.pageRects.first()
-        val a = st.contentToViewport(Pt(r.left, r.top))
-        return androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(a.x.toFloat(), a.y.toFloat()), androidx.compose.ui.geometry.Size((r.w * st.zoom).toFloat(), (r.h * st.zoom).toFloat()))
-    }
 
     private var trayOrNull: Tray? = null
 

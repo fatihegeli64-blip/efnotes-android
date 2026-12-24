@@ -83,7 +83,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -330,16 +329,6 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEfnotesDesk(la
     }
 }
 
-/** Efnotes: the library comes a little nearer about a book taken off it, and draws back as the book comes home. */
-private fun Modifier.comesNear(stage: BookStage): Modifier = graphicsLayer {
-    val near = stage.nearness
-    if (near <= 0f || size.minDimension <= 0f) return@graphicsLayer
-    val at = stage.about - stage.area.topLeft
-    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(at.x / size.width, at.y / size.height)
-    scaleX = 1f + 0.05f * near
-    scaleY = scaleX
-}
-
 @Composable
 private fun BackstageContent(
     editor: Editor,
@@ -443,7 +432,7 @@ private fun BackstageContent(
     // explorer's own (more-nested) handler before this one ever sees the press.
     BackHandler {
         when {
-            editor.stage.backWhileOpening() -> Unit // a book just tapped is put back
+            editor.tabs.backWhileOpening() -> Unit // a book just tapped is put back
             drawerOpen -> dismissDrawer()
             view != BackstageView.HOME -> selectView(BackstageView.HOME)
             createMode != CreateMode.NONE -> createMode = CreateMode.NONE
@@ -458,7 +447,7 @@ private fun BackstageContent(
         val drawn by remember { derivedStateOf { out.value > 0f } }
         MenuHost(Modifier.fillMaxSize().efnotesDesk(palette), mark = CircleShape) {
             BackstageMain(
-                Modifier.fillMaxSize().comesNear(editor.stage).graphicsLayer { translationX = DRAWER_PUSH.toPx() * out.value }, editor, drawerOpen, { drawerOpen = true },
+                Modifier.fillMaxSize().graphicsLayer { translationX = DRAWER_PUSH.toPx() * out.value }, editor, drawerOpen, { drawerOpen = true },
                 calls, createMode, { createMode = it }, link,
             )
             LibraryWindows(editor, view, selectView, onImportCodeTheme, onImportFont, onBackup)
@@ -1433,7 +1422,6 @@ private fun ExplorerSection(
     // Coordinates, not rects: tiles move every frame of a scroll or resize, and only a drag needs bounds.
     val folderSpots = remember(root) { HashMap<String, LayoutCoordinates>() }
     val fileSpots = remember(root) { HashMap<String, LayoutCoordinates>() }
-    val onShelf = remember(root) { HashMap<String, BrowseEntry>() }
     var dragItems by remember(root) { mutableStateOf<List<BrowseEntry>>(emptyList()) }
     var dragPos by remember(root) { mutableStateOf<Offset?>(null) }
     var dropTargetUri by remember(root) { mutableStateOf<String?>(null) }
@@ -1642,10 +1630,7 @@ private fun ExplorerSection(
                     selection.isNotEmpty() -> toggleSelect(e)
                     e.isDir -> openFolder(e)
                     prefsNow.value.tapPreviews -> previewing = e
-                    else -> {
-                        editor.stage.shelf?.invoke(e.documentUri)?.let(editor.stage::lift)
-                        callsNow.value.openFile(e.documentUri)
-                    }
+                    else -> callsNow.value.openFile(e.documentUri)
                 }
             },
             onLongClick = { e ->
@@ -1658,12 +1643,12 @@ private fun ExplorerSection(
             },
             onPlaced = { e, c ->
                 // A folder only on Drive takes no drop: nothing moves into it before it is here.
-                if (!e.isDir) { onShelf[e.documentUri] = e; fileSpots[e.documentUri] = c } else if (!e.cloud) folderSpots[e.documentUri] = c
+                if (!e.isDir) fileSpots[e.documentUri] = c else if (!e.cloud) folderSpots[e.documentUri] = c
             },
             onGone = { e, c ->
                 val spots = if (e.isDir) folderSpots else fileSpots
                 // One on its way into its folder may stand on the outer shelf already, among the favourites.
-                if (spots[e.documentUri] === c) { spots.remove(e.documentUri); if (!e.isDir) onShelf.remove(e.documentUri) }
+                if (spots[e.documentUri] === c) spots.remove(e.documentUri)
             },
             menu = EntryActions(
                 rename = { renaming = it },
@@ -1699,7 +1684,7 @@ private fun ExplorerSection(
                 },
                 resolve = { e -> resolving = syncPathOf(e) },
             ),
-            presence = { e -> if (editor.stage.away(e.documentUri)) 0f else held?.leaves(e) ?: 1f },
+            presence = { e -> held?.leaves(e) ?: 1f },
         )
     }
     val folderNames = timeline?.folderNames
@@ -1736,26 +1721,6 @@ private fun ExplorerSection(
         metaOverride = if (showRecent) ({ e -> recentByUri[e.documentUri]?.let { openedLabel(words, it.opened, now) } }) else null,
         syncing = syncConnected,
     ) }
-    // What a note's book looks like here and where it stands, for it to fly to the desk and back.
-    val bodyNow = rememberUpdatedState(body)
-    DisposableEffect(root) {
-        val slots = { uri: String ->
-            onShelf[uri]?.let { e ->
-                val b = bodyNow.value
-                val square = b.coverRatio(e) == 1f
-                ShelfSlot(
-                    uri, e.name,
-                    frame = fileSpots[uri]?.takeIf { layoutNow.value.showsCovers }?.coverFrame(layoutNow.value, viewNow.value)?.takeIf { editor.stage.area.contains(it.center) },
-                    picture = editor.cachedPageThumb(uri, e.name, e.modified) ?: editor.lastCover(uri),
-                    kind = b.coverKind(e), pages = b.leaves(e),
-                    cloth = (b.colorOf(e)?.let { codeTint(it, editor.palette) } ?: editor.palette.accent.toComposeColor()),
-                    square = square,
-                )
-            }
-        }
-        editor.stage.shelf = slots
-        onDispose { if (editor.stage.shelf === slots) editor.stage.shelf = null }
-    }
     val pathText = (listOf(rootName ?: stringResource(R.string.folder)) + stack.map { it.second }).joinToString(" / ")
     // The Timeline opens on the month of the newest note, until a month is picked.
     val newestMonth = remember(arranged, view.timelineByCreated) {

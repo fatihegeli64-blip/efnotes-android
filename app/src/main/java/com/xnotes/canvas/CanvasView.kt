@@ -1159,106 +1159,6 @@ class CanvasView @JvmOverloads constructor(
         canvas.restore()
     }
 
-    /**
-     * Efnotes: the book as it lies now, open or on its cover, to be drawn once it has left the canvas, and
-     * how it lies. Lying open it has yet to be told its outside ([LooseBook.dress]). Null where no book with a
-     * cover lies: a note scrolled down, shown page by page, or left on its back cover.
-     */
-    internal fun takeBook(): Pair<LooseBook, BookPose>? {
-        val st = state ?: return null
-        if (!st.opensOnCover() || st.pageFlipAnimating || st.currentRow !in st.rowRanges().indices) return null
-        val origin = st.origin()
-        val lie = lie(st, st.currentRow, origin) ?: return null
-        val pose = BookPose(lie.spine, lie.top, lie.unit)
-        val n = st.document.pages.size
-        if (lie.shut) {
-            val page = lie.right ?: return null
-            val next = lie(st, 1, Pt.ZERO)
-            // Drawn already for the page it lies on; the canvas goes on to other books with the one it has.
-            val face = coverFace(null, st, page, origin, lie, moving = false)?.bmp ?: return null
-            val edge = edgeOf(st, page, 1, moving = false) ?: return null
-            return LooseBook(page.w, page.h, n, next?.left?.page ?: 1, face, null, null, page.w, page.h, edge, edge, st.palette.bookCover, st.palette.isDark) to pose
-        }
-        val front = st.pageRects.firstOrNull() ?: return null
-        val left = lie.left ?: return null
-        val right = lie.right ?: return null
-        val inner = leafPicture(st, left, origin, beside(lie, left, -1), lie) ?: return null
-        val still = leafPicture(st, right, origin, beside(lie, right, 1), lie) ?: return null
-        val turned = edgeOf(st, left, -1, moving = false) ?: return null
-        val rest = edgeOf(st, right, 1, moving = false) ?: return null
-        val content = lie.unit / st.zoom
-        val w = front.w / content
-        val h = front.h / content
-        return LooseBook(
-            w, h, n, left.page, null, inner, still, right.w, right.h, turned, rest,
-            st.palette.bookCover, st.palette.isDark, sinkEdge(st), sinkHair(st, lie),
-        ) to pose
-    }
-
-    /** The page of [half] as it lies at [at] in [lie], for a book leaving the canvas, which only the screen draws. */
-    private fun leafPicture(st: CanvasState, half: Half, origin: Pt, at: RectF, lie: Lie): android.graphics.Bitmap? {
-        if (at.width() < 2f || at.height() < 2f) return null
-        // The leaf it would turn on may be painted already.
-        val leaf = leaf(st, half, origin, at, lie, false)
-        faces.exact(leaf)?.let { return it.lend() }
-        return picture(leaf.w, leaf.h, leaf.draw)
-    }
-
-    /**
-     * A picture [w] by [h] of what [draw] draws, null when it could not be made. The display's own processor
-     * paints it where it can: by hand two pages take long enough for the screen to be seen standing still.
-     */
-    private fun picture(w: Int, h: Int, draw: (Canvas) -> Unit): android.graphics.Bitmap? {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P && isHardwareAccelerated) runCatching {
-            val told = android.graphics.Picture()
-            draw(told.beginRecording(w, h))
-            told.endRecording()
-            android.graphics.Bitmap.createBitmap(told, w, h, android.graphics.Bitmap.Config.HARDWARE)
-        }.getOrNull()?.let { return it }
-        return runCatching { android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) } }.getOrNull()
-    }
-
-    /**
-     * Efnotes: a picture of the pages on screen as they lie there, with their place in this view; at [scale]
-     * of their size. For a note that is no book with a cover, to be seen leaving.
-     */
-    internal fun takePages(scale: Float): Pair<android.graphics.Bitmap, RectF>? {
-        val seen = pagesPlace() ?: return null
-        return runCatching {
-            val b = picture((seen.width() * scale).toInt().coerceAtLeast(1), (seen.height() * scale).toInt().coerceAtLeast(1)) { c ->
-                c.scale(scale, scale)
-                c.translate(-seen.left, -seen.top)
-                draw(c)
-            }
-            b?.let { it to seen }
-        }.getOrNull()
-    }
-
-    /** Efnotes: where the pages on screen are seen in this view. */
-    internal fun pagesPlace(): RectF? {
-        val st = state ?: return null
-        val seen = RectF()
-        for (i in st.drawablePageRange()) {
-            val r = st.pageRects.getOrNull(i) ?: continue
-            val a = st.contentToViewport(Pt(r.left, r.top))
-            val b = st.contentToViewport(Pt(r.right, r.bottom))
-            val on = RectF(a.x.toFloat(), a.y.toFloat(), b.x.toFloat(), b.y.toFloat())
-            if (on.intersect(0f, 0f, width.toFloat(), height.toFloat())) seen.union(on)
-        }
-        return seen.takeIf { it.width() >= 8f && it.height() >= 8f }
-    }
-
-    /** Efnotes: whether the pages a book just opened is about to show are drawn already, those under its cover too. */
-    fun bookDrawn(): Boolean {
-        val st = state ?: return false
-        if (!isLaidOut || !st.didInitialFit) return false
-        val rows = st.rowRanges()
-        val shown = listOfNotNull(st.currentRow, st.openRow?.takeIf { st.currentRow == 0 }).flatMap { rows.getOrNull(it) ?: IntRange.EMPTY }
-        // The outside of its cover goes round the page, which the page alone would not show missing.
-        if (isHardwareAccelerated && st.currentRow == 0 && lie(st, 0, st.origin())?.shut == true && !faces.knows("cover|${st.document.pages.first().uid}|1")) return false
-        return shown.all { i -> st.document.pages.getOrNull(i)?.let { p -> (!st.hasPageBackground(p) || st.hasBackgroundBuilt(p)) && st.highlightersBuilt(p) } != false }
-    }
-
     /** The book lying shut, the leaves it will open at already told apart from the rest: just as its cover begins to turn. */
     private fun drawShut(canvas: Canvas, st: CanvasState, lie: Lie, moving: Boolean) {
         val page = lie.alone ?: return
@@ -1362,8 +1262,6 @@ class CanvasView @JvmOverloads constructor(
     private inner class Faces {
         private val made = LinkedHashMap<String, Painted>(16, 0.75f, true)
         private val making = HashMap<String, String>()
-
-        fun knows(role: String): Boolean = role in made
 
         fun exact(t: Told): Painted? = made[t.role]?.takeIf { it.key == t.key && it.bmp != null }
 
