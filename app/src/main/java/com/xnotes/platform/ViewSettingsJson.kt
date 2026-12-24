@@ -25,6 +25,7 @@ internal object ViewSettingsJson {
         if (s.multiply != base.multiply) put("multiply", Rgba.toHex(s.multiply))
         if (s.screen != base.screen) put("screen", Rgba.toHex(s.screen))
         if (s.keepImages != base.keepImages) put("keepImages", s.keepImages)
+        if (s.keepHues != base.keepHues) put("keepHues", s.keepHues)
         if (s.rotation != base.rotation) put("rotation", s.rotation)
         if (s.scrollbar != base.scrollbar) put("scrollbar", s.scrollbar)
     }
@@ -40,6 +41,7 @@ internal object ViewSettingsJson {
         multiply = blendColor(o, "multiply") ?: base.multiply,
         screen = blendColor(o, "screen") ?: base.screen,
         keepImages = o.optBoolean("keepImages", base.keepImages),
+        keepHues = o.optBoolean("keepHues", base.keepHues),
         rotation = ViewSettings.normalizeRotation(o.optInt("rotation", base.rotation)),
         scrollbar = o.optBoolean("scrollbar", base.scrollbar),
     )
@@ -70,6 +72,7 @@ internal object ViewOverridesJson {
         s.multiply?.let { put("multiply", Rgba.toHex(it)) }
         s.screen?.let { put("screen", Rgba.toHex(it)) }
         s.keepImages?.let { put("keepImages", it) }
+        s.keepHues?.let { put("keepHues", it) }
         s.rotation?.let { put("rotation", it) }
         s.scrollbar?.let { put("scrollbar", it) }
     }
@@ -100,6 +103,7 @@ internal object ViewOverridesJson {
         multiply = blendColor(o, "multiply"),
         screen = blendColor(o, "screen"),
         keepImages = if (o.has("keepImages")) o.optBoolean("keepImages", false) else null,
+        keepHues = if (o.has("keepHues")) o.optBoolean("keepHues", false) else null,
         rotation = if (o.has("rotation")) ViewSettings.normalizeRotation(o.optInt("rotation", 0)) else null,
         scrollbar = if (o.has("scrollbar")) o.optBoolean("scrollbar", false) else null,
     )

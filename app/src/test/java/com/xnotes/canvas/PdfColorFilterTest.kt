@@ -32,6 +32,28 @@ class PdfColorFilterTest {
         assertEquals(195f, b, 1e-3f)
     }
 
+    @Test fun invertThatKeepsHuesTurnsWhiteBlackAndLeavesABlueBlue() {
+        val m = PdfColorFilter.matrix(100, 100, 100, 0, keepHues = true)
+        val white = apply(m, 255f, 255f, 255f)
+        assertEquals(0f, white.first, 0.5f)
+        assertEquals(0f, white.second, 0.5f)
+        assertEquals(0f, white.third, 0.5f)
+        val black = apply(m, 0f, 0f, 0f)
+        assertEquals(255f, black.first, 0.5f)
+        assertEquals(255f, black.second, 0.5f)
+        assertEquals(255f, black.third, 0.5f)
+        val (r, g, b) = apply(m, 30f, 60f, 160f)
+        assertTrue("a dark blue comes out a light one", b > r && b > g && b > 160f)
+        // Without it the same blue comes out a yellow.
+        val (yr, yg, yb) = apply(PdfColorFilter.matrix(100, 100, 100, 0), 30f, 60f, 160f)
+        assertTrue(yb < yr && yb < yg)
+    }
+
+    @Test fun keepingHuesChangesNothingWithoutAnInvert() {
+        assertSame(PdfPageFilter.NONE, PdfPageFilter.of(100, 0, 100, 0, keepImages = true, keepHues = true))
+        assertTrue(PdfColorFilter.matrix(120, 0, 80, 10).contentEquals(PdfColorFilter.matrix(120, 0, 80, 10, keepHues = true)))
+    }
+
     @Test fun halfInvertMeetsInTheMiddle() {
         // CSS invert(50%) maps every channel to 127.5.
         val (r, g, b) = apply(PdfColorFilter.matrix(100, 50, 100, 0), 255f, 0f, 40f)

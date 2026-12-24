@@ -30,6 +30,7 @@ class ViewStateStoreTest {
             multiply = Rgba(255, 240, 160),
             screen = Rgba(20, 40, 80),
             keepImages = true,
+            keepHues = true,
             rotation = 90,
             scrollbar = true,
             freeMovement = true,

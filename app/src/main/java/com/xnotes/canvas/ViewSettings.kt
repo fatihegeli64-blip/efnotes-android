@@ -43,6 +43,8 @@ data class ViewSettings(
     val screen: Rgba = PdfColorFilter.SCREEN_OFF,
     /** Embedded PDF images keep their original pixels instead of taking the filters. */
     val keepImages: Boolean = false,
+    /** An [invert] turns light into dark and leaves every hue as it is. */
+    val keepHues: Boolean = false,
     /** Whole-file page rotation, clockwise degrees: 0, 90, 180 or 270. */
     val rotation: Int = 0,
     /** Whether the canvas-area scrollbar is shown (off by default). */
@@ -63,8 +65,6 @@ data class ViewSettings(
     )
 
     companion object {
-        val ROTATIONS = listOf(0, 90, 180, 270)
-
         /** The defaults until the user saves their own: dark and OLED invert PDF pages, and images keep their colours. */
         // Efnotes: iki sayfa yan yana, sayfa çevirerek (dikey kaydırma yerine)
         fun factory(dark: Boolean): ViewSettings = ViewSettings(mode = ViewingMode.DOUBLE, verticalScroll = false, invert = if (dark) 95 else 0, keepImages = true)
@@ -92,6 +92,7 @@ data class ViewOverrides(
     val multiply: Rgba? = null,
     val screen: Rgba? = null,
     val keepImages: Boolean? = null,
+    val keepHues: Boolean? = null,
     val rotation: Int? = null,
     val scrollbar: Boolean? = null,
 ) {
@@ -108,7 +109,7 @@ data class ViewOverrides(
     val filters: ViewOverrides
         get() = ViewOverrides(
             contrast = contrast, invert = invert, brightness = brightness, sepia = sepia,
-            multiply = multiply, screen = screen, keepImages = keepImages,
+            multiply = multiply, screen = screen, keepImages = keepImages, keepHues = keepHues,
         )
 
     /** The note's effective settings: every null falls back to [defaults]. */
@@ -123,6 +124,7 @@ data class ViewOverrides(
         multiply = multiply ?: defaults.multiply,
         screen = screen ?: defaults.screen,
         keepImages = keepImages ?: defaults.keepImages,
+        keepHues = keepHues ?: defaults.keepHues,
         rotation = rotation ?: defaults.rotation,
         scrollbar = scrollbar ?: defaults.scrollbar,
     )

@@ -7509,7 +7509,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val filterChanged = prev.contrast != new.contrast || prev.invert != new.invert ||
             prev.brightness != new.brightness || prev.sepia != new.sepia ||
             prev.multiply != new.multiply || prev.screen != new.screen ||
-            prev.keepImages != new.keepImages
+            prev.keepImages != new.keepImages || prev.keepHues != new.keepHues
         if (filterChanged) {
             state.invalidateAllBackgrounds()
             if (evictPdfPageThumbnails()) pdfThumbTick++
@@ -7526,7 +7526,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun pdfPageFilterFor(vs: com.xnotes.canvas.ViewSettings): com.xnotes.canvas.PdfPageFilter =
         com.xnotes.canvas.PdfPageFilter.of(
             vs.contrast, vs.invert, vs.brightness, vs.sepia, vs.multiply, vs.screen,
-            keepImages = vs.keepImages,
+            keepImages = vs.keepImages, keepHues = vs.keepHues,
         )
 
     /** A note's resolved View-menu settings by URI: the open note's live value, a folder note's

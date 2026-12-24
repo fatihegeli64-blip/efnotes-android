@@ -30,7 +30,10 @@ object PdfColorFilter {
     ): Boolean = contrast == 100 && invert == 0 && brightness == 100 && sepia == 0 &&
         multiply.rgbEquals(MULTIPLY_OFF) && screen.rgbEquals(SCREEN_OFF)
 
-    /** The composed matrix: contrast, then invert, brightness, sepia, multiply, screen. */
+    /**
+     * The composed matrix: contrast, then invert, brightness, sepia, multiply, screen. With [keepHues] an
+     * invert turns only light into dark: what it does to the hues is taken back, so a blue stays a blue.
+     */
     fun matrix(
         contrast: Int,
         invert: Int,
@@ -38,10 +41,12 @@ object PdfColorFilter {
         sepia: Int,
         multiply: Rgba = MULTIPLY_OFF,
         screen: Rgba = SCREEN_OFF,
+        keepHues: Boolean = false,
     ): FloatArray {
         var m = IDENTITY
         if (contrast != 100) m = concat(contrastMatrix(contrast / 100f), m)
         if (invert != 0) m = concat(invertMatrix(invert / 100f), m)
+        if (invert != 0 && keepHues) m = concat(OPPOSITE_HUE, m)
         if (brightness != 100) m = concat(brightnessMatrix(brightness / 100f), m)
         if (sepia != 0) m = concat(sepiaMatrix(sepia / 100f), m)
         if (!multiply.rgbEquals(MULTIPLY_OFF)) m = concat(multiplyMatrix(multiply), m)
@@ -92,6 +97,14 @@ object PdfColorFilter {
             0f, 0f, 0f, 1f, 0f,
         )
     }
+
+    /** CSS hue-rotate(180deg): each hue to the one across the wheel, its lightness kept, greys left alone. */
+    private val OPPOSITE_HUE = floatArrayOf(
+        -0.574f, 1.430f, 0.144f, 0f, 0f,
+        0.426f, 0.430f, 0.144f, 0f, 0f,
+        0.426f, 1.430f, -0.856f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    )
 
     /** CSS brightness(b): linear channel scale. */
     private fun brightnessMatrix(b: Float): FloatArray = floatArrayOf(
@@ -166,10 +179,11 @@ class PdfPageFilter private constructor(
             multiply: Rgba = PdfColorFilter.MULTIPLY_OFF,
             screen: Rgba = PdfColorFilter.SCREEN_OFF,
             keepImages: Boolean,
+            keepHues: Boolean = false,
         ): PdfPageFilter {
             if (PdfColorFilter.isIdentity(contrast, invert, brightness, sepia, multiply, screen)) return NONE
             return PdfPageFilter(
-                PdfColorFilter.matrix(contrast, invert, brightness, sepia, multiply, screen),
+                PdfColorFilter.matrix(contrast, invert, brightness, sepia, multiply, screen, keepHues),
                 keepImages,
             )
         }
