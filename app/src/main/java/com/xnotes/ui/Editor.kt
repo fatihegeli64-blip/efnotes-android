@@ -8671,6 +8671,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val viewed = viewedPage()
         val was = touchedRegions(command)
         history.undo()
+        if (command != null && command === cutEdit?.get()) stopPastingPages()
         bakeMarkups(command)
         afterHistory(pagesBefore, viewed, regions = spanning(was, touchedRegions(command)), reshaped = command?.reshaped().orEmpty())
     }
@@ -9164,7 +9165,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         putPagesBy(indices, cut = true)
         deletePages(indices)
+        cutEdit = java.lang.ref.WeakReference(history.nextUndo)
     }
+
+    /** The edit that cut the pages the Pages tab offers to take; taken back, the pages are home and nothing waits. */
+    private var cutEdit: java.lang.ref.WeakReference<Command>? = null
 
     private fun putPagesBy(indices: List<Int>, cut: Boolean) {
         val doc = state.document

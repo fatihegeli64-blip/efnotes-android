@@ -655,6 +655,8 @@ internal fun DropdownMenu(
         }
         return
     }
+    // A popup without focus never hears Back, which would leave the document with the menu still up.
+    if (expanded && !properties.focusable && !pinned) androidx.activity.compose.BackHandler(onBack = onDismissRequest)
     androidx.compose.material3.DropdownMenu(
         expanded = expanded && Eyedropper.target == null && !ended,
         onDismissRequest = onDismissRequest,
