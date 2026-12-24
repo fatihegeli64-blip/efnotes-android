@@ -91,7 +91,9 @@ final class Foto extends Ortak {
             Surucu.Dugum d = s.bekle("Diğer", 2000);
             if (d != null) {
                 s.dokun(d.x(), d.y());
-                Surucu.Dugum kop = s.bekle("Resim olarak kopyala", 3000);
+                long an = android.os.SystemClock.uptimeMillis();
+                Surucu.Dugum kop = s.bekle("Resim olarak kopyala", 10000);
+                s.not("diger-menusu-ms", android.os.SystemClock.uptimeMillis() - an);
                 if (kop != null) t.olc("resim-olarak-kopyala", 0, () -> { s.dokun(kop.x(), kop.y()); bekle(7000); });
                 s.denetle("foto", "resim-olarak-kopyalandi", kop != null && s.sh("su 0 ls /data/user/0/" + Surucu.PKT + "/cache/clipboard").contains("capture.png"));
             } else s.dok("diger-yok");

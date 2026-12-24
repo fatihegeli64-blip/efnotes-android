@@ -18,6 +18,13 @@ final class Yazi extends Ortak {
 
     private boolean de(String ad, boolean tamam, Object... k) { return s.denetle(B, ad, tamam, k); }
 
+    /** Dosyadaki yazı sayısı [n] olana dek bekler, en çok altı saniye; son okuduğunu verir. */
+    private int sayiOlana(int n) {
+        int k = -1;
+        for (int i = 0; i < 12 && k != n; i++) { bekle(500); k = kutular().size(); }
+        return k;
+    }
+
     /** Defterdeki yazı kutuları. */
     private List<JSONObject> kutular() {
         bekle(2600);
@@ -210,11 +217,10 @@ final class Yazi extends Ortak {
         for (int i = 0; i < 3; i++) {
             int n = kutular().size();
             boolean kondu = koy("Not " + i);
-            bekle(900);
-            int n1 = kutular().size();
+            // Yavaş emülatörde kayıt bir saniyeyi aşar: dosyaya geçmesi beklenir, geçmezse sayı olduğu gibi yazılır.
+            int n1 = sayiOlana(n + 1);
             boolean sil = s.dokunAd("Sil", 1500);
-            bekle(500);
-            int n2 = kutular().size();
+            int n2 = sayiOlana(n);
             de("ekle-sil-" + i, kondu && sil && n1 == n + 1 && n2 == n, "once", n, "eklenince", n1, "silince", n2);
         }
 
