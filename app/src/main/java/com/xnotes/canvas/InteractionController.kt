@@ -4203,7 +4203,8 @@ class InteractionController(
 
     // --- selection management ---
 
-    private fun setSelection(picked: List<Selected>) {
+    /** With [baked] off, the picked ones are in no cache yet, so none has to let go of them. */
+    private fun setSelection(picked: List<Selected>, baked: Boolean = true) {
         // A member picked brings its whole group along, from its own page: a group never spans pages.
         val onPages = picked.map { it.pageIndex }.distinct().asSequence()
             .flatMap { i -> state.document.pages.getOrNull(i)?.items.orEmpty().asSequence().map { Selected(i, it) } }
@@ -4211,7 +4212,7 @@ class InteractionController(
         // Items whose lifted state flips: those leaving the old selection (repainted back
         // into the cache) and those entering it (lifted out of it). Update the selection
         // first so the in-place repair below sees the new lifted set.
-        val touched = selection + items
+        val touched = if (baked) selection + items else selection.toList()
         selection.clear()
         selection.addAll(items)
         // A fresh selection starts upright around the items, unless it is a lone shape in its frame.
@@ -4222,8 +4223,8 @@ class InteractionController(
     }
 
     /** Select [items] just placed on page [pageIndex], as a paste leaves its clones, so they can be dragged at once. */
-    fun selectPlaced(pageIndex: Int, items: List<CanvasItem>) {
-        setSelection(items.map { Selected(pageIndex, it) })
+    fun selectPlaced(pageIndex: Int, items: List<CanvasItem>, baked: Boolean = true) {
+        setSelection(items.map { Selected(pageIndex, it) }, baked)
         refreshSelectionMenu()
     }
 

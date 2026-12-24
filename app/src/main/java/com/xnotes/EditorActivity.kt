@@ -587,9 +587,7 @@ private fun EditorScreen(
     val insertImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val pending = pendingInsert; pendingInsert = null
         if (uri != null && pending != null) {
-            runCatching {
-                resolver.openInputStream(uri)?.use { s -> pending.editor.insertImageAt(s.readBytes(), pending.at) }
-            }.onFailure { editor.message = context.getString(R.string.err_read_image) }
+            pending.editor.insertImageFrom(pending.at) { resolver.openInputStream(uri)?.use { it.readBytes() } }
         }
     }
 

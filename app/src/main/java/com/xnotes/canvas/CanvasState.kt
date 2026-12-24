@@ -2416,6 +2416,9 @@ class CanvasState(
     /** Every layer there is of [page], those a zoom left behind too: what a frame drawing it now may show. */
     fun layersOf(page: Page): List<PageLayer> = stores.flatMap { listOfNotNull(it.now[page], it.before[page]) }
 
+    /** Efnotes: every scale [page]'s ink is on screen or held at, px to a page unit. */
+    fun inkScales(page: Page): Set<Double> = setOfNotNull(zoom, sharpFrame?.z, ink.now[page]?.res, ink.before[page]?.res)
+
     /** [page]'s ink layer as it stands, built or not. */
     fun inkLayer(page: Page): PageLayer? = ink.now[page]
 

@@ -495,8 +495,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun noteStickerUsed(file: java.io.File) {
-        writeStickerList(RECENTS, (listOf(file) + stickerRecents.filter { it.path != file.path }).take(10))
-        refreshStickers()
+        val now = (listOf(file) + stickerRecents.filter { it.path != file.path }).take(10)
+        stickerRecents = now
+        sibling?.let { it.stickerRecents = now }
+        // After the picture itself, and in turn: the list written last is the one that stands.
+        autosaveScope.launch { placing.withLock { withContext(Dispatchers.IO) { writeStickerList(RECENTS, now) } } }
     }
 
     /** A name for a new pack: "Paket 1", "Paket 2", … the first one free. */
@@ -2925,51 +2928,89 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun insertImage(bytes: ByteArray) = insertImageAt(bytes, null)
 
     /** Insert an image, centred on [atContent] (or on the current page when null). */
-    fun insertImageAt(bytes: ByteArray, atContent: com.xnotes.core.geometry.Pt?) = insertImageAt(bytes, atContent, 0.6, false)
+    fun insertImageAt(bytes: ByteArray, atContent: com.xnotes.core.geometry.Pt?) = insertImageFrom(atContent) { bytes }
 
-    /** Efnotes: [maxFraction] of the page (and of the zoomed view) at most; [select] leaves it picked, rotate grip showing. */
-    fun insertImageAt(bytes: ByteArray, atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean) {
-        val file = runCatching {
-            java.io.File.createTempFile("img", null, imageDir).apply { writeBytes(bytes) }
-        }.getOrNull()
-        val size = file?.let { imageCodec.probeFile(it.path) }
-        if (file == null || size == null || size.width <= 0 || size.height <= 0) {
-            file?.delete()
-            message = appContext.getString(R.string.err_read_image)
-            return
-        }
+    /** Efnotes: [insertImageAt] of what [read] gives, called off the main thread: a photo may still have to come from the cloud. */
+    fun insertImageFrom(atContent: com.xnotes.core.geometry.Pt?, read: () -> ByteArray?) =
+        placeImage(atContent, 0.6, select = false, unreadable = R.string.err_read_image, read = read)
+
+    // Efnotes: pictures go on the page one after the other, as they were asked for.
+    private val placing = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Efnotes: puts the picture [read] gives on the page, [maxFraction] of it (and of the zoomed view) at most; [select]
+     * leaves it picked, rotate grip showing. Its file is written, measured and read off the main thread, down to the
+     * very sizes it is about to be drawn at, so the page never stands still for it. Where it goes is settled now.
+     */
+    private fun placeImage(atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean, unreadable: Int, read: () -> ByteArray?) {
+        val doc = state.document
         val index = (atContent?.let { state.pageIndexAtContent(it) } ?: state.currentPageIndex())
-            .coerceIn(0, state.document.pages.lastIndex)
-        val page = state.document.pages[index]
+            .coerceIn(0, doc.pages.lastIndex)
+        val page = doc.pages[index]
         val pr = state.pageRects.getOrNull(index)
-        // A photo stands the way its camera's EXIF data says, turned in place rather than re-encoded.
-        val turn = com.xnotes.platform.ImageDecoder.exifTurn(file.path)
-        val (iw, ih) = if (turn % 180 != 0) size.height to size.width else size.width to size.height
         val seen = state.visibleContentRect()
-        val maxW = minOf(page.width * maxFraction, if (select) seen.w * 0.45 else Double.MAX_VALUE)
-        val maxH = minOf(page.height * maxFraction, if (select) seen.h * 0.45 else Double.MAX_VALUE)
-        val scale = minOf(1.0, maxW / iw, maxH / ih)
-        val w = iw * scale
-        val h = ih * scale
         // Placed anywhere on the paper, margins included, but never hanging off it.
         val cover = state.footprint(page)
-        val rect = if (atContent != null && pr != null) {
-            Rect(
-                (atContent.x - pr.left - w / 2 + cover.left).coerceIn(cover.left, cover.right - w),
-                (atContent.y - pr.top - h / 2 + cover.top).coerceIn(cover.top, cover.bottom - h),
-                w, h,
-            )
-        } else {
-            Rect((page.width - w) / 2.0, (page.height - h) / 2.0, w, h)
+        autosaveScope.launch {
+            placing.withLock {
+                val file = withContext(Dispatchers.IO) {
+                    runCatching {
+                        read()?.let { bytes -> java.io.File.createTempFile("img", null, imageDir).apply { writeBytes(bytes) } }
+                    }.getOrNull()
+                }
+                if (file == null) {
+                    message = appContext.getString(unreadable)
+                    refreshStickers()
+                    return@withLock
+                }
+                // A photo stands the way its camera's EXIF data says, turned in place rather than re-encoded.
+                val (size, turn) = withContext(Dispatchers.IO) { imageCodec.probeFile(file.path) to com.xnotes.platform.ImageDecoder.exifTurn(file.path) }
+                if (size == null || size.width <= 0 || size.height <= 0) {
+                    file.delete()
+                    message = appContext.getString(R.string.err_read_image)
+                    return@withLock
+                }
+                val turned = turn % 180 != 0
+                val (iw, ih) = if (turned) size.height to size.width else size.width to size.height
+                val maxW = minOf(page.width * maxFraction, if (select) seen.w * 0.45 else Double.MAX_VALUE)
+                val maxH = minOf(page.height * maxFraction, if (select) seen.h * 0.45 else Double.MAX_VALUE)
+                val scale = minOf(1.0, maxW / iw, maxH / ih)
+                val w = iw * scale
+                val h = ih * scale
+                val rect = if (atContent != null && pr != null) {
+                    Rect(
+                        (atContent.x - pr.left - w / 2 + cover.left).coerceIn(cover.left, cover.right - w),
+                        (atContent.y - pr.top - h / 2 + cover.top).coerceIn(cover.top, cover.bottom - h),
+                        w, h,
+                    )
+                } else {
+                    Rect((page.width - w) / 2.0, (page.height - h) / 2.0, w, h)
+                }
+                val scales = state.inkScales(page)
+                withContext(Dispatchers.IO) {
+                    for (z in scales) {
+                        val across = (w * z).toInt()
+                        val down = (h * z).toInt()
+                        runCatching { com.xnotes.platform.ImageDecoder.cachedSampledFile(file.path, if (turned) down else across, if (turned) across else down) }
+                    }
+                }
+                // Another note, or none, came on screen meanwhile, or the page went: it has nowhere to go.
+                val at = state.document.pages.indexOf(page)
+                if (state.document !== doc || !noteOpen || at < 0) {
+                    file.delete()
+                    return@withLock
+                }
+                val item = ImageItem(ImageData(file, size.width, size.height), rect, orientation = turn)
+                page.items.add(item)
+                // One left picked is drawn over the page's ink, not in it.
+                if (!select) state.appendToCache(page, item)
+                history.push(AddItem(page, item))
+                state.document.dirty = true
+                refreshContent()
+                if (select) controller.selectPlaced(at, listOf(item), baked = false)
+                view.requestRender()
+            }
         }
-        val item = ImageItem(ImageData(file, size.width, size.height), rect, orientation = turn)
-        page.items.add(item)
-        state.appendToCache(page, item)
-        history.push(AddItem(page, item))
-        state.document.dirty = true
-        refreshContent()
-        if (select) controller.selectPlaced(index, listOf(item))
-        view.requestRender()
     }
 
     /**
@@ -3066,16 +3107,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Insert a sticker as a fresh copy, so the note never references the library file itself. */
     fun insertSticker(file: java.io.File) {
-        val bytes = runCatching { file.takeIf { it.isFile }?.readBytes() }.getOrNull()
-        if (bytes == null) {
-            message = appContext.getString(R.string.err_read_sticker)
-            refreshStickers()
-            return
-        }
-        noteStickerUsed(file)
         // Efnotes: dropped in the middle of what is on screen (the zoomed spot), sticker sized, picked so it can be turned.
         val seen = state.visibleContentRect()
-        insertImageAt(bytes, com.xnotes.core.geometry.Pt(seen.centerX, seen.centerY), 0.3, true)
+        placeImage(com.xnotes.core.geometry.Pt(seen.centerX, seen.centerY), 0.3, select = true, unreadable = R.string.err_read_sticker) {
+            file.takeIf { it.isFile }?.readBytes()
+        }
+        noteStickerUsed(file)
     }
 
     fun pasteImage() = pasteClipboardImage(null)

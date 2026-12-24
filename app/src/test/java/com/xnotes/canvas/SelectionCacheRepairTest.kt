@@ -2,8 +2,11 @@ package com.xnotes.canvas
 
 import com.xnotes.core.FakeSurfaceFactory
 import com.xnotes.core.FakeTextMeasurer
+import com.xnotes.core.geometry.Rect
 import com.xnotes.core.history.History
 import com.xnotes.core.model.Document
+import com.xnotes.core.model.ImageData
+import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.Page
 import com.xnotes.core.model.Stroke
 import com.xnotes.core.stroke.Sample
@@ -76,5 +79,53 @@ class SelectionCacheRepairTest {
         assertEquals("delete must not flush the background/PDF cache", 1, st.backgroundLayer(st.document.pages[0])!!.built())
         // The ink layer stays cached too (repaired in place), never dropped to bare paper.
         assertEquals(1, st.inkLayer(st.document.pages[0])!!.built())
+    }
+
+    @Test fun aPicturePlacedPickedGoesIntoTheInkOnlyOnceItIsLetGo() {
+        val made = FakeSurfaceFactory()
+        val page = Page(200.0, 200.0, mutableListOf(dot(20.0, 20.0)))
+        val st = CanvasState(Document(mutableListOf(page)), made, Palette.DEFAULT).apply {
+            viewportW = 800
+            viewportH = 1000
+            relayout()
+        }
+        val ctrl = controller(st)
+        st.cacheFor(page)
+        fun done() = made.created.sumOf { it.painter.ops.size }
+        fun images() = made.created.sumOf { it.painter.images.size }
+        val before = done()
+
+        val sticker = ImageItem(ImageData(java.io.File("sticker.png"), 40, 40), Rect(80.0, 80.0, 40.0, 40.0))
+        page.items.add(sticker)
+        ctrl.selectPlaced(0, listOf(sticker), baked = false)
+        assertEquals("what is drawn over the ink must leave the ink alone", before, done())
+        assertEquals(true, st.isLiftedItem(sticker))
+
+        ctrl.escape()
+        assertEquals("let go, it lies in the page's ink", 1, images())
+        assertEquals(false, st.isLiftedItem(sticker))
+    }
+
+    @Test fun placingAPickedPictureBakesTheOnePickedBefore() {
+        val made = FakeSurfaceFactory()
+        val page = Page(200.0, 200.0, mutableListOf())
+        val st = CanvasState(Document(mutableListOf(page)), made, Palette.DEFAULT).apply {
+            viewportW = 800
+            viewportH = 1000
+            relayout()
+        }
+        val ctrl = controller(st)
+        st.cacheFor(page)
+        fun images() = made.created.sumOf { it.painter.images.size }
+        fun place(x: Double) = ImageItem(ImageData(java.io.File("sticker.png"), 40, 40), Rect(x, 20.0, 40.0, 40.0)).also {
+            page.items.add(it)
+            ctrl.selectPlaced(0, listOf(it), baked = false)
+        }
+        val first = place(10.0)
+        assertEquals(0, images())
+        val second = place(120.0)
+        assertEquals("the first one is let go of, so it goes into the ink", 1, images())
+        assertEquals(false, st.isLiftedItem(first))
+        assertEquals(true, st.isLiftedItem(second))
     }
 }
