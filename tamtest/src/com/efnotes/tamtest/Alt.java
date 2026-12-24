@@ -145,7 +145,7 @@ final class Alt extends Ortak {
         Runnable panel = this::paneliAc;
         Runnable dugme = () -> { Surucu.Dugum d = s.bul(x -> x.r.top < 125 && Surucu.uyar(x, "Sayfalar")); if (d != null) s.dokun(d.x(), d.y()); };
         alt("Sayfalar paneli", this::defterTaban, dugme, dugme);
-        alt("Sayfa seçenekleri", panel, () -> s.dokunAd("Sayfa seçenekleri", 1500), null);
+        alt("Sayfa seçenekleri", panel, () -> { Surucu.Dugum d = s.bul(x -> x.r.top > 250 && Surucu.uyar(x, "Sayfa seçenekleri")); if (d != null) s.dokun(d.x(), d.y()); }, null);
         // Panel açıkken: sekmeler, sayfa çevirme, yakınlaştırma, arka plan, kaydırma.
         panel.run();
         for (String t : new String[]{"İçindekiler", "Yer imleri"}) { s.kareSifirla(); boolean v = s.dokunAd(t, 1500); bekle(700); s.dok("panel-" + t); s.denetle("alt", "panel-sekme-" + t, v && s.ayakta(t), "uiEn", s.kareOku().uiEn); }

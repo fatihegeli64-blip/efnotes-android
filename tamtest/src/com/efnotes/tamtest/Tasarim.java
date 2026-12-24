@@ -269,6 +269,7 @@ final class Tasarim extends Ortak {
         // Uzun basıp taşıma: 2. sayfa 4 ile 5'in arasına.
         Surucu.Dugum iki = sayfa(2), dort = sayfa(4), bes = sayfa(5);
         if (iki != null && dort != null) {
+            s.kalkmadan = () -> s.resim("basili-kalkti");
             s.kaydirTut(iki.x(), iki.y(), dort.r.right - 4, dort.y(), 900);
             bekle(1200);
             s.resim("tasindi");
@@ -350,8 +351,7 @@ final class Tasarim extends Ortak {
             s.dokun(m.get(1).x(), m.get(1).y()); bekle(700); s.dok("baslik-menusu");
             boolean yap = s.var("Başlık yap");
             dokun("Yeniden adlandır"); y = yazilan(); if (y != null) { s.yaziGir(y, "İkinci konu"); bekle(500); }
-            if (!ustteki("Yeniden adlandır")) s.dokunAd("Kaydet", 800);
-            bekle(900);
+            duruncaBas("Yeniden adlandır");
             de("baslik-adi-degisir", yap && s.var("İkinci konu") && !s.var("Alt konu"));
             m = s.hepsi(d -> Surucu.uyar(d, "Başlık seçenekleri"));
             if (m.size() >= 2) { s.dokun(m.get(1).x(), m.get(1).y()); bekle(700); dokun("Başlığı sil"); bekle(600); }
@@ -363,10 +363,12 @@ final class Tasarim extends Ortak {
     }
 
     /** Penceredeki onay düğmesi: "Ekle" adı çubukta da var, en son çizilen penceredekidir. */
-    private void ekle() {
+    private void ekle() { duruncaBas("Ekle"); }
+
+    private void duruncaBas(String ad) {
         // Klavye açılırken pencere yukarı kayar: yeri durulmadan basılmaz.
-        Surucu.Dugum e = s.sonuncu("Ekle");
-        for (int i = 0; i < 12 && e != null; i++) { bekle(350); Surucu.Dugum y = s.sonuncu("Ekle"); if (y != null && y.y() == e.y()) break; e = y; }
+        Surucu.Dugum e = s.sonuncu(ad);
+        for (int i = 0; i < 12 && e != null; i++) { bekle(350); Surucu.Dugum y = s.sonuncu(ad); if (y != null && y.y() == e.y()) break; e = y; }
         if (e != null) s.dokun(e.x(), e.y());
         bekle(1200);
     }
@@ -481,7 +483,7 @@ final class Tasarim extends Ortak {
         s.kaydir(w * .12f, cy - 40, w * .12f, cy + 160, 500); bekle(900);
         e = s.bul("Yer");
         de("cetvel-tasinir", e != null && e.y() - cy > 100, "once", cy, "sonra", e == null ? -1 : e.y());
-        // Kenarından çizilen çizgi düzdür: noktaların y'si aynı kalır.
+        // Kenarından çizilen çizgi düzdür: noktaların y'si aynı kalır. Orta çizgiyi geçince iki sayfaya birer parça düşer.
         if (e != null) {
             Defter o = dosya("Kucuk2", 1500);
             float ust = kenar(e.y());
@@ -492,7 +494,7 @@ final class Tasarim extends Ortak {
             double yay = -1;
             JSONArray p = sayfalar("Kucuk2");
             for (int i = 0; i < p.length(); i++) if (y.sayfalar.get(i).iz.size() > (i < o.sayfalar.size() ? o.sayfalar.get(i).iz.size() : 0)) { JSONArray it = p.optJSONObject(i).optJSONArray("items"); JSONArray sm = it.optJSONObject(it.length() - 1).optJSONArray("samples"); if (sm != null) { double en = 1e9, cok = -1e9; for (int k = 0; k < sm.length(); k++) { double v = sm.optJSONArray(k).optDouble(1); en = Math.min(en, v); cok = Math.max(cok, v); } yay = cok - en; } }
-            de("cetvelle-duz-cizilir", y.oge() == o.oge() + 1 && yay >= 0 && yay < 1.5, "eklenen", y.oge() - o.oge(), "yOynama", yay);
+            de("cetvelle-duz-cizilir", (y.oge() == o.oge() + 1 || y.oge() == o.oge() + 2) && yay >= 0 && yay < 1.5, "eklenen", y.oge() - o.oge(), "yOynama", yay);
         }
         s.cubukta("Cetvel"); s.dokunAd("Cetvel", 1500); bekle(900);
         de("cetvel-kapanir", !s.var("Cetveli sağa döndür"));
@@ -596,10 +598,7 @@ final class Tasarim extends Ortak {
         for (String k : new String[]{"Renk ve kalınlık", "Kopyala", "Kes", "Çoğalt", "Katman sırası", "Kilitle", "Diğer", "Sil"}) if (!s.var(k)) yok.append(k).append("; ");
         de("secim-cubugu", yok.length() == 0, "olmayan", yok.toString());
         olc("secim-renk", () -> s.dokunAd("Renk ve kalınlık", 1500));
-        // Menüdeki ilk renk kutularından, çizginin kendi renginden ayrı birine basılır.
-        List<Surucu.Dugum> renk = s.hepsi(d -> d.tik && d.r.top > 125 && d.r.width() >= 40 && d.r.width() < 110 && Math.abs(d.r.width() - d.r.height()) < 12);
-        s.not("renk-kutulari", renk.size());
-        if (renk.size() > 6) { Surucu.Dugum r = renk.get(5); s.dokun(r.x(), r.y()); bekle(700); }
+        s.dokunAd("Yeşil", 1500); bekle(900);
         s.resim("secim-renk-secildi");
         s.geri(); bekle(500);
         Defter d = dosya("Kucuk1", 2800);
@@ -632,7 +631,13 @@ final class Tasarim extends Ortak {
     private void tuval() {
         kitapligaDon();
         s.dokunAd("Yeni", 2000); bekle(600); s.dokunAd("Yeni tuval", 2000); bekle(1500);
-        for (int i = 0; i < 4 && s.bekle("Tuval ayarları", 2500) == null; i++) if (s.var("Oluştur")) s.dokunAd("Oluştur", 1500);
+        TreeSet<String> once = dosyalar();
+        duruncaBas("Oluştur");
+        // Tuval kitaplığa konur, dokununca açılır.
+        bek(() -> dosyalar().size() > once.size(), 9000);
+        String ad = null; for (String x : dosyalar()) if (!once.contains(x)) ad = x.substring(0, x.lastIndexOf('.'));
+        s.not("yeni-tuval", ad);
+        for (int i = 0; i < 4 && ad != null && !s.var("Tuval ayarları"); i++) { s.dokunAd(ad, 3000); s.bekle("Tuval ayarları", 6000); }
         if (s.bekle("Tuval ayarları", 15000) == null) { de("tuval-acilir", false); return; }
         bekle(1500);
         olc("tuval-ayarlari", () -> s.dokunAd("Tuval ayarları", 1500));

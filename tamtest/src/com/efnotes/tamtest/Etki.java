@@ -143,7 +143,7 @@ final class Etki extends Ortak {
             ayar("toolbar_position", konum, "toolbar_floating", yuzen, "toolbar_size", boy);
             ac(K); bekle(1300);
             List<Surucu.Dugum> l = s.ekran();
-            Surucu.Dugum kalem = Surucu.bul(l, "Kalem"), ev = Surucu.bul(l, "Kütüphane");
+            Surucu.Dugum kalem = Surucu.bul(l, "Tükenmez kalem"), ev = Surucu.bul(l, "Kütüphane");
             boolean icinde = true;
             for (Surucu.Dugum x : l) if (x.tik && (x.r.left < 0 || x.r.top < 0 || x.r.right > w || x.r.bottom > h)) icinde = false;
             s.kareSifirla();

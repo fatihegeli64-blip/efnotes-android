@@ -234,6 +234,7 @@ final class Araclar extends Ortak {
 
     /** Yan panelde [no] numaralı sayfanın üç nokta menüsünden [is]'i seçer. */
     boolean sayfaIsi(int no, String... is) {
+        if (s.var("Buraya yapıştır")) { s.dokunAd("Vazgeç", 1500); bekle(700); }
         if (!s.var("Sayfa seçenekleri")) { s.dokunAd("Sayfalar", 1500); s.bekle("Sayfa seçenekleri", 2500); bekle(400); }
         List<Surucu.Dugum> l = panelde(no);
         Surucu.Dugum etiket = null, enYakin = null;
@@ -305,6 +306,8 @@ final class Araclar extends Ortak {
             s.dokunAd("Geri al", 1500);
             Defter g = dosya(K, 3200);
             s.denetle("sayfa", ad + "-geri-al-" + no, g.farkliSayfa(o) == 0, "farkli", g.farkliSayfa(o));
+            // Kesme geri alınınca sayfa yerindedir: araya yapıştırma önerisi de kalkar.
+            if (ad.equals("Kes")) s.denetle("sayfa", "kes-geri-alinca-oneri-kalkar-" + no, !s.var("Buraya yapıştır"));
             s.dokunAd("Yinele", 1500);
             Defter t = dosya(K, 3200);
             s.denetle("sayfa", ad + "-yinele-" + no, t.farkliSayfa(d) == 0, "farkli", t.farkliSayfa(d));

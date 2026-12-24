@@ -1,5 +1,5 @@
 {
- "apk_calismasi": "51681353546",
+ "apk_calismasi": "51686700714",
  "isler": [
   {
    "ad": "tasarim-bos",
@@ -27,6 +27,13 @@
    "is": "tasarim",
    "sure": "3000",
    "ek": "-e bolum icindekiler",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "tasarim-ajanda",
+   "is": "tasarim",
+   "sure": "3000",
+   "ek": "-e bolum ajanda",
    "ekran": "1200 1920 270"
   },
   {
@@ -130,10 +137,10 @@
    "ekran": ""
   },
   {
-   "ad": "siki-9",
-   "is": "sikirastgele",
-   "sure": "5400",
-   "ek": "-e tohum 9 -e adim 120",
+   "ad": "kitaplik",
+   "is": "kitaplik",
+   "sure": "4500",
+   "ek": "",
    "ekran": ""
   }
  ]
