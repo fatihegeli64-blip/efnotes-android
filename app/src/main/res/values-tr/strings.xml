@@ -647,7 +647,7 @@
     <string name="exporting_pdfs">PDF\'ler kaydediliyor…</string>
     <string name="may_take_moment">Bu biraz sürebilir.</string>
     <string name="saving_notes">Defterlerin kaydediliyor…</string>
-    <string name="opening_note">Defter açılıyor…</string>
+    <string name="opening_note">Defter hazırlanıyor…</string>
     <string name="share_note">Defteri paylaş</string>
     <string name="unsaved_changes">Kaydedilmemiş değişiklikler</string>
     <string name="discard">Kaydetme</string>
@@ -1842,7 +1842,7 @@
     <string name="largest_short">Büyük</string>
     <string name="smallest_short">Küçük</string>
     <string name="folders_on_top_short">Üstte</string>
-    <string name="opening_named">%1$s açılıyor</string>
+    <string name="opening_named">%1$s hazırlanıyor</string>
     <string name="fit_page_tile">Sayfa</string>
     <string name="fit_width_tile">Genişlik</string>
     <string name="fit_height_tile">Yükseklik</string>

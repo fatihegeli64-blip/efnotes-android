@@ -160,6 +160,9 @@ class CanvasState(
      */
     var openWithCover: Boolean = false
 
+    /** Efnotes: the note whose book has been on screen, its cover painted, since the view was put up; the view says so. */
+    internal var bookShown: Document? = null
+
     /** Efnotes: a turn running to a row further than the next one (opening the book on its last page). */
     var flipTargetRow: Int? = null
     var zoom: Double = 1.0

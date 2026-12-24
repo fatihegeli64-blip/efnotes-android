@@ -1445,16 +1445,34 @@ private fun EditorScreen(
             onCancel = { importer.cancelImportInProgress() }, // the stream-copy stops at its next buffer
         )
     }
-    // Tapping a note reads it off-thread (editor.opening). Only show the spinner once the read has run
-    // long enough to matter, so opening a small note never flashes a dialog; a big PDF gets the loader.
+    // Tapping a note reads it off-thread (editor.opening). Efnotes: one tapped in the library is answered by the
+    // dialog at once, which stands until the book is on screen with its cover on; another only gets it once the
+    // read has run long enough to matter, so going between tabs never flashes one.
     var showOpening by remember { mutableStateOf(false) }
     val opening = editor.opening || editor.secondary?.opening == true
+    var openingIn by remember { mutableStateOf(editor) }
+    var openingSince by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedEffect(opening) {
-        if (opening) { delay(160); showOpening = opening } else showOpening = false
+        if (opening) {
+            val pane = if (editor.opening) editor else editor.secondary ?: editor
+            if (pane.openingNote?.atOnce != true) delay(160)
+            openingIn = pane
+            if (!showOpening) openingSince = android.os.SystemClock.uptimeMillis()
+            showOpening = true
+        } else if (showOpening) {
+            val read = android.os.SystemClock.uptimeMillis()
+            while (true) {
+                val now = android.os.SystemClock.uptimeMillis()
+                val atOnce = openingIn.openingNote?.atOnce == true
+                if (!com.xnotes.ui.OpeningPace.stays(now - openingSince, now - read, openingIn.bookUp, atOnce)) break
+                androidx.compose.runtime.withFrameNanos { }
+            }
+            showOpening = false
+        }
     }
-    if (showOpening && opening) {
+    if (showOpening) {
         val fromHome = remember { editor.tabs.home }
-        com.xnotes.ui.OpeningDialog(if (editor.opening) editor else editor.secondary ?: editor, onCancel = {
+        com.xnotes.ui.OpeningDialog(openingIn, onCancel = {
             // Discard whichever pane's note is still being read when it returns.
             editor.cancelOpenInProgress()
             editor.secondary?.cancelOpenInProgress()

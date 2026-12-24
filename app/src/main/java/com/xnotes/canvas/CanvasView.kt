@@ -441,7 +441,7 @@ class CanvasView @JvmOverloads constructor(
         asideExecutor?.shutdown()
         mainHandler.removeCallbacks(leavesAhead)
         faces.forget()
-        bookShown = null
+        state?.bookShown = null
         bookAwaited = null
         mainHandler.removeCallbacks(debugTick)
         mainHandler.removeCallbacks(sharpDebounce)
@@ -523,7 +523,7 @@ class CanvasView @JvmOverloads constructor(
         val pinching = st.zoomingInProgress
         val turnRow = if (room == null && !pinching && !st.verticalScroll && st.flipOffsetX != 0.0) st.linkedNeighbourRow() else null
         if (turnRow != null) {
-            bookShown = st.document
+            st.bookShown = st.document
             drawBookTurn(canvas, st, turnRow)
             drawScrollbar(canvas, st)
             st.prefetchAndPrune()
@@ -725,8 +725,6 @@ class CanvasView @JvmOverloads constructor(
 
     // ---- Efnotes book: the boards and leaves round a paginated row, the spine's shade, and the page turn ----
 
-    /** The note whose book has been on screen since the view was put up. */
-    private var bookShown: Document? = null
     private var bookAwaited: Document? = null
     private var awaitedFrom = 0L
 
@@ -736,7 +734,7 @@ class CanvasView @JvmOverloads constructor(
      */
     private fun awaitsCover(st: CanvasState, lie: Lie?): Boolean {
         val doc = st.document
-        if (bookShown === doc) return false
+        if (st.bookShown === doc) return false
         val half = lie?.takeIf { it.shut && hurried }?.alone
         if (half != null) {
             val now = android.os.SystemClock.uptimeMillis()
@@ -748,7 +746,7 @@ class CanvasView @JvmOverloads constructor(
             val ready = coverBuilt(st, half) && st.highlightersBuilt(doc.pages[half.page]) && faces.last(coverRole(doc.pages[half.page], lie)) != null
             if (!ready && now - awaitedFrom < COVER_WAIT_MS) return true
         }
-        bookShown = doc
+        st.bookShown = doc
         bookAwaited = null
         return false
     }

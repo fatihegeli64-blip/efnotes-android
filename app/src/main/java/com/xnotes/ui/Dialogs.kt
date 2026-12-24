@@ -399,6 +399,26 @@ internal fun ProgressDialog(
     }
 }
 
+/** Efnotes: how long the dialog of a note being opened stands (ms). */
+internal object OpeningPace {
+    /** What the dialog gets to come up in before the note is put on screen, which holds the screen up a moment. */
+    private const val AHEAD_MS = 120L
+
+    /** Shorter than this it could not be read: it would only flash. */
+    private const val LEAST_MS = 500L
+
+    /** The longest it waits for the book to show once the note is read. */
+    private const val MOST_MS = 1200L
+
+    /** The bar stands still at first: a short opening is over before anything moves, or stops moving, in it. */
+    const val MOVES_AFTER_MS = 900L
+
+    fun ahead(sinceTap: Long): Long = (AHEAD_MS - sinceTap).coerceAtLeast(0L)
+
+    /** Whether it stands on, up for [shown], the note read [read] ago; [up] once its book is on screen, [atOnce] if it came with the tap. */
+    fun stays(shown: Long, read: Long, up: Boolean, atOnce: Boolean): Boolean = (atOnce && shown < LEAST_MS) || (!up && read < MOST_MS)
+}
+
 /** Efnotes: a note being read by [editor], shown as the book it stands as in the library. */
 @Composable
 internal fun OpeningDialog(editor: Editor, onCancel: () -> Unit) {
@@ -408,8 +428,15 @@ internal fun OpeningDialog(editor: Editor, onCancel: () -> Unit) {
     val title = note?.let { stringResource(R.string.opening_named, DocumentKind.stripSuffix(it.name)) } ?: stringResource(R.string.opening_note)
     // The book waits for its picture, so a bound one never shows first as a bare one.
     val book by produceState<Editor.ShelfBook?>(null, note) { value = note?.let { editor.shelfPicture(it) } ?: Editor.ShelfBook(null, true, 0) }
-    WorkDialog(title, stringResource(R.string.may_take_moment), onCancel = onCancel, foot = {
-        LinearProgressIndicator(Modifier.padding(top = 20.dp).fillMaxWidth().height(6.dp), color = accent, trackColor = accent.copy(alpha = 0.14f), strokeCap = StrokeCap.Round)
+    val since = remember { android.os.SystemClock.uptimeMillis() }
+    val moves by produceState(false) { kotlinx.coroutines.delay(OpeningPace.MOVES_AFTER_MS); value = true }
+    // It comes up under the finger that tapped the book: a second tap of it is not the way out.
+    val cancel = { if (android.os.SystemClock.uptimeMillis() - since > TAPPED_TWICE_MS) onCancel() }
+    WorkDialog(title, stringResource(R.string.may_take_moment), dismissOnClickOutside = false, onCancel = onCancel, onCancelButton = cancel, foot = {
+        val bar = Modifier.padding(top = 20.dp).fillMaxWidth().height(6.dp)
+        val track = accent.copy(alpha = 0.14f)
+        if (moves) LinearProgressIndicator(bar, color = accent, trackColor = track, strokeCap = StrokeCap.Round)
+        else Box(bar.clip(androidx.compose.foundation.shape.CircleShape).background(track))
     }) {
         Box(Modifier.padding(top = 4.dp).size(BOOK_WIDTH, BOOK_WIDTH / BOOK_RATIO)) {
             book?.let { BookCover(it.picture, if (it.bare) CoverKind.BARE else CoverKind.BOOK, accent, false, it.pages, Modifier.matchParentSize()) }
@@ -418,6 +445,7 @@ internal fun OpeningDialog(editor: Editor, onCancel: () -> Unit) {
 }
 
 private val BOOK_WIDTH = 124.dp
+private const val TAPPED_TWICE_MS = 450L
 
 /** The one card every wait is told on: its [picture] on a wash of the accent, what is going on, how it goes at the [foot], and the way out. */
 @Composable
@@ -427,6 +455,7 @@ private fun WorkDialog(
     dismissOnClickOutside: Boolean = true,
     keepScreenOn: Boolean = false,
     onCancel: (() -> Unit)?,
+    onCancelButton: (() -> Unit)? = onCancel,
     foot: (@Composable () -> Unit)? = null,
     picture: @Composable () -> Unit,
 ) {
@@ -464,9 +493,9 @@ private fun WorkDialog(
                     Text(detail, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     foot?.invoke()
                 }
-                if (onCancel != null) {
+                if (onCancelButton != null) {
                     CardDivider(0.dp)
-                    Box(Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button, onClick = onCancel), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button, onClick = onCancelButton), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.cancel), color = palette.accent.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
                 }

@@ -832,10 +832,17 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** True while a tapped note is being read off-thread; drives the "Opening note…" dialog. */
     var opening by mutableStateOf(false)
         private set
-    /** Efnotes: the file name and address of the note being read, for the dialog to show its book; null when it is not known. */
+    /**
+     * Efnotes: the file name and address of the note being read, for the dialog to show its book; null when it is
+     * not known. It stays once read, for the dialog stands until the book is on screen.
+     */
     var openingNote by mutableStateOf<OpeningNote?>(null)
         private set
-    class OpeningNote(val uri: String, val name: String)
+    /** [atOnce] for one tapped in the library: the dialog answers the tap, however fast the note is read. */
+    class OpeningNote(val uri: String, val name: String, val atOnce: Boolean = false)
+
+    /** Efnotes: whether the note opened shows by now, its cover painted; so too where none is on its way. */
+    internal val bookUp: Boolean get() = !noteOpen || canvasOpen || state.bookShown === state.document
 
     /** A note as the library stands it up: its cover, whether it has none, and how many pages thick it is. */
     internal class ShelfBook(val picture: ImageBitmap?, val bare: Boolean, val pages: Int)
@@ -4349,7 +4356,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (opening) return
         openCancelled.set(false)
         opening = true
-        openingNote = name?.let { OpeningNote(uri, it) }
+        openingNote = name?.let { OpeningNote(uri, it, atOnce = app.tabs.home) }
         val t0 = System.nanoTime()
         var readMs = -1L
         var opened = false
@@ -4382,6 +4389,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     " + assets ${timing.assetsMs} + compact ${timing.compactMs}, $fileBytes bytes",
             )
             if (doc == null) { message = appContext.getString(R.string.err_open_that_note); return }
+            // Putting the note up keeps the screen busy: the dialog that answers the tap is on it first.
+            if (openingNote?.atOnce == true) kotlinx.coroutines.delay(OpeningPace.ahead((System.nanoTime() - t0) / 1_000_000))
             if (openCancelled.get()) { doc.pdfFile?.delete(); deleteImageTemps(doc); return } // tapped Cancel mid-read; stay put
             doc.path = uri
             doc.displayName = name
@@ -4419,7 +4428,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             state.lastOpenReadMs = readMs
             state.lastOpenTotalMs = (System.nanoTime() - t0) / 1_000_000
             opening = false
-            openingNote = null
             // An open that did not put the note on screen lets its file go again.
             if (!opened) holding?.let { com.xnotes.platform.PdfExports.release(it) }
         }
@@ -4589,6 +4597,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val conflict = pdfConflict ?: return
         pdfConflict = null
         opening = true
+        openingNote = null
         val plain = try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
@@ -11567,6 +11576,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     suspend fun openTabSession(id: Long, fromLaunch: Boolean = false): Boolean {
         val dir = tabSessionDir(id)
         opening = true
+        openingNote = null
         try {
             val canvasStore = com.xnotes.platform.CanvasSessionStore(dir, canvasCodec, imageDir)
             val canvasDoc = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (canvasStore.exists()) canvasStore.load() else null }
