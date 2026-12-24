@@ -1904,4 +1904,9 @@
     <string name="type_a_word">Kelime yaz</string>
     <string name="type_to_search">Aradığın kelimeyi yaz</string>
     <string name="search_results">sonuç</string>
+    <string name="ruler_place">Yer</string>
+    <string name="ruler_angle">Açı</string>
+    <string name="turn_ruler_left">Cetveli sola döndür</string>
+    <string name="turn_ruler_right">Cetveli sağa döndür</string>
+    <string name="lay_ruler_level">Yatay yap</string>
 </resources>

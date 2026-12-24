@@ -69,6 +69,7 @@ import com.xnotes.core.model.TextMarkup
 import com.xnotes.core.model.TextStyle
 import com.xnotes.core.pal.FontFace
 import com.xnotes.core.pal.FontSpec
+import com.xnotes.core.pal.TextFlags
 import com.xnotes.core.pal.Pen
 import com.xnotes.core.pal.Renderer
 import com.xnotes.core.pal.TextMeasurer
@@ -108,7 +109,7 @@ import com.xnotes.ui.theme.deskGround
 /** The pointer state machine modes (spec 06 §1). */
 enum class PointerMode {
     IDLE, DRAW, ERASE, BAND, LASSO_DRAW, SHOT, SHAPE, MOVE, RESIZE, TRANSFORM, PAN, PINCH, FLOW_TEXT,
-    TEXT_DRAG, RULER_MOVE, RULER_TRANSFORM, RULER_ROTATE, PDF_TEXT, VERTEX, POLYGON, CONNECT, JOINT, SLIDE, TAPE, ROOM,
+    TEXT_DRAG, RULER_MOVE, RULER_TRANSFORM, PDF_TEXT, VERTEX, POLYGON, CONNECT, JOINT, SLIDE, TAPE, ROOM,
     ROOM_BUTTON, SHOT_RESIZE, SHOT_MOVE,
 }
 
@@ -416,7 +417,6 @@ class InteractionController(
     private var rulerXformStartFingerAngle = 0.0
     private var rulerXformStartCenter = Pt.ZERO
     private var rulerXformStartRuler = 0.0
-    private var rulerRotateSign = 1.0                // +1 if dragging the +direction handle, −1 the other
     private val rulerSnap = AxisSnap()
     // SNAP (per-sample magnet, live for the current stroke only)
     private var snapEngaged = false
@@ -750,8 +750,43 @@ class InteractionController(
         if (ruler.visible && !ruler.initialized) {
             ruler.placeDefault(state.viewportW.toDouble(), state.viewportH.toDouble(), state.devicePxPerDp)
         }
-        if (ruler.visible) clampRuler()
+        if (ruler.visible) rulerMoved() else requestRender()
+    }
+
+    /** Efnotes: told how the ruler lies whenever that changes, for the bar on it. */
+    var onRulerMoved: (RulerPose) -> Unit = {}
+
+    /** The ruler was moved, turned or locked: keep it on the screen and its bar with it. */
+    private fun rulerMoved() {
+        val l = state.insetLeft
+        val t = state.insetTop
+        ruler.clampCenter(l, t, l + state.clearW, t + state.clearH)
+        val bar = ruler.barCenter(RULER_BAR_HALF_DP * state.devicePxPerDp, l, t, l + state.clearW, t + state.clearH)
+        onRulerMoved(RulerPose(bar, ruler.angleRad, ruler.lockPosition, ruler.lockAngle))
         requestRender()
+    }
+
+    /** Turn the ruler by [degrees] clockwise, onto a whole degree; 0 lays it level. */
+    fun turnRuler(degrees: Int) {
+        if (ruler.lockAngle) return
+        if (degrees == 0) ruler.turnTo(0.0) else ruler.turnBy(degrees)
+        rulerMoved()
+    }
+
+    fun nudgeRuler(by: Pt) {
+        if (ruler.lockPosition) return
+        ruler.center = ruler.center + by
+        rulerMoved()
+    }
+
+    fun toggleRulerPlaceLock() {
+        ruler.lockPosition = !ruler.lockPosition
+        rulerMoved()
+    }
+
+    fun toggleRulerAngleLock() {
+        ruler.lockAngle = !ruler.lockAngle
+        rulerMoved()
     }
 
     fun wandEnabled(): Boolean = wandMode
@@ -1004,28 +1039,9 @@ class InteractionController(
 
         // Touching the ruler grabs it before the normal tool dispatch — for the stylus too, so a
         // pen-down ON the body moves it. A pen-down OFF the body falls through to drawing, where the
-        // magnet snaps the in-progress stroke to the edge. Its buttons toggle; its body moves it.
+        // magnet snaps the in-progress stroke to the edge.
         if (ruler.visible && !readOnly) {
             val v = Pt(vx, vy)
-            val hi = ruler.hitHandle(v, rulerHandleDist(), (RULER_HANDLE_HIT * state.devicePxPerDp).coerceAtLeast(ruler.handleRadiusPx()))
-            if (hi != null && !ruler.lockAngle) {
-                rulerRotateSign = if (hi == 0) 1.0 else -1.0
-                rulerSnap.begin()
-                mode = PointerMode.RULER_ROTATE
-                cancelLongPress()
-                requestRender()
-                return
-            }
-            val btn = ruler.hitButton(v, (RULER_BTN_HIT * state.devicePxPerDp).coerceAtLeast(ruler.buttonRadiusPx()))
-            if (btn != null) {
-                when (btn) {
-                    RulerButton.LOCK_POS -> ruler.lockPosition = !ruler.lockPosition
-                    RulerButton.LOCK_ANGLE -> ruler.lockAngle = !ruler.lockAngle
-                }
-                mode = PointerMode.IDLE
-                requestRender()
-                return
-            }
             // Move zone: the body, minus an inner margin (as wide as the magnet band) along each edge
             // for the STYLUS — so a pen drawing right along the edge never accidentally grabs the ruler.
             val band = RULER_SNAP_DP * state.devicePxPerDp
@@ -1164,7 +1180,6 @@ class InteractionController(
             beginRulerTransform(e)
             return
         }
-        if (mode == PointerMode.RULER_ROTATE) return // handle-drag rotation ignores extra fingers
         if (mode == PointerMode.DRAW && drawingIsStylus) return
         // Tape laid with the pen ignores a resting hand as its ink does; laid with a finger, it yields to the pinch.
         if (mode == PointerMode.TAPE && drawingIsStylus) return
@@ -1200,9 +1215,8 @@ class InteractionController(
             PointerMode.DRAW -> extendDraw(e)
             PointerMode.PAN -> extendPan(vx, vy)
             PointerMode.PINCH -> updatePinch(e)
-            PointerMode.RULER_MOVE -> { ruler.center = Pt(vx, vy) + rulerGrabOffset; clampRuler(); requestRender() }
+            PointerMode.RULER_MOVE -> { ruler.center = Pt(vx, vy) + rulerGrabOffset; rulerMoved() }
             PointerMode.RULER_TRANSFORM -> updateRulerTransform(e)
-            PointerMode.RULER_ROTATE -> updateRulerRotate(e)
             PointerMode.ERASE -> extendErase(e, idx)
             PointerMode.BAND -> extendBand(content)
             PointerMode.LASSO_DRAW -> extendLasso(content)
@@ -1348,7 +1362,6 @@ class InteractionController(
             }
             PointerMode.RULER_MOVE -> { mode = PointerMode.IDLE; requestRender() }
             PointerMode.RULER_TRANSFORM -> { mode = PointerMode.IDLE; requestRender() }
-            PointerMode.RULER_ROTATE -> { mode = PointerMode.IDLE; requestRender() }
             else -> Unit
         }
     }
@@ -5632,28 +5645,11 @@ class InteractionController(
         val b = Pt(e.getX(1).toDouble(), e.getY(1).toDouble())
         if (!ruler.lockPosition) {
             ruler.center = rulerXformStartCenter + ((a + b) * 0.5 - rulerXformStartCentroid)
-            clampRuler()
         }
         if (!ruler.lockAngle) {
-            ruler.angleRad = rulerSnap.angle(rulerXformStartRuler + (atan2(b.y - a.y, b.x - a.x) - rulerXformStartFingerAngle), e.eventTime)
+            ruler.turnTo(rulerSnap.angle(rulerXformStartRuler + (atan2(b.y - a.y, b.x - a.x) - rulerXformStartFingerAngle), e.eventTime))
         }
-        requestRender()
-    }
-
-    private fun clampRuler() = ruler.clampCenter(
-        state.insetLeft, state.insetTop, state.insetLeft + state.clearW, state.insetTop + state.clearH)
-
-    /** How far the rotation handles sit from the ruler centre (kept on-screen). */
-    private fun rulerHandleDist(): Double = 0.30 * minOf(state.viewportW, state.viewportH).toDouble()
-
-    /** Drag a rotation handle: spin the ruler about its centre so the grabbed handle tracks the pointer. */
-    private fun updateRulerRotate(e: MotionEvent) {
-        if (ruler.lockAngle) return
-        val idx = e.findPointerIndex(drawingPointerId).coerceAtLeast(0)
-        val v = (Pt(e.getX(idx).toDouble(), e.getY(idx).toDouble()) - ruler.center) * rulerRotateSign
-        if (v.length() < 1e-3) return
-        ruler.angleRad = rulerSnap.angle(atan2(v.y, v.x), e.eventTime)
-        requestRender()
+        rulerMoved()
     }
 
     /**
@@ -5694,164 +5690,39 @@ class InteractionController(
         return edge
     }
 
-    /** Paint the ruler in viewport space: an infinite frosted band, dual-edge graduations and readouts. */
+    /** How the ruler looks in the light theme and the dark. */
+    private val rulerFaces = arrayOf(RulerFace(dark = false), RulerFace(dark = true))
+
+    /** Paint the ruler over the page (viewport space), and how long the line drawn along it is. */
     private fun drawRuler(r: Renderer) {
-        val pal = state.palette
         val density = state.devicePxPerDp
-        // Visible along-range: project the four viewport corners onto the band's length axis.
-        val d = ruler.direction()
-        val vw = state.viewportW.toDouble()
-        val vh = state.viewportH.toDouble()
-        var sMin = Double.MAX_VALUE
-        var sMax = -Double.MAX_VALUE
-        for (c in listOf(Pt(0.0, 0.0), Pt(vw, 0.0), Pt(0.0, vh), Pt(vw, vh))) {
-            val s = Geometry.dot(c - ruler.center, d)
-            if (s < sMin) sMin = s
-            if (s > sMax) sMax = s
-        }
-        val pad = 4.0 * density
-        sMin -= pad
-        sMax += pad
-
-        // Body: a neutral frosted strip with thin neutral edges (no accent).
-        val quad = ruler.bodyQuad(sMin, sMax)
-        r.fillPolygon(quad, pal.panel.scaleAlpha(if (pal.isDark) 0.6 else 0.5))
-        val edgePen = Pen(pal.textDim, 1.2, cosmetic = true)
-        r.strokePolyline(listOf(quad[0], quad[1]), edgePen)
-        r.strokePolyline(listOf(quad[3], quad[2]), edgePen)
-
-        drawRulerTicks(r, density, pal, sMin, sMax)
-        drawRulerButtons(r, pal)
-        drawRulerHandles(r, density, pal)
-
+        val face = rulerFaces[if (state.palette.isDark) 1 else 0]
+        face.draw(r, ruler, state.viewportW.toDouble(), state.viewportH.toDouble(), RulerMath.contentPxPerCm(document.dpi) * state.zoom, density)
         if (snapEngaged) {
             val a = snapRunStartEdge
             val b = snapCurrentEdge
             val pen = snapPenViewport
             if (a != null && b != null && pen != null) {
                 val cm = RulerMath.viewportLenToCm(a.distanceTo(b), state.zoom, document.dpi)
-                drawReadout(r, "%.1f cm".format(cm), pen + Pt(30.0, -30.0) * density, density, pal)
+                drawReadout(r, "%.1f cm".format(cm), pen + Pt(30.0, -30.0) * density, density, state.palette)
             }
         }
     }
 
-    /** The two rotation handles with permanent angle readouts: counter-clockwise from −x on the +x
-     *  side, clockwise from +x on the other. Dragging a handle spins the ruler about its centre. */
-    private fun drawRulerHandles(r: Renderer, density: Double, pal: Palette) {
-        val dist = rulerHandleDist()
-        val radius = ruler.handleRadiusPx()
-        // Readings are tied to the handle (not the screen side) so they never swap as the ruler turns:
-        // the +direction handle reads counter-clockwise from +x, the −direction handle clockwise from −x.
-        val phi = Math.toDegrees(atan2(ruler.direction().y, ruler.direction().x))
-        val ccwFromPlusX = ((-phi) % 360 + 360) % 360
-        val cwFromMinusX = (phi % 360 + 360) % 360
-        val handles = ruler.handleCenters(dist)
-        for (i in handles.indices) {
-            val h = handles[i]
-            r.fillCircle(h, radius, pal.menuBg.scaleAlpha(0.95))
-            r.strokeEllipse(h, radius, radius, Pen(pal.text, 1.4, cosmetic = true))
-            r.strokePolyline(arcPolyline(h, radius * 0.5, 25.0, 155.0, 10), Pen(pal.textDim, 1.3, cosmetic = true))
-            r.strokePolyline(arcPolyline(h, radius * 0.5, 205.0, 335.0, 10), Pen(pal.textDim, 1.3, cosmetic = true))
-            val deg = if (i == 0) ccwFromPlusX else cwFromMinusX
-            val outward = (h - ruler.center).normalized()
-            drawReadout(r, "%.0f°".format(deg), h + outward * (radius + 28.0 * density), density, pal)
-        }
-    }
-
-    /** cm/mm graduations on BOTH long edges; spacing scales with zoom; origin (0) at the ruler centre. */
-    private fun drawRulerTicks(r: Renderer, density: Double, pal: Palette, sMin: Double, sMax: Double) {
-        val cmPx = RulerMath.contentPxPerCm(document.dpi) * state.zoom
-        if (cmPx <= 0.0) return
-        val d = ruler.direction()
-        val n = ruler.normal()
-        val ht = ruler.thicknessPx / 2.0
-        val tickPen = Pen(pal.text, 1.0, cosmetic = true)
-        val labelFont = FontSpec(5.0 * density)
-        val showMinor = cmPx >= 46.0
-        val showLabels = cmPx >= 26.0
-        val unitPx = if (showMinor) cmPx / 10.0 else cmPx
-        val unitsPerLabel = if (showMinor) 10 else 1
-        val step = if (showMinor || cmPx >= 12.0) 1 else 5 // crowd guard when zoomed far out
-        var j = Math.ceil(sMin / unitPx).toInt()
-        val jMax = Math.floor(sMax / unitPx).toInt()
-        while (j <= jMax) {
-            if (step == 1 || j % step == 0) {
-                val mid = ruler.center + d * (j * unitPx)
-                val top = mid + n * ht
-                val bot = mid - n * ht
-                val len = when {
-                    !showMinor || j % 10 == 0 -> ht * 0.46
-                    j % 5 == 0 -> ht * 0.30
-                    else -> ht * 0.18
-                }
-                r.strokePolyline(listOf(top, top - n * len), tickPen)
-                r.strokePolyline(listOf(bot, bot + n * len), tickPen)
-                if (showLabels && j % unitsPerLabel == 0) drawTickLabel(r, abs(j / unitsPerLabel), mid, labelFont, pal.textDim)
-            }
-            j++
-        }
-    }
-
-    private fun drawTickLabel(r: Renderer, cm: Int, center: Pt, font: FontSpec, color: Rgba) {
-        val s = cm.toString()
-        val w = s.length * font.pointSize * 1.25 + 2.0
-        val h = font.pointSize * 2.1
-        r.drawText(s, Rect(center.x - w / 2.0, center.y - h / 2.0, w, h), font, color)
-    }
-
-    private fun drawRulerButtons(r: Renderer, pal: Palette) {
-        val radius = ruler.buttonRadiusPx()
-        for ((btn, c) in ruler.buttonCenters()) {
-            val active = when (btn) {
-                RulerButton.LOCK_POS -> ruler.lockPosition
-                RulerButton.LOCK_ANGLE -> ruler.lockAngle
-            }
-            r.fillCircle(c, radius, pal.menuBg.scaleAlpha(0.95))
-            r.strokeEllipse(c, radius, radius, Pen(if (active) pal.text else pal.border, 1.3, cosmetic = true))
-            val pen = Pen(if (active) pal.text else pal.textDim, 1.4, cosmetic = true)
-            when (btn) {
-                RulerButton.LOCK_POS -> {
-                    val rr = radius * 0.5
-                    r.strokeEllipse(c, rr * 0.5, rr * 0.5, pen)
-                    r.strokePolyline(listOf(Pt(c.x, c.y - rr), Pt(c.x, c.y - rr * 0.5)), pen)
-                    r.strokePolyline(listOf(Pt(c.x, c.y + rr * 0.5), Pt(c.x, c.y + rr)), pen)
-                    r.strokePolyline(listOf(Pt(c.x - rr, c.y), Pt(c.x - rr * 0.5, c.y)), pen)
-                    r.strokePolyline(listOf(Pt(c.x + rr * 0.5, c.y), Pt(c.x + rr, c.y)), pen)
-                }
-                RulerButton.LOCK_ANGLE -> {
-                    val s = radius * 0.5
-                    val v = Pt(c.x - s, c.y + s)
-                    r.strokePolyline(listOf(v, Pt(c.x + s, c.y + s)), pen)
-                    r.strokePolyline(listOf(v, Pt(c.x + s, c.y - s)), pen)
-                    r.strokePolyline(arcPolyline(v, s * 0.95, 0.0, -45.0, 6), pen)
-                }
-            }
-        }
-    }
-
-    private fun arcPolyline(center: Pt, radius: Double, startDeg: Double, endDeg: Double, segments: Int): List<Pt> {
-        val pts = ArrayList<Pt>(segments + 1)
-        for (i in 0..segments) {
-            val t = Math.toRadians(startDeg + (endDeg - startDeg) * i / segments)
-            pts.add(Pt(center.x + radius * cos(t), center.y + radius * sin(t)))
-        }
-        return pts
-    }
-
-    /** A small pill + text readout in viewport space, kept on-screen. */
+    /** A small pill of [text] about [at] in viewport space, kept on the screen. */
     private fun drawReadout(r: Renderer, text: String, at: Pt, density: Double, pal: Palette) {
-        val font = FontSpec(7.0 * density, bold = true)
-        val padX = 7.0 * density
-        val padY = 4.0 * density
-        val textW = text.length * font.pointSize * 1.25
-        val textH = font.pointSize * 2.1
-        val w = textW + padX * 2
-        val h = textH + padY * 2
-        val left = (at.x - w / 2.0).coerceIn(2.0, (state.viewportW - w - 2.0).coerceAtLeast(2.0))
-        val top = (at.y - h / 2.0).coerceIn(2.0, (state.viewportH - h - 2.0).coerceAtLeast(2.0))
-        r.fillRect(Rect(left, top, w, h), pal.menuBg.scaleAlpha(0.92))
-        r.strokeRect(Rect(left, top, w, h), Pen(pal.textDim, 1.2, cosmetic = true))
-        r.drawText(text, Rect(left + padX, top + padY, textW + 2.0, textH), font, pal.text)
+        val font = FontSpec(6.5 * density, FontFace.SANS, bold = true)
+        val h = 30.0 * density
+        val w = text.length * 7.6 * density + 22.0 * density
+        val x = at.x.coerceIn(w / 2.0 + 2.0, (state.viewportW - w / 2.0 - 2.0).coerceAtLeast(w / 2.0 + 2.0))
+        val y = at.y.coerceIn(h / 2.0 + 2.0, (state.viewportH - h / 2.0 - 2.0).coerceAtLeast(h / 2.0 + 2.0))
+        val reach = (w - h) / 2.0
+        fun pill(radius: Double, color: Rgba) =
+            r.fillDiskRibbon(floatArrayOf((x - reach).toFloat(), y.toFloat(), (x + reach).toFloat(), y.toFloat()), floatArrayOf(radius.toFloat(), radius.toFloat()), color)
+        pill(h / 2.0 + 1.0 * density, pal.border)
+        pill(h / 2.0, pal.menuBg)
+        val tall = font.pointSize * 2.45
+        r.drawText(text, Rect(x - w / 2.0, y - tall / 2.0, w, tall), font, pal.accent, TextFlags(wordWrap = false, alignLeft = false))
     }
 
     companion object {
@@ -5895,11 +5766,8 @@ class InteractionController(
         /** Ruler: a stylus-down within this (dp) of a long edge snaps the stroke to that edge. */
         const val RULER_SNAP_DP = 12.0
 
-        /** Ruler: finger hit radius (dp) for the on-ruler control buttons. */
-        const val RULER_BTN_HIT = 22.0
-
-        /** Ruler: finger hit radius (dp) for the rotation handles. */
-        const val RULER_HANDLE_HIT = 24.0
+        /** Efnotes: how far (dp) the bar on the ruler reaches from its middle, a little to spare. */
+        const val RULER_BAR_HALF_DP = 136.0
 
         /** Max finger drift (viewport px) from touch-down still counted as a tap (e.g. tap-to-dismiss). */
         const val TAP_SLOP = 12.0

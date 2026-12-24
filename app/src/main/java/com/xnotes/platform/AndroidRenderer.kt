@@ -151,6 +151,20 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
         canvas.drawRect(rect.left.toFloat(), rect.top.toFloat(), rect.right.toFloat(), rect.bottom.toFloat(), fillPaint)
     }
 
+    private val shadePaint by lazy { Paint(Paint.ANTI_ALIAS_FLAG) }
+    private val shadePlace by lazy { android.graphics.Matrix() }
+
+    override fun fillShaded(rect: Rect, colors: List<Rgba>, stops: FloatArray) {
+        val shader = shades.getOrPut(colors) {
+            android.graphics.LinearGradient(0f, 0f, 0f, 1f, IntArray(colors.size) { colors[it].toArgb() }, stops, android.graphics.Shader.TileMode.CLAMP)
+        }
+        shadePlace.setScale(1f, rect.h.toFloat())
+        shadePlace.postTranslate(0f, rect.top.toFloat())
+        shader.setLocalMatrix(shadePlace)
+        shadePaint.shader = shader
+        canvas.drawRect(rect.left.toFloat(), rect.top.toFloat(), rect.right.toFloat(), rect.bottom.toFloat(), shadePaint)
+    }
+
     override fun fillPolygon(points: List<Pt>, color: Rgba, rule: FillRule) {
         if (points.size < 3) return
         fillPaint.color = color.toArgb()
@@ -539,5 +553,8 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
     companion object {
         /** Long-edge cap (device px) for an on-screen image decode, so extreme zoom can't OOM. */
         private const val DECODE_CAP_PX = 4096
+
+        /** The shadings of [fillShaded] met so far, a pixel tall each and stretched to what they fill. */
+        private val shades = java.util.concurrent.ConcurrentHashMap<List<Rgba>, android.graphics.LinearGradient>()
     }
 }

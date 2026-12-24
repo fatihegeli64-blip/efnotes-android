@@ -917,6 +917,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         )
     }
     var rulerVisible by mutableStateOf(false)
+
+    /** Efnotes: how the ruler lies, for the bar on it; null until it is first shown. */
+    internal var rulerPose by mutableStateOf<com.xnotes.canvas.RulerPose?>(null)
         private set
     var wandEnabled by mutableStateOf(false)
         private set
@@ -2089,6 +2092,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         controller.onBareTap = { onCanvasTap?.invoke() }
         controller.onBookmarkCorner = { toggleBookmark(it) }
         controller.onUserDraggedView = { onCanvasDrag?.invoke() }
+        controller.onRulerMoved = { rulerPose = it }
         controller.onAudioTap = { pageIndex, local -> tapAudio(pageIndex, local) }
         controller.onUserMovedView = { AudioPlayback.userMoved(this) }
         // Whatever is added while this note records takes the recording's moment.
@@ -8799,6 +8803,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         controller.toggleRuler()
         rulerVisible = controller.rulerVisible()
     }
+
+    fun turnRuler(degrees: Int) = controller.turnRuler(degrees)
+    fun nudgeRuler(by: Pt) = controller.nudgeRuler(by)
+    fun toggleRulerPlaceLock() = controller.toggleRulerPlaceLock()
+    fun toggleRulerAngleLock() = controller.toggleRulerAngleLock()
 
     fun toggleWand() {
         controller.toggleWand()

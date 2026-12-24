@@ -1947,4 +1947,9 @@
     <string name="type_a_word">Type a word</string>
     <string name="type_to_search">Type the word you are looking for</string>
     <string name="search_results">results</string>
+    <string name="ruler_place">Place</string>
+    <string name="ruler_angle">Angle</string>
+    <string name="turn_ruler_left">Turn ruler left</string>
+    <string name="turn_ruler_right">Turn ruler right</string>
+    <string name="lay_ruler_level">Lay level</string>
 </resources>

@@ -8,8 +8,12 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
-/** Which on-ruler control a tap landed on. */
-enum class RulerButton { LOCK_POS, LOCK_ANGLE }
+/** Efnotes: where the ruler's bar stands ([bar], viewport px), how the ruler lies, and what holds it. */
+data class RulerPose(val bar: Pt, val angleRad: Double, val lockPosition: Boolean, val lockAngle: Boolean) {
+    /** How far the ruler leans from the horizontal, 0 to 90 degrees. */
+    val lean: Int
+        get() = Math.round(Math.toDegrees(abs(Math.IEEEremainder(angleRad, Math.PI)))).toInt()
+}
 
 /**
  * The on-screen straightedge: an **infinite band** fixed in screen space. It spans
@@ -64,36 +68,34 @@ class Ruler {
         return listOf(a + n, b + n, b - n, a - n)
     }
 
-    /** Visual radius of a control button (sized to sit within the body thickness). */
-    fun buttonRadiusPx(): Double = thicknessPx * 0.17
+    /**
+     * Efnotes: lie along [raw] (radians). A band half turned round is the same band, so the angle stays within
+     * a little past upright either way and what is written on the ruler never stands on its head.
+     */
+    fun turnTo(raw: Double) {
+        val near = angleRad + Math.IEEEremainder(raw - angleRad, Math.PI)
+        angleRad = if (near > MAX_ANGLE) near - Math.PI else if (near < -MAX_ANGLE) near + Math.PI else near
+    }
 
-    /** Centres of the control buttons, in order, straddling [center] along the centre line. */
-    fun buttonCenters(): List<Pair<RulerButton, Pt>> {
-        val step = buttonRadiusPx() * 2.6
-        val order = listOf(RulerButton.LOCK_POS, RulerButton.LOCK_ANGLE)
-        val mid = (order.size - 1) / 2.0
+    /** Efnotes: turn by [degrees], onto a whole degree. */
+    fun turnBy(degrees: Int) = turnTo(Math.toRadians((Math.round(Math.toDegrees(angleRad)) + degrees).toDouble()))
+
+    /** Efnotes: the point of the centre line nearest [center] where a bar reaching [half] each way stays inside [l]..[r] x [t]..[b]; [center] when none does. */
+    fun barCenter(half: Double, l: Double, t: Double, r: Double, b: Double): Pt {
         val d = direction()
-        return order.mapIndexed { i, b -> b to (center + d * ((i - mid) * step)) }
-    }
-
-    /** The control button within [tolerancePx] of [v], or null. */
-    fun hitButton(v: Pt, tolerancePx: Double): RulerButton? =
-        buttonCenters().firstOrNull { it.second.distanceTo(v) <= tolerancePx }?.first
-
-    /** Visual radius of a rotation handle. */
-    fun handleRadiusPx(): Double = thicknessPx * 0.20
-
-    /** The two rotation handles, [distPx] along the band each side of [center] (+direction first). */
-    fun handleCenters(distPx: Double): List<Pt> {
-        val d = direction() * distPx
-        return listOf(center + d, center - d)
-    }
-
-    /** Index (0 = +direction, 1 = −direction) of the handle within [tolerancePx] of [v], or null. */
-    fun hitHandle(v: Pt, distPx: Double, tolerancePx: Double): Int? {
-        val hs = handleCenters(distPx)
-        for (i in hs.indices) if (hs[i].distanceTo(v) <= tolerancePx) return i
-        return null
+        var lo = Double.NEGATIVE_INFINITY
+        var hi = Double.POSITIVE_INFINITY
+        fun within(at: Double, along: Double, from: Double, to: Double) {
+            if (abs(along) < 0.05) return
+            val reach = half * abs(along)
+            val x = (from + reach - at) / along
+            val y = (to - reach - at) / along
+            lo = maxOf(lo, minOf(x, y))
+            hi = minOf(hi, maxOf(x, y))
+        }
+        within(center.x, d.x, l, r)
+        within(center.y, d.y, t, b)
+        return if (lo > hi) center else center + d * 0.0.coerceIn(lo, hi)
     }
 
     /** Keep [center] inside the clear area [l]..[r] x [t]..[b], half a band in from its edges. */
@@ -106,7 +108,7 @@ class Ruler {
     /** Place a sensible default ruler the first time it is shown. */
     fun placeDefault(viewportW: Double, viewportH: Double, density: Double) {
         center = Pt(viewportW / 2.0, viewportH * 0.45)
-        thicknessPx = 112.0 * density
+        thicknessPx = 104.0 * density
         angleRad = 0.0
         initialized = true
     }
@@ -114,6 +116,9 @@ class Ruler {
     companion object {
         /** Magnetic pull of the horizontal/vertical orientations, in degrees. */
         const val AXIS_SNAP_DEG = 4.0
+
+        /** Efnotes: the furthest the ruler leans before it reads the other way up, a little past upright so it does not flicker there. */
+        private val MAX_ANGLE = Math.toRadians(100.0)
 
         /**
          * Snap [raw] (radians, any winding) to the nearest horizontal/vertical orientation
@@ -182,4 +187,15 @@ object RulerMath {
      */
     fun viewportLenToCm(viewportPx: Double, zoom: Double, dpi: Int): Double =
         contentPxToCm(viewportPx / zoom, dpi)
+
+    /** Efnotes: how many millimetres apart the lines stand when a millimetre is [mmDp] on screen. */
+    fun lineStep(mmDp: Double): Int = STEPS.first { it * mmDp >= MIN_LINE_GAP_DP }
+
+    /** Efnotes: how many centimetres apart the numbers stand when a millimetre is [mmDp] on screen. */
+    fun numberStep(mmDp: Double): Int = NUMBERS.first { it * 10 * mmDp >= MIN_NUMBER_GAP_DP }
+
+    private const val MIN_LINE_GAP_DP = 2.7
+    private const val MIN_NUMBER_GAP_DP = 22.0
+    private val STEPS = generateSequence(listOf(1, 5, 10)) { l -> l.map { it * 10 } }.flatten()
+    private val NUMBERS = generateSequence(listOf(1, 2, 5)) { l -> l.map { it * 10 } }.flatten()
 }

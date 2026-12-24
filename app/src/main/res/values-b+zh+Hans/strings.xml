@@ -1206,4 +1206,9 @@
     <string name="type_a_word">输入文字</string>
     <string name="type_to_search">输入要查找的文字</string>
     <string name="search_results">个结果</string>
+    <string name="ruler_place">位置</string>
+    <string name="ruler_angle">角度</string>
+    <string name="turn_ruler_left">向左旋转直尺</string>
+    <string name="turn_ruler_right">向右旋转直尺</string>
+    <string name="lay_ruler_level">恢复水平</string>
 </resources>

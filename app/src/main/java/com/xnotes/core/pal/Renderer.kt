@@ -137,6 +137,10 @@ interface Renderer {
     // --- fills ---
     fun fillBackground(rect: Rect, color: Rgba)
     fun fillRect(rect: Rect, color: Rgba)
+
+    /** Efnotes: fill [rect] shading down from the first of [colors] to the last, each reached at its of [stops] (0 to 1). The default is flat. */
+    fun fillShaded(rect: Rect, colors: List<Rgba>, stops: FloatArray) = fillRect(rect, colors[colors.size / 2])
+
     fun fillPolygon(points: List<Pt>, color: Rgba, rule: FillRule = FillRule.NONZERO)
     fun fillCircle(center: Pt, radius: Double, color: Rgba)
     fun fillEllipse(center: Pt, rx: Double, ry: Double, color: Rgba)

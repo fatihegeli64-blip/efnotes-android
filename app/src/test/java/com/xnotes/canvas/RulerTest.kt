@@ -3,7 +3,6 @@ package com.xnotes.canvas
 import com.xnotes.core.geometry.Pt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -59,23 +58,57 @@ class RulerTest {
         assertEquals(Pt(70.0, 90.0), q[3])
     }
 
-    @Test fun handles() {
-        val r = ruler() // centre (100,100), horizontal, thickness 20 -> handleRadius 4
-        val hs = r.handleCenters(50.0)
-        assertEquals(Pt(150.0, 100.0), hs[0]) // +direction
-        assertEquals(Pt(50.0, 100.0), hs[1])  // −direction
-        assertEquals(0, r.hitHandle(Pt(150.0, 100.0), 50.0, r.handleRadiusPx()))
-        assertEquals(1, r.hitHandle(Pt(50.0, 100.0), 50.0, r.handleRadiusPx()))
-        assertNull(r.hitHandle(Pt(100.0, 100.0), 50.0, r.handleRadiusPx())) // centre misses both
+    @Test fun halfTurnedRoundItIsTheSameRuler() {
+        val r = ruler()
+        r.turnTo(Math.toRadians(80.0))
+        r.turnTo(Math.toRadians(95.0))
+        assertEquals("a little past upright it holds", 95.0, Math.toDegrees(r.angleRad), 1e-9)
+        r.turnTo(Math.toRadians(103.0))
+        assertEquals("then it reads the other way up", -77.0, Math.toDegrees(r.angleRad), 1e-9)
+        r.turnTo(Math.toRadians(-85.0))
+        assertEquals("and does not flicker back", -85.0, Math.toDegrees(r.angleRad), 1e-9)
+        r.turnTo(Math.toRadians(180.0 + 30.0))
+        assertEquals(30.0, Math.toDegrees(r.angleRad), 1e-9)
     }
 
-    @Test fun hitButton() {
-        val r = ruler()
-        val centers = r.buttonCenters()
-        assertEquals(2, centers.size)
-        val (btn, at) = centers[0]
-        assertEquals(btn, r.hitButton(at, r.buttonRadiusPx()))
-        assertNull(r.hitButton(Pt(100.0, 200.0), r.buttonRadiusPx()))
+    @Test fun turnsByWholeDegrees() {
+        val r = ruler(Math.toRadians(12.4))
+        r.turnBy(1)
+        assertEquals(13.0, Math.toDegrees(r.angleRad), 1e-9)
+        repeat(20) { r.turnBy(-1) }
+        assertEquals(-7.0, Math.toDegrees(r.angleRad), 1e-9)
+        assertEquals(7, RulerPose(r.center, r.angleRad, false, false).lean)
+        assertEquals(85, RulerPose(r.center, Math.toRadians(95.0), false, false).lean)
+    }
+
+    @Test fun itsBarSlidesAlongItToStayOnTheScreen() {
+        val r = ruler() // centre (100, 100)
+        assertEquals(Pt(100.0, 100.0), r.barCenter(40.0, 0.0, 0.0, 400.0, 300.0))
+        r.center = Pt(20.0, 100.0)
+        assertEquals(Pt(40.0, 100.0), r.barCenter(40.0, 0.0, 0.0, 400.0, 300.0))
+        r.center = Pt(395.0, 100.0)
+        assertEquals(Pt(360.0, 100.0), r.barCenter(40.0, 0.0, 0.0, 400.0, 300.0))
+        r.turnTo(PI / 2)
+        r.center = Pt(395.0, 290.0)
+        val up = r.barCenter(40.0, 0.0, 0.0, 400.0, 300.0)
+        assertEquals(395.0, up.x, 1e-9)
+        assertEquals(260.0, up.y, 1e-9)
+        assertEquals("no room for it anywhere", r.center, r.barCenter(400.0, 0.0, 0.0, 400.0, 300.0))
+    }
+
+    @Test fun linesAndNumbersKeepApartAtAnyZoom() {
+        assertEquals(1, RulerMath.lineStep(5.8))
+        assertEquals(1, RulerMath.numberStep(5.8))
+        assertEquals(5, RulerMath.lineStep(1.7))
+        assertEquals(2, RulerMath.numberStep(1.7))
+        assertEquals(10, RulerMath.lineStep(0.4))
+        assertEquals(10, RulerMath.numberStep(0.4))
+        var mm = 0.02
+        while (mm < 60.0) {
+            assertTrue(RulerMath.lineStep(mm) * mm >= 2.7)
+            assertTrue(RulerMath.numberStep(mm) * 10 * mm >= 22.0)
+            mm *= 1.1
+        }
     }
 
     @Test fun snapToAxesPullsNearbyAngles() {

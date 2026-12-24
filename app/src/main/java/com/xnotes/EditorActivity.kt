@@ -1965,6 +1965,7 @@ private fun EditorPane(
                             com.xnotes.ui.EmojiMenu(editor)
                             com.xnotes.ui.FlowTableMenu(editor)
                             com.xnotes.ui.TableChrome(editor)
+                            com.xnotes.ui.RulerBar(editor)
                             ZoomPill(editor)
                         }
                     }
