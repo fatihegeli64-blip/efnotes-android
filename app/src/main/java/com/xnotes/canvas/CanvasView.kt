@@ -440,12 +440,16 @@ class CanvasView @JvmOverloads constructor(
         if (asideExecutor?.isShutdown != false) {
             asideExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "xnotes-aside").apply { isDaemon = true } }
         }
+        com.xnotes.platform.ImageDecoder.addListener(imageLanded)
         startDebugTick() // resume the HUD ticker if it was left enabled across a detach/reattach
     }
+
+    private val imageLanded = com.xnotes.platform.ImageDecoder.Listener { invalidate() }
 
     override fun onDetachedFromWindow() {
         cacheExecutor?.shutdown()
         asideExecutor?.shutdown()
+        com.xnotes.platform.ImageDecoder.removeListener(imageLanded)
         mainHandler.removeCallbacks(leavesAhead)
         faces.forget()
         state?.bookShown = null
@@ -597,7 +601,7 @@ class CanvasView @JvmOverloads constructor(
             canvas.clipRect(onCover)
         }
 
-        val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE }
+        val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE; live = true }
         val origin = st.origin()
         r.save()
         r.translate(origin.x, origin.y)
@@ -1061,7 +1065,7 @@ class CanvasView @JvmOverloads constructor(
 
     private fun drawPagesAt(canvas: Canvas, st: CanvasState, pages: List<Int>, origin: Pt, borders: Boolean = st.pageBorders) {
         if (pages.isEmpty()) return
-        val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE }
+        val r = AndroidRenderer(canvas).apply { mathPace = MathRendering.Pace.LIVE; live = true }
         r.save()
         r.translate(origin.x, origin.y)
         r.scale(st.zoom, st.zoom)
@@ -1426,7 +1430,9 @@ class CanvasView @JvmOverloads constructor(
             add(System.identityHashCode(item)); add(st.highlighterStamp(item)); add(item.bounds().hashCode()); add(item.renderColor.hashCode()); add(if (st.isLiftedItem(item)) 1 else 0)
         }
         add(System.identityHashCode(st.fade))
-        add(st.liftedLook(page))
+        val lifted = st.liftedLook(page)
+        add(lifted)
+        if (lifted != 0) add(com.xnotes.platform.ImageDecoder.landings)
         return "$h|${st.zoom}|${st.pageBorders}|${st.flowLifted}|${page.items.size}"
     }
 

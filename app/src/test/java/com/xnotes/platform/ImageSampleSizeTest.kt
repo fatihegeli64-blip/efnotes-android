@@ -40,4 +40,15 @@ class ImageSampleSizeTest {
             assertTrue(w / (ss * 2) < box || h / (ss * 2) < box)
         }
     }
+
+    @Test
+    fun `the nearest sizes are looked for first, the finer of two as near`() {
+        assertEquals(listOf(2, 8, 1, 16, 32, 64, 128, 256), stepsNear(4))
+        assertEquals(listOf(2, 4, 8, 16, 32, 64), stepsNear(1))
+    }
+
+    @Test
+    fun `a size never stands in for itself`() {
+        for (ss in listOf(1, 2, 4, 8, 16, 32)) assertEquals(false, ss in stepsNear(ss))
+    }
 }

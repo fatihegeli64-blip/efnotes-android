@@ -88,9 +88,96 @@ object ImageDecoder {
             inSampleSize = ss
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val bmp = BitmapFactory.decodeFile(path, opts)?.let(::fitRasterCap) ?: return null
+        val bmp = halved(path, size, ss) ?: BitmapFactory.decodeFile(path, opts)?.let(::fitRasterCap) ?: return null
         bitmapCache.put(key, bmp)
         return bmp
+    }
+
+    /** Efnotes: step [ss] made out of a finer one still held, which costs a fraction of going through the file again; null if none is. */
+    private fun halved(path: String, size: ImageSize, ss: Int): Bitmap? {
+        var from = ss shr 1
+        while (from >= 1) {
+            val held = bitmapCache.get("$path@$from")
+            // One the cap cut down is less than its step says.
+            if (held != null && held.width >= size.width / from && held.height >= size.height / from) {
+                var bmp: Bitmap = held
+                while (from < ss) {
+                    val next = Bitmap.createScaledBitmap(bmp, (bmp.width / 2).coerceAtLeast(1), (bmp.height / 2).coerceAtLeast(1), true)
+                    if (bmp !== held && bmp !== next) bmp.recycle()
+                    bmp = next
+                    from = from shl 1
+                }
+                return bmp
+            }
+            from = from shr 1
+        }
+        return null
+    }
+
+    /**
+     * Efnotes: [cachedSampledFile] for a picture the screen is waiting on: while another sample step of it is
+     * held, that one is what there is to draw, and the right one is read aside ([Listener]s hear of it).
+     * Only a picture of which nothing is held is read here and now.
+     */
+    fun liveSampledFile(path: String, maxWidth: Int, maxHeight: Int): Bitmap? {
+        val mw = maxWidth.coerceAtLeast(1)
+        val mh = maxHeight.coerceAtLeast(1)
+        if (isVector(path)) return renderSvg(path, mw, mh)
+        val size = rasterSize(path) ?: return null
+        val ss = sampleSize(size.width, size.height, mw, mh)
+        bitmapCache.get("$path@$ss")?.let { return it }
+        var held: Bitmap? = null
+        for (step in stepsNear(ss)) {
+            held = bitmapCache.get("$path@$step") ?: continue
+            break
+        }
+        if (held == null) return cachedSampledFile(path, mw, mh)
+        readAside(path, ss, mw, mh)
+        return held
+    }
+
+    /** Told on the main thread that a size asked for by [liveSampledFile] is there to draw. */
+    fun interface Listener {
+        fun landed()
+    }
+
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<Listener>()
+
+    fun addListener(l: Listener) {
+        listeners.addIfAbsent(l)
+    }
+
+    fun removeListener(l: Listener) {
+        listeners.remove(l)
+    }
+
+    /** How many sizes have landed so far: what a picture of the page that shows one tells itself apart by. */
+    @Volatile var landings = 0
+        private set
+
+    private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    private val reader by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "xnotes-image").apply { isDaemon = true } }
+    }
+
+    private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    // Sizes the cache could not keep: asked for again on every frame, they would only be read for ever.
+    private val unkept = LruCache<String, Boolean>(64)
+
+    private fun readAside(path: String, step: Int, maxWidth: Int, maxHeight: Int) {
+        val key = "$path@$step"
+        if (unkept.get(key) != null || !asked.add(key)) return
+        reader.execute {
+            val read = runCatching { cachedSampledFile(path, maxWidth, maxHeight) }.getOrNull()
+            if (read == null || bitmapCache.get(key) == null) unkept.put(key, true)
+            asked.remove(key)
+            main.post {
+                landings++
+                for (l in listeners) l.landed()
+            }
+        }
     }
 
     // A whole 50 MP photo is past the hardware canvas's 100 MB draw limit, so the cap holds it to 64 MB.
@@ -107,6 +194,7 @@ object ImageDecoder {
     /** Drops the decoded and parsed images; they come back when next drawn. */
     fun trim() {
         bitmapCache.evictAll()
+        unkept.evictAll()
         svgCache.evictAll()
     }
 
@@ -433,3 +521,13 @@ internal fun sampleSize(w: Int, h: Int, reqW: Int, reqH: Int): Int {
     while (w / (ss * 2) >= reqW && h / (ss * 2) >= reqH) ss *= 2
     return ss
 }
+
+/** The sample steps to look for in place of [ss], the likest first: of two as far off, the finer. Top level for JVM tests. */
+internal fun stepsNear(ss: Int): List<Int> = buildList {
+    for (far in 1..MAX_STEPS_OFF) {
+        if (ss shr far >= 1) add(ss shr far)
+        add(ss shl far)
+    }
+}
+
+private const val MAX_STEPS_OFF = 6
