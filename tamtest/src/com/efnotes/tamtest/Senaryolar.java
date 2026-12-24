@@ -38,6 +38,7 @@ final class Senaryolar {
             case "solmenu": new Menuler(s).solMenu(Integer.parseInt(a.getString("tur", "100"))); break;
             case "menukitaplik": new Menuler(s).kitaplik(); break;
             case "etki": new Etki(s).kos(); break;
+            case "masa": new Masa(s).kos(); break;
             case "kitaplik": new Kitaplik(s).kos(); break;
             case "navigasyon": new Navigasyon(s).kos(); break;
             case "profil": new Profil(s).kos(Integer.parseInt(a.getString("dakika", "25"))); break;

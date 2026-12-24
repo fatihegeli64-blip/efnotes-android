@@ -156,7 +156,7 @@ final class Etki extends Ortak {
         }
         ayar("toolbar_position", "top", "toolbar_floating", true, "toolbar_size", "regular");
         // Görünüm bileşimleri: köşe × cam × masa.
-        for (String kose : new String[]{"sharp", "soft"}) for (boolean cam : new boolean[]{true, false}) for (String masa : new String[]{"plain", "glow", "aurora", "night"}) {
+        for (String kose : new String[]{"sharp", "soft"}) for (boolean cam : new boolean[]{true, false}) for (String masa : new String[]{"plain", "linen", "walnut", "night"}) {
             ayar("corner_style", kose, "liquid_glass", cam, "desk_style", masa);
             ac(K); bekle(1200); s.resim("bilesim-" + kose + "-" + cam + "-" + masa);
             s.denetle("etki", "bilesim-" + kose + "-" + cam + "-" + masa, defterde() && s.ayakta("bilesim"));
