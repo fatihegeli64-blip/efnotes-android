@@ -18,7 +18,7 @@ final class Masa extends Ortak {
     private double[] masa() {
         Bitmap b = s.tamResim();
         if (b == null) return new double[4];
-        int x0 = (int) (w * .06f), gen = (int) (w * .28f), y0 = (int) (h * .895f), yuk = (int) (h * .06f);
+        int x0 = (int) (w * .06f), gen = (int) (w * .28f), y0 = (int) (h * .83f), yuk = (int) (h * .055f); // kitabın altı ile "Sayfa eklendi" şeridinin arası
         int[] p = new int[gen * yuk];
         b.getPixels(p, 0, gen, x0, y0, gen, yuk);
         b.recycle();
@@ -119,11 +119,22 @@ final class Masa extends Ortak {
         Ayarlar a = new Ayarlar(s);
         ayar("desk_style", "plain", "ui_appearance", "light", "corner_style", "rounded", "liquid_glass", false);
         a.ayarlaraGit(); bekle(600);
-        s.kareSifirla();
+        // Aynı makinede öteki sayfalarla yan yana: ilk tur soğuk, ikincisi sınıfları yüklenmiş.
+        double[] enUzun = new double[2];
+        for (int tur = 0; tur < 2; tur++) for (String ad : new String[]{"Kalem", "Görünüm", "Araç çubuğu", "Defterler"}) {
+            s.durul(1500);
+            s.kareSifirla();
+            long t = simdi();
+            boolean acildi = a.sayfayaDokun(ad);
+            bekle(1100);
+            Surucu.Kare k = s.kareOku();
+            s.not("sayfa-acilis", Surucu.j("sayfa", ad, "tur", tur, "acildi", acildi, "uiEn", k.uiEn, "uiOrt", k.uiOrt, "uzunlar", k.uzunlar(t)));
+            if (ad.equals("Görünüm")) { enUzun[tur] = k.uiEn; if (tur == 0) s.denetle("gorunum", "ilk-acilista-yerinde", s.var("Keten") && s.var("Otomatik")); }
+            s.geri(); bekle(700);
+        }
+        s.denetle("gorunum", "takilmadan-acilir", enUzun[0] < 100 && enUzun[1] < 60, "ilk", enUzun[0], "ikinci", enUzun[1]);
         s.denetle("gorunum", "acildi", a.sayfayaDokun("Görünüm") && s.bekle("Keten", 4000) != null);
         bekle(900);
-        Surucu.Kare k = s.kareOku();
-        s.denetle("gorunum", "takilmadan-acilir", k.uiEn < 100, "uiEn", k.uiEn, "uiP95", k.uiP95);
         s.resim("gorunum-duz");
         s.dok("gorunum");
         List<Surucu.Dugum> l = s.ekran();
