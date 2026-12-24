@@ -56,7 +56,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -849,7 +848,7 @@ private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
                     }
                     val k = minOf(168.0 / w.coerceAtLeast(1.0), 172.0 / h.coerceAtLeast(1.0))
                     val paper = p.pageColor?.toComposeColor() ?: LocalPalette.current.let { if (it.isDark) it.surface.toComposeColor() else PREVIEW_PAPER }
-                    Box(Modifier.size((w * k).dp.coerceAtLeast(6.dp), (h * k).dp.coerceAtLeast(6.dp)).shadow(8.dp, RoundedCornerShape(4.dp)).background(paper, RoundedCornerShape(4.dp)))
+                    Box(Modifier.size((w * k).dp.coerceAtLeast(6.dp), (h * k).dp.coerceAtLeast(6.dp)).paintedShade(8.dp, RoundedCornerShape(4.dp)).background(paper, RoundedCornerShape(4.dp)))
                     Text(
                         e.newNoteStem(emptySet()), color = LocalPalette.current.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 14.dp),

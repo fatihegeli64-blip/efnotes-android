@@ -68,13 +68,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -284,7 +284,7 @@ private val COVER_SHAPE = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp
 @Composable
 internal fun BookCover(w: Dp, h: Dp, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(w, h).shadow(4.dp, COVER_SHAPE).clip(COVER_SHAPE).drawWithContent {
+        Modifier.size(w, h).paintedShade(4.dp, COVER_SHAPE).clip(COVER_SHAPE).drawWithContent {
             drawContent()
             drawRect(
                 Brush.horizontalGradient(
@@ -304,7 +304,7 @@ internal fun PageStack(w: Dp, h: Dp, paper: Rgba, content: @Composable (Dp, Dp) 
     val lift = 3.dp
     Box(Modifier.size(w, h)) {
         Box(Modifier.offset(lift, lift).size(w - lift, h - lift).background(ColorMath.darken(paper, 0.06).toComposeColor()).border(1.dp, edge))
-        Box(Modifier.size(w - lift, h - lift).shadow(3.dp).background(paper.toComposeColor()).border(1.dp, edge)) { content(w - lift, h - lift) }
+        Box(Modifier.size(w - lift, h - lift).paintedShade(3.dp, RectangleShape).background(paper.toComposeColor()).border(1.dp, edge)) { content(w - lift, h - lift) }
     }
 }
 

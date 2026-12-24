@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -74,7 +73,7 @@ internal fun EfnotesLookCard(p: Preferences, update: (Preferences) -> Unit) {
             val ink = palette.text.toComposeColor().copy(alpha = 0.8f)
             Row(
                 Modifier.align(Alignment.TopCenter).padding(start = 20.dp, end = 20.dp, top = 15.dp).fillMaxWidth().height(36.dp)
-                    .shadow(5.dp, RoundedCornerShape(18.dp))
+                    .paintedShade(5.dp, RoundedCornerShape(18.dp))
                     .background(if (palette.isDark) Color(0xF0222430) else Color(0xF2FFFFFF), RoundedCornerShape(18.dp))
                     .padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -88,7 +87,7 @@ internal fun EfnotesLookCard(p: Preferences, update: (Preferences) -> Unit) {
             }
             Row(
                 Modifier.align(Alignment.TopCenter).padding(top = 64.dp).size(196.dp, 84.dp)
-                    .shadow(8.dp, RoundedCornerShape(7.dp))
+                    .paintedShade(8.dp, RoundedCornerShape(7.dp))
                     .background(palette.bookCover.toComposeColor(), RoundedCornerShape(7.dp))
                     .padding(5.dp),
                 horizontalArrangement = Arrangement.spacedBy(1.dp),

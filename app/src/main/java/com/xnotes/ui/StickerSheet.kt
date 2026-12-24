@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -341,7 +340,7 @@ private fun PackFan(first: List<Found>) {
     val shape = MaterialTheme.shapes.medium
     @Composable
     fun card(at: Int, turn: Float, x: Dp, y: Dp) = Box(
-        Modifier.offset(x, y).rotate(turn).size(54.dp).shadow(1.5.dp, shape).background(cardFill(), shape).border(1.dp, palette.border.toComposeColor(), shape).padding(7.dp),
+        Modifier.offset(x, y).rotate(turn).size(54.dp).paintedShade(1.5.dp, shape).background(cardFill(), shape).border(1.dp, palette.border.toComposeColor(), shape).padding(7.dp),
         contentAlignment = Alignment.Center,
     ) {
         val found = first.getOrNull(at)

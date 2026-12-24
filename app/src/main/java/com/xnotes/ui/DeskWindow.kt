@@ -44,14 +44,21 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -67,6 +74,7 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.sqrt
 import kotlinx.coroutines.flow.first
 
 /*
@@ -106,6 +114,39 @@ private fun Modifier.windowSheet(): Modifier {
     return shadow(18.dp, shape).clip(shape).background(palette.desk.toComposeColor()).efnotesDesk(palette)
         .border(1.dp, palette.border.toComposeColor(), shape)
 }
+
+/**
+ * The soft shade under a picture lying in a window, [height] off it. It is painted with the picture rather
+ * than cast by the system's own light, whose shade moves with the place on the screen: scrolled, and stretched
+ * at an end, a picture there kept losing it and getting it back.
+ */
+internal fun Modifier.paintedShade(height: Dp, shape: Shape): Modifier = drawWithCache {
+    val face = when (val o = shape.createOutline(size, layoutDirection, this)) {
+        is Outline.Rounded -> o.roundRect
+        is Outline.Rectangle -> RoundRect(o.rect)
+        is Outline.Generic -> RoundRect(o.path.getBounds())
+    }
+    val reach = height.toPx() * 1.6f
+    val fall = height.toPx() * 0.35f
+    // Laid one over the other, each a little smaller, they fade out toward the edge with no step to be seen.
+    val rings = List(SHADE_RINGS) { i ->
+        val out = reach * (1f - sqrt((i + 0.5f) / SHADE_RINGS))
+        fun round(r: CornerRadius) = CornerRadius(r.x + out, r.y + out)
+        Path().apply {
+            addRoundRect(
+                RoundRect(
+                    face.left - out, face.top - out + fall, face.right + out, face.bottom + out + fall,
+                    round(face.topLeftCornerRadius), round(face.topRightCornerRadius), round(face.bottomRightCornerRadius), round(face.bottomLeftCornerRadius),
+                ),
+            )
+        }
+    }
+    onDrawBehind { rings.forEach { drawPath(it, SHADE_RING) } }
+}
+
+/** How many rings a [paintedShade] is laid of, and what each adds to it. */
+private const val SHADE_RINGS = 14
+private val SHADE_RING = Color.Black.copy(alpha = 0.0105f)
 
 /** Takes the taps meant for nothing in a window, so they never reach what lies behind it. */
 private fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures { } }

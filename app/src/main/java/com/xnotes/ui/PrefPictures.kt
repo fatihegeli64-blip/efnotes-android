@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -105,7 +104,7 @@ internal fun ToolbarPreview(look: ToolbarLook, colours: List<Color>) {
     val vertical = look.position.vertical
     BoxWithConstraints(Modifier.fillMaxWidth().height(164.dp).clipToBounds().background(previewWash())) {
         // The page the bar works on, reaching past the edges the bar is not on.
-        val paper = Modifier.shadow(6.dp, RoundedCornerShape(5.dp)).background(PREVIEW_PAPER, RoundedCornerShape(5.dp)).ruled(15.dp)
+        val paper = Modifier.paintedShade(6.dp, RoundedCornerShape(5.dp)).background(PREVIEW_PAPER, RoundedCornerShape(5.dp)).ruled(15.dp)
         val pageWidth = minOf(330.dp, maxWidth - 40.dp)
         when (look.position) {
             ToolbarPosition.TOP -> Box(Modifier.align(Alignment.BottomCenter).offset(y = 8.dp).size(pageWidth, 164.dp - deep - 24.dp).then(paper))
@@ -130,7 +129,7 @@ internal fun ToolbarPreview(look: ToolbarLook, colours: List<Color>) {
             )
             .then(if (look.floating) Modifier.padding(if (vertical) 14.dp else 16.dp) else Modifier)
             .then(if (look.floating) Modifier else if (vertical) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
-            .shadow(6.dp, shape)
+            .paintedShade(6.dp, shape)
             .background(palette.menuBg.toComposeColor(), shape)
         val ink = palette.text.toComposeColor().copy(alpha = 0.85f)
         @Composable

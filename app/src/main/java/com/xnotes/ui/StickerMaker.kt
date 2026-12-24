@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -504,7 +503,7 @@ private fun TablePill(padding: Dp = 14.dp, filled: Boolean = false, content: @Co
     val palette = LocalPalette.current
     val shape = if (padding > 0.dp) RoundedCornerShape(20.dp) else MaterialTheme.shapes.medium
     Row(
-        Modifier.shadow(2.dp, shape).background(if (filled) palette.accent.toComposeColor() else palette.menuBg.toComposeColor(), shape)
+        Modifier.paintedShade(2.dp, shape).background(if (filled) palette.accent.toComposeColor() else palette.menuBg.toComposeColor(), shape)
             .border(1.dp, if (filled) Color.Transparent else palette.border.toComposeColor(), shape).clip(shape).heightIn(min = 40.dp).padding(horizontal = padding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (padding > 0.dp) 10.dp else 0.dp),
