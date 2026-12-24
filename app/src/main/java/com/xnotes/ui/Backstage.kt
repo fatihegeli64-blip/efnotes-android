@@ -133,6 +133,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
@@ -1968,9 +1969,19 @@ private fun ExplorerSection(
                         // Long-press gate: only a held, near-stationary single finger qualifies. A quick
                         // lift (tap), an early move (scroll) or a second finger (pinch) returns from the
                         // timeout normally so the body keeps those; holding past it throws, which is the signal.
+                        // A lift the app only gets to late, busy past the timeout, says itself how long it was held.
+                        var lifted: PointerInputChange? = null
                         val longPress = try {
                             withTimeout(viewConfiguration.longPressTimeoutMillis) {
                                 while (true) {
+                                    val up = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull()
+                                    if (up != null && up.id == down.id && !up.pressed && !up.isConsumed &&
+                                        up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis &&
+                                        (up.position - down.position).getDistance() <= viewConfiguration.touchSlop
+                                    ) {
+                                        lifted = up
+                                        return@withTimeout true
+                                    }
                                     val e = awaitPointerEvent()
                                     val c = e.changes.firstOrNull { it.id == down.id }
                                     if (c == null || !c.pressed || c.isConsumed) return@withTimeout false
@@ -1987,8 +1998,9 @@ private fun ExplorerSection(
                         val winDown = boxCoords?.localToWindow(down.position) ?: return@awaitEachGesture
                         val spot = fileSpots.entries.firstOrNull { it.value.isAttached && it.value.boundsInWindow().contains(winDown) } ?: return@awaitEachGesture
                         val hit = (filesNow.value + pinnedNow.value + timeline?.files.orEmpty()).firstOrNull { it.documentUri == spot.key }?.takeIf { !it.cloud }
+                        lifted?.consume()
                         if (hit == null || held != null) {
-                            do {
+                            if (lifted == null) do {
                                 val e = awaitPointerEvent(PointerEventPass.Initial)
                                 e.changes.forEach { it.consume() }
                             } while (e.changes.any { it.id == down.id && it.pressed })
@@ -2008,7 +2020,7 @@ private fun ExplorerSection(
                         var pos = winDown
                         var away = false
                         // Every event is taken in the Initial pass, ahead of the tile, so its click can't follow the hold.
-                        while (true) {
+                        while (lifted == null) {
                             val e = awaitPointerEvent(PointerEventPass.Initial)
                             val c = e.changes.firstOrNull { it.id == down.id } ?: break
                             // Read the delta before consuming: positionChange() reports zero once consumed.
