@@ -50,6 +50,32 @@ class StrokeContainsTest {
         assertTrue("the points should land on ink too: $hits", hits > 500)
     }
 
+    @Test fun aStrokeNotDrawnYetAnswersTheSame() {
+        val r = Random(23)
+        var hits = 0
+        for (tool in listOf(Tool.PEN, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER)) for (width in listOf(0.6, 4.0, 40.0)) repeat(4) {
+            val cfg = com.xnotes.core.tools.ToolDefaults.configFor(tool).copy(baseWidth = width)
+            val n = if (it == 0) 1 else 24
+            val s = Stroke(tool, cfg, List(n) { i -> Sample(50 + i * 4.0, 60 + 30 * sin(i * 0.7), 0.2 + 0.8 * r.nextDouble(), i * 9.0) }.toMutableList())
+            val b = s.bounds()
+            repeat(300) {
+                val p = Pt(b.left - 4 + r.nextDouble() * (b.w + 8), b.top - 4 + r.nextDouble() * (b.h + 8))
+                val want = truth(s, p)
+                if (want) hits++
+                s.invalidate()
+                assertEquals("$tool $width at $p", want, s.contains(p))
+            }
+        }
+        assertTrue("the points should land on ink too: $hits", hits > 500)
+    }
+
+    @Test fun aPressFarFromAStrokeDoesNotShapeIt() {
+        val s = wave(Random(5), 3.0)
+        assertFalse(s.contains(Pt(s.xAt(29) + 60, s.yAt(29))))
+        assertFalse("its ribbon was worked out for nothing", s.hasGeometry)
+        assertTrue(s.contains(Pt(s.geometry().cx(10), s.geometry().cy(10))))
+    }
+
     @Test fun boxFollowsAMovedStroke() {
         val s = wave(Random(3), 6.0)
         val on = Pt(s.xAt(10), s.yAt(10))

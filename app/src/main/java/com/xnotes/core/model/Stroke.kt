@@ -789,6 +789,13 @@ class Stroke(
     /** `p` within the swept disc: inside any sample's disc (catching the dot, ends and joins) or
      *  inside the ribbon body. */
     override fun contains(p: Pt): Boolean {
+        // A page just turned to is pressed before its ink is drawn: the samples' own box, far cheaper than
+        // the ribbon, turns away all but the strokes under the press.
+        if (cachedBounds == null && wet == null && tip == null && pts.n > 0) {
+            val raw = rawBounds()
+            val reach = ribbonReach() + BOX_SLACK
+            if (p.x < raw.left - reach || p.x > raw.right + reach || p.y < raw.top - reach || p.y > raw.bottom + reach) return false
+        }
         // A press asks every stroke on the page: the box, kept from drawing, turns nearly all away.
         val box = bounds()
         if (p.x < box.left - BOX_SLACK || p.x > box.right + BOX_SLACK || p.y < box.top - BOX_SLACK || p.y > box.bottom + BOX_SLACK) return false
@@ -803,6 +810,13 @@ class Stroke(
         }
         return g.bodyContains(p)
     }
+
+    /**
+     * More than the ribbon ever reaches past the box of its samples. Smoothing only pulls the line in, and speed and taper
+     * only thin it, so that is half its width at full pressure, widened by the nib's slant; twice that, to be safe.
+     */
+    private fun ribbonReach(): Double =
+        config.baseWidth * maxOf(1.0, config.pressureMinFactor) * (1.0 + StrokeEngine.DOT_DIR_Y * maxOf(0.0, config.directionStrength))
 
     /** Mean of the sample positions. */
     override fun centroid(): Pt {
