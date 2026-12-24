@@ -2,6 +2,7 @@ package com.xnotes.ui.theme
 
 import com.xnotes.core.model.AudioLook
 import com.xnotes.core.model.Rgba
+import com.xnotes.settings.Desk
 import com.xnotes.settings.Preferences
 import kotlin.math.abs
 
@@ -20,8 +21,8 @@ data class Palette(
     val menuBg: Rgba,
     val isDark: Boolean,
     val materialColors: MaterialColors,
-    /** Efnotes: which desk is drawn behind the pages; see [Preferences.DESK_STYLES]. */
-    val deskStyle: String = "aurora",
+    /** Efnotes: the desk drawn behind the pages. */
+    val deskStyle: Desk = Desk.PLAIN,
 ) {
     fun accentAlpha(alpha: Int): Rgba = accent.withAlpha(alpha)
 
@@ -186,6 +187,7 @@ fun Rgba.mixTo(to: Rgba, t: Double): Rgba = Rgba(
 )
 
 private val WHITE = Rgba(255, 255, 255)
+private val BLACK = Rgba(0, 0, 0)
 
 private val GRAPHITE = Rgba(0x3a, 0x3e, 0x46)
 private val GRAPHITE_DARK = Rgba(0x26, 0x28, 0x2e)
@@ -216,34 +218,53 @@ sealed class DeskLayer {
 
 private val NIGHT = Rgba(0x14, 0x14, 0x1c)
 
-/** Efnotes: the desk for [style], as the web app draws it: plain, a glow of light, an aurora, or a dark desk. */
-fun Palette.deskLayers(style: String = deskStyle): List<DeskLayer> {
+/** Efnotes: the colour of the desk [desk] at a glance: what is seen before its picture is, and what ink over it must read on. */
+fun Palette.deskGround(desk: Desk = deskStyle): Rgba = when (desk) {
     // Calm by design: the theme colour only tints the grey, it never paints the desk.
-    val stage = if (isDark) desk else accent.mixTo(PAPER_GREY, 0.95)
-    return when (style) {
-        "plain" -> listOf(DeskLayer.Fill(stage))
-        "glow" -> listOf(
-            DeskLayer.Fill(stage),
-            DeskLayer.Cloud(0.18f, 0.22f, 0.5f, accent.mixTo(stage, if (isDark) 0.84 else 0.86)),
-            DeskLayer.Cloud(0.82f, 0.78f, 0.56f, accent.mixTo(stage, if (isDark) 0.88 else 0.9)),
+    Desk.PLAIN -> if (isDark) this.desk else accent.mixTo(PAPER_GREY, 0.95)
+    Desk.NIGHT -> accent.mixTo(NIGHT, 0.88)
+    else -> desk.ground!!.mixTo(BLACK, 1 - deskLight(desk))
+}
+
+/** Efnotes: how much of its own light the picture of [desk] is seen in, less in a dark theme. */
+fun Palette.deskLight(desk: Desk = deskStyle): Double = if (isDark) desk.dusk else 1.0
+
+/** Efnotes: the washes [desk] is painted with; under a picture, the one colour it is taken for until it is there. */
+fun Palette.deskLayers(desk: Desk = deskStyle): List<DeskLayer> {
+    val ground = deskGround(desk)
+    return when {
+        // One light from the top left, as on every other desk.
+        desk == Desk.PLAIN && !isDark -> listOf(
+            DeskLayer.Linear(listOf(ground.mixTo(WHITE, 0.3), ground, ground.mixTo(BLACK, 0.015)), listOf(0f, 0.5f, 1f), 0.8f, 1f),
         )
-        "night" -> listOf(DeskLayer.Fill(accent.mixTo(NIGHT, 0.88)))
-        else ->
-            if (isDark) listOf(
-                DeskLayer.Fill(stage),
-                DeskLayer.Cloud(0.15f, 0.2f, 0.6f, accent.mixTo(stage, 0.86)),
-                DeskLayer.Cloud(0.85f, 0.3f, 0.55f, accent.mixTo(stage, 0.92)),
-                DeskLayer.Cloud(0.5f, 1f, 0.6f, accent.mixTo(stage, 0.9)),
-            ) else {
-                val t = deskTints
-                listOf(
-                    DeskLayer.Linear(listOf(t[0], t[1], t[2]), listOf(0f, 0.55f, 1f), 0.3f, 1f),
-                    DeskLayer.Cloud(0.18f, 0.3f, 0.55f, t[3], 0x90),
-                    DeskLayer.Cloud(0.85f, 0.72f, 0.5f, t[4], 0x80),
-                    DeskLayer.Cloud(0.9f, 0.08f, 0.4f, t[5], 0x90),
-                )
-            }
+        desk == Desk.NIGHT -> listOf(
+            DeskLayer.Fill(ground),
+            DeskLayer.Cloud(0.12f, 0.12f, 0.62f, ground.mixTo(WHITE, 0.11)),
+            DeskLayer.Cloud(0.92f, 0.88f, 0.55f, ground.mixTo(WHITE, 0.06)),
+        )
+        else -> listOf(DeskLayer.Fill(ground))
     }
+}
+
+/** Efnotes: how much of a [w] by [h] picture of a desk is seen, from its top left corner, once it covers [toW] by [toH] unstretched. */
+fun deskPart(w: Int, h: Int, toW: Int, toH: Int): Pair<Int, Int> {
+    val scale = maxOf(toW.toDouble() / w, toH.toDouble() / h)
+    return Math.round(toW / scale).toInt().coerceIn(1, w) to Math.round(toH / scale).toInt().coerceIn(1, h)
+}
+
+/** Efnotes: the quiet wash behind the library and the windows, whatever the books lie on once open. */
+val Palette.shelfLayers: List<DeskLayer> get() = if (isDark) listOf(
+    DeskLayer.Fill(desk),
+    DeskLayer.Cloud(0.15f, 0.2f, 0.6f, accent.mixTo(desk, 0.86)),
+    DeskLayer.Cloud(0.85f, 0.3f, 0.55f, accent.mixTo(desk, 0.92)),
+    DeskLayer.Cloud(0.5f, 1f, 0.6f, accent.mixTo(desk, 0.9)),
+) else deskTints.let { t ->
+    listOf(
+        DeskLayer.Linear(listOf(t[0], t[1], t[2]), listOf(0f, 0.55f, 1f), 0.3f, 1f),
+        DeskLayer.Cloud(0.18f, 0.3f, 0.55f, t[3], 0x90),
+        DeskLayer.Cloud(0.85f, 0.72f, 0.5f, t[4], 0x80),
+        DeskLayer.Cloud(0.9f, 0.08f, 0.4f, t[5], 0x90),
+    )
 }
 
 /** Efnotes: these washes faded [t] of the way to white (light) or to the plain desk (dark), for a calmer library. */

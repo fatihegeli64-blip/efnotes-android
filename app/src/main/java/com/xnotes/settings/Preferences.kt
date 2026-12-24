@@ -26,8 +26,8 @@ data class Preferences(
     val liquidGlass: Boolean = true,
     /** How tinted the glass is, from 0 (more clear) through [GLASS_DEFAULT] to 100 (more tinted). */
     val glassIntensity: Int = GLASS_DEFAULT,
-    /** Efnotes: the desk behind the pages and the library: "plain" | "glow" | "aurora" | "night". */
-    val deskStyle: String = "aurora",
+    /** Efnotes: what a book lies on while it is written in. */
+    val deskStyle: Desk = Desk.PLAIN,
     val hideWindowDecoration: Boolean = false,
     val pageColor: Rgba? = null, // null ⇒ follow theme paper
     val pageTemplatePdf: String? = null,
@@ -204,7 +204,7 @@ data class Preferences(
             if (toolbarLook.size != ToolbarSize.REGULAR) put("toolbar_size", toolbarLook.size.id)
             put("toolbar_floating", toolbarLook.floating)
             put("liquid_glass", liquidGlass)
-            put("desk_style", deskStyle)
+            put("desk_style", deskStyle.id)
             if (glassIntensity != GLASS_DEFAULT) put("glass_intensity", glassIntensity)
             startFullscreen?.let { put("start_fullscreen", it) }
             if (openInTabs) put("open_in_tabs", true)
@@ -238,8 +238,6 @@ data class Preferences(
         .put("autoscroll_speed", autoScrollSpeed)
 
     companion object {
-        /** Efnotes: the desks offered, in the order the settings show them. */
-        val DESK_STYLES = listOf("plain", "glow", "aurora", "night")
         /** The accent a two-tone setting saved without a seed of its own has always loaded as. */
         val LEGACY_ACCENT = Rgba(0, 230, 118, 255)
         /** The sync intervals offered, in minutes; 0 is manual only. */
@@ -314,7 +312,7 @@ data class Preferences(
                     floating = o.optBoolean("toolbar_floating", true),
                 ),
                 liquidGlass = o.optBoolean("liquid_glass", true),
-                deskStyle = o.optString("desk_style", "aurora").takeIf { it in DESK_STYLES } ?: "aurora",
+                deskStyle = Desk.fromId(o.optString("desk_style")),
                 glassIntensity = o.optInt("glass_intensity", GLASS_DEFAULT).coerceIn(0, 100),
                 hideWindowDecoration = o.optBoolean("hide_window_decoration", false),
                 pageColor = if (o.isNull("page_color")) null else Rgba.fromHex(o.optString("page_color")),

@@ -203,6 +203,11 @@ object XnotesIcons {
         circle(12.0, 12.0, 3.0),
     )
     val autoscroll = icon("M12 3v12", "M7 10l5 5 5-5", "M5 21h14")
+    val sun = icon(
+        circle(12.0, 12.0, 4.0), "M12 2.5v2", "M12 19.5v2", "M2.5 12h2", "M19.5 12h2",
+        "M5.3 5.3l1.4 1.4", "M17.3 17.3l1.4 1.4", "M5.3 18.7l1.4-1.4", "M17.3 6.7l1.4-1.4",
+    )
+    val moon = icon("M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z")
     val contrast = icon(circle(12.0, 12.0, 9.0), "M12 3v18", "M12 7.5h4.5", "M12 12h6", "M12 16.5h4.5")
     val fullscreen = icon("M15 3h6v6", "M9 21H3v-6", "M21 3l-7 7", "M3 21l7-7")
     // The fit tiles: what is fitted, held in corner brackets, or an arrow run out to two walls.

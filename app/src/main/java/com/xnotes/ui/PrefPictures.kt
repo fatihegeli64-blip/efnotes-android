@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -178,38 +177,6 @@ internal fun BarEdgePicture(edge: ToolbarPosition, docked: Boolean = false) {
             ToolbarPosition.RIGHT -> r(39f, 12f, 7f, 38f, 3.5f)
         }
         drawRoundRect(line, Offset(2 * s, 2 * s), Size(50 * s, 58 * s), CornerRadius(8 * s), style = Stroke(1.5f * s))
-    }
-}
-
-/** The app in light, dark or black, or half and half where it follows the system. */
-@Composable
-internal fun ModePicture(mode: String) {
-    val accent = LocalPalette.current.accent.toComposeColor()
-    Canvas(Modifier.fillMaxWidth().height(62.dp)) {
-        fun page(desk: Color, chrome: Color, dash: Color) {
-            val k = 1.dp.toPx()
-            drawRoundRect(desk, size = size, cornerRadius = CornerRadius(8 * k))
-            val pad = 9 * k
-            drawRoundRect(chrome, Offset(pad, pad), Size(size.width - 2 * pad, 9 * k), CornerRadius(4.5f * k))
-            for (i in 0..2) drawRoundRect(if (i == 0) accent else dash, Offset(pad + (5 + i * 9) * k, pad + 3 * k), Size(6 * k, 3 * k), CornerRadius(1.5f * k))
-            val w = (size.width - 2 * pad) * 0.62f
-            drawRoundRect(chrome, Offset((size.width - w) / 2, pad + 17 * k), Size(w, 27 * k), CornerRadius(4 * k))
-        }
-        fun light() {
-            page(Color(0xFFEFE9EE), Color.White, Color(0xFFC9C4CC))
-            drawRoundRect(Color(0xFFE0DAE1), size = size, cornerRadius = CornerRadius(8.dp.toPx()), style = Stroke(1.dp.toPx()))
-        }
-        fun dark() = page(Color(0xFF26222B), Color(0xFF3A3541), Color(0xFF77717F))
-        when (mode) {
-            "dark" -> dark()
-            "oled" -> page(Color.Black, Color(0xFF1D1B20), Color(0xFF5D5863))
-            "light" -> light()
-            else -> {
-                light()
-                val lean = size.height * 0.14f
-                clipPath(Path().apply { moveTo(size.width / 2 + lean, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(size.width / 2 - lean, size.height); close() }) { dark() }
-            }
-        }
     }
 }
 

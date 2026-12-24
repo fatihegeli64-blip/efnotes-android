@@ -201,13 +201,14 @@ internal fun ResetChip(what: String, ask: Boolean = true, onReset: () -> Unit) {
 
 /** A small heading over a control inside a card, with its [info] and what it is set to at the [end]. */
 @Composable
-internal fun CardLabel(text: String, modifier: Modifier = Modifier, info: String? = null, end: String? = null) {
+internal fun CardLabel(text: String, modifier: Modifier = Modifier, info: String? = null, end: String? = null, note: String? = null) {
     val palette = LocalPalette.current
     Row(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = palette.text.toComposeColor().copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         if (info != null) InfoButton(text, info)
         Spacer(Modifier.weight(1f))
         if (end != null) Text(end, color = palette.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        if (note != null) Text(note, color = palette.textDim.toComposeColor(), fontSize = 12.5.sp, letterSpacing = 0.sp, maxLines = 1)
     }
 }
 

@@ -102,6 +102,7 @@ import kotlin.math.round
 import kotlin.math.sin
 import com.xnotes.core.model.sourcePoint
 import com.xnotes.core.util.ErasePath
+import com.xnotes.ui.theme.deskGround
 
 /** The pointer state machine modes (spec 06 §1). */
 enum class PointerMode {
@@ -1382,7 +1383,7 @@ class InteractionController(
             selection.isNotEmpty() -> selectionChromeBox()?.center
             else -> screenshotRect?.center
         } ?: state.visibleContentRect().center
-        return chromeOver(state.pageIndexAtContent(at)?.let { shownPaper(it) } ?: state.palette.desk)
+        return chromeOver(state.pageIndexAtContent(at)?.let { shownPaper(it) } ?: state.palette.deskGround())
     }
 
     private fun chromeOver(paper: Rgba): Rgba = ChromeInk.over(paper, state.palette.accent, state.palette.isDark)

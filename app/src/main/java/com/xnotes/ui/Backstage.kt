@@ -187,7 +187,7 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
-import com.xnotes.ui.theme.deskLayers
+import com.xnotes.ui.theme.shelfLayers
 import com.xnotes.ui.theme.paler
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
@@ -302,7 +302,7 @@ private const val EFNOTES_DRAWER_ONLY = true
  */
 internal fun Modifier.efnotesDesk(palette: com.xnotes.ui.theme.Palette): Modifier =
     // The library's desk is the pages' one, faded: the books stand out, not the wash behind them.
-    drawBehind { drawEfnotesDesk(palette.deskLayers().paler(palette, if (palette.isDark) 0.4 else 0.6)) }
+    drawBehind { drawEfnotesDesk(palette.shelfLayers.paler(palette, if (palette.isDark) 0.4 else 0.6)) }
 
 /** Efnotes: the desk's washes over this whole area. */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEfnotesDesk(layers: List<com.xnotes.ui.theme.DeskLayer>) {

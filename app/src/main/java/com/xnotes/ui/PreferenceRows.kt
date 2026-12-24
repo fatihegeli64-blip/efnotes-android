@@ -112,6 +112,8 @@ internal class PrefGroup(
     val hint: String? = null,
     val head: (@Composable () -> Unit)? = null,
     val bare: Boolean = false,
+    /** How far it stands from the group over it. */
+    val top: Dp = 16.dp,
     val body: (@Composable () -> Unit)? = null,
 )
 
@@ -122,7 +124,7 @@ internal fun PrefGroups(groups: List<PrefGroup>) {
     for (g in groups) {
         if (g.items.isEmpty()) continue
         if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { !LocalPrefNarrow.current }, top = if (first) 6.dp else 20.dp)
-        else Spacer(Modifier.height(if (first) 6.dp else 16.dp))
+        else Spacer(Modifier.height(if (first) 6.dp else g.top))
         when {
             g.body == null -> PrefCard(g.items, g.head)
             g.bare -> g.body.invoke()

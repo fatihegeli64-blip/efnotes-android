@@ -20,12 +20,19 @@ import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.TapeItem
 import com.xnotes.core.pal.BlendMode
 import com.xnotes.platform.AndroidRenderer
+import com.xnotes.platform.DeskPictures
 import com.xnotes.platform.MathRendering
+import com.xnotes.platform.picture
+import com.xnotes.settings.Desk
 import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.DeskLayer
+import com.xnotes.ui.theme.deskGround
 import com.xnotes.ui.theme.deskLayers
+import com.xnotes.ui.theme.deskLight
+import com.xnotes.ui.theme.deskPart
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * The on-screen canvas. Draws the document in immediate mode each frame
@@ -465,17 +472,39 @@ class CanvasView @JvmOverloads constructor(
         invalidate()
     }
 
-    // Efnotes: the desk behind the pages is a soft blue wash with light clouds, like the web app (light theme).
     private var deskW = 0
     private var deskH = 0
     private var deskLayersUsed: List<DeskLayer>? = null
     private val deskPaints = ArrayList<Paint>()
 
-    /** Efnotes: the desk behind the book, washed in the theme colour as the desk style asks. */
+    /** The desk whose picture has been asked for, and is on its way or cannot be had. */
+    private var deskAsked: Desk? = null
+    private val deskPicturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var deskLightUsed = 1.0
+    private var deskPictureUsed: android.graphics.Bitmap? = null
+    private val deskFrom = android.graphics.Rect()
+    private val deskTo = android.graphics.Rect()
+
+    /** Efnotes: the desk behind the book, its picture laid over the view or, for a plain one, its washes. */
     private fun drawDesk(canvas: Canvas, st: CanvasState) {
         if (width <= 0 || height <= 0) {
-            canvas.drawColor(st.palette.desk.toArgb())
+            canvas.drawColor(st.palette.deskGround().toArgb())
             return
+        }
+        val desk = st.palette.deskStyle
+        val id = desk.picture
+        // A picture in the graphics card's memory only draws there.
+        if (id != null && canvas.isHardwareAccelerated) {
+            val picture = DeskPictures.ready(id)
+            if (picture != null) {
+                deskAsked = null
+                drawDeskPicture(canvas, picture, st.palette.deskLight())
+                return
+            }
+            if (deskAsked != desk) {
+                deskAsked = desk
+                DeskPictures.fetch(context, id) { if (it != null) invalidate() }
+            }
         }
         val layers = st.palette.deskLayers()
         if (width != deskW || height != deskH || layers != deskLayersUsed) {
@@ -497,6 +526,22 @@ class CanvasView @JvmOverloads constructor(
             }
         }
         for (p in deskPaints) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
+    }
+
+    /** Covers the view with [picture] from its top left corner, where its light comes from, dimmed to [light]. */
+    private fun drawDeskPicture(canvas: Canvas, picture: android.graphics.Bitmap, light: Double) {
+        if (light != deskLightUsed) {
+            deskLightUsed = light
+            val k = (light * 255).roundToInt()
+            deskPicturePaint.colorFilter = if (light >= 1.0) null else android.graphics.LightingColorFilter(android.graphics.Color.rgb(k, k, k), 0)
+        }
+        if (deskTo.right != width || deskTo.bottom != height || picture !== deskPictureUsed) {
+            deskPictureUsed = picture
+            val (w, h) = deskPart(picture.width, picture.height, width, height)
+            deskFrom.set(0, 0, w, h)
+            deskTo.set(0, 0, width, height)
+        }
+        canvas.drawBitmap(picture, deskFrom, deskTo, deskPicturePaint)
     }
 
     override fun onDraw(canvas: Canvas) {

@@ -95,6 +95,7 @@ import com.xnotes.core.text.FlowLayout
 import com.xnotes.core.text.FlowMargins
 import com.xnotes.core.text.FlowPainter
 import com.xnotes.platform.TemplateLibrary
+import com.xnotes.platform.picture
 import com.xnotes.core.text.FlowPos
 import com.xnotes.core.text.FlowRange
 import com.xnotes.core.text.InputRules
@@ -139,6 +140,7 @@ import com.xnotes.settings.Settings
 import com.xnotes.settings.SettingsRepository
 import com.xnotes.ui.theme.MaterialColors
 import com.xnotes.ui.theme.Palette
+import com.xnotes.ui.theme.deskGround
 import com.xnotes.ui.theme.dynamicMaterialColors
 import java.io.InputStream
 import java.io.OutputStream
@@ -2468,7 +2470,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val w = kotlin.math.ceil(content.w * res).toInt().coerceIn(1, maxDim.toInt())
         val h = kotlin.math.ceil(content.h * res).toInt().coerceIn(1, maxDim.toInt())
         val surface = com.xnotes.platform.AndroidRasterSurface.create(w, h)
-        surface.fill(state.palette.desk) // the canvas/gap colour shows through any off-page area
+        surface.fill(state.palette.deskGround()) // the canvas/gap colour shows through any off-page area
         val r = surface.renderer()
         r.scale(res, res)
         r.translate(-content.left, -content.top) // content (left, top) -> output (0, 0)
@@ -4357,6 +4359,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         openCancelled.set(false)
         opening = true
         openingNote = name?.let { OpeningNote(uri, it, atOnce = app.tabs.home) }
+        // The desk is read along with the note, so the book is not seen first on a bare one.
+        preferences.deskStyle.picture?.let { com.xnotes.platform.DeskPictures.fetch(appContext, it) {} }
         val t0 = System.nanoTime()
         var readMs = -1L
         var opened = false

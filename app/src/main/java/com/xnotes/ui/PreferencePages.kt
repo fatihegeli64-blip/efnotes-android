@@ -17,11 +17,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.theme.Motion
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -54,7 +56,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -64,7 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.core.tools.ToolbarLayout
 import com.xnotes.settings.ToolbarLook
-import com.xnotes.ui.theme.deskLayers
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.ui.theme.LocalPalette
@@ -77,6 +77,7 @@ import com.xnotes.core.util.NameTemplate
 import com.xnotes.settings.SwatchRole
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.CornerStyle
+import com.xnotes.settings.Desk
 import com.xnotes.settings.ExplorerLayout
 import com.xnotes.core.tools.InkPalette
 import com.xnotes.settings.Preferences
@@ -238,17 +239,30 @@ private fun resetEverything(s: PrefsState) {
 /** How near the middle the glass slider holds at Default. */
 private const val GLASS_DETENT = 3
 
+/** The name of [desk]. */
+private fun deskName(desk: Desk): Int = when (desk) {
+    Desk.PLAIN -> R.string.look_desk_plain
+    Desk.DAYLIGHT -> R.string.look_desk_daylight
+    Desk.LINEN -> R.string.look_desk_linen
+    Desk.FELT -> R.string.look_desk_felt
+    Desk.OAK -> R.string.look_desk_oak
+    Desk.WALNUT -> R.string.look_desk_walnut
+    Desk.LEATHER -> R.string.look_desk_leather
+    Desk.NIGHT -> R.string.look_desk_night
+}
+
+/** The space between the cards of a page meant to be seen whole. */
+private val CLOSE_CARDS = 10.dp
+
+/** The air within such a card. */
+private val CLOSE_CARD = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+
 @Composable
 private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
-    val palette = LocalPalette.current
-    val modes = listOf(
-        "light" to stringResource(R.string.look_mode_light),
-        "dark" to stringResource(R.string.look_mode_dark),
-        "oled" to stringResource(R.string.look_mode_black),
-        "system" to stringResource(R.string.look_mode_auto),
-    )
-    val desks = Preferences.DESK_STYLES.zip(listOf(R.string.look_desk_plain, R.string.look_desk_glow, R.string.look_desk_aurora, R.string.look_desk_night)) { id, name -> id to stringResource(name) }
+    val modes = listOf("light" to R.string.look_mode_light, "dark" to R.string.look_mode_dark, "oled" to R.string.look_mode_black, "system" to R.string.look_mode_auto)
+        .map { (id, name) -> id to stringResource(name) }
+    val desks = Desk.entries.map { it to stringResource(deskName(it)) }
     val corners = listOf(
         Triple(CornerStyle.SHARP, stringResource(R.string.corners_sharp), 0.dp),
         Triple(CornerStyle.ROUNDED, stringResource(R.string.corners_rounded), 6.dp),
@@ -257,73 +271,68 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     val colour = stringResource(R.string.look_theme_colour)
     val mode = stringResource(R.string.look_mode)
     val desk = stringResource(R.string.look_desk)
+    val corner = stringResource(R.string.pref_corners)
     @Composable
-    fun modeTiles() = TileGrid(modes.size, if (LocalPrefNarrow.current) 2 else 4) { i, m ->
-        PictureTile(modes[i].second, p.uiAppearance == modes[i].first, m, onClick = { s.update(p.copy(uiAppearance = modes[i].first)) }) { ModePicture(modes[i].first) }
-    }
-    @Composable
-    fun deskTiles() = TileGrid(desks.size, if (LocalPrefNarrow.current) 2 else 4) { i, m ->
-        PictureTile(desks[i].second, p.deskStyle == desks[i].first, m, onClick = { s.update(p.copy(deskStyle = desks[i].first)) }) {
-            Box(Modifier.fillMaxWidth().height(46.dp).clip(MaterialTheme.shapes.small).drawBehind { drawEfnotesDesk(palette.deskLayers(desks[i].first)) })
+    fun modeChoice() = PictureSegments(modes.map { it.second }, modes.indexOfFirst { it.first == p.uiAppearance }, { s.update(p.copy(uiAppearance = modes[it].first)) }) { i, ink ->
+        when (modes[i].first) {
+            "light" -> Icon(XnotesIcons.sun, null, tint = ink, modifier = Modifier.size(17.dp))
+            "dark" -> Icon(XnotesIcons.moon, null, tint = ink, modifier = Modifier.size(17.dp))
+            "oled" -> Dot(ink, 14.dp)
+            else -> Icon(XnotesIcons.contrast, null, tint = ink, modifier = Modifier.size(17.dp))
         }
     }
+    @Composable
+    fun deskChoice() = TileGrid(desks.size, 4, gap = 8.dp) { i, m ->
+        val (id, name) = desks[i]
+        DeskTile(id, name, p.deskStyle == id, m) { s.update(p.copy(deskStyle = id)) }
+    }
+    @Composable
+    fun cornerChoice() = PictureSegments(corners.map { it.second }, corners.indexOfFirst { it.first == p.cornerStyle }, { s.updateHome(p.copy(cornerStyle = corners[it].first)) }) { i, ink ->
+        CornerPicture(corners[i].third, ink)
+    }
+    // Below Android 12 nothing can blur behind the chrome, so glass is not offered there.
+    val glass = if (Build.VERSION.SDK_INT >= 31) glassItem(p) { s.updateHome(it) } else null
     return listOf(
-        // The preview over the theme colour; search finds the colours without the picture.
-        PrefGroup(
-            listOf(blockItem(colour, words = stringResource(R.string.pref_theme)) { ThemeColours(p, s::update) }),
-            body = { EfnotesLookCard(p, s::update) },
-        ),
-        PrefGroup(
-            listOf(blockItem(mode, words = modes.joinToString(" ") { it.second } + " OLED") { modeTiles() }),
-            caption = mode,
-            body = { Box(Modifier.padding(14.dp)) { modeTiles() } },
-        ),
-        PrefGroup(
-            listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskTiles() }),
-            caption = desk,
-            body = { Box(Modifier.padding(14.dp)) { deskTiles() } },
-        ),
-        PrefGroup(
-            buildList {
-                val title = stringResource(R.string.pref_corners)
-                add(PrefItem(title, words = corners.joinToString(" ") { it.second }) {
-                    @Composable
-                    fun tiles() = TileGrid(corners.size, corners.size) { i, m ->
-                        val (style, name, round) = corners[i]
-                        CornerTile(name, round, p.cornerStyle == style, m) { s.updateHome(p.copy(cornerStyle = style)) }
-                    }
-                    if (LocalPrefNarrow.current) Column(Modifier.padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PrefLabel(title)
-                        tiles()
-                    } else PrefRow {
-                        PrefLabel(title, modifier = Modifier.width(164.dp))
-                        Box(Modifier.weight(1f).padding(vertical = 4.dp)) { tiles() }
-                    }
-                })
-                // Below Android 12 nothing can blur behind the chrome, so glass is not offered there.
-                if (Build.VERSION.SDK_INT >= 31) add(glassItem(p) { s.updateHome(it) })
-            },
-            caption = stringResource(R.string.pref_shape),
-        ),
+        PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true, body = { LookPreview(p) }),
+        PrefGroup(listOf(blockItem(colour, words = stringResource(R.string.pref_theme)) { ThemeColours(p, s::update) }), top = CLOSE_CARDS) {
+            Column(Modifier.padding(CLOSE_CARD)) {
+                CardLabel(colour, end = themeColourName(p))
+                ThemeColours(p, s::update)
+            }
+        },
+        PrefGroup(listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskChoice() }), top = CLOSE_CARDS) {
+            Column(Modifier.padding(CLOSE_CARD)) {
+                CardLabel(desk, note = stringResource(R.string.look_desk_note))
+                deskChoice()
+            }
+        },
+        PrefGroup(listOf(blockItem(mode, words = modes.joinToString(" ") { it.second } + " OLED") { modeChoice() }), top = CLOSE_CARDS) {
+            Column(Modifier.padding(CLOSE_CARD)) {
+                CardLabel(mode)
+                modeChoice()
+            }
+        },
+        PrefGroup(listOfNotNull(blockItem(corner, words = corners.joinToString(" ") { it.second }) { cornerChoice() }, glass), top = CLOSE_CARDS) {
+            Column(Modifier.padding(CLOSE_CARD)) {
+                CardLabel(corner)
+                cornerChoice()
+            }
+            glass?.row?.invoke()
+        },
     )
 }
 
-/** One of the corners the app can wear, its curve beside its name. */
+/** A few short answers side by side, each a [picture] in the ink it is given beside its name; a narrow page leaves the pictures out. */
 @Composable
-private fun CornerTile(name: String, round: androidx.compose.ui.unit.Dp, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun PictureSegments(names: List<String>, selected: Int, onSelect: (Int) -> Unit, picture: @Composable (index: Int, ink: Color) -> Unit) {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val accent = palette.accent.toComposeColor()
-    Row(
-        modifier.height(46.dp).clip(shape)
-            .then(if (on) Modifier.background(accent.copy(alpha = 0.05f)) else Modifier)
-            .border(if (on) 2.dp else 1.dp, if (on) accent else palette.border.toComposeColor(), shape)
-            .selectable(on, role = Role.RadioButton, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
-    ) {
-        CornerPicture(round, pictureInk(on))
-        Text(name, color = if (on) accent else palette.text.toComposeColor().copy(alpha = 0.8f), fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    val narrow = LocalPrefNarrow.current
+    PanelSegmented(names.size, selected, onSelect, height = 40.dp, raised = true) { i, on ->
+        val ink by animateColorAsState((if (on) palette.accent else palette.textDim).toComposeColor(), Motion.medium(), label = "segmentInk")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!narrow) picture(i, ink)
+            Text(names[i], color = ink, fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

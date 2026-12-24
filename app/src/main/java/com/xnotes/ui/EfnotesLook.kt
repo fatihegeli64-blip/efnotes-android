@@ -1,26 +1,17 @@
 package com.xnotes.ui
 
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,11 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.luminance
@@ -41,15 +30,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.MaterialColourMode
 import com.xnotes.settings.Preferences
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.bookCover
-import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.toComposeColor
 
 /** Efnotes: the theme colours: three calm, professional ones first, then the web app's, in its order. */
@@ -60,47 +46,11 @@ private val EFNOTES_THEMES = listOf(
     R.string.look_peach to 0xe07b2e, R.string.look_lavender to 0x7c4dce, R.string.look_teal to 0x2f8f9d,
 ).map { (name, v) -> name to Rgba((v shr 16) and 255, (v shr 8) and 255, v and 255) }
 
-/**
- * Efnotes: the head of the appearance page: the desk, the bar and an open book as they will look, over
- * the theme colours.
- */
+/** The name of the theme colour [p] has, or that it is one of your own. */
 @Composable
-internal fun EfnotesLookCard(p: Preferences, update: (Preferences) -> Unit) {
-    val palette = LocalPalette.current
-    val look = palette.copy(deskStyle = p.deskStyle)
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(158.dp).drawBehind { drawEfnotesDesk(look.deskLayers()) }) {
-            val ink = palette.text.toComposeColor().copy(alpha = 0.8f)
-            Row(
-                Modifier.align(Alignment.TopCenter).padding(start = 20.dp, end = 20.dp, top = 15.dp).fillMaxWidth().height(36.dp)
-                    .paintedShade(5.dp, RoundedCornerShape(18.dp))
-                    .background(if (palette.isDark) Color(0xF0222430) else Color(0xF2FFFFFF), RoundedCornerShape(18.dp))
-                    .padding(start = 16.dp, end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(15.dp),
-            ) {
-                for (icon in listOf(XnotesIcons.pan, XnotesIcons.lasso, XnotesIcons.eraser, XnotesIcons.sticker)) Icon(icon, null, tint = ink, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.size(30.dp, 24.dp).background(palette.accent.toComposeColor(), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                    Icon(XnotesIcons.settings, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(15.dp))
-                }
-            }
-            Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 64.dp).size(196.dp, 84.dp)
-                    .paintedShade(8.dp, RoundedCornerShape(7.dp))
-                    .background(palette.bookCover.toComposeColor(), RoundedCornerShape(7.dp))
-                    .padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                repeat(2) { Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFFBF6EA), RoundedCornerShape(3.dp)).ruled(9.dp, Color(0xFFE4DDCC))) }
-            }
-        }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
-            val named = EFNOTES_THEMES.firstOrNull { p.materialMode == MaterialColourMode.CUSTOM && it.second == p.materialAccent }
-            CardLabel(stringResource(R.string.look_theme_colour), end = stringResource(if (named != null) named.first else R.string.look_custom))
-            ThemeColours(p, update)
-        }
-    }
+internal fun themeColourName(p: Preferences): String {
+    val named = EFNOTES_THEMES.firstOrNull { p.materialMode == MaterialColourMode.CUSTOM && it.second == p.materialAccent }
+    return stringResource(if (named != null) named.first else R.string.look_custom)
 }
 
 /** The theme colours to pick from, and a wheel for one of your own; on one line where they fit. */

@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalDensity
@@ -183,6 +184,9 @@ fun PreferencesPane(
     }
     // Follow changes made outside the pane too, such as the code theme a picker brings back.
     LaunchedEffect(editor.prefsVersion) { s.prefs = editor.preferences }
+    // The desks' pictures are read while the list is looked at, so the page of them opens whole.
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { readDeskPictures(context, editor.preferences.deskStyle) }
 
     val leading = @Composable { WindowClose(onClose) }
 

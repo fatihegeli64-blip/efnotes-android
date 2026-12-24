@@ -330,6 +330,7 @@ internal fun PanelSegmented(
     onSelect: (Int) -> Unit,
     height: Dp = 34.dp,
     weight: (Int) -> Float = { 1f },
+    raised: Boolean = false,
     segment: @Composable (index: Int, on: Boolean) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -344,18 +345,22 @@ internal fun PanelSegmented(
     val from = animateFloatAsState((0 until at).sumOf { weight(it).toDouble() }.toFloat() / whole, if (none) snap() else Motion.medium(), label = "segmentAt")
     val wide = animateFloatAsState(weight(at) / whole, if (none) snap() else Motion.medium(), label = "segmentWide")
     val shown = animateFloatAsState(if (none) 0f else 1f, Motion.small(), label = "segmentShown")
-    val fill = palette.selectionBackground.toComposeColor()
+    val fill = if (raised) cardFill() else palette.selectionBackground.toComposeColor()
     Row(
         Modifier
             .fillMaxWidth()
             .selectableGroup()
             .clip(outer)
             .background(panelColors().well)
-            .border(1.dp, palette.border.toComposeColor(), outer)
+            .then(if (raised) Modifier else Modifier.border(1.dp, palette.border.toComposeColor(), outer))
             .padding(3.dp)
             .drawBehind {
                 if (shown.value <= 0f) return@drawBehind
                 translate(size.width * from.value) {
+                    // A raised one is of the card's own colour, told apart by the line of shade under it.
+                    if (raised) translate(top = 1.dp.toPx()) {
+                        drawOutline(inner.createOutline(Size(size.width * wide.value, size.height), layoutDirection, this), Color.Black, alpha = 0.13f * shown.value)
+                    }
                     drawOutline(inner.createOutline(Size(size.width * wide.value, size.height), layoutDirection, this), fill, alpha = shown.value)
                 }
             },
