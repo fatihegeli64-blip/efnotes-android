@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Yeni defter, Ajanda ve Günlük pencerelerinin açılışını ölçer: sürücüsüz, yalnız dokunuşla, tabletteki gibi.
-olc_pencere.py ÇIKTI SURUCU.apk AD=APK…  Her APK üç hâlde: kur (yeni kurulmuş), gun (kullanılıp gece derlenmiş), tam (hepsi derlenmiş)."""
+olc_pencere.py ÇIKTI SURUCU.apk AD=APK…  Her APK şu hâllerde: kur (yeni kurulmuş), gece (kurulup bir kez açılmış, gece bakımı yapılmış), gun (kullanılıp gece derlenmiş), tam (hepsi derlenmiş)."""
 import json, os, re, subprocess, sys, time
 
 PKT = 'com.efnotes.defter'
@@ -100,6 +100,23 @@ def izle(ad, hal, y):
             os.remove(f)
 
 
+def raf(ad, hal):
+    """100 kitaplık rafta üç hızlı kaydırma, iz dökümüyle."""
+    yol = f'/sdcard/Android/data/{PKT}/files/Notes'
+    sh(f'for i in $(seq 1 100); do cp /data/local/tmp/veri/Kucuk0.efnotes {yol}/Raf$i.efnotes; done; chown -R $(stat -c %u:%g {yol}) {yol}/', 300)
+    baslat(); time.sleep(6)
+    w, h = (int(x) for x in re.search(r'(\d+)x(\d+)', sh('wm size')).groups())
+    for tekrar in range(2):
+        f = f'{CIKTI}/iz-{ad}-{hal}-Raf100-{tekrar}.txt'
+        sh(f'atrace --async_start -b 24576 -a {PKT} view gfx dalvik input res sched')
+        for a, b in ((.8, .25), (.8, .25), (.25, .8)): sh(f'input swipe {w // 2} {int(h * a)} {w // 2} {int(h * b)} 140'); time.sleep(.9)
+        with open(f, 'w') as o: subprocess.run(['adb', 'shell', 'atrace --async_stop'], stdout=o, stderr=subprocess.DEVNULL, timeout=120)
+        subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/iz_oku.py', f, f + '.ozet', sh(f'pidof {PKT}')])
+        os.remove(f)
+    subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=open(f'{CIKTI}/{ad}-{hal}-raf.png', 'wb'), timeout=60)
+    sh(f'rm -f {yol}/Raf*.efnotes')
+
+
 def kur(apk): print(subprocess.run(['adb', 'install', '-r', '-d', '-g', apk], capture_output=True, text=True, timeout=300).stdout.strip())
 
 
@@ -109,8 +126,11 @@ for ad, apk in APK.items():
     print(ad, y)
     if len(y) < 4: yaz(apk=ad, hata='yer bulunamadı', yer=y); continue
     for hal in HAL:
-        # Yeni kurulum gibi: derlenmiş kod da tutulmuş kullanım kaydı da yok.
-        if hal == 'kur': print(sh(f'am force-stop {PKT}; cmd package compile --reset {PKT}', 300)[-80:])
+        # Yeni kurulum: üstüne kurulunca derlenmiş kod da tutulmuş kullanım kaydı da sıfırlanır.
+        if hal == 'kur': kur(apk)
+        if hal == 'gece':
+            kur(apk); baslat(); time.sleep(8)
+            print(sh(f'am force-stop {PKT}; cmd package bg-dexopt-job {PKT}', 600)[-200:])
         if hal == 'gun':
             # Kullanım kaydı bir önceki turdan; kayıt dosyaya yazdırılır, sonra gece bakımının yaptığı derleme.
             sh(f'kill -SIGUSR1 $(pidof {PKT})'); time.sleep(4)
@@ -120,3 +140,4 @@ for ad, apk in APK.items():
         baslat()
         tur(ad, hal, y, KEZ, 'olcum')
         izle(ad, hal, y)
+        raf(ad, hal)

@@ -1,12 +1,75 @@
 {
- "apk_calismasi": "51509704988",
+ "apk_calismasi": "51539874884",
  "isler": [
   {
-   "ad": "pencereiz-1",
+   "ad": "pencereiz-34",
    "is": "pencereolc",
-   "sure": "3300",
-   "ek": "kur,tam",
-   "apk2": "51380463142"
+   "sure": "4500",
+   "ek": "kur,gece",
+   "apk2": "51509704988"
+  },
+  {
+   "ad": "pencereiz-35",
+   "is": "pencereolc",
+   "sure": "4500",
+   "ek": "kur,gece",
+   "apk2": "51509704988",
+   "api": "35"
+  },
+  {
+   "ad": "pencere",
+   "is": "pencere",
+   "sure": "4500",
+   "ek": "",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "menukitaplik",
+   "is": "menukitaplik",
+   "sure": "4500",
+   "ek": ""
+  },
+  {
+   "ad": "altkitaplik",
+   "is": "altkitaplik",
+   "sure": "4500",
+   "ek": ""
+  },
+  {
+   "ad": "kitaplik",
+   "is": "kitaplik",
+   "sure": "4500",
+   "ek": ""
+  },
+  {
+   "ad": "navigasyon",
+   "is": "navigasyon",
+   "sure": "4500",
+   "ek": ""
+  },
+  {
+   "ad": "kesinti",
+   "is": "kesinti",
+   "sure": "2700",
+   "ek": ""
+  },
+  {
+   "ad": "duzeltme",
+   "is": "duzeltme",
+   "sure": "2400",
+   "ek": ""
+  },
+  {
+   "ad": "kanit",
+   "is": "kanit",
+   "sure": "3600",
+   "ek": ""
+  },
+  {
+   "ad": "araclar",
+   "is": "araclar",
+   "sure": "3600",
+   "ek": ""
   }
  ]
 }
