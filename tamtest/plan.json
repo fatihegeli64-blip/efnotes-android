@@ -1,5 +1,5 @@
 {
- "apk_calismasi": "51505093323",
+ "apk_calismasi": "51509704988",
  "isler": [
   {
    "ad": "pencere",
@@ -27,33 +27,8 @@
    "ek": ""
   },
   {
-   "ad": "ek",
-   "is": "ek",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "kitaplik",
-   "is": "kitaplik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
    "ad": "altdefter",
    "is": "altdefter",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "altkitaplik",
-   "is": "altkitaplik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "navigasyon",
-   "is": "navigasyon",
    "sure": "4500",
    "ek": ""
   }

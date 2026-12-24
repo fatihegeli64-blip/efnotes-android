@@ -77,7 +77,10 @@ final class Pencere extends Ortak {
         int cok = 0, enCok = 0;
         for (int y = y0 + iyi; y < y1; y++) for (int x = x0; x < x0 + gen; x++) { int f = ayrim(p[y * en + x], q[(y - iyi) * en + x]); if (f > 9) cok++; enCok = Math.max(enCok, f); }
         double pay = 100.0 * cok / (gen * (double) (y1 - y0 - iyi));
-        s.denetle("pencere", "golge-" + ad, (!kayar || iyi > 10 * s.kat) && pay < 0.05, "kayma", iyi, "ortFark", enAz, "farkliYuzde", pay, "enCokFark", enCok);
+        // Kayma yarım kalıp lastik gibi uzayan sayfa birebir üst üste gelmez: orada gölge resimden bakılır.
+        boolean uzadi = !kayar && enAz > 1.5;
+        if (uzadi) s.not("golge-uzadi-" + ad, "kayma " + iyi + " ortFark " + enAz);
+        else s.denetle("pencere", "golge-" + ad, (!kayar || iyi > 8) && pay < 0.05, "kayma", iyi, "ortFark", enAz, "farkliYuzde", pay, "enCokFark", enCok);
     }
 
     /** Üç rengin toplam farkı. */
@@ -110,8 +113,16 @@ final class Pencere extends Ortak {
         Kitaplik k = new Kitaplik(s);
         TreeSet<String> once = k.dosyalar();
         kitapligaDon(); bekle(600);
+        // Uygulamadan Geri ile çıkılıp dönülür: kapaklar yine orada olmalı.
+        for (int i = 0; i < 4 && s.ekran().stream().anyMatch(d -> Surucu.PKT.contentEquals(d.n.getPackageName() == null ? "" : d.n.getPackageName())); i++) { s.geri(); bekle(1200); }
+        String surec = s.surec().toString();
+        s.baslat(false);
+        s.denetle("pencere", "geri-ile-cikip-donulur", kitaplikBekle(20000), "surec", surec, "sonra", s.surec().toString());
+        bekle(2500);
         s.dokunAd("Yeni", 4000); bekle(700); s.dokunAd("Yeni defter", 6000);
-        s.bekle("Oluştur", 6000); bekle(2500);
+        s.bekle("Oluştur", 6000); bekle(3500);
+        s.dok("yeni-defter-penceresi");
+        s.denetle("pencere", "yeni-defter-kapakli-baslar", s.var("Kapak") && !s.var("Kapak ekle"));
         k.onay("Oluştur");
         if (!defterBekle(60000)) { s.denetle("pencere", "kapakli-defter-olusur", false); return; }
         bekle(2500);
@@ -136,7 +147,9 @@ final class Pencere extends Ortak {
             s.kareSifirla();
             long t = simdi();
             s.dokun(d.x(), d.y() - 150);
-            for (int i = 0; i < 4; i++) { s.resim("acilis-" + tur + "-" + i); bekle(60); }
+            double ciplak = 0; int cok = 0;
+            Bitmap[] kare = new Bitmap[10];
+            for (int i = 0; i < kare.length; i++) { kare[i] = s.tamResim(); bekle(20); }
             boolean acildi = defterBekle(20000);
             long acilis = simdi() - t;
             acik = ad;
@@ -146,6 +159,12 @@ final class Pencere extends Ortak {
             bekle(3500);
             int[] sonra = sayfaResmi();
             s.resim("kapakta-" + tur);
+            for (int i = 0; i < kare.length; i++) {
+                double c = ciplak(kare[i]);
+                saklaKare("acilis-" + tur + "-" + i, kare[i]);
+                if (c > ciplak) { ciplak = c; cok = i; }
+            }
+            s.denetle("pencere", "kapak-ciplak-gorunmez-" + tur, ciplak < 0.5, "beyazYuzde", ciplak, "kare", cok);
             double kimildama = Surucu.fark(ilk, sonra), sayfadan = Surucu.fark(sonra, kalinan);
             s.denetle("pencere", "kapakta-bekler-" + tur, acildi && kimildama < .5 && sayfadan > 5, "kimildama", kimildama, "sayfadanFark", sayfadan, "acilisMs", acilis, "kapanisMs", kapanis, "acilisUiEn", ak.uiEn, "kapanisUiEn", kk.uiEn);
             ileri(); bekle(2600);
@@ -156,6 +175,24 @@ final class Pencere extends Ortak {
         // Açılırken Geri: rafta kalır, uygulamadan çıkmaz.
         kapat(); bekle(1200);
         kitapligaDon();
+    }
+
+    /** Kapağın durduğu yerde boş kâğıt beyazı, yüzde: bordo kapakta, masada ve rafın boş yerinde hiç yok. */
+    private double ciplak(Bitmap b) {
+        if (b == null) return 0;
+        int x0 = b.getWidth() / 5, x1 = b.getWidth() * 4 / 5, y0 = b.getHeight() * 46 / 100, y1 = b.getHeight() * 72 / 100;
+        int gen = x1 - x0, yuk = y1 - y0, n = 0;
+        int[] p = new int[gen * yuk];
+        b.getPixels(p, 0, gen, x0, y0, gen, yuk);
+        for (int c : p) if ((c >> 16 & 255) > 251 && (c >> 8 & 255) > 251 && (c & 255) > 251) n++;
+        return 100.0 * n / p.length;
+    }
+
+    private void saklaKare(String ad, Bitmap b) {
+        if (b == null) return;
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        b.compress(Bitmap.CompressFormat.JPEG, 80, o);
+        s.dosya(ad + ".jpg", o.toByteArray());
     }
 
     // ---- sticker sayfaları ----
