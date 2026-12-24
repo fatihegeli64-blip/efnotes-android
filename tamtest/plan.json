@@ -2,23 +2,12 @@
  "apk_calismasi": "51539874884",
  "isler": [
   {
-   "ad": "solmenu-yeni",
-   "is": "solmenu",
-   "sure": "2700",
-   "ek": "-e tur 100"
-  },
-  {
-   "ad": "solmenu-eski",
-   "is": "solmenu",
-   "sure": "2700",
-   "ek": "-e tur 100",
-   "apk": "51509704988"
-  },
-  {
-   "ad": "menukitaplik-2",
-   "is": "menukitaplik",
-   "sure": "4500",
-   "ek": ""
+   "ad": "rafiz",
+   "is": "pencereolc",
+   "sure": "3300",
+   "ek": "kur,gece",
+   "apk2": "51380463142",
+   "kez": "0"
   }
  ]
 }

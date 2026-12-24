@@ -100,20 +100,30 @@ def izle(ad, hal, y):
             os.remove(f)
 
 
+def resim(yol):
+    b = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout
+    with open(yol, 'wb') as o: o.write(b)
+    return b
+
+
 def raf(ad, hal):
-    """100 kitaplık rafta üç hızlı kaydırma, iz dökümüyle; kitap açılmasın diye sayfanın boş kenarından."""
+    """100 kitaplık rafta üç hızlı kaydırma, iz dökümüyle; kitap açılmasın diye iki sütunun arasından. Kaydığı resimden denetlenir."""
     yol = f'/sdcard/Android/data/{PKT}/files/Notes'
     sh(f'for i in $(seq 1 100); do cp /data/local/tmp/veri/Kucuk0.efnotes {yol}/Raf$i.efnotes; done; chown -R $(stat -c %u:%g {yol}) {yol}/', 300)
     baslat(); time.sleep(6)
     w, h = (int(x) for x in re.search(r'(\d+)x(\d+)', sh('wm size')).groups())
+    x = int(w * .338)
+    onceki = resim(f'{CIKTI}/{ad}-{hal}-raf-once.png')
     for tekrar in range(4):
         f = f'{CIKTI}/iz-{ad}-{hal}-Raf100-{tekrar}.txt'
         sh(f'atrace --async_start -b 24576 -a {PKT} view gfx dalvik input res sched')
-        for a, b in ((.8, .25), (.8, .25), (.25, .8)): sh(f'input swipe {w // 100} {int(h * a)} {w // 100} {int(h * b)} 220'); time.sleep(.9)
+        for a, b in ((.8, .25), (.8, .25), (.25, .8)): sh(f'input swipe {x} {int(h * a)} {x} {int(h * b)} 260'); time.sleep(.9)
         with open(f, 'w') as o: subprocess.run(['adb', 'shell', 'atrace --async_stop'], stdout=o, stderr=subprocess.DEVNULL, timeout=120)
         subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/iz_oku.py', f, f + '.ozet', sh(f'pidof {PKT}')])
         os.remove(f)
-        subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=open(f'{CIKTI}/{ad}-{hal}-raf-{tekrar}.png', 'wb'), timeout=60)
+        simdiki = resim(f'{CIKTI}/{ad}-{hal}-raf-{tekrar}.png')
+        yaz(apk=ad, hal=hal, tur='raf', tekrar=tekrar, kaydi=simdiki != onceki)
+        onceki = simdiki
     sh(f'rm -f {yol}/Raf*.efnotes')
 
 
