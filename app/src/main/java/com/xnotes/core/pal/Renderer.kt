@@ -245,6 +245,9 @@ interface Renderer {
      */
     fun drawImage(image: ImageData, dest: Rect, orientation: Int = 0, angle: Double = 0.0, flip: Flip = Flip.NONE, part: Rect? = null) {}
 
+    /** Efnotes: whether [drawImage] had to draw another size of a picture, or nothing, for want of time to read its file; what was drawn is to be drawn again. */
+    val standsIn: Boolean get() = false
+
     fun drawText(text: String, rect: Rect, font: FontSpec, color: Rgba, flags: TextFlags = TextFlags())
 
     /**

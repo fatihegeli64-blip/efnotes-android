@@ -57,6 +57,14 @@ class ImageItem(
         }
     }
 
+    /** Efnotes: the px the whole of [image], as stored, spans when this is drawn at [scale] px to a page unit. */
+    fun boxAt(scale: Double): Pair<Int, Int> {
+        val turned = orientation % 180 != 0
+        val w = (if (turned) rect.h else rect.w) * scale / (part?.w?.takeIf { it > 0.0 } ?: 1.0)
+        val h = (if (turned) rect.w else rect.h) * scale / (part?.h?.takeIf { it > 0.0 } ?: 1.0)
+        return w.toInt().coerceAtLeast(1) to h.toInt().coerceAtLeast(1)
+    }
+
     /** [p] brought back into the upright rect's frame, so hit tests stay plain rectangle maths. */
     private fun unturn(p: Pt): Pt {
         if (angle == 0.0) return p

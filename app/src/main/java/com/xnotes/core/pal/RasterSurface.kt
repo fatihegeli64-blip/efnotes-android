@@ -22,6 +22,9 @@ interface RasterSurface {
     /** A [Renderer] that draws **into** this surface. */
     fun renderer(): Renderer
 
+    /** Efnotes: [renderer] for a thread that must not wait on a file: see [Renderer.standsIn]. */
+    fun hastyRenderer(): Renderer = renderer()
+
     /** Hand the pixels to the display ahead of the first frame that draws them, where the host can. Any thread. */
     fun ready() {}
 

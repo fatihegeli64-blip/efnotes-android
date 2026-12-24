@@ -826,7 +826,10 @@ class CanvasState(
         val row: Int,
         /** The last markup edit its base layer holds, like [Band.seq]. */
         val seq: Int,
-    )
+    ) {
+        /** Efnotes: a repair drew a picture on it as it was at hand (see [repaintBand]). */
+        var standsIn = false
+    }
 
     private var sharpFrame: SharpFrame? = null
     private var pendingSharp = false
@@ -2137,11 +2140,12 @@ class CanvasState(
         val g = layer.grid
         for (k in g.meeting(bounds, held = true)) {
             layer.bands[k]?.let {
-                val r = it.surface.renderer()
+                val r = it.surface.hastyRenderer()
                 r.save()
                 g.enter(r, k)
                 paintItem(item, r)
                 r.restore()
+                if (r.standsIn) it.stale = true
             }
             noteMeanwhile(page, k, bounds)
         }
@@ -2178,15 +2182,19 @@ class CanvasState(
         }
     }
 
-    /** Clear [rect] (page-local) of [band]'s ink and paint [page]'s items there again. */
+    /**
+     * Clear [rect] (page-local) of [band]'s ink and paint [page]'s items there again. Efnotes: a tap waits for this, so a
+     * picture whose file would have to be read is drawn as it is at hand, and the band is built again off the main thread.
+     */
     private fun repaintBand(grid: BandGrid, k: Int, band: Band, page: Page, rect: Rect) {
-        val r = band.surface.renderer()
+        val r = band.surface.hastyRenderer()
         r.save()
         grid.enter(r, k)
         r.clipRect(rect)
         r.clear()
         paintInk(page, r, rect)
         r.restore()
+        if (r.standsIn) band.stale = true
         noteGeometryBuilt(page) // a repaint builds ribbons too, on a page that may be out of reach by now
     }
 
@@ -2628,7 +2636,11 @@ class CanvasState(
      * Ready sharp layers (background then ink) plus the affine transform to blit them at: each is
      * drawn into `Rect(dx, dy, base.width * scale, base.height * scale)`, the ink by [drawInk].
      */
-    class SharpBlit(val base: RasterSurface, private val ink: List<RasterSurface>, private val cut: BandGrid, val scale: Double, val dx: Double, val dy: Double) {
+    class SharpBlit(
+        val base: RasterSurface, private val ink: List<RasterSurface>, private val cut: BandGrid, val scale: Double, val dx: Double, val dy: Double,
+        /** Efnotes: to be rendered again even for the very view it was rendered for. */
+        val standsIn: Boolean = false,
+    ) {
         fun drawInk(r: Renderer) {
             for ((k, band) in ink.withIndex()) {
                 val at = cut.shown(k)
@@ -2656,7 +2668,7 @@ class CanvasState(
         val o = origin() // live origin, incl. overscroll lift, so the sharp page rides the pull too
         val o0 = originFor(f.sx, f.sy, f.z)
         // Surface pixel p maps to screen scale*p + (o - scale*o0).
-        return SharpBlit(f.base, f.ink, f.cut, scale, o.x - scale * o0.x, o.y - scale * o0.y)
+        return SharpBlit(f.base, f.ink, f.cut, scale, o.x - scale * o0.x, o.y - scale * o0.y, f.standsIn)
     }
 
     /** Drop the sharp viewport surface (e.g. once the zoom falls back below the cap). */
@@ -2794,7 +2806,7 @@ class CanvasState(
         // A pixel more all round, for the soft edge of what is drawn.
         val seen = Rect.ltrb(o0.x + at.left * f.z - 1.0, o0.y + at.top * f.z - 1.0, o0.x + at.right * f.z + 1.0, o0.y + at.bottom * f.z + 1.0)
         for (k in f.cut.meeting(seen, held = true)) {
-            val r = f.ink[k].renderer()
+            val r = f.ink[k].hastyRenderer()
             r.save()
             f.cut.enter(r, k)
             r.translate(o0.x, o0.y)
@@ -2804,6 +2816,7 @@ class CanvasState(
             applyPageTransform(r, page)
             paint(r)
             r.restore()
+            if (r.standsIn) f.standsIn = true
         }
     }
 

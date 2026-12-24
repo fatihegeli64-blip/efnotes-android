@@ -338,7 +338,10 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
         val reqH = ((if (turned) devW else devH) / ph).toInt().coerceIn(1, DECODE_CAP_PX)
         // Cached, since a lifted picture lands here every frame of a drag.
         val path = image.file.path
-        val bmp = (if (live) ImageDecoder.liveSampledFile(path, reqW, reqH) else ImageDecoder.cachedSampledFile(path, reqW, reqH)) ?: return
+        val bmp = (
+            if (live || hasty) ImageDecoder.liveSampledFile(path, reqW, reqH, aside = live) { standsIn = true }
+            else ImageDecoder.cachedSampledFile(path, reqW, reqH)
+            ) ?: return
         val uw = (if (turned) dest.h else dest.w).toFloat()
         val uh = (if (turned) dest.w else dest.h).toFloat()
         canvas.save()
@@ -440,6 +443,12 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
 
     /** Efnotes: drawn onto the screen itself, frame by frame: a picture never keeps it waiting on its file. */
     var live = false
+
+    /** Efnotes: drawn into a page's picture by the thread the screen waits on: never kept waiting either, and whoever draws it sees to what [standsIn]. */
+    var hasty = false
+
+    override var standsIn = false
+        private set
 
     /** What drawing a formula that is not set yet does; the live canvas queues it rather than waits. */
     var mathPace = MathRendering.Pace.WAIT

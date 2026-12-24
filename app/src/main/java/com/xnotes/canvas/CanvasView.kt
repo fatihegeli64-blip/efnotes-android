@@ -689,7 +689,7 @@ class CanvasView @JvmOverloads constructor(
                 blit.drawInk(r)
                 mainHandler.removeCallbacks(sharpDebounce)
                 // Off the exact rendered view (panned or zoomed): re-render for where we settle.
-                val exact = blit.scale == 1.0 && blit.dx == 0.0 && blit.dy == 0.0
+                val exact = blit.scale == 1.0 && blit.dx == 0.0 && blit.dy == 0.0 && !blit.standsIn
                 if (!exact) mainHandler.postDelayed(sharpDebounce, SHARP_SETTLE_MS)
             } else {
                 mainHandler.removeCallbacks(sharpDebounce)

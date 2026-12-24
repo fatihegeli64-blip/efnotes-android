@@ -90,7 +90,16 @@ object ImageDecoder {
         }
         val bmp = halved(path, size, ss) ?: BitmapFactory.decodeFile(path, opts)?.let(::fitRasterCap) ?: return null
         bitmapCache.put(key, bmp)
+        if (glimpses.get(path) == null) glimpses.put(path, glimpse(bmp))
         return bmp
+    }
+
+    /** Efnotes: [bmp] small enough to be kept for a long time. */
+    private fun glimpse(bmp: Bitmap): Bitmap {
+        val long = max(bmp.width, bmp.height)
+        if (long <= GLIMPSE_PX) return bmp
+        val s = GLIMPSE_PX.toDouble() / long
+        return Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
     }
 
     /** Efnotes: step [ss] made out of a finer one still held, which costs a fraction of going through the file again; null if none is. */
@@ -115,11 +124,12 @@ object ImageDecoder {
     }
 
     /**
-     * Efnotes: [cachedSampledFile] for a picture the screen is waiting on: while another sample step of it is
-     * held, that one is what there is to draw, and the right one is read aside ([Listener]s hear of it).
-     * Only a picture of which nothing is held is read here and now.
+     * Efnotes: [cachedSampledFile] for a picture the screen is waiting on, which never reads the file: short of
+     * the right sample step, another one held is what there is to draw, or the picture's [glimpses], or null for
+     * nothing yet. [standsIn] hears that it is not the right one; with [aside] that is read off this thread,
+     * and [Listener]s hear of it.
      */
-    fun liveSampledFile(path: String, maxWidth: Int, maxHeight: Int): Bitmap? {
+    fun liveSampledFile(path: String, maxWidth: Int, maxHeight: Int, aside: Boolean = true, standsIn: () -> Unit = {}): Bitmap? {
         val mw = maxWidth.coerceAtLeast(1)
         val mh = maxHeight.coerceAtLeast(1)
         if (isVector(path)) return renderSvg(path, mw, mh)
@@ -131,9 +141,24 @@ object ImageDecoder {
             held = bitmapCache.get("$path@$step") ?: continue
             break
         }
-        if (held == null) return cachedSampledFile(path, mw, mh)
-        readAside(path, ss, mw, mh)
-        return held
+        standsIn()
+        if (aside) readAside(path, ss, mw, mh)
+        return held ?: glimpses.get(path)
+    }
+
+    /**
+     * Efnotes: reads [wanted] (a file and the box it is to be drawn in) off this thread, ahead of the screen asking for
+     * them, as far as they fit in the cache together; nearest first.
+     */
+    fun warm(wanted: List<Triple<String, Int, Int>>) {
+        reader.execute {
+            var room = bitmapCache.maxSize() * WARM_SHARE
+            for ((path, w, h) in wanted) {
+                if (room <= 0) break
+                if (isVector(path)) continue
+                room -= runCatching { cachedSampledFile(path, w, h) }.getOrNull()?.let { it.byteCount / 1024 } ?: 0
+            }
+        }
     }
 
     /** Told on the main thread that a size asked for by [liveSampledFile] is there to draw. */
@@ -166,12 +191,16 @@ object ImageDecoder {
     // Sizes the cache could not keep: asked for again on every frame, they would only be read for ever.
     private val unkept = LruCache<String, Boolean>(64)
 
+    // When each size was last read aside: pictures too big to be held together put each other out, frame after frame.
+    private val readAt = LruCache<String, Long>(64)
+
     private fun readAside(path: String, step: Int, maxWidth: Int, maxHeight: Int) {
         val key = "$path@$step"
-        if (unkept.get(key) != null || !asked.add(key)) return
+        if (unkept.get(key) != null || readAt.get(key)?.let { android.os.SystemClock.uptimeMillis() - it < READ_AGAIN_MS } == true || !asked.add(key)) return
         reader.execute {
             val read = runCatching { cachedSampledFile(path, maxWidth, maxHeight) }.getOrNull()
             if (read == null || bitmapCache.get(key) == null) unkept.put(key, true)
+            readAt.put(key, android.os.SystemClock.uptimeMillis())
             asked.remove(key)
             main.post {
                 landings++
@@ -191,11 +220,13 @@ object ImageDecoder {
         return scaled
     }
 
-    /** Drops the decoded and parsed images; they come back when next drawn. */
-    fun trim() {
+    /** Drops the decoded and parsed images; they come back when next drawn. Their [glimpses] stay unless [all] is to go. */
+    fun trim(all: Boolean = false) {
         bitmapCache.evictAll()
         unkept.evictAll()
+        readAt.evictAll()
         svgCache.evictAll()
+        if (all) glimpses.evictAll()
     }
 
     /** True when [path] holds a vector (SVG) source with no native pixel resolution.
@@ -429,6 +460,11 @@ object ImageDecoder {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024
     }
 
+    // Efnotes: every picture drawn of late at [GLIMPSE_PX], to have something to show while its file is read again.
+    private val glimpses = object : LruCache<String, Bitmap>(GLIMPSES_KB) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024
+    }
+
     // Native raster sizes by path, for the same reason as [vectorFlags].
     private val rasterSizes = LruCache<String, ImageSize>(64)
 
@@ -496,6 +532,16 @@ object ImageDecoder {
 
     // The screen renderer's decode cap; a cached raster is never larger on either side.
     private const val RASTER_CAP_PX = 4096
+
+    // The long side of a glimpse: about half of what a photo takes on the page, so it reads as the photo, out of focus.
+    private const val GLIMPSE_PX = 512
+
+    private const val GLIMPSES_KB = 24 shl 10
+
+    private const val READ_AGAIN_MS = 4000L
+
+    // The rest is for what the screen itself asks for meanwhile.
+    private const val WARM_SHARE = 0.75
 
     // Slices snap outward to this grid so panning re-uses one rasterization for a while.
     private const val SLICE_GRID = 128

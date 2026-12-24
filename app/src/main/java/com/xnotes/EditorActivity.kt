@@ -362,7 +362,7 @@ class EditorActivity : ComponentActivity() {
         // images can go while the UI is hidden; they load again when something new is drawn.
         if (level >= TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) {
             com.xnotes.platform.PdfiumDocument.trimAll()
-            com.xnotes.platform.ImageDecoder.trim()
+            com.xnotes.platform.ImageDecoder.trim(all = level >= TRIM_MEMORY_MODERATE)
         }
         // Hiding the UI is no reason to unload a tab; only memory running low is.
         if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) {

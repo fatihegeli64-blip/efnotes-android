@@ -4842,8 +4842,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         tabsOrNull?.foreground = true
         secondary?.returnedToApp()
         if (pane == Pane.PRIMARY) com.xnotes.platform.sync.SyncEngine.appReturned()
+        warmPictures()
         val uri = state.document.path ?: return
         if (noteOpen && !canvasOpen && openIsPdf) com.xnotes.platform.PdfExports.hold(uri)
+    }
+
+    /** Efnotes: the pictures in view, let go of while the app was away, are read again before a finger asks for them; the top ones first. */
+    private fun warmPictures() {
+        if (!noteOpen || canvasOpen) return
+        val wanted = ArrayList<Triple<String, Int, Int>>()
+        for (i in state.visiblePageRange() ?: return) {
+            val page = state.document.pages.getOrNull(i) ?: continue
+            for (item in page.items.asReversed()) if (item is ImageItem) for (z in state.inkScales(page)) {
+                val (w, h) = item.boxAt(z)
+                wanted += Triple(item.image.file.path, w, h)
+            }
+        }
+        if (wanted.isNotEmpty()) com.xnotes.platform.ImageDecoder.warm(wanted)
     }
 
     /** Set once, by the first save into a PDF: the activity then asks whether saving PDFs may show a notification. */

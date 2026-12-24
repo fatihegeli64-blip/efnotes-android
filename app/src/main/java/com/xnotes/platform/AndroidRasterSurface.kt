@@ -22,6 +22,8 @@ class AndroidRasterSurface(
 
     override fun renderer(): Renderer = AndroidRenderer(Canvas(bitmap))
 
+    override fun hastyRenderer(): Renderer = AndroidRenderer(Canvas(bitmap)).apply { hasty = true }
+
     override fun ready() {
         if (!bitmap.isRecycled) bitmap.prepareToDraw()
     }
