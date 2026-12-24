@@ -39,6 +39,11 @@ def foto(yol, renk, w, h):
     a += np.array(renk, np.int16)
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(yol, quality=92)
 
+def galeri(d):
+    """Galeriye konacak üç fotoğraf."""
+    for i, renk in enumerate([(120, 60, 30), (90, 120, 150), (150, 150, 90)]):
+        foto(f"{d}/galeri{i}.jpg", renk, 3060, 4080)
+
 def fotolar(d, defter="Foto", liste=FOTO, yer=lambda i, w, h: [40 + i * 75, 100 + i * 100, 933 * w / h, 933]):
     """Bir sayfada üst üste yedi fotoğraf: her biri öncekinin sağ altına kayar, sol ve üst kenarı açıkta kalır."""
     sayfa, dosyalar = [], []
@@ -54,8 +59,7 @@ def fotolar(d, defter="Foto", liste=FOTO, yer=lambda i, w, h: [40 + i * 75, 100 
         for ad in dosyalar:
             z.write(f"{d}/{ad}", "assets/" + ad)
             os.remove(f"{d}/{ad}")
-    for i, renk in enumerate([(120, 60, 30), (90, 120, 150), (150, 150, 90)]):
-        foto(f"{d}/galeri{i}.jpg", renk, 3060, 4080)
+    galeri(d)
     print(defter, os.path.getsize(f"{d}/{defter}.efnotes"), "bayt")
 
 def main(d):
@@ -74,3 +78,5 @@ if len(sys.argv) > 2 and sys.argv[2] == "fotoagir":
     # Sayfayı kaplayan, neredeyse tam üst üste yedi fotoğraf: yakından bakınca hepsi birden tam boyda istenir.
     fotolar(sys.argv[1], "FotoAgir", [(renk, 6120 if i == 3 else 3060, 8160 if i == 3 else 4080, "jpg") for i, (renk, *_) in enumerate(FOTO)],
             lambda i, w, h: [30 + i * 30, 60 + i * 35, 1000, 1000 * h / w])
+if len(sys.argv) > 2 and sys.argv[2] == "resimsayfa":
+    galeri(sys.argv[1])

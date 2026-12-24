@@ -58,12 +58,14 @@ final class Secim extends Ortak {
         long t = s.sonDokunus;
         List<long[]> an = new ArrayList<>();
         List<double[]> r = new ArrayList<>();
-        while (simdi() - t < (iz ? 3500 : 2600)) {
+        // Yavaş kalan makinede ekran görüntüsü bir süre alınamayabilir; en az bir tane beklenir.
+        while (simdi() - t < (iz ? 3500 : 2600) || (r.isEmpty() && simdi() - t < 20000)) {
             long q = simdi();
             b = s.tamResim();
             if (b == null) continue;
             an.add(new long[]{q - t, simdi() - t}); r.add(renk(b, d)); b.recycle();
         }
+        if (r.isEmpty()) { s.not("resim-alinamadi", ne); if (iz) izBitir(ne); return; }
         Surucu.Kare k = s.kareOku();
         double[] son = r.get(r.size() - 1);
         long gorundu = -1, oturdu = -1;

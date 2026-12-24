@@ -115,6 +115,7 @@ final class ResimSayfa extends Ortak {
 
         // Bir resim: sayfası gelir, defter ona gider, 3'e 4 fotoğraf A4'ün bütününü kaplar.
         boolean kondu = galeriden("Resmi sayfa yap…", 1);
+        if (!kondu) { de("galeriden-secilir", false); return; }
         Surucu.Dugum dugme = s.bekle("Tamamını göster", 12000);
         s.dok("resim-sayfa-geldi");
         JSONArray p = sayfalar(once + 1);
@@ -147,7 +148,7 @@ final class ResimSayfa extends Ortak {
             new Araclar(s).sec("Kalem");
             t.olc("resim-sayfaya-yazma", 0, () -> { s.kalem(new float[][]{{x - 60, y}, {x - 20, y - 40}, {x + 20, y + 40}, {x + 60, y}}, 400); bekle(900); });
             JSONArray q = ek.sayfalar(K);
-            for (int k = 0; k < 6 && (q.length() <= i || q.optJSONObject(i).optJSONArray("items").length() < 2); k++) { bekle(1000); q = ek.sayfalar(K); }
+            for (int k = 0; k < 6 && i >= 0 && (q.length() <= i || q.optJSONObject(i).optJSONArray("items").length() < 2); k++) { bekle(1000); q = ek.sayfalar(K); }
             JSONArray it = q.optJSONObject(i) == null ? null : q.optJSONObject(i).optJSONArray("items");
             de("ustune-yazilir", it != null && it.length() == 2 && "image".equals(it.optJSONObject(0).optString("kind")) && "stroke".equals(it.optJSONObject(1).optString("kind")), "oge", it == null ? -1 : it.length());
             new Araclar(s).sec("Seç");
