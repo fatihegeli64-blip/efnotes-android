@@ -117,8 +117,8 @@ internal class PrefGroup(
     val bare: Boolean = false,
     /** How far it stands from the group over it. */
     val top: Dp = 16.dp,
-    /** The page's [Part] it is set up in; on its own, each group is one. */
-    val part: Int? = null,
+    /** The page's [Part] it is set up in; only a page too heavy for a single frame has more than the one. */
+    val part: Int = 0,
     val body: (@Composable () -> Unit)? = null,
 )
 
@@ -145,13 +145,13 @@ internal fun Part(n: Int, content: @Composable () -> Unit) {
 }
 
 /** The last [Part] any of these is set up in. */
-internal val List<PrefGroup>.lastPart: Int get() = indices.maxOfOrNull { this[it].part ?: it } ?: 0
+internal val List<PrefGroup>.lastPart: Int get() = maxOfOrNull { it.part } ?: 0
 
 /** [groups] down a page: a caption over each card that has one. */
 @Composable
 internal fun PrefGroups(groups: List<PrefGroup>) {
     val at = groups.indexOfFirst { it.items.isNotEmpty() }
-    groups.forEachIndexed { i, g -> if (g.items.isNotEmpty()) Part(g.part ?: i) { GroupCard(g, first = i == at) } }
+    groups.forEachIndexed { i, g -> if (g.items.isNotEmpty()) Part(g.part) { GroupCard(g, first = i == at) } }
 }
 
 @Composable

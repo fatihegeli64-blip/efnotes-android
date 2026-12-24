@@ -324,8 +324,9 @@ private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, held: Pan
     val groups = prefGroups(s, c)
     // One brought back with the app comes whole, or it would lose its place while it is still short.
     var stood by rememberSaveable { mutableStateOf(false) }
-    val parts = remember { PageParts(whole = stood) }
     val last = groups.lastPart
+    // Nor does one that is light enough for a single frame wait: its rows stand where they stay from the first.
+    val parts = remember { PageParts(whole = stood || last == 0) }
     LaunchedEffect(parts) {
         while (parts.up <= last) withFrameNanos { parts.up++ }
         parts.finish()

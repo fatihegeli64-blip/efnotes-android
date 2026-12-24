@@ -295,26 +295,26 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     // Below Android 12 nothing can blur behind the chrome, so glass is not offered there.
     val glass = if (Build.VERSION.SDK_INT >= 31) glassItem(p) { s.updateHome(it) } else null
     return listOf(
-        PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true, part = 0, body = { LookPreview(p) }),
-        PrefGroup(listOf(blockItem(colour, words = stringResource(R.string.pref_theme)) { ThemeColours(p, s::update) }), top = CLOSE_CARDS, part = 0) {
+        PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true, body = { LookPreview(p) }),
+        PrefGroup(listOf(blockItem(colour, words = stringResource(R.string.pref_theme)) { ThemeColours(p, s::update) }), top = CLOSE_CARDS) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(colour, end = themeColourName(p))
                 ThemeColours(p, s::update)
             }
         },
-        PrefGroup(listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskChoice() }), top = CLOSE_CARDS, part = 0) {
+        PrefGroup(listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskChoice() }), top = CLOSE_CARDS) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(desk, note = stringResource(R.string.look_desk_note))
                 deskChoice()
             }
         },
-        PrefGroup(listOf(blockItem(mode, words = modes.joinToString(" ") { it.second } + " OLED") { modeChoice() }), top = CLOSE_CARDS, part = 0) {
+        PrefGroup(listOf(blockItem(mode, words = modes.joinToString(" ") { it.second } + " OLED") { modeChoice() }), top = CLOSE_CARDS) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(mode)
                 modeChoice()
             }
         },
-        PrefGroup(listOfNotNull(blockItem(corner, words = corners.joinToString(" ") { it.second }) { cornerChoice() }, glass), top = CLOSE_CARDS, part = 0) {
+        PrefGroup(listOfNotNull(blockItem(corner, words = corners.joinToString(" ") { it.second }) { cornerChoice() }, glass), top = CLOSE_CARDS) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(corner)
                 cornerChoice()
