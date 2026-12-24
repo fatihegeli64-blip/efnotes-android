@@ -133,7 +133,7 @@ final class Karisik extends Ortak {
             }
             case "geri-al": if (!b().geri.isEmpty()) tarihAdimi(true); bekle(200); break;
             case "yinele": if (!b().ileri.isEmpty()) tarihAdimi(false); bekle(200); break;
-            case "arac": s.dokunAd(new String[]{"Kement", "Seç", "Silgi", "Bant", "Metin", "Kaydır", "Kalem"}[r.nextInt(7)], 1200); bekle(200); kalemSec("Kalem"); break;
+            case "arac": s.dokunAd(new String[]{"Kement", "Seç", "Silgi", "Bant", "Metin", "Kaydır", "Kalem"}[r.nextInt(7)], 1200); bekle(400); if (s.menuAcik()) { s.geri(); bekle(450); } kalemSec("Kalem"); break;
             case "menu": {
                 String m = new String[]{"Kalem", "Fosforlu kalem", "Silgi", "Stickerlar", "Ekle"}[r.nextInt(5)];
                 s.dokunAd(m, 1200); bekle(350);
@@ -159,6 +159,8 @@ final class Karisik extends Ortak {
                 Ayarlar a = new Ayarlar(s);
                 if (a.sayfaAc("Dokunma ve tuşlar")) {
                     Surucu.Dugum d = s.bekle("Fırlatınca kaymaya devam et", 1500);
+                    // Pencere yeni boyuna yumuşak geçer: satır yerine oturmadan okunan yerde komşusu olur.
+                    for (int i = 0; d != null && i < 12; i++) { bekle(250); Surucu.Dugum y = s.bul("Fırlatınca kaymaya devam et"); boolean ayni = y != null && y.r.equals(d.r); d = y; if (ayni) break; }
                     java.util.TreeMap<String, String> o = a.oku();
                     if (d != null) { s.dokun(d.r.left + 100, d.y()); bekle(800); java.util.TreeMap<String, String> y = a.oku(); s.denetle("karisik", "ayar-degisti-" + adimNo, !Ayarlar.farklar(o, y).isEmpty(), "degisen", String.valueOf(Ayarlar.farklar(o, y))); }
                 }

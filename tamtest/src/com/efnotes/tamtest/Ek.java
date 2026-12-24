@@ -272,7 +272,7 @@ final class Ek extends Ortak {
         bekle(1000);
     }
 
-    private JSONArray sayfalar(String ad) {
+    JSONArray sayfalar(String ad) {
         String dosya = ad + (ad.contains(".") ? "" : ".efnotes");
         byte[] b = s.shHam(ad.contains(" ") ? "find " + Defter.KLASOR + " -maxdepth 1 -name " + dosya.replace(' ', '?') + " -exec cat {} +" : "cat " + Defter.KLASOR + dosya);
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(b))) {

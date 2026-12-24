@@ -1,0 +1,231 @@
+package com.efnotes.tamtest;
+
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Rect;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Metin penceresi ve sayfaya konan yazı: yaz, tip, renk, boyut, Ekle; sonra sticker gibi taşı, büyüt, döndür, düzenle, geri al. */
+final class Yazi extends Ortak {
+    private static final String K = "Kucuk0", B = "yazi", SOZ = "Güzel bir gün";
+    private final Ek ek;
+    private final Temel t;
+
+    Yazi(Surucu s) { super(s); ek = new Ek(s); t = new Temel(s); t.defter = K; }
+
+    private boolean de(String ad, boolean tamam, Object... k) { return s.denetle(B, ad, tamam, k); }
+
+    /** Defterdeki yazı kutuları. */
+    private List<JSONObject> kutular() {
+        bekle(2600);
+        List<JSONObject> l = new ArrayList<>();
+        JSONArray p = ek.sayfalar(K);
+        for (int i = 0; i < p.length(); i++) {
+            JSONArray it = p.optJSONObject(i).optJSONArray("items");
+            for (int j = 0; it != null && j < it.length(); j++) if ("text".equals(it.optJSONObject(j).optString("kind"))) l.add(it.optJSONObject(j));
+        }
+        return l;
+    }
+
+    private JSONObject son() { List<JSONObject> l = kutular(); return l.isEmpty() ? null : l.get(l.size() - 1); }
+
+    private static double x(JSONObject o) { return o == null ? Double.NaN : o.optJSONArray("pos").optDouble(0); }
+    private static double y(JSONObject o) { return o == null ? Double.NaN : o.optJSONArray("pos").optDouble(1); }
+    private static double boy(JSONObject o) { return o == null ? Double.NaN : o.optDouble("point_size"); }
+    private static double aci(JSONObject o) { return o == null ? Double.NaN : o.optDouble("angle", 0); }
+    private static String yaz(JSONObject o) { return o == null ? "-" : String.format(java.util.Locale.US, "x%.1f y%.1f b%.1f a%.3f g%.1f %s \"%s\"", x(o), y(o), boy(o), aci(o), o.optDouble("width"), o.optString("font_face"), o.optString("text")); }
+    private static boolean ayni(JSONObject a, JSONObject b) { return a != null && b != null && yaz(a).equals(yaz(b)); }
+    private static double fark(double a, double b) { double d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; }
+
+    /** Yeşil yazının ekrandaki çerçevesi; yoksa null. */
+    private Rect yesil() {
+        Bitmap b = s.tamResim();
+        if (b == null) return null;
+        int en = b.getWidth(), boy = b.getHeight(), x0 = en, x1 = -1, y0 = boy, y1 = -1;
+        int[] p = new int[en];
+        for (int y = Math.round(boy * .08f); y < boy; y++) {
+            b.getPixels(p, 0, en, 0, y, en, 1);
+            for (int x = 0; x < en; x++) if (Math.abs(Color.red(p[x]) - 46) < 34 && Math.abs(Color.green(p[x]) - 158) < 26 && Math.abs(Color.blue(p[x]) - 91) < 30) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        }
+        b.recycle();
+        float k = w / en;
+        return x1 < 0 ? null : new Rect(Math.round(x0 * k), Math.round(y0 * k), Math.round(x1 * k), Math.round(y1 * k));
+    }
+
+    private Rect durgun() {
+        Rect a = yesil();
+        for (int i = 0; i < 12; i++) { bekle(350); Rect b = yesil(); if (b == null ? a == null : b.equals(a)) return b; a = b; }
+        return a;
+    }
+
+    private Surucu.Dugum alan() { return s.bekle(l -> { for (Surucu.Dugum d : l) if (d.yazilir) return d; return null; }, 2500); }
+
+    /** Penceredeki Ekle; çubukta da aynı adlı bir düğme var. */
+    private Surucu.Dugum ekleDugmesi() { return s.bul(d -> d.r.top > 125 && Surucu.uyar(d, "Ekle")); }
+
+    private boolean pencere() { return s.var("El yazısı") && alan() != null; }
+
+    private boolean pencereAc() {
+        for (int i = 0; i < 3; i++) {
+            Surucu.Dugum d = s.cubukta("Metin");
+            if (d == null) return false;
+            s.dokun(d.x(), d.y()); bekle(900);
+            if (pencere()) return true;
+        }
+        return false;
+    }
+
+    private void defterAc() { if (defterde() && K.equals(acik)) return; kitapligaDon(); ac(K); bekle(1500); panel(false); }
+
+    /** Pencereden bir yazı koyar: el yazısı, yeşil. */
+    private boolean koy(String soz) {
+        if (!pencereAc()) return false;
+        s.dokunAd("El yazısı", 1500); bekle(250);
+        s.dokunAd("Yeşil", 1500); bekle(250);
+        Surucu.Dugum d = alan();
+        if (d == null || !s.yaziGir(d, soz)) return false;
+        bekle(500);
+        Surucu.Dugum e = ekleDugmesi();
+        if (e == null || !e.acik) return false;
+        s.dokun(e.x(), e.y());
+        return true;
+    }
+
+    void kos() {
+        hazirla(K, "Kucuk1");
+        defterAc();
+        new Araclar(s).sec("Kalem");
+        // Yazı tipleri arka planda okunana kadar beklenmeden, ilk açılışın kendisi de ölçülür.
+        for (int i = 0; i < 6; i++) {
+            Surucu.Dugum d = s.cubukta("Metin");
+            if (d == null) { de("cubukta", false); return; }
+            t.olc("metin-penceresi", i, () -> { s.dokun(d.x(), d.y()); bekle(1500); });
+            if (i == 0) { s.dok("metin-penceresi"); de("dokununca-pencere-acilir", pencere()); }
+            s.geri(); bekle(700);
+            if (!defterde()) { defterAc(); }
+            new Araclar(s).sec("Kalem");
+        }
+        int once = kutular().size();
+        if (!pencereAc()) { de("pencere-acilir", false); return; }
+        Surucu.Dugum ekle = ekleDugmesi();
+        de("bosken-ekle-kapali", ekle != null && !ekle.acik, "dugum", String.valueOf(ekle));
+        de("dokuz-tip", s.var("Düz") && s.var("El yazısı") && s.var("Kaligrafi") && s.var("Defter") && s.var("İnce başlık") && s.var("Retro") && s.var("Zarif") && s.var("Yuvarlak") && s.var("Daktilo") && s.var("Tüm yazı tipleri"));
+        s.dokunAd("El yazısı", 1500); bekle(300);
+        s.dokunAd("Yeşil", 1500); bekle(300);
+        s.yaziGir(alan(), SOZ); bekle(500);
+        s.dok("yazildi");
+        s.geri(); bekle(700);
+        if (!defterde()) defterAc();
+        pencereAc();
+        Surucu.Dugum a = alan();
+        de("kapatinca-yazi-durur", a != null && a.yazi.equals(SOZ), "alan", String.valueOf(a));
+        Surucu.Dugum e = ekleDugmesi();
+        if (e == null) { de("ekle-dugmesi", false); return; }
+        t.olc("metin-ekle", 0, () -> { s.dokun(e.x(), e.y()); bekle(1800); });
+        Rect m = durgun();
+        s.dok("eklendi");
+        List<JSONObject> l = kutular();
+        JSONObject k = l.isEmpty() ? null : l.get(l.size() - 1);
+        de("sayfaya-eklenir", l.size() == once + 1 && m != null && k.optString("text").equals(SOZ) && k.optString("font_face").equals("Caveat"), "dosyada", yaz(k), "ekranda", String.valueOf(m));
+        de("ortaya-gelir", m != null && Math.abs(m.centerX() - w / 2) < w * .3 && Math.abs(m.centerY() - h / 2) < h * .15, "ekranda", String.valueOf(m));
+        de("sticker-menusu-cikar", s.var("Sil") && s.var("Kopyala") && s.var("Kilitle") && s.var("Metni düzenle"));
+        if (k == null || m == null) return;
+
+        // Tek parmakla taşıma: sayfa durur, yazı gider.
+        s.kaydir(m.centerX(), m.centerY(), m.centerX() - 60, m.centerY() + 170, 500); bekle(700);
+        JSONObject k1 = son(); Rect m1 = durgun();
+        de("tek-parmakla-tasinir", k1 != null && m1 != null && Math.abs(m1.centerX() - m.centerX() + 60) < 30 && Math.abs(m1.centerY() - m.centerY() - 170) < 30 && boy(k1) == boy(k) && y(k1) > y(k) + 40, "once", yaz(k), "sonra", yaz(k1), "ekran", m + " → " + m1);
+        if (m1 == null) return;
+        de("tasiyinca-menu-durur", s.var("Kilitle"));
+
+        // İki parmakla büyütme.
+        s.kistir(m1.centerX(), m1.centerY(), 60, 120, 0, 0, 0, 0, 500); bekle(700);
+        JSONObject k2 = son(); Rect m2 = durgun();
+        de("iki-parmakla-buyur", k2 != null && m2 != null && boy(k2) > boy(k) * 1.6 && boy(k2) < boy(k) * 2.4 && m2.width() > m1.width() * 1.5, "once", yaz(k1), "sonra", yaz(k2), "ekran", m1 + " → " + m2);
+        s.resim("yazi-buyudu");
+        if (k2 == null || m2 == null) return;
+
+        // Döndürme: çeyrek tur, sonra tam tur (sticker'daki pay ile).
+        double pay = 24.0 / (220 * s.kat) + Math.toRadians(8);
+        s.kistir(m2.centerX(), m2.centerY(), 110, 110, 0, Math.PI / 2, 0, 0, 700); bekle(700);
+        JSONObject k3 = son(); Rect m3 = durgun();
+        de("ceyrek-tur-doner", k3 != null && m3 != null && Math.abs(fark(aci(k3) - aci(k2), Math.PI / 2 - pay)) < .12 && Math.abs(boy(k3) - boy(k2)) < boy(k2) * .1 && m3.height() > m3.width(), "once", yaz(k2), "sonra", yaz(k3), "ekran", m2 + " → " + m3);
+        s.dok("yazi-dondu");
+        if (k3 == null || m3 == null) return;
+        s.kistir(m3.centerX(), m3.centerY(), 110, 110, 0, Math.PI * 2, 0, 0, 1600); bekle(700);
+        JSONObject k4 = son(); Rect m4 = durgun();
+        de("tam-tur-doner", k4 != null && m4 != null && Math.abs(fark(aci(k4) - aci(k3), -pay)) < .12, "once", yaz(k3), "sonra", yaz(k4));
+        if (k4 == null || m4 == null) return;
+
+        // Eğikken tek parmakla taşıma ve geri al / yinele.
+        s.kaydir(m4.centerX(), m4.centerY(), m4.centerX() + 40, m4.centerY() - 120, 500); bekle(700);
+        JSONObject k5 = son(); Rect m5 = durgun();
+        de("egikken-tasinir", k5 != null && m5 != null && Math.abs(m5.centerY() - m4.centerY() + 120) < 30 && Math.abs(aci(k5) - aci(k4)) < 1e-6 && boy(k5) == boy(k4), "once", yaz(k4), "sonra", yaz(k5), "ekran", m4 + " → " + m5);
+        s.dokunAd("Geri al", 1500); JSONObject g = son();
+        de("geri-al", ayni(g, k4), "beklenen", yaz(k4), "bulunan", yaz(g));
+        s.dokunAd("Yinele", 1500); JSONObject g2 = son();
+        de("yinele", ayni(g2, k5), "beklenen", yaz(k5), "bulunan", yaz(g2));
+
+        // Seçimi bırak, basılı tutarak yeniden seç, metni düzenle: yazarken dik, bırakınca eski açısında.
+        s.dokun(w * .85f, h * .9f); bekle(700);
+        m5 = durgun();
+        de("birakinca-gorunur", m5 != null && !s.var("Metni düzenle"), "ekranda", String.valueOf(m5));
+        if (m5 == null) return;
+        s.uzunBas(m5.centerX(), m5.centerY()); bekle(900);
+        de("basili-tutunca-secilir", s.var("Metni düzenle"));
+        s.dokunAd("Metni düzenle", 1500); bekle(1500);
+        s.dok("duzenlerken");
+        s.sh("input text Abc"); bekle(900);
+        s.geri(); bekle(700);
+        if (!defterde()) defterAc();
+        s.dokun(w * .85f, h * .9f); bekle(900);
+        JSONObject k6 = son();
+        s.dok("duzenlendi");
+        de("duzenleyince-acisi-kalir", k6 != null && k6.optString("text").contains("Abc") && Math.abs(aci(k6) - aci(k5)) < 1e-6, "once", yaz(k5), "sonra", yaz(k6));
+
+        // Kapatıp açınca, sonra uygulama baştan başlayınca aynı.
+        kapat(); bekle(1500); ac(K); bekle(1500);
+        JSONObject k7 = son(); Rect m7 = durgun();
+        de("kapatip-acinca-ayni", ayni(k6, k7) && m7 != null, "once", yaz(k6), "sonra", yaz(k7));
+        s.baslat(true); acik = null; kitaplikBekle(15000); bekle(1200); ac(K); bekle(1500);
+        de("yeniden-baslatinca-ayni", ayni(k6, son()) && durgun() != null);
+        s.resim("yeniden-acildi");
+
+        // İkinci yazı: pencere son tipi ve rengi hatırlar, alan boştur; menüdeki Sil siler.
+        new Araclar(s).sec("Kalem");
+        pencereAc();
+        Surucu.Dugum b = alan();
+        Surucu.Dugum tip = s.bul("El yazısı");
+        de("pencere-son-tipi-hatirlar", tip != null && (tip.secili || tip.isaretli) && b != null && !b.yazi.contains(SOZ), "tip", String.valueOf(tip), "alan", String.valueOf(b));
+        s.geri(); bekle(600);
+        if (!defterde()) defterAc();
+        for (int i = 0; i < 3; i++) {
+            int n = kutular().size();
+            boolean kondu = koy("Not " + i);
+            bekle(900);
+            int n1 = kutular().size();
+            boolean sil = s.dokunAd("Sil", 1500);
+            bekle(500);
+            int n2 = kutular().size();
+            de("ekle-sil-" + i, kondu && sil && n1 == n + 1 && n2 == n, "once", n, "eklenince", n1, "silince", n2);
+        }
+
+        // Metin elde ama pencere yazılmadan kapatılmış: sayfaya dokununca doğrudan yazılır.
+        if (pencereAc()) {
+            Defter o = dosya(K, 1500);
+            s.geri(); bekle(600);
+            if (!defterde()) defterAc();
+            s.basKaldir(w * .3f, h * .3f, 50, Surucu.KALEM); bekle(900);
+            s.sh("input text Dogrudan"); bekle(700);
+            s.dok("dogrudan-yazma");
+            s.geri(); bekle(600);
+            if (!defterde()) defterAc();
+            Defter d = dosya(K, 2600);
+            de("pencere-kapaninca-dogrudan-yazilir", d.bayt != o.bayt, "once", o.toString(), "sonra", d.toString());
+        }
+        de("ayakta", s.ayakta("yazi"));
+    }
+}

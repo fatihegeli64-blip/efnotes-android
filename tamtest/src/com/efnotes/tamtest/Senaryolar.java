@@ -33,6 +33,7 @@ final class Senaryolar {
             case "buyuk": new Veri(s).buyuk(); break;
             case "temel": { Temel t = new Temel(s); t.kisa = "var".equals(a.getString("kisa", "yok")); t.yalnizSticker = "sticker".equals(a.getString("yalniz", "")); t.yalnizIz = "iz".equals(a.getString("yalniz", "")); t.kos("var".equals(a.getString("hepsi", "yok"))); break; }
             case "foto": new Foto(s).kos(); break;
+            case "yazi": new Yazi(s).kos(); break;
             case "fotoagir": new Foto(s).agir(); break;
             case "film": new Veri(s).film(); break;
             case "araclar": new Araclar(s).kos(); break;
