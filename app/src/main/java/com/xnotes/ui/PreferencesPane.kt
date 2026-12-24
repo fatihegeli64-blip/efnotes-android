@@ -48,7 +48,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -136,26 +138,56 @@ internal class PrefsState(
 ) {
     var prefs by mutableStateOf(editor.preferences)
 
+    /** Counts the changes; [show] is owed a frame after each, once the page has drawn the choice itself. */
+    var changes by mutableIntStateOf(0)
+        private set
+    private var owesAll = false
+    private var owesHome = false
+
     /** Apply [p] live, the open note refreshed with it. */
     fun update(p: Preferences) {
         prefs = p
-        editor.applyPreferences(p)
+        editor.keepPreferences(p)
+        owesAll = true
+        changes++
     }
 
     /** Apply [p] where only the chrome and Home read it, leaving the open note alone. */
     fun updateHome(p: Preferences) {
         prefs = p
-        editor.applyHomePreferences(p)
+        editor.keepHomePreferences(p)
+        owesHome = true
+        changes++
     }
 
     /** Apply [p] both ways, for a reset that spans the two. */
     fun updateAll(p: Preferences) {
         update(p)
-        editor.applyHomePreferences(p)
+        updateHome(p)
+    }
+
+    /**
+     * The app's look follows the changes so far. A new colour, mode or corner sets the whole app up afresh, and on
+     * the tap itself the choice would light up only after all that; so it is lit first, and this comes the next frame.
+     */
+    fun show() {
+        val all = owesAll
+        val home = owesHome
+        owesAll = false
+        owesHome = false
+        if (all) editor.showPreferences()
+        if (home) editor.showHomePreferences()
     }
 }
 
-/** Two panes side by side from this width; below it the list and a page take turns. */
+/** Has [s] shown a frame after each change, or as the pane leaves. On its own, so a change composes only the page it is on. */
+@Composable
+private fun ShowChanges(s: PrefsState) {
+    // Within the frame itself: a drag that changes something in every frame is still followed in each.
+    LaunchedEffect(s.changes) { if (s.changes > 0) withFrameNanos { s.show() } }
+    DisposableEffect(s) { onDispose { s.show() } }
+}
+
 /** How wide a page's cards grow, so a row never stretches across a wide screen. */
 private val PAGE_MAX = 720.dp
 
@@ -185,6 +217,7 @@ fun PreferencesPane(
             focusManager.clearFocus()
         }
     }
+    ShowChanges(s)
     // Follow changes made outside the pane too, such as the code theme a picker brings back.
     LaunchedEffect(editor.prefsVersion) { s.prefs = editor.preferences }
     // The desks' pictures are read while the list is looked at, so the page of them opens whole.

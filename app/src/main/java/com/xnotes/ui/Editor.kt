@@ -3384,9 +3384,21 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Apply edited preferences live and persist (used by the Preferences dialog). */
     fun applyPreferences(p: Preferences) {
-        val marginChanged = p.sideMargin != settings.prefs.sideMargin
+        keepPreferences(p)
+        showPreferences()
+    }
+
+    /** The first half of [applyPreferences]: [p] stands and is written, with nothing on screen following it yet. */
+    fun keepPreferences(p: Preferences) {
         settings = settings.copy(prefs = p)
+        settingsRepo.save(settings)
+    }
+
+    /** The second half: the open notes and the whole app's look follow the preferences that stand. */
+    fun showPreferences() {
+        val p = settings.prefs
         for (editor in listOfNotNull(this, sibling)) {
+            val marginChanged = p.sideMargin != editor.state.sideMargin
             editor.fullscreen = p.startFullscreen ?: !editor.deviceHasDisplayCutout
             editor.applyPagePrefsToState(p)
             editor.republishFlow(invalidate = true)
@@ -3398,7 +3410,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             editor.prefsVersion++
             editor.view.requestRender()
         }
-        settingsRepo.save(settings)
         tabsOrNull?.let { tabs ->
             tabs.budgetChanged()
             tabs.turn(settings.prefs.openInTabs)
@@ -3407,12 +3418,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Apply preferences only the home screen reads, without the canvas refresh [applyPreferences] does. */
     fun applyHomePreferences(p: Preferences) {
+        keepHomePreferences(p)
+        showHomePreferences()
+    }
+
+    /** The first half of [applyHomePreferences], as [keepPreferences] is of [applyPreferences]. */
+    fun keepHomePreferences(p: Preferences) {
         settings = settings.copy(prefs = p)
+        saveSettingsSoon()
+    }
+
+    /** The second half: the chrome and Home follow the preferences that stand. */
+    fun showHomePreferences() {
+        val p = settings.prefs
         com.xnotes.platform.sync.SyncEngine.configure(p.syncDownloads == "auto", p.syncInterval, p.syncWifiOnly)
         cornerStyle = p.cornerStyle
         toolbarLook = p.toolbarLook
         glassLook = com.xnotes.ui.glass.GlassLook.of(p)
-        saveSettingsSoon()
         prefsVersion++
     }
 
