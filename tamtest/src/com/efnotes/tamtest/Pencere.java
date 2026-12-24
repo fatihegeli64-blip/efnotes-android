@@ -54,9 +54,13 @@ final class Pencere extends Ortak {
         Bitmap a = s.tamResim();
         for (int i = 0; a == null && i < 5; i++) { bekle(500); a = s.tamResim(); }
         final Bitmap[] b = {null, null};
-        s.kalkmadan = () -> b[0] = s.tamResim();
-        s.yol(new float[][]{{w * .5f, h * .62f}, {w * .5f, h * .62f - 130}}, 600, Surucu.PARMAK, 700);
-        bekle(900);
+        // Yavaş çizen cihazda parmak dururken sayfa daha yeni yetişiyor, bazen de resim alınamıyor.
+        for (int i = 0; b[0] == null && i < 3; i++) {
+            if (i > 0) { s.kaydir(w * .5f, h * .35f, w * .5f, h * .7f, 250); s.durul(2500); }
+            s.kalkmadan = () -> b[0] = s.tamResim();
+            s.yol(new float[][]{{w * .5f, h * .62f}, {w * .5f, h * .62f - 130}}, 600, Surucu.PARMAK, 1800);
+            bekle(900);
+        }
         for (int i = 0; i < 2; i++) { s.kaydir(w * .5f, h * .35f, w * .5f, h * .7f, 250); bekle(700); }
         s.kalkmadan = () -> b[1] = s.tamResim();
         s.yol(new float[][]{{w * .5f, h * .35f}, {w * .5f, h * .35f + 420}}, 600, Surucu.PARMAK, 700);
@@ -243,6 +247,9 @@ final class Pencere extends Ortak {
 
     private boolean bizde() { String o = ""; for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l; return o.contains(Surucu.PKT); }
 
+    /** İçinde [iz] olan pencere gidiyor, altından defter çıkıyor. */
+    private boolean kapandi(String iz) { return s.bekle(l -> Surucu.bul(l, iz) == null && defterMi(l) ? l.get(0) : null, 6000) != null; }
+
     /** Sticker menüsünden [ad] satırı, sonra fotoğraf seçicideki ilk resim; penceresi gelirse true. */
     private boolean secerekAc(String ad, String iz) {
         for (int d = 0; d < 3; d++) {
@@ -254,8 +261,11 @@ final class Pencere extends Ortak {
             Surucu.Dugum ilk = null;
             for (Surucu.Dugum x : s.ekran()) if ((x.ad.startsWith("Photo taken") || x.ad.contains("Fotoğraf çekil") || x.ad.toLowerCase(java.util.Locale.ROOT).contains("fotoğraf")) && x.r.width() > 120 && x.r.height() > 120) { ilk = x; break; }
             if (ilk == null) for (Surucu.Dugum x : s.ekran()) if (x.tik && x.r.width() > 200 && x.r.width() < 600 && Math.abs(x.r.width() - x.r.height()) < 20) { ilk = x; break; }
-            if (ilk != null) s.dokun(ilk.x(), ilk.y());
-            if (s.bekle(iz, 15000) != null) return true;
+            // Seçicinin kendisi donabiliyor ve dokunuşu yutuyor: hâlâ duruyorsa yeniden basılır.
+            for (int g = 0; g < 3; g++) {
+                if (ilk != null && !bizde()) s.dokun(ilk.x(), ilk.y());
+                if (s.bekle(iz, 7000) != null) return true;
+            }
             s.dok("secilemedi-" + ad + "-" + d);
             for (int g = 0; g < 4 && !bizde(); g++) { s.geri(); bekle(900); }
         }
@@ -273,7 +283,7 @@ final class Pencere extends Ortak {
         s.denetle("pencere", "fotograftan-sticker-pencere", v && pencereMi());
         if (v) {
             s.dokun(16, h * .5f); bekle(1300);
-            s.denetle("pencere", "fotograftan-sticker-yanina-dokununca-kapanir", !s.var("Bitti") && defterde());
+            s.denetle("pencere", "fotograftan-sticker-yanina-dokununca-kapanir", kapandi("Bitti"));
             v = secerekAc("Fotoğraftan sticker", "Bitti");
             s.bekle("Önizle", 20000); bekle(1500);
             // Elle iş yapıldıktan sonra yanına dokunuş işi yok etmez.
@@ -295,7 +305,7 @@ final class Pencere extends Ortak {
         s.denetle("pencere", "sticker-sayfasi-pencere", v && pencereMi());
         if (v) {
             s.dokun(16, h * .5f); bekle(1300);
-            s.denetle("pencere", "sticker-sayfasi-yanina-dokununca-kapanir", !s.var("Paket adı") && defterde());
+            s.denetle("pencere", "sticker-sayfasi-yanina-dokununca-kapanir", kapandi("Paket adı"));
             v = secerekAc("Sticker sayfası", "Paket adı");
             bekle(3500);
             Surucu.Dugum d = s.bul(x -> x.yazi.startsWith("Kaydet ("));
