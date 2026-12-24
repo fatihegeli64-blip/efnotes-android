@@ -462,7 +462,7 @@ private fun BackstageContent(
                 val shape = MaterialTheme.shapes.large.copy(topStart = CornerSize(0.dp), bottomStart = CornerSize(0.dp))
                 BackstageSidebar(
                     Modifier.graphicsLayer { translationX = -(size.width + SHEET_MARGIN.toPx()) * (1f - out.value) }
-                        .width(DRAWER_WIDTH).background(palette.menuBg.toComposeColor(), shape).clip(shape).padding(vertical = SHEET_MARGIN),
+                        .width(DRAWER_WIDTH).background(palette.menuBg.toComposeColor(), shape).clip(shape).solid().padding(vertical = SHEET_MARGIN),
                     nav, dismissDrawer,
                 )
             }

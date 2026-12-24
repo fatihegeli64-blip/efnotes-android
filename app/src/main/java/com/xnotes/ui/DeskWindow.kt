@@ -164,8 +164,8 @@ internal fun Modifier.paintedShade(height: Dp, shape: Shape): Modifier = drawWit
 private const val SHADE_RINGS = 14
 private val SHADE_RING = Color.Black.copy(alpha = 0.0105f)
 
-/** Takes the taps meant for nothing in a window, so they never reach what lies behind it. */
-private fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures { } }
+/** Takes the taps meant for nothing on a surface laid over others, so they never reach what lies behind it. */
+internal fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
 /** A small window over everything in its box while [open], [content] in it as high as it is. */
 @Composable
