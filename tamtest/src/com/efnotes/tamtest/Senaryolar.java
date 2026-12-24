@@ -31,6 +31,7 @@ final class Senaryolar {
             case "arkaplan": new Veri(s).arkaPlan(); break;
             case "acilis": new Veri(s).acilis(); break;
             case "buyuk": new Veri(s).buyuk(); break;
+            case "temel": { Temel t = new Temel(s); t.kisa = "var".equals(a.getString("kisa", "yok")); t.kos("var".equals(a.getString("hepsi", "yok"))); break; }
             case "film": new Veri(s).film(); break;
             case "araclar": new Araclar(s).kos(); break;
             case "sayfalar": new Araclar(s).sayfalar(); break;

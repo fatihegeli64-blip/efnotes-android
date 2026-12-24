@@ -1,40 +1,19 @@
 {
- "apk_calismasi": "51596028014",
+ "apk_calismasi": "51571119507",
  "isler": [
   {
-   "ad": "iz-yeni-1",
-   "is": "secim",
+   "ad": "deneme-kucuk",
+   "is": "temel",
    "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "apk": "51596028014",
+   "ek": "-e kisa var",
    "derle": "speed"
   },
   {
-   "ad": "iz-yeni-2",
-   "is": "secim",
+   "ad": "deneme-tam",
+   "is": "temel",
    "sure": "3600",
-   "ek": "",
+   "ek": "-e kisa var",
    "ekran": "1200 1920 270",
-   "apk": "51596028014",
-   "derle": "speed"
-  },
-  {
-   "ad": "iz-main-1",
-   "is": "secim",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "apk": "51571119507",
-   "derle": "speed"
-  },
-  {
-   "ad": "iz-main-2",
-   "is": "secim",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "apk": "51571119507",
    "derle": "speed"
   }
  ]

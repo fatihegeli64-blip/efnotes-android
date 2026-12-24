@@ -240,10 +240,12 @@ final class Ek extends Ortak {
     // ---- hazırlık ----
 
     /** Magenta bir sticker paketi: ekranda yeri rengiyle bulunur. */
-    private void stickerKur() {
+    void stickerKur() { stickerKur(300, 200); }
+
+    void stickerKur(int en, int boy) {
         s.sh("am force-stop " + Surucu.PKT);
         for (int i = 0; i < 2; i++) {
-            Bitmap b = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888);
+            Bitmap b = Bitmap.createBitmap(en, boy, Bitmap.Config.ARGB_8888);
             b.eraseColor(i == 0 ? Color.rgb(255, 0, 255) : Color.rgb(0, 200, 90));
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             b.compress(Bitmap.CompressFormat.PNG, 100, o);
@@ -318,15 +320,7 @@ final class Ek extends Ortak {
 
     /** Stickerlar › Benimkiler › Deneme › ilk sticker. */
     private boolean stickerKoy() {
-        s.cubukta("Kalem");
-        s.dokunAd("Stickerlar", 1500); bekle(700);
-        if (!s.dokunAd("Benimkiler", 1500)) return false;
-        bekle(700);
-        s.dok("benimkiler");
-        if (!s.dokunAd("Deneme", 2000)) return false;
-        bekle(900);
-        s.dok("paket");
-        Surucu.Dugum d = hucre(0);
+        Surucu.Dugum d = stickerAra();
         if (d == null) return false;
         s.dokun(d.x(), d.y());
         // Paketteki küçük resim de magenta: menü kapanıp ekran durulmadan ölçülen yer sticker'ınki değildir.
@@ -336,8 +330,21 @@ final class Ek extends Ortak {
         return true;
     }
 
+    /** Stickerlar menüsünde ilk sticker'ın yeri; dokunmaz. */
+    Surucu.Dugum stickerAra() {
+        s.cubukta("Kalem");
+        s.dokunAd("Stickerlar", 1500); bekle(700);
+        if (!s.dokunAd("Benimkiler", 1500)) return null;
+        bekle(700);
+        s.dok("benimkiler");
+        if (!s.dokunAd("Deneme", 2000)) return null;
+        bekle(900);
+        s.dok("paket");
+        return hucre(0);
+    }
+
     /** Magenta alan art arda iki görüntüde aynı yerdeyse o yer; süre dolarsa sonuncusu. */
-    private Rect durgunMagenta(long ms) {
+    Rect durgunMagenta(long ms) {
         long son = simdi() + ms;
         Rect a = magenta();
         while (simdi() < son) {
