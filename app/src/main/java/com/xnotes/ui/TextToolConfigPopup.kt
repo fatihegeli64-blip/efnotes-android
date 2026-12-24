@@ -35,7 +35,6 @@ import com.xnotes.R
 import com.xnotes.core.pal.FontFace
 import com.xnotes.core.text.FlowDefaults
 import com.xnotes.core.text.FlowMargins
-import com.xnotes.platform.FontCatalog
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -106,11 +105,6 @@ internal fun TextToolConfigPopup(editor: Editor, onDismiss: () -> Unit) {
                 }
             })
         }
-        // App preferences, not document defaults: Reset and the new-note switch skip them.
-        MenuCard(buildList<MenuGroup> {
-            add { MenuSwitch(stringResource(R.string.markdown_shortcuts), editor.markdownInput) { editor.setMarkdownInputPref(it) } }
-            add { MenuSwitch(stringResource(R.string.slash_commands), editor.slashCommands) { editor.setSlashCommandsPref(it) } }
-        })
     }
 }
 

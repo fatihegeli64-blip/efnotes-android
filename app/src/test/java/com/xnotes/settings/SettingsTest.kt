@@ -489,10 +489,13 @@ class SettingsTest {
         assertEquals("none", Preferences.fromJson(o).twoFingerTap)
     }
 
-    @Test fun fourFingerTapShowsTheDebugMenuByDefault() {
-        assertEquals("debug", Preferences.fromJson(JSONObject()).fourFingerTap)
-        assertEquals("debug", Preferences.fromJson(JSONObject().put("four_finger_tap", "explode")).fourFingerTap)
-        assertEquals("none", Preferences.fromJson(Preferences(fourFingerTap = "none").toJson()).fourFingerTap)
+    @Test fun fourFingerTapDoesNothingUntilChosen() {
+        assertEquals("none", Preferences.fromJson(JSONObject()).fourFingerTap)
+        assertEquals("none", Preferences.fromJson(JSONObject().put("four_finger_tap", "explode")).fourFingerTap)
+        // What an earlier version wrote out as its own default is no choice; one made since is.
+        assertEquals("none", Preferences.fromJson(JSONObject().put("four_finger_tap", "debug")).fourFingerTap)
+        assertEquals("hide_tabs", Preferences.fromJson(JSONObject().put("four_finger_tap", "hide_tabs")).fourFingerTap)
+        assertEquals("debug", Preferences.fromJson(Preferences(fourFingerTap = "debug").toJson()).fourFingerTap)
     }
 
     @Test fun hideTabsAndDebugAreTapActions() {

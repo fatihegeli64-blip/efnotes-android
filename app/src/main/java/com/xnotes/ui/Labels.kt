@@ -29,11 +29,11 @@ import java.time.Month
 @get:StringRes
 val Tool.labelRes: Int
     get() = when (this) {
-        Tool.PEN -> R.string.tool_pen
-        Tool.DASHED -> R.string.tool_dashed
-        Tool.CALLIGRAPHY -> R.string.tool_calligraphy
-        Tool.SPEED -> R.string.tool_speed
-        Tool.TAPER -> R.string.tool_taper
+        Tool.PEN -> R.string.pen_name_ballpoint
+        Tool.DASHED -> R.string.pen_name_pencil
+        Tool.CALLIGRAPHY -> R.string.pen_name_fountain
+        Tool.SPEED -> R.string.pen_name_fine
+        Tool.TAPER -> R.string.pen_name_marker
         Tool.HIGHLIGHTER -> R.string.tool_highlighter
         Tool.ERASER -> R.string.tool_eraser
         Tool.PAN -> R.string.tool_pan
@@ -82,11 +82,11 @@ val ToolbarItem.labelRes: Int
     get() = when (this) {
         ToolbarItem.HOME -> R.string.toolbar_home
         ToolbarItem.SIDEBAR -> R.string.toolbar_sidebar
-        ToolbarItem.PEN -> R.string.tool_pen
-        ToolbarItem.DASHED -> R.string.tool_dashed
-        ToolbarItem.CALLIGRAPHY -> R.string.tool_calligraphy
-        ToolbarItem.SPEED -> R.string.tool_speed
-        ToolbarItem.TAPER -> R.string.tool_taper
+        ToolbarItem.PEN -> R.string.pen_name_ballpoint
+        ToolbarItem.DASHED -> R.string.pen_name_pencil
+        ToolbarItem.CALLIGRAPHY -> R.string.pen_name_fountain
+        ToolbarItem.SPEED -> R.string.pen_name_fine
+        ToolbarItem.TAPER -> R.string.pen_name_marker
         ToolbarItem.HIGHLIGHTER -> R.string.tool_highlighter
         ToolbarItem.ERASER -> R.string.tool_eraser
         ToolbarItem.PAN -> R.string.tool_pan
