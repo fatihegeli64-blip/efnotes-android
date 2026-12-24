@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,16 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,42 +49,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.xnotes.R
-import com.xnotes.canvas.PdfColorFilter
-import com.xnotes.canvas.ViewOverrides
-import com.xnotes.canvas.ViewSettings
-import com.xnotes.canvas.ViewingMode
-import com.xnotes.core.model.Orientation
-import com.xnotes.core.model.PageEdge
-import com.xnotes.core.model.PageMargins
-import com.xnotes.core.model.PageSize
-import com.xnotes.core.model.PageSizeChoice
-import com.xnotes.core.model.PagePattern
-import com.xnotes.core.model.PageTemplates
 import com.xnotes.core.model.PageStyle
 import com.xnotes.core.model.TapeMode
-import com.xnotes.core.model.TapePattern
 import com.xnotes.core.model.Rgba
-import com.xnotes.core.model.TemplateMemory
-import com.xnotes.core.model.TemplateSettings
 import com.xnotes.core.pal.FontFace
 import com.xnotes.core.tools.EraseMode
 import com.xnotes.core.tools.MarkupMode
-import com.xnotes.core.tools.ShapeConfig
-import com.xnotes.core.shapes.ShapeKind
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
 import com.xnotes.core.tools.ToolConversions
 import com.xnotes.platform.FontCatalog
-import com.xnotes.platform.TemplateLibrary
-import com.xnotes.settings.Preferences
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -177,7 +151,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
     // Efnotes: the menu opens on the pen's colours; the rest waits behind Settings.
     var showSettings by remember { mutableStateOf(false) }
     ToolMenu(stringResource(PEN_NAMES[tool] ?: tool.labelRes), onDismiss, action = { SettingsChip(showSettings) { showSettings = !showSettings } }) {
-        EfnotesInkGrid(ink, editor.hostRecentColors) { colorOverride = it; emit() }
+        EfnotesInkGrid(ink, editor.hostRecentColors, onKeep = editor::rememberColor) { colorOverride = it; emit() }
         if (showSettings) {
         // The stroke itself: how it comes out and its width.
         MenuCard(buildList<MenuGroup> {
@@ -383,22 +357,30 @@ fun EraserConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
     )
 
     ToolMenu(stringResource(R.string.title_eraser), onDismiss) {
+        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            PictureChoice(stringResource(R.string.eraser_stroke), !area, Modifier.weight(1f), 82.dp, { area = false; emit() }) { EraserPicture(area = false) }
+            PictureChoice(stringResource(R.string.eraser_area), area, Modifier.weight(1f), 82.dp, { area = true; emit() }) { EraserPicture(area = true) }
+        }
         MenuCard(buildList<MenuGroup> {
             add {
-                MenuSegmented(listOf(stringResource(R.string.eraser_stroke), stringResource(R.string.eraser_area)), if (area) 1 else 0) { area = it == 1; emit() }
                 val r = ToolConversions.widthRange(Tool.ERASER)
-                MenuSlider(stringResource(R.string.caption_size), size, r.start.toFloat()..r.endInclusive.toFloat()) { size = it; emit() }
+                val lo = r.start.toFloat()
+                val hi = r.endInclusive.toFloat()
+                DotSlider(stringResource(R.string.caption_size), "${size.roundToInt()}", size, lo..hi, ((hi - lo).roundToInt() - 1).coerceAtLeast(0), 6.dp, 17.dp, ERASER_PINK) {
+                    size = it.roundToInt().toFloat()
+                    emit()
+                }
             }
         })
         MenuCard(buildList<MenuGroup> {
-            // SCALE off: the eraser holds a constant on-screen size whatever zoom you are at.
-            add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
             // Re-arm the previous pen/highlighter once an erase lifts, so a quick fix doesn't strand
             // you in the eraser.
-            add { MenuSwitch(stringResource(R.string.caption_switch_back), switchBack) { switchBack = it; emit() } }
-            if (editor.hostHasPdf) add { MenuSwitch(stringResource(R.string.caption_erase_markups), markups) { markups = it; emit() } }
+            add { MenuSwitch(stringResource(R.string.caption_erase_back), switchBack) { switchBack = it; emit() } }
             // A pen scribbled over ink erases it without picking up the eraser.
             add { MenuSwitch(stringResource(R.string.caption_scribble_erase), scribble) { scribble = it; emit() } }
+            if (editor.hostHasPdf) add { MenuSwitch(stringResource(R.string.caption_erase_markups), markups) { markups = it; emit() } }
+            // Off: the eraser holds a constant on-screen size whatever zoom you are at.
+            add { MenuSwitch(stringResource(R.string.caption_scale_size), scale) { scale = it; emit() } }
         })
     }
 }
@@ -425,7 +407,6 @@ fun SelectConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
  * pattern, the width of a strip or band, and Reveal all / Cover all for every tape in the note or
  * canvas. Like the pens, tape follows the toolbar's ink colour unless a colour is picked here.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
     val base = remember { editor.toolConfig(Tool.TAPE) }
@@ -443,39 +424,22 @@ fun TapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
         ),
     )
 
+    val active = editor.hostToolbarColors.getOrNull(editor.hostActiveColorIndex)
+    val chosen = colorOverride ?: active ?: LocalPalette.current.text
+    val tape = chosen.copy(a = 255).toComposeColor()
     ToolMenu(stringResource(R.string.tool_tape), onDismiss) {
-        MenuCard(buildList<MenuGroup> {
-            add {
-                val modes = TapeMode.entries
-                MenuSegmented(modes.map { stringResource(it.labelRes) }, modes.indexOf(mode)) { mode = modes[it]; emit() }
-                MenuRow(stringResource(R.string.caption_colour)) {
-                    val active = editor.hostToolbarColors.getOrNull(editor.hostActiveColorIndex)
-                    ColorOrNone(
-                        stringResource(R.string.default_choice),
-                        colorOverride,
-                        suggested = active ?: LocalPalette.current.text,
-                        onChange = { colorOverride = it; emit() },
-                    ) { d, p ->
-                        ColorPickerPopup(initial = colorOverride ?: active, recents = editor.hostRecentColors, onDismiss = d, onPick = p)
-                    }
-                }
-            }
-            add {
-                Column(Modifier.padding(10.dp)) {
-                    PanelCaption(stringResource(R.string.caption_pattern))
-                    val patterns = TapePattern.entries
-                    PanelSegmented(patterns.map { stringResource(it.labelRes) }, patterns.indexOf(pattern), { pattern = patterns[it]; emit() })
-                }
-            }
+        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (m in TapeMode.entries) PictureChoice(stringResource(m.labelRes), m == mode, Modifier.weight(1f), 68.dp, { mode = m; emit() }) { TapePicture(m, tape, pattern) }
+        }
+        PanelCard(padding = PaddingValues(top = 9.dp, bottom = if (mode == TapeMode.RECTANGLE) 9.dp else 2.dp)) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { EfnotesInkGrid(chosen, editor.hostRecentColors, onKeep = editor::rememberColor) { colorOverride = it; emit() } }
             // A rectangle is as tall as it is dragged, so only a strip and a band take a width.
             if (mode != TapeMode.RECTANGLE) {
-                add {
-                    val range = ToolConversions.widthRange(Tool.TAPE)
-                    WidthSlider(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(range)) { width = it.toFloat(); emit() }
-                }
-                add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
+                WidthDots(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(ToolConversions.widthRange(Tool.TAPE)), 5.dp, 16.dp, tape) { width = it.toFloat(); emit() }
             }
-        })
+        }
+        PanelCard(padding = PaddingValues(10.dp)) { TapePatterns(pattern, tape, { stringResource(it.labelRes) }) { pattern = it; emit() } }
+        if (mode != TapeMode.RECTANGLE) MenuCard(buildList<MenuGroup> { add { MenuSwitch(stringResource(R.string.caption_scale_size), scale) { scale = it; emit() } } })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MenuAction(stringResource(R.string.tape_reveal_all), XnotesIcons.eye, Modifier.weight(1f)) { editor.setAllTapePeeled(true) }
             MenuAction(stringResource(R.string.tape_cover_all), XnotesIcons.eyeOff, Modifier.weight(1f)) { editor.setAllTapePeeled(false) }

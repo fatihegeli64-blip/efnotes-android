@@ -1113,10 +1113,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 toolsSaveJob = autosaveScope.launch { delay(TOOLS_SAVE_DELAY_MS); keepToolChanges() }
             }
             it.onSwatchColorChanged = { index, color -> adoptSwatchColor(index, color) }
-            it.onSwatchRecolored = { index, color ->
-                recolorSwatch(index, color)
-                settingsDirty = true
-            }
             // The new-canvas background lives in the settings file this editor owns.
             it.newCanvasBackground = newCanvasBackground
             it.onSaveNewCanvasBackground = { bg -> saveNewCanvasBackground(bg) }
@@ -8507,18 +8503,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         pickColor(index)
     }
 
-    /** Recolour a swatch from a fill row's picker without arming it; the ink follows when it is the active one. */
-    override fun recolorSwatch(index: Int, color: Rgba) {
-        if (index !in toolbarColors.indices) return
-        toolbarColors = toolbarColors.toMutableList().also { it[index] = color }
-        if (index == activeColorIndex) controller.inkColor = color
-    }
-
-    override val hostToolbarColorCount: Int get() = toolbarColorCount
-
     /** Commit the swatch's current colour to the recent-colours list — called once the picker closes. */
     override fun rememberSwatchColor(index: Int) {
-        toolbarColors.getOrNull(index)?.let { settings = settings.rememberColor(it) }
+        toolbarColors.getOrNull(index)?.let(::rememberColor)
+    }
+
+    override fun rememberColor(color: Rgba) {
+        settings = settings.rememberColor(color)
     }
 
     // --- colour drop ---

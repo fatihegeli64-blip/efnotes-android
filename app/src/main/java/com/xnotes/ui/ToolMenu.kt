@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -114,6 +115,67 @@ internal fun ToolMenu(
                 content()
             }
         }
+        }
+    }
+}
+
+/**
+ * A menu [width] wide without a title: tiles in a [TileRow] and cards of [CardRow]s on the grey sheet, which
+ * say by themselves what they do.
+ */
+@Composable
+internal fun TileMenu(expanded: Boolean, onDismiss: () -> Unit, width: Dp, focusable: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = focusable),
+        shape = MaterialTheme.shapes.large,
+        containerColor = menuSheet(),
+        inWindow = true,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalOnGreySheet provides true) {
+            Column(Modifier.width(width).padding(horizontal = 9.dp, vertical = 1.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+    }
+}
+
+/** A row of [ActionTile]s, each as wide as the next. */
+@Composable
+internal fun TileRow(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), content = content)
+
+/** An action as a card: its [picture] over its [label]. */
+@Composable
+internal fun RowScope.ActionTile(label: String, onClick: () -> Unit, enabled: Boolean = true, height: Dp = 62.dp, gap: Dp = 6.dp, picture: @Composable () -> Unit) {
+    val palette = LocalPalette.current
+    Column(
+        Modifier.weight(1f).height(height).clip(MaterialTheme.shapes.small).background(cardFill()).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        picture()
+        Spacer(Modifier.height(gap))
+        PanelText(label, Modifier.padding(horizontal = 3.dp), size = 12f, color = (if (enabled) palette.text else palette.disabled).toComposeColor().copy(alpha = 0.85f), align = TextAlign.Center)
+    }
+}
+
+/** An [ActionTile] with an [icon] for its picture. */
+@Composable
+internal fun RowScope.IconTile(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = ActionTile(label, onClick, enabled) {
+    Icon(icon, contentDescription = null, tint = LocalPalette.current.let { if (enabled) it.text else it.disabled }.toComposeColor(), modifier = Modifier.size(21.dp))
+}
+
+/** An action as a row of a card: its [icon] in the theme colour and its [label]; a [note] under it says why it cannot be chosen now. */
+@Composable
+internal fun CardRow(label: String, icon: ImageVector, enabled: Boolean = true, note: String? = null, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = (if (enabled) palette.accent else palette.disabled).toComposeColor(), modifier = Modifier.size(19.dp))
+        Column(Modifier.weight(1f).padding(start = 13.dp)) {
+            PanelText(label, size = 14f, color = (if (enabled) palette.text else palette.disabled).toComposeColor())
+            if (note != null) PanelText(note, size = 12f, color = palette.textDim.toComposeColor())
         }
     }
 }

@@ -1124,7 +1124,11 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     override fun rememberSwatchColor(index: Int) {
-        toolbarColors.getOrNull(index)?.let { onColorRemembered?.invoke(it) }
+        toolbarColors.getOrNull(index)?.let(::rememberColor)
+    }
+
+    override fun rememberColor(color: Rgba) {
+        onColorRemembered?.invoke(color)
     }
 
     // --- colour drop ---
@@ -1230,19 +1234,6 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         val refill = RefillShapes(listOf(ColorDrop.refill(shape, color)))
         return OnCanvas(document, refill, listOf(shape))
     }
-
-    override val hostToolbarColorCount: Int get() = toolbarColorCount
-
-    /** Recolour a swatch from a fill row's picker without arming it, reported like any recolour. */
-    override fun recolorSwatch(index: Int, color: Rgba) {
-        if (index !in toolbarColors.indices) return
-        toolbarColors = toolbarColors.toMutableList().also { it[index] = color }
-        if (index == activeColorIndex) inkColor = color
-        onSwatchRecolored?.invoke(index, color)
-    }
-
-    /** Fired when a fill row recoloured a swatch without arming it, so the host keeps the same set. */
-    var onSwatchRecolored: ((Int, Rgba) -> Unit)? = null
 
     /** Fired when a swatch was recoloured here, so the host can adopt it and persist it. */
     var onSwatchColorChanged: ((Int, Rgba) -> Unit)? = null

@@ -1,6 +1,7 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -13,25 +14,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
-import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.toComposeColor
 
-/** One row of the Insert menu's Image group. */
+/** One of the Insert menu's ways to bring a picture in. */
 class InsertRow(val icon: ImageVector, val label: String, val onPick: () -> Unit)
 
 /**
- * The Insert button, the same on both bars: one menu, pictures in one group and sound in the other.
- * [imageRows] are the bar's own picture rows, since a note offers more of them than a canvas does.
+ * The Insert button, the same on both bars: one menu, the ways to put a picture down as tiles, [page] in a card
+ * where a picture can become one, and sound in another. A note offers more [tiles] than a canvas does.
  * While this pane records, or a recording's player is open in it, that chip sits beside the button,
  * which stays.
  */
 @Composable
 internal fun InsertButton(
     owner: AudioHost,
-    imageRows: List<InsertRow>,
+    tiles: List<InsertRow>,
+    page: InsertRow? = null,
     onAudioFromFile: () -> Unit,
     onRecord: () -> Unit,
 ) {
@@ -39,23 +38,22 @@ internal fun InsertButton(
     val recording = AudioRecording.session
     Box {
         ToolbarIcon(XnotesIcons.paperclip, stringResource(R.string.insert), active = expanded, label = stringResource(R.string.insert)) { expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            MenuCaption(stringResource(R.string.insert_group_image))
-            for (row in imageRows) InsertMenuRow(row.icon, row.label) { expanded = false; row.onPick() }
-            MenuDivider()
-            MenuCaption(stringResource(R.string.insert_group_audio))
-            // One recording at a time, so while one runs, here or in the other pane, this says where.
-            InsertMenuRow(
-                XnotesIcons.mic,
-                stringResource(R.string.record_audio),
-                enabled = recording == null,
-                supporting = when {
-                    recording == null -> null
-                    recording.owner === owner -> stringResource(R.string.recording_in_progress)
-                    else -> stringResource(R.string.recording_other_pane)
-                },
-            ) { expanded = false; onRecord() }
-            InsertMenuRow(XnotesIcons.music, stringResource(R.string.audio_from_file)) { expanded = false; onAudioFromFile() }
+        TileMenu(expanded, { expanded = false }, 252.dp) {
+            TileRow { for (tile in tiles) IconTile(tile.label, tile.icon) { expanded = false; tile.onPick() } }
+            if (page != null) PanelCard(padding = PaddingValues(0.dp)) { CardRow(page.label, page.icon) { expanded = false; page.onPick() } }
+            PanelCard(padding = PaddingValues(0.dp)) {
+                // One recording at a time, so while one runs, here or in the other pane, this says where.
+                CardRow(
+                    stringResource(R.string.record_audio), XnotesIcons.mic,
+                    enabled = recording == null,
+                    note = when {
+                        recording == null -> null
+                        recording.owner === owner -> stringResource(R.string.recording_in_progress)
+                        else -> stringResource(R.string.recording_other_pane)
+                    },
+                ) { expanded = false; onRecord() }
+                CardRow(stringResource(R.string.audio_from_file), XnotesIcons.music) { expanded = false; onAudioFromFile() }
+            }
         }
     }
     val playback = AudioPlayback.session
@@ -65,28 +63,12 @@ internal fun InsertButton(
     }
 }
 
+/** A row of a sound chip's menu. */
 @Composable
-internal fun InsertMenuRow(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean = true,
-    color: androidx.compose.ui.graphics.Color? = null,
-    supporting: String? = null,
-    onClick: () -> Unit,
-) {
+internal fun InsertMenuRow(icon: ImageVector, label: String, color: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = {
-            if (supporting == null) {
-                Text(label, color = color ?: androidx.compose.ui.graphics.Color.Unspecified)
-            } else {
-                androidx.compose.foundation.layout.Column {
-                    Text(label)
-                    Text(supporting, fontSize = 12.sp, color = LocalPalette.current.textDim.toComposeColor())
-                }
-            }
-        },
+        text = { Text(label, color = color ?: androidx.compose.ui.graphics.Color.Unspecified) },
         leadingIcon = { Icon(icon, contentDescription = null, tint = color ?: androidx.compose.material3.LocalContentColor.current, modifier = Modifier.size(MENU_ICON)) },
-        enabled = enabled,
         onClick = onClick,
     )
 }

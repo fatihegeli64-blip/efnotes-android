@@ -19,7 +19,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,9 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -393,50 +390,6 @@ internal fun ColorDot(color: Color, selected: Boolean, enabled: Boolean = true, 
             .border(1.dp, palette.border.toComposeColor(), CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
     )
-}
-
-/** A spectrum wheel signals that this dot opens the full picker. */
-private val spectrumBrush = Brush.sweepGradient(
-    listOf(
-        Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
-        Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000),
-    ),
-)
-
-/**
- * A spectrum dot that opens [grid], a popup of colour swatches — shared by the accent and
- * page-colour rows. Until a colour outside the row's presets is chosen the dot shows the
- * spectrum wheel; once one is, it fills with that colour and reads as selected.
- */
-@Composable
-internal fun ColorPickerDot(
-    current: Rgba?,
-    custom: Boolean,
-    onPick: (Rgba) -> Unit,
-    dismissOnPick: Boolean = true,
-    enabled: Boolean = true,
-    grid: @Composable (onDismiss: () -> Unit, onPick: (Rgba) -> Unit) -> Unit,
-) {
-    val palette = LocalPalette.current
-    val label = stringResource(R.string.material_custom_colour)
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Box(
-            Modifier
-                .size(30.dp)
-                .alpha(if (enabled) 1f else 0.4f)
-                .semantics { contentDescription = label }
-                .then(if (custom) Modifier.border(2.dp, palette.accent.toComposeColor(), CircleShape) else Modifier)
-                .padding(4.dp)
-                .clip(CircleShape)
-                .then(if (custom && current != null) Modifier.background(current.toComposeColor()) else Modifier.background(spectrumBrush))
-                .border(1.dp, palette.border.toComposeColor(), CircleShape)
-                .clickable(enabled = enabled) { open = true },
-        )
-        // A live picker (e.g. the page/ink popup) edits across several taps, so it stays open until a
-        // tap outside; a one-shot grid (the accent swatches) closes the moment a colour is chosen.
-        if (open) grid({ open = false }, { onPick(it); if (dismissOnPick) open = false })
-    }
 }
 
 /**

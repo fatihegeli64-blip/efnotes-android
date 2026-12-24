@@ -641,12 +641,12 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onInsertPi
     // Efnotes: no stickers here, they have their own button on the bar.
     InsertButton(
         owner = editor,
-        imageRows = listOf(
-            InsertRow(XnotesIcons.image, stringResource(R.string.insert_image_ellipsis)) { onInsertImage() },
-            InsertRow(XnotesIcons.picturePage, stringResource(R.string.insert_picture_page)) { onInsertPicturePages() },
+        tiles = listOf(
+            InsertRow(XnotesIcons.image, stringResource(R.string.insert_group_image)) { onInsertImage() },
             InsertRow(XnotesIcons.camera, stringResource(R.string.take_photo)) { onTakePhoto() },
-            InsertRow(XnotesIcons.paste, stringResource(R.string.paste_image)) { editor.pasteImage() },
+            InsertRow(XnotesIcons.paste, stringResource(R.string.paste)) { editor.pasteImage() },
         ),
+        page = InsertRow(XnotesIcons.picturePage, stringResource(R.string.insert_picture_page)) { onInsertPicturePages() },
         onAudioFromFile = onInsertAudio,
         onRecord = onRecordAudio,
     )

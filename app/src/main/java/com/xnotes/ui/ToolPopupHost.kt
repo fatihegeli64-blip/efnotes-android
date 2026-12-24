@@ -5,25 +5,18 @@ import com.xnotes.core.tools.ShapeConfig
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
 
-/**
- * The toolbar's ink swatches, which every colour row that offers them reads through here, so a row
- * in a popup is always the toolbar's own set: the same colours, in the same order, as many as shown.
- */
+/** The colours a menu can start from: the toolbar's ink swatches, and those lately mixed. */
 interface SwatchHost {
-    /** Every swatch; the toolbar shows the first [hostToolbarColorCount]. */
+    /** Every swatch of the toolbar, the ones it has no room for as well. */
     val hostToolbarColors: List<Rgba>
-    val hostToolbarColorCount: Int
     val hostRecentColors: List<Rgba>
-
-    /** Recolour swatch [index] everywhere without arming it, live while a picker is open; the ink follows if it is the active one. */
-    fun recolorSwatch(index: Int, color: Rgba)
 
     /** The picker closed: keep the swatch's colour among the recents. */
     fun rememberSwatchColor(index: Int)
-}
 
-/** The swatches a colour row shows: the toolbar's, as many as it shows. */
-val SwatchHost.shownSwatches: List<Rgba> get() = hostToolbarColors.take(hostToolbarColorCount)
+    /** Keep [color], just mixed for a tool, among the recents. */
+    fun rememberColor(color: Rgba)
+}
 
 /**
  * What a tool popup needs from whichever editor is open.

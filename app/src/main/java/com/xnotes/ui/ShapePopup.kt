@@ -3,60 +3,62 @@ package com.xnotes.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.shapes.ConnectorPage
-import com.xnotes.core.shapes.ConnectorPreset
 import com.xnotes.core.shapes.ConnectorPresets
 import com.xnotes.core.shapes.Head
 import com.xnotes.core.shapes.ShapePage
-import com.xnotes.core.shapes.ShapePreset
 import com.xnotes.core.shapes.ShapePresets
 import com.xnotes.core.tools.ShapeConfig
 import com.xnotes.core.tools.ToolConversions
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.roundToInt
 
 /**
- * The shape tool's popup: its chips page by page, swiped sideways, the connectors below them the
- * same way, then the settings the chosen chip takes. A closed chip offers a fill with its own
- * colour, an open one or a connector a head at either end, and a star or polygon a minus/plus for
- * its count.
+ * The shape tool's popup: the families of shapes and connectors as tabs over their chips, the line's
+ * width with the looks it can take, and under them only what the chosen chip has a use for. A closed
+ * chip takes a fill with its own colour, an open one or a connector a head at either end, and a star or
+ * polygon a minus/plus for its count.
  */
 @Composable
 fun ShapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
@@ -67,195 +69,146 @@ fun ShapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
     }
     val chip = config.chip
     val connecting = config.connector != null
+    val closed = !connecting && chip.kind.isClosed
     val ink = editor.hostToolbarColors.getOrNull(editor.hostActiveColorIndex) ?: Rgba(0, 0, 0)
+    val line = ink.withAlpha(255).toComposeColor()
 
     ToolMenu(stringResource(R.string.title_shape), onDismiss, width = MENU_WIDTH.dp) {
-        PanelCard(padding = PaddingValues(INSET.dp)) {
-            ShapePager(config, onPage = { emit(config.copy(shapePage = it)) }, onPick = { emit(config.choose(it)) })
+        PanelCard(padding = PaddingValues(top = 8.dp, bottom = INSET.dp)) { ChipTabs(config, ::emit) }
+        PanelCard(padding = PaddingValues(0.dp)) {
+            WidthDots(stringResource(R.string.caption_width), config.strokeWidth, ToolConversions.widthStops(1.0..20.0), 2.dp, 11.dp, LocalPalette.current.textDim.toComposeColor()) {
+                emit(config.copy(strokeWidth = it))
+            }
+            Row(Modifier.padding(start = INSET.dp, end = INSET.dp, bottom = 11.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val inside = (config.fillColor ?: ink).withAlpha(255).toComposeColor().copy(alpha = if (config.fillColor == null) 0.25f else 1f)
+                LookToggle(ShapeLook.FILLED, stringResource(R.string.shape_filled), closed && config.fill, line, inside, enabled = closed) { emit(config.copy(fill = it)) }
+                LookToggle(ShapeLook.DASHED, stringResource(R.string.shape_dashed), config.dashed, line, inside) { emit(config.copy(dashed = it)) }
+                LookToggle(ShapeLook.NEON, stringResource(R.string.caption_neon), config.neon, line, inside) { emit(config.copy(neon = it)) }
+            }
+            if (config.dashed) {
+                SliderLine(stringResource(R.string.caption_dash), "${config.dashLength.roundToInt()}", config.dashLength.toFloat(), 2f..40f, valueWidth = 34.dp) { emit(config.copy(dashLength = it.roundToInt().toDouble())) }
+                SliderLine(stringResource(R.string.caption_gap), "${config.dashGap.roundToInt()}", config.dashGap.toFloat(), 2f..40f, valueWidth = 34.dp) { emit(config.copy(dashGap = it.roundToInt().toDouble())) }
+            }
+            if (config.neon) {
+                val glow = ToolConversions.neonStrengthToIntensity(config.neonStrength).toFloat()
+                SliderLine(stringResource(R.string.caption_neon), "${glow.roundToInt()}", glow, 0f..100f, valueWidth = 34.dp) {
+                    emit(config.copy(neonStrength = ToolConversions.intensityToNeonStrength(it.roundToInt().toDouble())))
+                }
+            }
         }
-        PanelCard(padding = PaddingValues(INSET.dp)) {
-            ConnectorPager(config, onPage = { emit(config.copy(connectorPage = it)) }, onPick = { emit(config.choose(it)) })
+        if (closed && config.fill) {
+            PanelCard(padding = PaddingValues(top = 9.dp, bottom = 4.dp)) {
+                FillColours(config.fillColor, ink, editor.hostRecentColors) { emit(config.copy(fillColor = it)) }
+                val pct = (config.fillAlpha * 100).toFloat()
+                val least = (ShapeConfig.FILL_ALPHA_MIN * 100).toFloat()
+                SliderLine(stringResource(R.string.caption_opacity_level), "${pct.roundToInt()}", pct, least..100f, valueWidth = 34.dp) {
+                    emit(config.copy(fillAlpha = (it.roundToInt() / 100.0).coerceIn(ShapeConfig.FILL_ALPHA_MIN, ShapeConfig.FILL_ALPHA_MAX)))
+                }
+            }
         }
         MenuCard(buildList<MenuGroup> {
-            if (!connecting && chip.counted) add { CountRow(config) { emit(config.copy(n = it)) } }
-            if (!connecting && !config.placesCorners) {
-                add {
-                    MenuSwitch(stringResource(R.string.caption_perfect), config.perfect) { emit(config.copy(perfect = it)) }
-                    if (!chip.kind.isEndpointShape) {
-                        MenuSwitch(stringResource(R.string.caption_from_centre), config.fromCentre) { emit(config.copy(fromCentre = it)) }
-                    }
-                }
-            }
-            add {
-                WidthSlider(stringResource(R.string.caption_width), config.strokeWidth, ToolConversions.widthStops(1.0..20.0)) {
-                    emit(config.copy(strokeWidth = it))
-                }
-            }
-            if (!connecting && chip.kind.isClosed) {
-                add {
-                    MenuSwitch(stringResource(R.string.caption_fill), config.fill) { emit(config.copy(fill = it)) }
-                    if (config.fill) {
-                        FillColourRow(config.fillColor, ink, editor) { emit(config.copy(fillColor = it)) }
-                        val minPct = (ShapeConfig.FILL_ALPHA_MIN * 100).toFloat()
-                        MenuSlider(stringResource(R.string.caption_opacity_level), (config.fillAlpha * 100).toFloat(), minPct..100f, child = true) {
-                            emit(config.copy(fillAlpha = (it / 100.0).coerceIn(ShapeConfig.FILL_ALPHA_MIN, ShapeConfig.FILL_ALPHA_MAX)))
-                        }
-                    }
-                }
-            } else {
+            if (connecting || !chip.kind.isClosed) {
                 add { HeadRow(stringResource(R.string.caption_head_start), config.headStart, atStart = true) { emit(config.copy(headStart = it)) } }
                 add { HeadRow(stringResource(R.string.caption_head_end), config.headEnd, atStart = false) { emit(config.copy(headEnd = it)) } }
             }
-            add {
-                MenuSwitch(stringResource(R.string.caption_dashed), config.dashed) { emit(config.copy(dashed = it)) }
-                if (config.dashed) {
-                    MenuSlider(stringResource(R.string.caption_dash), config.dashLength.toFloat(), 2f..40f, child = true) { emit(config.copy(dashLength = it.toDouble())) }
-                    MenuSlider(stringResource(R.string.caption_gap), config.dashGap.toFloat(), 2f..40f, child = true) { emit(config.copy(dashGap = it.toDouble())) }
-                }
-            }
-            add {
-                MenuSwitch(stringResource(R.string.caption_neon), config.neon) { emit(config.copy(neon = it)) }
-                if (config.neon) {
-                    val intensity = ToolConversions.neonStrengthToIntensity(config.neonStrength).toFloat()
-                    MenuSlider(stringResource(R.string.caption_glow_intensity), intensity, 0f..100f, child = true) {
-                        emit(config.copy(neonStrength = ToolConversions.intensityToNeonStrength(it.toDouble())))
-                    }
-                }
+            if (!connecting && chip.counted) add { CountRow(config) { emit(config.copy(n = it)) } }
+            if (!connecting && !config.placesCorners) {
+                // A line has no sides: what holds true for it is its angle.
+                val ends = chip.kind.isEndpointShape
+                add { MenuSwitch(stringResource(if (ends) R.string.caption_perfect_line else R.string.caption_perfect), config.perfect) { emit(config.copy(perfect = it)) } }
+                if (!ends) add { MenuSwitch(stringResource(R.string.caption_from_centre), config.fromCentre) { emit(config.copy(fromCentre = it)) } }
             }
         })
     }
 }
 
-/** The shape chips, [ShapePresets.COLUMNS] to a row, one family to a page. */
-@Composable
-private fun ShapePager(config: ShapeConfig, onPage: (Int) -> Unit, onPick: (ShapePreset) -> Unit) {
-    val pages = ShapePresets.pages
-    ChipPager(pages.size, config.shapePage, { pageLabel(pages[it]) }, ShapePresets.ROWS, onPage) { page ->
-        for (row in pages[page].presets.chunked(ShapePresets.COLUMNS)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
-                for (p in row) MenuTile(ShapeIcons.of(p), stringResource(presetLabel(p.key)), selected = p.key == config.preset, size = CHIP.dp) { onPick(p) }
-            }
-        }
-    }
-}
-
-/** The connector chips, [ConnectorPresets.COLUMNS] to a row, two rows to a page. */
-@Composable
-private fun ConnectorPager(config: ShapeConfig, onPage: (Int) -> Unit, onPick: (ConnectorPreset) -> Unit) {
-    val pages = ConnectorPresets.pages
-    ChipPager(pages.size, config.connectorPage, { connectorPageLabel(pages[it]) }, ConnectorPresets.ROWS, onPage) { page ->
-        for (row in pages[page].presets.chunked(ConnectorPresets.COLUMNS)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
-                for (p in row) MenuTile(ShapeIcons.connector(p), stringResource(connectorLabel(p.key)), selected = p.key == config.preset, size = CHIP.dp) { onPick(p) }
-            }
-        }
-    }
-}
-
 /**
- * Chips swiped sideways a page at a time: the page's caption above with its dots, and every page
- * [rows] chips tall so a swipe never makes the popup jump. Remembers its page through [onPage].
+ * The families as tabs, shapes and then connectors, with the open one's chips under them; a swipe over the
+ * chips goes to the family beside it. Opens on the family last looked at of the kind that is chosen.
  */
 @Composable
-private fun ChipPager(
-    pageCount: Int,
-    initialPage: Int,
-    caption: (Int) -> Int,
-    rows: Int,
-    onPage: (Int) -> Unit,
-    content: @Composable (Int) -> Unit,
-) {
-    val state = rememberPagerState(initialPage = initialPage.coerceIn(0, pageCount - 1)) { pageCount }
-    LaunchedEffect(state.settledPage) { if (state.settledPage != initialPage) onPage(state.settledPage) }
+private fun ChipTabs(config: ShapeConfig, emit: (ShapeConfig) -> Unit) {
+    val shapes = ShapePresets.pages
+    val connectors = ConnectorPresets.pages
+    val names = shapes.map { pageLabel(it) } + connectors.map { connectorPageLabel(it) }
+    var open by remember {
+        mutableIntStateOf(if (config.connector != null) shapes.size + config.connectorPage.coerceIn(0, connectors.lastIndex) else config.shapePage.coerceIn(0, shapes.lastIndex))
+    }
+    val now by rememberUpdatedState(config)
+    fun go(to: Int) {
+        if (to == open || to !in names.indices) return
+        open = to
+        emit(if (to < shapes.size) now.copy(shapePage = to) else now.copy(connectorPage = to - shapes.size))
+    }
     val palette = LocalPalette.current
-    PanelCaption(stringResource(caption(state.currentPage))) {
-        if (pageCount > 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (i in 0 until pageCount) {
-                    val on = i == state.currentPage
-                    Box(Modifier.size(6.dp).clip(CircleShape).background((if (on) palette.accent else palette.border).toComposeColor()))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+        names.forEachIndexed { i, name ->
+            val on = i == open
+            Box(
+                Modifier.height(30.dp).clip(CircleShape).background(if (on) palette.selectionBackground.toComposeColor() else Color.Transparent)
+                    .selectable(on, role = Role.Tab) { go(i) }.padding(horizontal = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) { PanelText(stringResource(name), size = 11.5f, color = (if (on) palette.selectionForeground else palette.textDim).toComposeColor(), weight = FontWeight.Medium) }
+        }
+    }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val far = with(LocalDensity.current) { SWIPE.dp.toPx() }
+    Column(
+        Modifier.padding(start = 11.dp, end = 11.dp, top = 8.dp).draggable(
+            rememberDraggableState { dragged += it }, Orientation.Horizontal,
+            onDragStarted = { dragged = 0f }, onDragStopped = { if (dragged < -far) go(open + 1) else if (dragged > far) go(open - 1) },
+        ),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        if (open < shapes.size) {
+            for (row in shapes[open].presets.chunked(ShapePresets.COLUMNS)) Row(horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
+                for (p in row) MenuTile(ShapeIcons.of(p), stringResource(presetLabel(p.key)), selected = p.key == config.preset, size = CHIP.dp) { emit(config.choose(p)) }
+            }
+        } else {
+            for (row in connectors[open - shapes.size].presets.chunked(ConnectorPresets.COLUMNS)) Row(horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
+                for (p in row) MenuTile(ShapeIcons.connector(p), stringResource(connectorLabel(p.key)), selected = p.key == config.preset, size = CHIP.dp) { emit(config.choose(p)) }
+            }
+        }
+    }
+}
+
+/** Pale enough to be read through when a shape is filled with them. */
+private val FILLS = listOf(Rgba(0xCF, 0xE4, 0xFB), Rgba(0xFF, 0xD6, 0xE0), Rgba(0xFF, 0xE9, 0xB8), Rgba(0xCF, 0xEF, 0xD9))
+
+/** The fill's colour: the outline's own, a pale one at hand, or any other. */
+@Composable
+internal fun FillColours(chosen: Rgba?, ink: Rgba, recents: List<Rgba>, onPick: (Rgba?) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    val palette = LocalPalette.current
+    val own = chosen != null && chosen !in FILLS
+    @Composable
+    fun one(says: String?, on: Boolean, onClick: () -> Unit, dot: @Composable () -> Unit) = Box(
+        Modifier.size(36.dp).then(if (on) Modifier.border(2.dp, palette.accent.toComposeColor(), CircleShape) else Modifier).clip(CircleShape)
+            .selectable(on, role = Role.RadioButton, onClick = onClick).then(if (says != null) Modifier.semantics { contentDescription = says } else Modifier).padding(4.dp),
+    ) { dot() }
+    Box {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            one(stringResource(R.string.fill_match_outline), chosen == null, { onPick(null) }) {
+                Box(Modifier.fillMaxSize().background(ink.withAlpha(255).toComposeColor(), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(XnotesIcons.link, null, tint = (if (ink.luminance() > 0.55) Rgba(0, 0, 0) else Rgba(255, 255, 255)).toComposeColor(), modifier = Modifier.size(14.dp))
                 }
             }
-        }
-    }
-    HorizontalPager(state = state, modifier = Modifier.fillMaxWidth().height((rows * CHIP + (rows - 1) * GAP).dp)) { page ->
-        Column(verticalArrangement = Arrangement.spacedBy(GAP.dp)) { content(page) }
-    }
-}
-
-/**
- * The fill's colour: the outline's own, or one of the toolbar's swatches, the same ones in the same
- * order. Tapping the chosen swatch again opens the picker on it, as the toolbar does, and the swatch
- * takes the new colour everywhere.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FillColourRow(chosen: Rgba?, ink: Rgba, host: SwatchHost, onPick: (Rgba?) -> Unit) {
-    var editing by remember { mutableStateOf<Int?>(null) }
-    Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 12.dp)) {
-        PanelCaption(stringResource(R.string.caption_fill_colour))
-        FlowRow(
-            Modifier.padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Swatch(ink, selected = chosen == null, label = stringResource(R.string.fill_match_outline), mark = true) { onPick(null) }
-            host.shownSwatches.forEachIndexed { i, c ->
-                val colour = c.withAlpha(255)
-                val on = chosen == colour
-                Box {
-                    Swatch(colour, selected = on, label = null) { if (on) editing = i else onPick(colour) }
-                    if (editing == i) {
-                        ColorPickerPopup(
-                            initial = colour,
-                            recents = host.hostRecentColors,
-                            onDismiss = {
-                                host.rememberSwatchColor(i)
-                                editing = null
-                            },
-                            onPick = { picked ->
-                                host.recolorSwatch(i, picked)
-                                onPick(picked.withAlpha(255))
-                            },
-                        )
-                    }
-                }
+            for (c in FILLS) one(null, chosen == c, { onPick(c) }) {
+                Box(Modifier.fillMaxSize().saysColour(c.toComposeColor(), chosen == c).background(c.toComposeColor(), CircleShape).border(1.dp, palette.border.toComposeColor(), CircleShape))
             }
+            one(stringResource(R.string.colour_choose), own, { picking = true }) { OwnColourDot(chosen?.takeIf { own }?.toComposeColor(), Modifier.fillMaxSize()) }
         }
+        if (picking) ColorPickerPopup(initial = chosen ?: ink.withAlpha(255), recents = recents, onDismiss = { picking = false }, onPick = { onPick(it.withAlpha(255)) })
     }
 }
 
-@Composable
-private fun Swatch(color: Rgba, selected: Boolean, label: String?, mark: Boolean = false, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val body = @Composable {
-        Box(
-            Modifier.size(26.dp).clip(CircleShape).background(color.toComposeColor())
-                .border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), CircleShape)
-                .then(if (label == null) Modifier.saysColour(color.toComposeColor(), selected) else Modifier.semantics { contentDescription = label; this.selected = selected })
-                .clickable(role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (mark) {
-                Icon(
-                    XnotesIcons.link,
-                    contentDescription = null,
-                    tint = (if (color.luminance() > 0.55) Rgba(0, 0, 0) else Rgba(255, 255, 255)).toComposeColor(),
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-    }
-    if (label != null) Tooltip(label) { body() } else body()
-}
-
-/** One end's head: a segment for each, drawn on a short line. */
+/** One end's head: its [caption], and a segment for each head, drawn on a short line. */
 @Composable
 private fun HeadRow(caption: String, chosen: Head, atStart: Boolean, onPick: (Head) -> Unit) {
     val heads = Head.entries
-    Column(Modifier.padding(10.dp)) {
-        PanelCaption(caption)
-        IconSegmented(heads.map { ShapeIcons.head(it, atStart) }, heads.map { stringResource(headLabel(it)) }, heads.indexOf(chosen)) { onPick(heads[it]) }
+    Row(Modifier.fillMaxWidth().height(50.dp).padding(start = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        PanelText(caption, Modifier.width(46.dp), size = 13.5f)
+        Box(Modifier.weight(1f)) { IconSegmented(heads.map { ShapeIcons.head(it, atStart) }, heads.map { stringResource(headLabel(it)) }, heads.indexOf(chosen)) { onPick(heads[it]) } }
     }
 }
 
@@ -434,3 +387,6 @@ private const val INSET = 10
 /** A chip is 38 dp across; six of them and their gaps fill a chip card's 260 dp, to within 2. */
 private const val CHIP = 38
 private const val GAP = 6
+
+/** How far a swipe over the chips has to go to turn to the next family, in dp. */
+private const val SWIPE = 40

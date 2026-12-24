@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Efnotes: Türkçe çeviri -->
 <resources>
-    <string name="tool_pen">Kalem</string>
-    <string name="tool_dashed">Kesik çizgi</string>
-    <string name="tool_calligraphy">Kaligrafi</string>
-    <string name="tool_speed">Hız</string>
-    <string name="tool_taper">Sivrilen</string>
     <string name="tool_highlighter">Fosforlu kalem</string>
     <string name="tool_eraser">Silgi</string>
     <string name="tool_pan">Kaydır</string>
@@ -87,7 +82,7 @@
     <string name="caption_top_speed">En yüksek hız</string>
     <string name="caption_tip_width">Uç genişliği yüzdesi</string>
     <string name="caption_width">Kalınlık</string>
-    <string name="caption_scale">Ölçek</string>
+    <string name="caption_scale">Yakınlaşınca kalınlaşsın</string>
     <string name="caption_dash">Çizgi</string>
     <string name="caption_gap">Boşluk</string>
     <string name="caption_intensity">Yoğunluk</string>
@@ -108,7 +103,6 @@
     <string name="all_pages">Tüm sayfalar</string>
     <string name="current_page">Bu sayfa</string>
     <string name="caption_page_colour">Sayfa rengi</string>
-    <string name="caption_pattern">Desen</string>
     <string name="none">Yok</string>
     <string name="pattern_lines">Çizgili</string>
     <string name="pattern_dots">Noktalı</string>
@@ -150,12 +144,12 @@
     <string name="go">Git</string>
     <string name="title_zoom">Yakınlaştırma</string>
     <string name="title_eraser">Silgi</string>
-    <string name="eraser_stroke">Çizgi</string>
-    <string name="eraser_area">Alan</string>
+    <string name="eraser_stroke">Bütün çizgi</string>
+    <string name="eraser_area">Dokunduğum yer</string>
     <string name="caption_size">Boyut</string>
     <string name="caption_switch_back">Önceki araca dön</string>
     <string name="caption_erase_markups">PDF metin işaretlerini sil</string>
-    <string name="caption_scribble_erase">Karalayarak sil</string>
+    <string name="caption_scribble_erase">Karalayınca silsin</string>
     <string name="title_select">Seç</string>
     <string name="title_shape">Şekil</string>
     <string name="shape_line">Çizgi</string>
@@ -185,7 +179,7 @@
     <string name="shape_pie">Dilim</string>
     <string name="shape_arc">Yay</string>
     <string name="shape_free_polygon">Serbest çokgen</string>
-    <string name="shape_page_flowchart">Akış şeması</string>
+    <string name="shape_page_flowchart">Akış</string>
     <string name="shape_flow_process">İşlem</string>
     <string name="shape_flow_alt_process">Alternatif işlem</string>
     <string name="shape_flow_decision">Karar</string>
@@ -210,7 +204,7 @@
     <string name="shape_flow_extract">Ayıkla</string>
     <string name="shape_flow_summing">Toplama noktası</string>
     <string name="shape_flow_or">Veya</string>
-    <string name="shape_page_arrows">Oklar ve konuşma balonları</string>
+    <string name="shape_page_arrows">Oklar</string>
     <string name="shape_arrow_right">Sağ ok</string>
     <string name="shape_arrow_left">Sol ok</string>
     <string name="shape_arrow_up">Yukarı ok</string>
@@ -235,7 +229,7 @@
     <string name="shape_callout_thought">Düşünce balonu</string>
     <string name="shape_callout_line">Çizgili açıklama</string>
     <string name="shape_burst">Patlama</string>
-    <string name="shape_page_solids_math">3B ve matematik</string>
+    <string name="shape_page_solids_math">3B</string>
     <string name="shape_solid_cube">Küp</string>
     <string name="shape_solid_cylinder">Silindir</string>
     <string name="shape_solid_cone">Koni</string>
@@ -266,7 +260,7 @@
     <string name="head_hollow_triangle">Boş üçgen</string>
     <string name="head_filled_diamond">Dolu baklava</string>
     <string name="head_hollow_diamond">Boş baklava</string>
-    <string name="conn_page_connectors">Bağlayıcılar</string>
+    <string name="conn_page_connectors">Bağlayıcı</string>
     <string name="conn_page_uml">UML</string>
     <string name="conn_straight">Düz bağlayıcı</string>
     <string name="conn_straight_arrow">Düz oklu bağlayıcı</string>
@@ -300,11 +294,9 @@
     <string name="count_more">Daha çok</string>
     <string name="decrease">Azalt</string>
     <string name="increase">Artır</string>
-    <string name="caption_fill">Dolgu</string>
-    <string name="caption_perfect">Kusursuz</string>
-    <string name="caption_from_centre">Ortadan</string>
+    <string name="caption_perfect">Kenarları eşit olsun</string>
+    <string name="caption_from_centre">Ortadan büyüsün</string>
     <string name="caption_opacity">Saydamlık</string>
-    <string name="caption_dashed">Kesik çizgi</string>
     <string name="caption_glow_intensity">Yoğunluk</string>
     <string name="side_panel">Sayfalar</string>
     <string name="previous_page">Önceki sayfa</string>
@@ -334,7 +326,7 @@
     <string name="tab_unload_body">Bellek açmak için Efnotes en az kullanılan sekmeleri kapatır. Sıradaki “%1$s” ve değişiklikleri dosyasına kaydedilmedi.</string>
     <string name="paste_image">Resmi yapıştır</string>
     <string name="insert_image_ellipsis">Resim ekle…</string>
-    <string name="insert_picture_page">Resmi sayfa yap…</string>
+    <string name="insert_picture_page">Resmi sayfa yap</string>
     <string name="picture_whole">Tamamını göster</string>
     <string name="picture_fill">Sayfayı doldur</string>
     <string name="toolbar_settings_chip">Ayarlar</string>
@@ -375,7 +367,7 @@
     <string name="insert_image">Resim ekle</string>
     <string name="insert_group_image">Resim</string>
     <string name="insert_group_audio">Ses</string>
-    <string name="audio_from_file">Dosyadan ses…</string>
+    <string name="audio_from_file">Dosyadan ses</string>
     <string name="err_audio_too_big">Bu ses dosyası eklemek için çok büyük.</string>
     <string name="err_audio_unplayable">Bu ses dosyası bu cihazda çalınamıyor.</string>
     <string name="err_read_audio">Ses dosyası okunamadı.</string>
@@ -787,22 +779,20 @@
     <string name="bookmark_removed">Yer imi kaldırıldı</string>
     <string name="expand_entry">Genişlet</string>
     <string name="collapse_entry">Daralt</string>
-    <string name="bring_to_front">En öne getir</string>
-    <string name="bring_forward">Öne getir</string>
-    <string name="send_backward">Arkaya gönder</string>
-    <string name="send_to_back">En arkaya gönder</string>
+    <string name="bring_to_front">En öne</string>
+    <string name="bring_forward">Öne</string>
+    <string name="send_backward">Arkaya</string>
+    <string name="send_to_back">En arkaya</string>
     <string name="arrange">Katman sırası</string>
     <string name="duplicate">Çoğalt</string>
-    <string name="change_style">Stili değiştir</string>
     <string name="lock">Kilitle</string>
     <string name="shape_label">Etiket</string>
     <string name="connector_reroute">Yeniden yönlendir</string>
     <string name="mirror_left_right">Yatay çevir</string>
     <string name="mirror_upside_down">Dikey çevir</string>
-    <string name="title_change_style">Stili değiştir</string>
+    <string name="title_change_style">Renk ve kalınlık</string>
     <string name="caption_thickness">Kalınlık</string>
     <string name="colour_drop_not_closed">Bu alan kapalı değil.</string>
-    <string name="change_style_hint">Seçili çizgilere ve şekillere uygulanır.</string>
     <string name="copy_as_image">Resim olarak kopyala</string>
     <string name="unlock">Kilidi aç</string>
     <string name="paste_here">Buraya yapıştır</string>
@@ -895,10 +885,7 @@
     <string name="title_waypoints">Kayıtlı görünümler</string>
     <string name="no_waypoints">Henüz kayıtlı görünüm yok.</string>
     <string name="caption_save_view">Bu görünümü kaydet</string>
-    <string name="swatches">Renk örnekleri</string>
-    <string name="spectrum">Tayf</string>
     <string name="eyedropper">Ekrandan renk seç</string>
-    <string name="hex">Hex</string>
     <string name="previous_colour">Önceki renk</string>
     <string name="eyedropper_hint">Seçmek için bir renge dokun</string>
     <string name="pull_to_add_page">Sayfa eklemek için çek</string>
@@ -1901,4 +1888,11 @@
     <string name="canvas_empty">Boş</string>
     <string name="text_default_for_new_notes">Yeni defterler için varsayılan</string>
     <string name="canvas_paper_colour">Kâğıdın rengi</string>
+    <string name="caption_scale_size">Yakınlaşınca büyüsün</string>
+    <string name="caption_erase_back">Silince kaleme dön</string>
+    <string name="caption_perfect_line">15° adımlarla dönsün</string>
+    <string name="shape_filled">Dolu</string>
+    <string name="shape_dashed">Kesik</string>
+    <string name="recent_colours">Son kullandıkların</string>
+    <string name="rgb_fields">Kırmızı, yeşil, mavi</string>
 </resources>

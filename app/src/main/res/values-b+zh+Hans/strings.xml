@@ -2,11 +2,6 @@
 <resources>
 
     <!-- Tools and toolbar items -->
-    <string name="tool_pen">钢笔</string>
-    <string name="tool_dashed">虚线笔</string>
-    <string name="tool_calligraphy">书法笔</string>
-    <string name="tool_speed">速度笔</string>
-    <string name="tool_taper">收尖笔</string>
     <string name="tool_highlighter">荧光笔</string>
     <string name="tool_eraser">橡皮擦</string>
     <string name="tool_pan">平移</string>
@@ -62,7 +57,7 @@
     <string name="caption_top_speed">最高速度</string>
     <string name="caption_tip_width">笔尖宽度百分比</string>
     <string name="caption_width">笔画宽度</string>
-    <string name="caption_scale">缩放比例</string>
+    <string name="caption_scale">放大时变粗</string>
     <string name="caption_dash">虚线</string>
     <string name="caption_gap">间隔</string>
     <string name="caption_intensity">强度</string>
@@ -82,7 +77,6 @@
     <string name="all_pages">所有页面</string>
     <string name="current_page">当前页面</string>
     <string name="caption_page_colour">页面颜色</string>
-    <string name="caption_pattern">纹理</string>
     <string name="none">无</string>
     <string name="pattern_lines">横线</string>
     <string name="pattern_dots">点阵</string>
@@ -115,12 +109,12 @@
     <string name="go">跳转</string>
     <string name="title_zoom">缩放</string>
     <string name="title_eraser">橡皮擦</string>
-    <string name="eraser_stroke">笔迹</string>
-    <string name="eraser_area">范围</string>
+    <string name="eraser_stroke">整条线</string>
+    <string name="eraser_area">触碰处</string>
     <string name="caption_size">大小</string>
     <string name="caption_switch_back">返回上一个工具</string>
     <string name="caption_erase_markups">擦除 PDF 文本标注</string>
-    <string name="caption_scribble_erase">涂抹擦除</string>
+    <string name="caption_scribble_erase">涂抹即擦除</string>
     <string name="title_select">选择</string>
     <string name="title_shape">形状</string>
     <string name="shape_line">直线</string>
@@ -175,7 +169,7 @@
     <string name="shape_flow_extract">摘录</string>
     <string name="shape_flow_summing">汇总连接</string>
     <string name="shape_flow_or">或者</string>
-    <string name="shape_page_arrows">箭头和标注</string>
+    <string name="shape_page_arrows">箭头</string>
     <string name="shape_arrow_right">右箭头</string>
     <string name="shape_arrow_left">左箭头</string>
     <string name="shape_arrow_up">上箭头</string>
@@ -200,7 +194,7 @@
     <string name="shape_callout_thought">思想气泡</string>
     <string name="shape_callout_line">线形标注</string>
     <string name="shape_burst">爆炸形</string>
-    <string name="shape_page_solids_math">立体和数学</string>
+    <string name="shape_page_solids_math">立体</string>
     <string name="shape_solid_cube">立方体</string>
     <string name="shape_solid_cylinder">圆柱</string>
     <string name="shape_solid_cone">圆锥</string>
@@ -263,11 +257,9 @@
     <string name="caption_cells">格数</string>
     <string name="count_fewer">减少</string>
     <string name="count_more">增加</string>
-    <string name="caption_fill">填充</string>
-    <string name="caption_perfect">规整</string>
-    <string name="caption_from_centre">从中心</string>
+    <string name="caption_perfect">保持等边</string>
+    <string name="caption_from_centre">从中心扩展</string>
     <string name="caption_opacity">不透明度</string>
-    <string name="caption_dashed">虚线笔</string>
     <string name="caption_glow_intensity">发光强度</string>
 
     <!-- Toolbar -->
@@ -282,7 +274,7 @@
     <string name="close_pane">关闭此窗格</string>
     <string name="paste_image">粘贴图片</string>
     <string name="insert_image_ellipsis">插入图片…</string>
-    <string name="insert_picture_page">将图片插入为页面…</string>
+    <string name="insert_picture_page">图片作为页面</string>
     <string name="picture_whole">显示完整图片</string>
     <string name="picture_fill">铺满页面</string>
     <string name="take_photo">拍照</string>
@@ -644,15 +636,13 @@
     <string name="send_to_back">置于底层</string>
     <string name="arrange">图层顺序</string>
     <string name="duplicate">创建副本</string>
-    <string name="change_style">更改样式</string>
     <string name="lock">锁定</string>
     <string name="shape_label">标签</string>
     <string name="connector_reroute">重新布线</string>
     <string name="mirror_left_right">左右镜像</string>
     <string name="mirror_upside_down">上下镜像</string>
-    <string name="title_change_style">更改样式</string>
+    <string name="title_change_style">颜色和粗细</string>
     <string name="caption_thickness">粗细</string>
-    <string name="change_style_hint">应用于所选笔迹和形状。</string>
     <string name="copy_as_image">复制为图片</string>
     <string name="share_as_image">分享为图片</string>
     <string name="unlock">解锁</string>
@@ -734,8 +724,6 @@
     <string name="caption_save_view">保存此视图</string>
 
     <!-- Colour picker -->
-    <string name="swatches">色板</string>
-    <string name="spectrum">光谱</string>
     <string name="previous_colour">之前的颜色</string>
 
     <!-- Canvas and storage -->
@@ -1201,4 +1189,12 @@
     <string name="canvas_empty">空白</string>
     <string name="text_default_for_new_notes">新笔记的默认值</string>
     <string name="canvas_paper_colour">纸张颜色</string>
+    <string name="caption_scale_size">放大时变大</string>
+    <string name="caption_erase_back">擦除后回到笔</string>
+    <string name="caption_perfect_line">按15°步进</string>
+    <string name="shape_filled">填充</string>
+    <string name="shape_dashed">虚线</string>
+    <string name="recent_colours">最近使用</string>
+    <string name="rgb_fields">红、绿、蓝</string>
+    <string name="audio_from_file">从文件添加音频</string>
 </resources>

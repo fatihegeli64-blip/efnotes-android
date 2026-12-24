@@ -143,8 +143,8 @@ fun InfiniteToolbar(
 
                     ToolbarItem.IMAGE -> InsertButton(
                         owner = editor,
-                        imageRows = listOf(
-                            InsertRow(XnotesIcons.image, stringResource(R.string.insert_image_ellipsis)) { onInsertImage() },
+                        tiles = listOf(
+                            InsertRow(XnotesIcons.image, stringResource(R.string.insert_group_image)) { onInsertImage() },
                             InsertRow(XnotesIcons.camera, stringResource(R.string.take_photo)) { onTakePhoto() },
                         ),
                         onAudioFromFile = onInsertAudio,

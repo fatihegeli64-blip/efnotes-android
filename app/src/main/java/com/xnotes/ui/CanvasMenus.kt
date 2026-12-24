@@ -4,13 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -26,11 +27,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -192,7 +191,6 @@ fun SelectionMenu(
     onShareImage: ((java.io.File) -> Unit)? = null,
 ) {
     val rect = host.selectionMenuRect ?: return
-    val palette = LocalPalette.current
     val density = LocalDensity.current
     var overflowOpen by remember { mutableStateOf(false) }
     var arrangeOpen by remember { mutableStateOf(false) }
@@ -203,26 +201,34 @@ fun SelectionMenu(
     val audio = host.selectedAudio()
     val crops = host.canCropSelection()
     val textBox = host.selectedTextBox()
-    val barHeightPx = with(density) { 48.dp.toPx() }
-    val barWidthPx = with(density) { ((6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0)) * 46 + 8).dp.toPx() }
+    // What the circle at the bar's start shows; null when nothing selected carries ink or a fill, as an image or a text box.
+    var shown by remember(rect) { mutableStateOf(host.selectionStyles().firstOrNull()?.color ?: host.selectionFills().firstOrNull()?.copy(a = 255)) }
+    val barHeightPx = with(density) { BAR_HEIGHT.toPx() }
     val gap = with(density) { 10.dp.toPx() }
-    val centerX = ((rect.left + rect.right) / 2.0).toFloat()
-    val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(with(density) { 8.dp.toPx() })
     val barAbove = rect.top.toFloat() - barHeightPx - gap > 0f
-    val yPx = if (barAbove) {
-        rect.top.toFloat() - barHeightPx - gap
-    } else {
-        rect.bottom.toFloat() + gap
-    }
-    val xDp = with(density) { xPx.toDp() }
-    val yDp = with(density) { yPx.toDp() }
 
     CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
+        BoxWithConstraints {
+        // Seven buttons always and the selection's own before them, closer together in a narrow pane so none is left out.
+        val buttons = 7 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0) + (if (shown != null) 1 else 0)
+        val each = if (constraints.hasBoundedWidth) ((maxWidth - 46.dp) / buttons).coerceIn(34.dp, 46.dp) else 46.dp
+        CompositionLocalProvider(LocalBarButton provides each) {
         Row(
             modifier = Modifier
-                .offset(xDp, yDp)
+                // Centred over the selection and held inside the pane, whose edge a selection may touch.
+                .layout { measurable, constraints ->
+                    val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val margin = 8.dp.roundToPx()
+                    layout(p.width, p.height) {
+                        val room = if (constraints.hasBoundedWidth) constraints.maxWidth - p.width - margin else Int.MAX_VALUE
+                        val x = ((rect.left + rect.right) / 2.0 - p.width / 2.0).roundToInt().coerceAtMost(room).coerceAtLeast(minOf(margin, maxOf(0, room)))
+                        p.place(x, if (barAbove) (rect.top - barHeightPx - gap).roundToInt() else (rect.bottom + gap).roundToInt())
+                    }
+                }
                 .floatingBar()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = BAR_END),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (audio != null) {
                 val playing = AudioPlayback.session?.let { it.item === audio && it.playing } == true
@@ -236,88 +242,99 @@ fun SelectionMenu(
                     if (boxStyleOpen) BoxStylePopup(host) { boxStyleOpen = false }
                 }
             }
-            ActionIcon(XnotesIcons.trash, stringResource(R.string.delete), shortcut = Keys.DELETE) { host.deleteSelection() }
-            ActionIcon(XnotesIcons.cut, stringResource(R.string.cut)) { host.cutSelection() }
+            shown?.let { ink ->
+                Box {
+                    ColourButton(ink, stringResource(R.string.title_change_style)) { styleOpen = true }
+                    // Closing settles any preview the slider left open.
+                    if (styleOpen) SelectionStylePopup(host, { shown = it }) { host.restyleSelection(null, null); styleOpen = false }
+                }
+            }
+            if (audio != null || crops || textBox != null || shown != null) BarRule()
             ActionIcon(XnotesIcons.copy, stringResource(R.string.copy)) { host.copySelection(); host.dismissSelectionMenu() }
+            ActionIcon(XnotesIcons.cut, stringResource(R.string.cut)) { host.cutSelection() }
+            ActionIcon(XnotesIcons.duplicate, stringResource(R.string.duplicate)) { host.duplicateSelection() }
+            BarRule()
             Box {
-                ActionIcon(XnotesIcons.front, stringResource(R.string.arrange)) { arrangeOpen = true }
-                DropdownMenu(
-                    expanded = arrangeOpen,
-                    onDismissRequest = { arrangeOpen = false },
-                    properties = PopupProperties(focusable = false),
-                ) {
-                    for ((how, label) in ARRANGE_ROWS) {
-                        MenuItem(stringResource(label), onClick = { arrangeOpen = false; host.arrange(how) })
+                ActionIcon(XnotesIcons.front, stringResource(R.string.arrange), on = arrangeOpen) { arrangeOpen = true }
+                TileMenu(arrangeOpen, { arrangeOpen = false }, 296.dp, focusable = false) {
+                    TileRow {
+                        for ((how, label) in ARRANGE_TILES) {
+                            ActionTile(stringResource(label), { host.arrange(how); arrangeOpen = false }, height = 70.dp, gap = 4.dp) { LayerPicture(how) }
+                        }
                     }
                 }
             }
-            // Efnotes: Kilitle sits on the bar and Çoğalt in the ⋮ menu.
             ActionIcon(XnotesIcons.lock, stringResource(R.string.lock)) { host.lockSelection() }
             Box {
-                ActionIcon(XnotesIcons.more, stringResource(R.string.more)) { overflowOpen = true }
-                DropdownMenu(
-                    expanded = overflowOpen,
-                    onDismissRequest = { overflowOpen = false },
-                    properties = PopupProperties(focusable = false),
-                ) {
+                ActionIcon(XnotesIcons.more, stringResource(R.string.more), on = overflowOpen) { overflowOpen = true }
+                TileMenu(overflowOpen, { overflowOpen = false }, 246.dp, focusable = false) {
                     // A lone recording's own actions come first.
                     if (audio != null) {
-                        MenuItem(stringResource(R.string.rename), XnotesIcons.edit) { overflowOpen = false; renamingAudio = audio }
-                        onSaveAudio?.let { save ->
-                            MenuItem(stringResource(R.string.audio_save), XnotesIcons.download) { overflowOpen = false; save(audio) }
+                        PanelCard(padding = PaddingValues(0.dp)) {
+                            CardRow(stringResource(R.string.rename), XnotesIcons.edit) { overflowOpen = false; renamingAudio = audio }
+                            onSaveAudio?.let { save ->
+                                CardRow(stringResource(R.string.audio_save), XnotesIcons.download) { overflowOpen = false; save(audio) }
+                            }
+                            onShareAudio?.let { share ->
+                                CardRow(stringResource(R.string.audio_share), XnotesIcons.share) { overflowOpen = false; share(audio) }
+                            }
+                            CardRow(stringResource(R.string.audio_unlink), XnotesIcons.unlink) { overflowOpen = false; host.unlinkSelectedAudio() }
                         }
-                        onShareAudio?.let { share ->
-                            MenuItem(stringResource(R.string.audio_share), XnotesIcons.share) { overflowOpen = false; share(audio) }
-                        }
-                        MenuItem(stringResource(R.string.audio_unlink), XnotesIcons.unlink) { overflowOpen = false; host.unlinkSelectedAudio() }
-                        MenuDivider()
-                    }
-                    // Empty when nothing selected carries ink or a fill: an image or a text box has
-                    // no colour-and-width pair to restyle.
-                    val styles = host.selectionStyles()
-                    MenuItem(stringResource(R.string.change_style), XnotesIcons.palette, enabled = styles.isNotEmpty() || host.selectionFills().isNotEmpty()) {
-                        overflowOpen = false; styleOpen = true
-                    }
-                    if (host.canLabelSelection()) {
-                        MenuItem(stringResource(R.string.shape_label), XnotesIcons.text) { overflowOpen = false; host.labelSelection() }
-                    }
-                    if (host.canRerouteSelection()) {
-                        MenuItem(stringResource(R.string.connector_reroute), XnotesIcons.magicWand) { overflowOpen = false; host.rerouteSelection() }
                     }
                     val mirrors = host.canMirrorSelection()
-                    MenuItem(stringResource(R.string.mirror_left_right), XnotesIcons.flipHorizontal, enabled = mirrors) {
-                        overflowOpen = false; host.mirrorSelection(upsideDown = false)
+                    TileRow {
+                        IconTile(stringResource(R.string.mirror_left_right), XnotesIcons.flipHorizontal, enabled = mirrors) { overflowOpen = false; host.mirrorSelection(upsideDown = false) }
+                        IconTile(stringResource(R.string.mirror_upside_down), XnotesIcons.flipVertical, enabled = mirrors) { overflowOpen = false; host.mirrorSelection(upsideDown = true) }
+                        if (host.canGroupSelection()) IconTile(stringResource(R.string.group), XnotesIcons.group) { overflowOpen = false; host.groupSelection() }
+                        if (host.canUngroupSelection()) IconTile(stringResource(R.string.ungroup), XnotesIcons.ungroup) { overflowOpen = false; host.ungroupSelection() }
                     }
-                    MenuItem(stringResource(R.string.mirror_upside_down), XnotesIcons.flipVertical, enabled = mirrors) {
-                        overflowOpen = false; host.mirrorSelection(upsideDown = true)
+                    val labels = host.canLabelSelection()
+                    val reroutes = host.canRerouteSelection()
+                    if (labels || reroutes) PanelCard(padding = PaddingValues(0.dp)) {
+                        if (labels) CardRow(stringResource(R.string.shape_label), XnotesIcons.text) { overflowOpen = false; host.labelSelection() }
+                        if (reroutes) CardRow(stringResource(R.string.connector_reroute), XnotesIcons.magicWand) { overflowOpen = false; host.rerouteSelection() }
                     }
-                    if (host.canGroupSelection()) {
-                        MenuItem(stringResource(R.string.group), XnotesIcons.group) { overflowOpen = false; host.groupSelection() }
+                    PanelCard(padding = PaddingValues(0.dp)) {
+                        CardRow(stringResource(R.string.copy_as_image), XnotesIcons.image) { overflowOpen = false; host.copySelectionAsImage() }
+                        onShareImage?.let { share ->
+                            CardRow(stringResource(R.string.share_as_image), XnotesIcons.share) { overflowOpen = false; host.shareSelectionAsImage(share) }
+                        }
                     }
-                    if (host.canUngroupSelection()) {
-                        MenuItem(stringResource(R.string.ungroup), XnotesIcons.ungroup) { overflowOpen = false; host.ungroupSelection() }
-                    }
-                    MenuItem(stringResource(R.string.duplicate), XnotesIcons.duplicate) { overflowOpen = false; host.duplicateSelection() }
-                    MenuDivider()
-                    MenuItem(stringResource(R.string.copy_as_image), XnotesIcons.image) { overflowOpen = false; host.copySelectionAsImage() }
-                    onShareImage?.let { share ->
-                        MenuItem(stringResource(R.string.share_as_image), XnotesIcons.share) { overflowOpen = false; host.shareSelectionAsImage(share) }
-                    }
-                }
-                if (styleOpen) {
-                    // Closing settles any preview the slider left open.
-                    SelectionStylePopup(host) { host.restyleSelection(null, null); styleOpen = false }
                 }
                 renamingAudio?.let { item ->
                     AudioNameDialog(item.name, onConfirm = { renamingAudio = null; host.renameSelectedAudio(it) }) { renamingAudio = null }
                 }
             }
+            BarRule()
+            ActionIcon(XnotesIcons.trash, stringResource(R.string.delete), shortcut = Keys.DELETE, tint = LocalPalette.current.danger.toComposeColor()) { host.deleteSelection() }
+        }
+        }
         }
     }
 }
 
-/** The Arrange menu's rows, top of the stack first. */
-private val ARRANGE_ROWS = listOf(
+/** The selection bar's height. */
+private val BAR_HEIGHT = 48.dp
+
+/** How wide a floating bar's buttons stand. */
+private val LocalBarButton = androidx.compose.runtime.compositionLocalOf { 46.dp }
+
+/** The hairline between the bar's groups. */
+@Composable
+private fun BarRule() = Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(24.dp).background(LocalPalette.current.border.toComposeColor()))
+
+/** The selection's colour as a circle on the bar, which opens its colour and thickness. */
+@Composable
+private fun ColourButton(ink: Rgba, says: String, onClick: () -> Unit) {
+    Tooltip(says) {
+        Box(Modifier.size(LocalBarButton.current, BAR_HEIGHT).semantics { contentDescription = says }.clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(22.dp).background(ink.withAlpha(255).toComposeColor(), CircleShape).border(1.dp, LocalPalette.current.border.toComposeColor(), CircleShape))
+        }
+    }
+}
+
+/** The Arrange menu's tiles, top of the stack first. */
+private val ARRANGE_TILES = listOf(
     com.xnotes.core.model.Arrange.FRONT to R.string.bring_to_front,
     com.xnotes.core.model.Arrange.FORWARD to R.string.bring_forward,
     com.xnotes.core.model.Arrange.BACKWARD to R.string.send_backward,
@@ -339,142 +356,61 @@ private fun AudioNameDialog(initial: String, onConfirm: (String) -> Unit, onDism
 }
 
 /**
- * "Change style" on a settled selection: the toolbar's swatches plus the full colour picker, and a
- * thickness slider. Both apply live, so the result can be judged on the page rather than guessed
- * at. The controls open on the styles the selection had when the popup did — a shared colour when
- * every item agrees, the first item's otherwise.
+ * The selection's colour and thickness: the ink swatches with the full picker, and a size slider between a
+ * thin and a thick dot; a tape's pattern and a shape's fill when the selection has them. All apply live, so
+ * the result can be judged on the page rather than guessed at. The controls open on the styles the selection
+ * had when the popup did: a shared colour when every item agrees, the first item's otherwise. [onShown] hears
+ * the colour the bar's circle should show.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectionStylePopup(host: SelectionMenuHost, onDismiss: () -> Unit) {
-    val palette = LocalPalette.current
+internal fun SelectionStylePopup(host: SelectionMenuHost, onShown: (Rgba) -> Unit, onDismiss: () -> Unit) {
     val opened = remember { host.selectionStyles() }
     val first = opened.firstOrNull()
-    val shared = opened.firstOrNull()?.color?.takeIf { c -> opened.all { it.color == c } }
-    var color by remember { mutableStateOf(shared ?: first?.color ?: Rgba(0, 0, 0)) }
-    var width by remember { mutableStateOf((first?.width ?: 1.0).toFloat()) }
+    var color by remember { mutableStateOf(first?.color ?: Rgba(0, 0, 0)) }
+    var width by remember { mutableStateOf(first?.width ?: 1.0) }
     val fills = remember { host.selectionFills() }
-    // Only dropped colours selected: they have a fill and nothing else to restyle.
-    val fillsOnly = first == null
-    if (fillsOnly && fills.isEmpty()) return
+    var fill by remember { mutableStateOf(fills.firstOrNull()?.copy(a = 255)) }
+    val tape = remember { host.selectionTapePattern() }
+    if (first == null && fills.isEmpty()) return
 
     ToolMenu(stringResource(R.string.title_change_style), onDismiss, focusable = false) {
-        MenuCard(buildList<MenuGroup> {
-            if (!fillsOnly) add {
-                Column(Modifier.padding(10.dp)) {
-                    PanelCaption(stringResource(R.string.caption_colour))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        host.hostToolbarColors.forEach { c ->
-                            ColorDot(c.toComposeColor(), selected = color == c) {
-                                color = c
-                                host.restyleSelection(c, null)
-                            }
-                        }
-                        ColorPickerDot(
-                            color,
-                            custom = color !in host.hostToolbarColors,
-                            onPick = { color = it; host.restyleSelection(it, null) },
-                            dismissOnPick = false,
-                        ) { dismiss, pick ->
-                            ColorPickerPopup(
-                                initial = color,
-                                recents = host.hostRecentColors,
-                                onDismiss = dismiss,
-                                onPick = pick,
-                            )
-                        }
-                    }
+        if (first == null) {
+            // Only dropped colours selected: they have a fill and nothing else to restyle.
+            PanelCard(padding = PaddingValues(vertical = 10.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    EfnotesInkGrid(fill, host.hostRecentColors) { fill = it; onShown(it); host.refillSelection(it) }
                 }
             }
-            host.selectionTapePattern()?.let { opened ->
-                add {
-                    var pattern by remember { mutableStateOf(opened) }
-                    val patterns = com.xnotes.core.model.TapePattern.entries
-                    Column(Modifier.padding(10.dp)) {
-                        PanelCaption(stringResource(R.string.caption_pattern))
-                        PanelSegmented(patterns.map { stringResource(it.labelRes) }, patterns.indexOf(pattern), { pattern = patterns[it]; host.setSelectionTapePattern(patterns[it]) })
-                    }
+        } else {
+            PanelCard(padding = PaddingValues(top = 10.dp, bottom = 4.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    EfnotesInkGrid(color, host.hostRecentColors) { color = it; onShown(it); host.restyleSelection(it, null) }
+                }
+                // The drag previews live and commits on release, so it is one undo step, not fifty.
+                WidthDots(
+                    stringResource(R.string.caption_thickness), width, remember { ToolConversions.widthStops(DrawStyle.MIN_WIDTH..DrawStyle.MAX_WIDTH) },
+                    3.dp, 12.dp, color.withAlpha(255).toComposeColor(), onFinished = { host.restyleSelection(null, null) },
+                ) { w -> width = w; host.restyleSelection(null, w, preview = true) }
+            }
+            if (tape != null) PanelCard(padding = PaddingValues(10.dp)) {
+                var pattern by remember { mutableStateOf(tape) }
+                TapePatterns(pattern, color.withAlpha(255).toComposeColor(), { stringResource(it.labelRes) }) { pattern = it; host.setSelectionTapePattern(it) }
+            }
+            if (fills.isNotEmpty()) PanelCard(padding = PaddingValues(vertical = 10.dp)) {
+                Box(Modifier.padding(start = 14.dp, bottom = 8.dp)) { PanelLabel(stringResource(R.string.caption_fill_colour)) }
+                FillColours(fill.takeIf { it != color }, color, host.hostRecentColors) { fill = it; host.refillSelection(it) }
+            }
+        }
+        host.selectionCount()?.let { sc ->
+            PanelCard(padding = PaddingValues(0.dp)) {
+                MenuRow(stringResource(countLabel(sc.kind))) {
+                    MenuStepper(
+                        "${sc.n}", stringResource(R.string.count_fewer), stringResource(R.string.count_more), Modifier.width(116.dp),
+                        canLess = sc.n > sc.range.first, canMore = sc.n < sc.range.last,
+                        onLess = { host.setSelectionCount(sc.n - 1) }, onMore = { host.setSelectionCount(sc.n + 1) },
+                    )
                 }
             }
-            if (fills.isNotEmpty()) add {
-                var fill by remember { mutableStateOf<Rgba?>(fills.first().copy(a = 255)) }
-                var editingFill by remember { mutableStateOf<Int?>(null) }
-                val outline = color
-                Column(Modifier.padding(10.dp)) {
-                    PanelCaption(stringResource(R.string.caption_fill_colour))
-                    // The toolbar's own swatches; tapping the chosen one again opens the picker on it, as the toolbar does.
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (!fillsOnly) {
-                            MatchDot(outline, selected = fill == null || fill == outline) {
-                                fill = null
-                                host.refillSelection(null)
-                            }
-                        }
-                        host.shownSwatches.forEachIndexed { i, c ->
-                            val on = fill == c
-                            Box {
-                                ColorDot(c.toComposeColor(), selected = on) {
-                                    if (on) {
-                                        editingFill = i
-                                    } else {
-                                        fill = c
-                                        host.refillSelection(c)
-                                    }
-                                }
-                                if (editingFill == i) {
-                                    // However the picker closes, the drag through it settles as one undo step.
-                                    val latest by rememberUpdatedState(fill)
-                                    DisposableEffect(Unit) { onDispose { host.refillSelection(latest) } }
-                                    ColorPickerPopup(
-                                        initial = c,
-                                        recents = host.hostRecentColors,
-                                        onDismiss = {
-                                            host.rememberSwatchColor(i)
-                                            editingFill = null
-                                        },
-                                        onPick = { picked ->
-                                            host.recolorSwatch(i, picked)
-                                            fill = picked
-                                            host.refillSelection(picked, preview = true)
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            host.selectionCount()?.let { sc ->
-                add {
-                    MenuRow(stringResource(countLabel(sc.kind))) {
-                        MenuStepper(
-                            "${sc.n}", stringResource(R.string.count_fewer), stringResource(R.string.count_more), Modifier.width(116.dp),
-                            canLess = sc.n > sc.range.first, canMore = sc.n < sc.range.last,
-                            onLess = { host.setSelectionCount(sc.n - 1) }, onMore = { host.setSelectionCount(sc.n + 1) },
-                        )
-                    }
-                }
-            }
-            // The drag previews live and commits on release, so it is one undo step, not fifty.
-            if (!fillsOnly) add {
-                WidthSlider(
-                    stringResource(R.string.caption_thickness),
-                    width.toDouble(),
-                    ToolConversions.widthStops(DrawStyle.MIN_WIDTH..DrawStyle.MAX_WIDTH),
-                    onChangeFinished = { host.restyleSelection(null, null) },
-                ) { w ->
-                    width = w.toFloat()
-                    host.restyleSelection(null, w, preview = true)
-                }
-            }
-        })
-        if (!fillsOnly) {
-            Text(
-                stringResource(R.string.change_style_hint),
-                color = palette.textDim.toComposeColor(),
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 2.dp),
-            )
         }
     }
 }
@@ -486,25 +422,6 @@ class ShapeCount(val n: Int, val range: IntRange, val kind: com.xnotes.core.shap
             val s = shape ?: return null
             val range = s.shape.nRange ?: return null
             return ShapeCount(s.n.coerceIn(range.first, range.last), range, s.shape.countKind)
-        }
-    }
-}
-
-/** "Match outline" for a fill: the outline's colour with a link over it. */
-@Composable
-private fun MatchDot(outline: Rgba, selected: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val name = stringResource(R.string.fill_match_outline)
-    Tooltip(name) {
-        Box(
-            Modifier.size(28.dp).clip(CircleShape).background(outline.toComposeColor())
-                .border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), CircleShape)
-                .semantics { contentDescription = name; this.selected = selected }
-                .clickable(role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            val tint = if (outline.luminance() > 0.55) Rgba(0, 0, 0) else Rgba(255, 255, 255)
-            Icon(XnotesIcons.link, contentDescription = null, tint = tint.toComposeColor(), modifier = Modifier.size(14.dp))
         }
     }
 }
@@ -560,12 +477,11 @@ fun ScreenshotMenu(editor: Editor, onShare: (java.io.File) -> Unit) {
 }
 
 @Composable
-private fun ActionIcon(icon: ImageVector, desc: String, enabled: Boolean = true, shortcut: String? = null, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val tint = palette.text.toComposeColor().let { if (enabled) it else it.copy(alpha = 0.35f) }
+private fun ActionIcon(icon: ImageVector, desc: String, enabled: Boolean = true, shortcut: String? = null, on: Boolean = false, tint: Color = LocalPalette.current.text.toComposeColor(), onClick: () -> Unit) {
     Tooltip(desc, shortcut = shortcut) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(46.dp)) {
-            Icon(icon, contentDescription = desc, tint = tint, modifier = Modifier.size(22.dp))
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(LocalBarButton.current, 46.dp)) {
+            if (on) Box(Modifier.size(38.dp).background(softAccent(), MaterialTheme.shapes.small))
+            Icon(icon, contentDescription = desc, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
         }
     }
 }

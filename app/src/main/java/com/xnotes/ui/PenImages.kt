@@ -50,13 +50,15 @@ internal val EFNOTES_INKS: List<com.xnotes.core.model.Rgba> = listOf(
 
 /**
  * Efnotes: a pen's colours as round swatches, six to a row, the last one a rainbow that opens the
- * full picker. [selected] gets a ring; a pick goes to [onPick].
+ * full picker, which stays up while the colour is tried out. [selected] gets a ring; a pick goes to
+ * [onPick], and the colour the picker is left on to [onKeep], for the recents.
  */
 @androidx.compose.runtime.Composable
 internal fun EfnotesInkGrid(
     selected: com.xnotes.core.model.Rgba?,
     recents: List<com.xnotes.core.model.Rgba>,
     inks: List<com.xnotes.core.model.Rgba> = EFNOTES_INKS,
+    onKeep: (com.xnotes.core.model.Rgba) -> Unit = {},
     onPick: (com.xnotes.core.model.Rgba) -> Unit,
 ) {
     var pickerOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -99,7 +101,10 @@ internal fun EfnotesInkGrid(
             }
         }
     }
-    if (pickerOpen) ColorPickerPopup(initial = selected, recents = recents, onDismiss = { pickerOpen = false }, onPick = { onPick(it); pickerOpen = false })
+    if (pickerOpen) {
+        var kept by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.xnotes.core.model.Rgba?>(null) }
+        ColorPickerPopup(selected, recents, onDismiss = { pickerOpen = false; kept?.let(onKeep) }, onPick = { kept = it; onPick(it) })
+    }
 }
 
 /** The chip at a pen menu's title that shows or hides the rest of its settings, as in Efnotes. */
