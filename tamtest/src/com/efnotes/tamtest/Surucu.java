@@ -198,7 +198,7 @@ final class Surucu {
      * kalan yanı çubuk kayıp dönünce değişebildiği için orta, okunan sınırlardan çıkarılamaz.
      */
     static final java.util.Map<String, Integer> KALEM_ORTA = new java.util.HashMap<>();
-    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {261, 304, 347, 392, 436, 487}; for (int i = 0; i < a.length; i++) KALEM_ORTA.put(a[i], x[i]); }
+    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {261, 304, 347, 392, 436, 487}; for (int i = 0; i < a.length; i++) { KALEM_ORTA.put(a[i], x[i]); KALEM_ORTA.put(kalemAdi(a[i]), x[i]); } }
 
     private Dugum kalem(List<Dugum> l, Dugum d) {
         Integer x = d == null ? null : KALEM_ORTA.get(d.ad);
@@ -209,7 +209,15 @@ final class Surucu {
         d.orta = x;
         return d;
     }
-    static final java.util.Set<String> KALEMLER = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"));
+    static final java.util.Set<String> KALEMLER = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Tükenmez kalem", "Kurşun kalem", "Dolma kalem", "İnce uç", "Keçeli kalem"));
+
+    /** Kalemlerin çubukta yazan adı. Senaryolar onları eski adıyla çağırır; iki sürüm de sınanabilsin diye ikisi de tutar. */
+    static String kalemAdi(String ad) {
+        switch (ad) {
+            case "Kalem": return "Tükenmez kalem"; case "Kesik çizgi": return "Kurşun kalem"; case "Kaligrafi": return "Dolma kalem"; case "Hız": return "İnce uç"; case "Sivrilen": return "Keçeli kalem";
+            default: return ad;
+        }
+    }
 
     /** Çubuktaki düğmelerin altında yazan kısa adlar; ekranı okuyan servis yalnız bunları görür. */
     static final java.util.Map<String, String> KISA = new java.util.HashMap<>();
@@ -303,7 +311,7 @@ final class Surucu {
         return d.r.left < c.r.left + 4 && c.r.left > 0 && d.r.width() < 40 || d.r.right > c.r.right - 6 && d.r.width() < 50 ? null : d;
     }
 
-    static boolean uyar(Dugum d, String ad) { return uyarTam(d, ad) || KISA.containsKey(ad) && uyarTam(d, KISA.get(ad)); }
+    static boolean uyar(Dugum d, String ad) { return uyarTam(d, ad) || KISA.containsKey(ad) && uyarTam(d, KISA.get(ad)) || KALEMLER.contains(ad) && d.r.top < 125 && uyarTam(d, kalemAdi(ad)); }
 
     private static boolean uyarTam(Dugum d, String ad) { return d.yazi.equals(ad) || d.ad.equals(ad); }
 

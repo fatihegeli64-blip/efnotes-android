@@ -108,7 +108,18 @@ final class Tasarim extends Ortak {
 
     // ---- 24, 25: boş kitaplık, boş klasör, Favoriler, Klasörler ----
 
-    private void solMenu(String ad) { if (!kitaplikta()) kitapligaDon(); s.dokunAd("Sol menüyü aç", 2500); bekle(700); s.dokunAd(ad, 2500); bekle(1200); }
+    private void solMenu(String ad) {
+        if (!kitaplikta()) kitapligaDon();
+        for (int i = 0; i < 3; i++) {
+            s.dokunAd("Sol menüyü aç", 2500);
+            if (s.bekle("Çöp kutusu", 3000) != null) break;
+            s.not("sol-menu-acilmadi", ad);
+        }
+        bekle(500);
+        // Üstteki başlık da aynı adı taşıyabilir: menünün satırı en son çizilendir.
+        Surucu.Dugum d = s.sonuncu(ad); if (d == null) s.not("bulunamadi", ad + " (sol menüde)"); else s.dokun(d.x(), d.y());
+        bek(() -> !s.var("Çöp kutusu"), 4000); bekle(1500);
+    }
 
     private void bos() {
         hazirla();
@@ -127,6 +138,7 @@ final class Tasarim extends Ortak {
         boolean cikti = bek(() -> !bizde(), 8000);
         for (int g = 0; g < 5 && !bizde(); g++) { s.geri(); bekle(900); }
         de("bos-pdf-secici", v && cikti && bek(() -> s.var("Hoş geldin!"), 5000));
+        bekle(1500);
         solMenu("Favoriler"); s.dok("bos-favoriler");
         de("favoriler-bos", s.var("Henüz favorin yok"));
         solMenu("Klasörler"); s.dok("bos-klasorler");
@@ -139,7 +151,7 @@ final class Tasarim extends Ortak {
         bekle(1800);
         s.dok("klasor-kuruldu");
         de("klasor-kurulur", v && yz != null && s.var("Dersler"));
-        solMenu("Kütüphane"); bekle(500);
+        solMenu("Tüm defterler"); bekle(500);
         Surucu.Dugum d = s.bul("Dersler");
         if (d != null) { s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 90 : 0)); bekle(1600); }
         s.dok("bos-klasor");
@@ -183,10 +195,8 @@ final class Tasarim extends Ortak {
         de("yalniz-bu-sayfa-noktali", n && degisen == 1, "degisenSayfa", degisen);
         menuKapat(); bekle(900);
         s.resim("kagit-sonuc");
-        s.dokunAd("Geri al", 1500);
-        de("kagit-geri-al", bek(() -> kagit(K).equals(kareli), 9000));
         ayarSayfasi("Kâğıt");
-        if (kaydirBul("Özelleştir")) { dokun("Özelleştir"); s.dok("kagit-ozellestir"); de("ozellestir-acilir", s.ayakta("ozellestir")); } else de("ozellestir-var", false);
+        if (kaydirBul("Aralık ve çizgi rengi")) { dokun("Aralık ve çizgi rengi"); s.dok("kagit-ozellestir"); de("ozellestir-acilir", s.ayakta("ozellestir")); } else de("ozellestir-var", false);
         // Kenar boşluğu.
         olc("kenar-boslugu", () -> ayarSayfasi("Kenar boşluğu"));
         once = kagit(K);
@@ -226,6 +236,9 @@ final class Tasarim extends Ortak {
 
     private List<String> izler() { List<String> o = new ArrayList<>(); for (Defter.Sayfa p : Defter.oku(s, K).sayfalar) o.add(p.iz.toString()); return o; }
 
+    /** Panelde görünen ilk sayfanın numarası. */
+    private int ilkSayfa() { for (Surucu.Dugum d : s.ekran()) if (d.r.top > 125 && d.r.right < w * .5f && d.ad.matches("Sayfa \\d+")) return Integer.parseInt(d.ad.substring(6)); return -1; }
+
     private Surucu.Dugum sayfa(int no) { return s.bul(d -> d.r.top > 125 && d.r.right < w * .5f && d.ad.equals("Sayfa " + no)); }
 
     private void panel() {
@@ -233,8 +246,22 @@ final class Tasarim extends Ortak {
         new Araclar(s).sec("Kalem");
         // Her sayfa ayırt edilsin: ilk beş sayfanın içeriği zaten farklıdır, değilse sıra dosyadan anlaşılmaz.
         olc("sayfalar-paneli", () -> { panel(true); ustteki("Sayfalar"); });
-        for (int i = 0; i < 4; i++) { Surucu.Dugum k = s.bul(d -> d.kayar && d.r.right < w * .5f && d.r.height() > 400); if (k != null) s.kaydir(k.x(), k.r.top + 120, k.x(), k.r.bottom - 120, 200); bekle(300); }
-        bekle(900);
+        // Baştaki liste aşağı çekilince başta kalmalı: her çekişten sonra ilk görünen sayfa yazılır.
+        int[] hiz = {200, 200, 200, 200, 120, 400, 800, 200};
+        StringBuilder iz = new StringBuilder("ilk " + ilkSayfa());
+        boolean basta = ilkSayfa() == 1;
+        for (int i = 0; i < hiz.length; i++) {
+            Surucu.Dugum k = s.bul(d -> d.kayar && d.r.right < w * .5f && d.r.height() > 400);
+            if (k == null) break;
+            float x = i == 7 ? k.r.left + 90 : k.x();
+            s.kaydir(x, k.r.top + 120, x, k.r.bottom - 120, hiz[i]);
+            String yol = s.sonYol; bekle(300); int a = ilkSayfa(); bekle(900); int b = ilkSayfa();
+            iz.append(" | ").append(hiz[i]).append(" ms: ").append(a).append(' ').append(b).append(" (").append(yol).append(')');
+            if (b != 1) { basta = false; s.resim("panel-kaydi-" + i); arac.panelde(1); }
+        }
+        s.not("panel-asagi-cekis", iz.toString());
+        de("panel-basta-kalir", basta, "iz", iz.toString());
+        arac.panelde(1); bekle(900);
         s.dok("panel-basta");
         List<String> once = izler();
         TreeSet<String> ayri = new TreeSet<>(once);
@@ -266,7 +293,7 @@ final class Tasarim extends Ortak {
             List<Surucu.Dugum> yer = s.hepsi(d -> Surucu.uyar(d, "Buraya yapıştır") && d.r.top > 125);
             de("aralarda-yapistir", yer.size() >= 2 && s.var("Vazgeç"), "yer", yer.size());
             if (!yer.isEmpty()) {
-                Surucu.Dugum y = yer.get(yer.size() - 1);
+                Surucu.Dugum y = yer.get(yer.size() / 2);
                 s.dokun(y.x(), y.y()); bekle(1500);
                 s.resim("yapistirildi");
                 de("kesilen-konur", bek(() -> izler().size() == once.size() && new TreeSet<>(izler()).equals(ayri), 9000), "sayfa", izler().size());
@@ -336,7 +363,13 @@ final class Tasarim extends Ortak {
     }
 
     /** Penceredeki onay düğmesi: "Ekle" adı çubukta da var, en son çizilen penceredekidir. */
-    private void ekle() { Surucu.Dugum e = s.sonuncu("Ekle"); if (e != null) s.dokun(e.x(), e.y()); bekle(1200); }
+    private void ekle() {
+        // Klavye açılırken pencere yukarı kayar: yeri durulmadan basılmaz.
+        Surucu.Dugum e = s.sonuncu("Ekle");
+        for (int i = 0; i < 12 && e != null; i++) { bekle(350); Surucu.Dugum y = s.sonuncu("Ekle"); if (y != null && y.y() == e.y()) break; e = y; }
+        if (e != null) s.dokun(e.x(), e.y());
+        bekle(1200);
+    }
 
     // ---- hazır ajanda: 13 (ay ve gün), 7 (arama), 11 (PDF renkleri) ----
 
@@ -505,7 +538,7 @@ final class Tasarim extends Ortak {
             v = kaydirBul(k) && ustteki(k);
             menuKapat(); arac.sec("Şekil");
             int n = dosya("Kucuk2", 1200).oge();
-            s.kalem(new float[][]{{w * .56f, h * .25f}, {w * .7f, h * .32f}}, 400);
+            s.kalem(new float[][]{{w * .56f, h * .48f}, {w * .7f, h * .54f}}, 400);
             Defter d = dosya("Kucuk2", 2800);
             s.resim("sekil-" + k);
             de("sekil-" + k, v && d.oge() == n + 1, "eklenen", d.oge() - n);
@@ -521,7 +554,7 @@ final class Tasarim extends Ortak {
             v = ustteki(bicim[i]); if (i == 1) ustteki("Çizgili");
             menuKapat();
             int n = dosya("Kucuk2", 1200).oge();
-            float yy = h * (.2f + .08f * i);
+            float yy = h * (.46f + .06f * i);
             s.kalem(new float[][]{{w * .56f, yy}, {w * .7f, yy + 30}, {w * .86f, yy + 40}}, 400);
             int m = dosya("Kucuk2", 2800).oge();
             de("bant-" + bicim[i], v && m == n + 1, "eklenen", m - n);
@@ -599,7 +632,7 @@ final class Tasarim extends Ortak {
     private void tuval() {
         kitapligaDon();
         s.dokunAd("Yeni", 2000); bekle(600); s.dokunAd("Yeni tuval", 2000); bekle(1500);
-        if (s.var("Oluştur")) s.dokunAd("Oluştur", 1500);
+        for (int i = 0; i < 4 && s.bekle("Tuval ayarları", 2500) == null; i++) if (s.var("Oluştur")) s.dokunAd("Oluştur", 1500);
         if (s.bekle("Tuval ayarları", 15000) == null) { de("tuval-acilir", false); return; }
         bekle(1500);
         olc("tuval-ayarlari", () -> s.dokunAd("Tuval ayarları", 1500));

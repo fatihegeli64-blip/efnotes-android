@@ -235,10 +235,11 @@ final class Araclar extends Ortak {
     /** Yan panelde [no] numaralı sayfanın üç nokta menüsünden [is]'i seçer. */
     boolean sayfaIsi(int no, String... is) {
         if (!s.var("Sayfa seçenekleri")) { s.dokunAd("Sayfalar", 1500); s.bekle("Sayfa seçenekleri", 2500); bekle(400); }
-        List<Surucu.Dugum> l = s.ekran();
+        List<Surucu.Dugum> l = panelde(no);
         Surucu.Dugum etiket = null, enYakin = null;
-        for (Surucu.Dugum d : l) if (Surucu.uyar(d, "Sayfa " + no) || d.yazi.equals(String.valueOf(no))) { etiket = d; break; }
-        for (Surucu.Dugum d : l) if (Surucu.uyar(d, "Sayfa seçenekleri")) { if (etiket == null) { enYakin = d; break; } if (enYakin == null || Math.abs(d.y() - etiket.r.bottom) + Math.abs(d.x() - etiket.x()) < Math.abs(enYakin.y() - etiket.r.bottom) + Math.abs(enYakin.x() - etiket.x())) enYakin = d; }
+        for (Surucu.Dugum d : l) if (Surucu.uyar(d, "Sayfa " + no) && d.sinif.endsWith("View") && d.r.height() > 120) { etiket = d; break; }
+        // Listenin üstünde kalan satırın düğmesi sekmelerin altındadır: ona basmak sekme değiştirir.
+        for (Surucu.Dugum d : l) if (Surucu.uyar(d, "Sayfa seçenekleri") && d.r.top > 250) { if (etiket == null) { enYakin = d; break; } if (enYakin == null || Math.abs(d.y() - etiket.r.bottom) + Math.abs(d.x() - etiket.x()) < Math.abs(enYakin.y() - etiket.r.bottom) + Math.abs(enYakin.x() - etiket.x())) enYakin = d; }
         if (enYakin == null) { s.dok("sayfa-secenek-yok"); return false; }
         s.dokun(enYakin.x(), enYakin.y());
         bekle(450);
@@ -250,6 +251,35 @@ final class Araclar extends Ortak {
             s.dokun(d.x(), d.y());
             bekle(450);
         }
+        return true;
+    }
+
+    /** Sayfalar panelinde [no] bütünüyle görünene dek yavaşça kaydırır, ekranı verir. */
+    List<Surucu.Dugum> panelde(int no) {
+        for (int i = 0; ; i++) {
+            List<Surucu.Dugum> l = s.ekran();
+            Surucu.Dugum k = null, ilk = null, bu = null;
+            for (Surucu.Dugum d : l) {
+                if (d.kayar && d.r.right < w * .5f && d.r.height() > 300 && d.r.top > 125) k = d;
+                if (d.ad.matches("Sayfa \\d+") && d.r.right < w * .5f) { if (ilk == null) ilk = d; if (d.ad.equals("Sayfa " + no)) bu = d; }
+            }
+            if (k == null || ilk == null || i == 9 || bu != null && bu.r.top > k.r.top + 10 && bu.r.bottom < k.r.bottom - 220) return l;
+            boolean yukari = bu != null ? bu.r.top <= k.r.top + 10 : Integer.parseInt(ilk.ad.substring(6)) > no;
+            float o = k.r.centerY(), a = k.r.height() * .22f;
+            s.kaydir(k.r.left + 90, yukari ? o - a : o + a, k.r.left + 90, yukari ? o + a : o - a, 260);
+            bekle(900);
+        }
+    }
+
+    /** Kopyalanan ya da kesilen sayfayı [no] numaralı sayfanın altındaki şeride koyar. */
+    boolean altinaYapistir(int no) {
+        Surucu.Dugum sy = null, en = null;
+        List<Surucu.Dugum> l = panelde(no);
+        for (Surucu.Dugum d : l) if (d.ad.equals("Sayfa " + no)) sy = d;
+        if (sy == null) return false;
+        for (Surucu.Dugum d : l) if (d.yazi.equals("Buraya yapıştır") && d.r.top > sy.r.bottom && (en == null || d.r.top < en.r.top)) en = d;
+        if (en == null) return false;
+        s.dokun(en.x(), en.y()); bekle(600);
         return true;
     }
 
@@ -283,9 +313,9 @@ final class Araclar extends Ortak {
         }
         // Kopyala, yapıştır.
         Defter o = dosya(K, 2500);
-        if (sayfaIsi(2, "Kopyala") && sayfaIsi(3, "Yapıştır")) {
+        if (sayfaIsi(2, "Kopyala") && altinaYapistir(4)) {
             Defter d = dosya(K, 3200);
-            boolean ayni = d.sayfalar.size() == o.sayfalar.size() + 1 && d.sayfalar.get(3).ozet.equals(o.sayfalar.get(1).ozet);
+            boolean ayni = d.sayfalar.size() == o.sayfalar.size() + 1 && d.sayfalar.get(4).ozet.equals(o.sayfalar.get(1).ozet);
             s.denetle("sayfa", "kopyala-yapistir", ayni, "sayfa", d.sayfalar.size());
             s.dokunAd("Geri al", 1500);
             s.denetle("sayfa", "yapistir-geri-al", dosya(K, 3200).farkliSayfa(o) == 0);
@@ -303,9 +333,9 @@ final class Araclar extends Ortak {
         bekle(1000);
         s.dokunAd("Sayfalar", 1000); bekle(600);
         s.denetle("sayfa", "kucuk-resimden-gezinme", s.ayakta("kucuk-resim") && defterde());
-        // Sayfaları sürükleyerek sıralama uygulamada yok; kes + yapıştır ile taşıma denenir.
+        // Kes ve aralara yapıştır ile taşıma; sürükleyerek taşıma "tasarim" bölümündedir.
         o = dosya(K, 2000);
-        if (sayfaIsi(2, "Kes") && sayfaIsi(4, "Yapıştır")) { Defter d = dosya(K, 3200); s.denetle("sayfa", "kes-yapistir-tasir", d.sayfalar.size() == o.sayfalar.size() && d.oge() == o.oge() && d.farkliSayfa(o) > 0, "farkli", d.farkliSayfa(o)); }
+        if (sayfaIsi(2, "Kes") && altinaYapistir(4)) { Defter d = dosya(K, 3200); s.denetle("sayfa", "kes-yapistir-tasir", d.sayfalar.size() == o.sayfalar.size() && d.oge() == o.oge() && d.farkliSayfa(o) > 0, "farkli", d.farkliSayfa(o)); }
         else s.denetle("sayfa", "kes-yapistir-tasir", false);
         Defter son = dosya(K, 1500);
         s.dokunAd("Sayfalar", 1000); bekle(500);
