@@ -31,8 +31,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,23 +117,51 @@ internal class PrefGroup(
     val bare: Boolean = false,
     /** How far it stands from the group over it. */
     val top: Dp = 16.dp,
+    /** The page's [Part] it is set up in; on its own, each group is one. */
+    val part: Int? = null,
     val body: (@Composable () -> Unit)? = null,
 )
+
+/**
+ * How many parts of a page that is opening stand so far. They are set up a frame apart while the page is still all
+ * but unseen, so no single frame has the whole of it to do and holds the screen still; a page [whole] has them all.
+ */
+internal class PageParts(whole: Boolean) {
+    var up by mutableIntStateOf(if (whole) ALL else 1)
+    val whole: Boolean get() = up == ALL
+    fun finish() { up = ALL }
+
+    private companion object { const val ALL = Int.MAX_VALUE }
+}
+
+internal val LocalPageParts = staticCompositionLocalOf { PageParts(whole = true) }
+
+/** The [n]th part of a page, counted from 0, once it is its turn. */
+@Composable
+internal fun Part(n: Int, content: @Composable () -> Unit) {
+    val parts = LocalPageParts.current
+    val up by remember(parts, n) { derivedStateOf { parts.up > n } }
+    if (up) content()
+}
+
+/** The last [Part] any of these is set up in. */
+internal val List<PrefGroup>.lastPart: Int get() = indices.maxOfOrNull { this[it].part ?: it } ?: 0
 
 /** [groups] down a page: a caption over each card that has one. */
 @Composable
 internal fun PrefGroups(groups: List<PrefGroup>) {
-    var first = true
-    for (g in groups) {
-        if (g.items.isEmpty()) continue
-        if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { !LocalPrefNarrow.current }, top = if (first) 6.dp else 20.dp)
-        else Spacer(Modifier.height(if (first) 6.dp else g.top))
-        when {
-            g.body == null -> PrefCard(g.items, g.head)
-            g.bare -> g.body.invoke()
-            else -> PanelCard(padding = PaddingValues(0.dp)) { g.body.invoke() }
-        }
-        first = false
+    val at = groups.indexOfFirst { it.items.isNotEmpty() }
+    groups.forEachIndexed { i, g -> if (g.items.isNotEmpty()) Part(g.part ?: i) { GroupCard(g, first = i == at) } }
+}
+
+@Composable
+private fun GroupCard(g: PrefGroup, first: Boolean) {
+    if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { !LocalPrefNarrow.current }, top = if (first) 6.dp else 20.dp)
+    else Spacer(Modifier.height(if (first) 6.dp else g.top))
+    when {
+        g.body == null -> PrefCard(g.items, g.head)
+        g.bare -> g.body.invoke()
+        else -> PanelCard(padding = PaddingValues(0.dp)) { g.body.invoke() }
     }
 }
 

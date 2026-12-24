@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +60,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
@@ -189,8 +192,9 @@ fun PreferencesPane(
     LaunchedEffect(Unit) { readDeskPictures(context, editor.preferences.deskStyle) }
 
     val leading = @Composable { WindowClose(onClose) }
+    val held = remember { PaneHeight() }
 
-    Box(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
+    Box(Modifier.fillMaxWidth().onSizeChanged { held.px = it.height }.pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
         BackHandler(enabled = query.isNotEmpty()) { query = "" }
         BackHandler(enabled = query.isEmpty() && category != null) { if (sub != null) sub = null else category = null }
         // Each screen keeps the page it shows while it slides away, so the list never flashes into a leaving page.
@@ -223,7 +227,7 @@ fun PreferencesPane(
                     }
                 }
             } else {
-                PageContent(s, c, p, onBack = { if (sub != null) sub = null else category = null })
+                PageContent(s, c, p, held, onBack = { if (sub != null) sub = null else category = null })
             }
         }
     }
@@ -259,14 +263,14 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 
 /** A page's scrolling column, its cards held to [PAGE_MAX]; [id] gives each page its own scroll. */
 @Composable
-private fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
+private fun PrefScroll(id: Any, high: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val narrow = maxWidth < 520.dp
         val scroll = key(id) { rememberScrollState() }
         CompositionLocalProvider(LocalPrefNarrow provides narrow) {
             Column(
                 // Ending at the keyboard's edge scrolls a focused field up out from under it.
-                Modifier.fillMaxWidth().imePadding().verticalScroll(scroll),
+                Modifier.fillMaxWidth().imePadding().then(high).verticalScroll(scroll),
             ) {
                 Column(Modifier.widthIn(max = PAGE_MAX).fillMaxWidth().padding(bottom = 24.dp), content = content)
             }
@@ -274,17 +278,37 @@ private fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** The page of [c], or of the [sub] page its row opened. */
+/** How high the pane stands, in pixels. */
+private class PaneHeight { var px = 0 }
+
+/** The page of [c], or of the [sub] page its row opened, set up in [Part]s. */
 @Composable
-private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, onBack: (() -> Unit)?) {
+private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, held: PaneHeight = remember { PaneHeight() }, onBack: (() -> Unit)?) {
     if (sub != null) {
         SubPage(s, sub, onBack ?: {})
         return
     }
     val groups = prefGroups(s, c)
-    PrefScroll(c) {
-        PrefPageTitle(stringResource(c.title), onBack, onReset = pageReset(s, c))
-        PrefGroups(groups)
+    // One brought back with the app comes whole, or it would lose its place while it is still short.
+    var stood by rememberSaveable { mutableStateOf(false) }
+    val parts = remember { PageParts(whole = stood) }
+    val last = groups.lastPart
+    LaunchedEffect(parts) {
+        while (parts.up <= last) withFrameNanos { parts.up++ }
+        parts.finish()
+        stood = true
+    }
+    // Until it is whole the page stands as high as what was here before it, so the window over it keeps still.
+    val high = Modifier.layout { page, room ->
+        val low = if (parts.whole) room.minHeight else held.px.coerceIn(room.minHeight, room.maxHeight)
+        val placed = page.measure(room.copy(minHeight = low))
+        layout(placed.width, placed.height) { placed.place(0, 0) }
+    }
+    CompositionLocalProvider(LocalPageParts provides parts) {
+        PrefScroll(c, high) {
+            PrefPageTitle(stringResource(c.title), onBack, onReset = pageReset(s, c))
+            PrefGroups(groups)
+        }
     }
 }
 

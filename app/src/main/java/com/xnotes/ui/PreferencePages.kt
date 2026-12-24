@@ -295,26 +295,26 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     // Below Android 12 nothing can blur behind the chrome, so glass is not offered there.
     val glass = if (Build.VERSION.SDK_INT >= 31) glassItem(p) { s.updateHome(it) } else null
     return listOf(
-        PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true, body = { LookPreview(p) }),
-        PrefGroup(listOf(blockItem(colour, words = stringResource(R.string.pref_theme)) { ThemeColours(p, s::update) }), top = CLOSE_CARDS) {
+        PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true, part = 0, body = { LookPreview(p) }),
+        PrefGroup(listOf(blockItem(colour, words = stringResource(R.string.pref_theme)) { ThemeColours(p, s::update) }), top = CLOSE_CARDS, part = 0) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(colour, end = themeColourName(p))
                 ThemeColours(p, s::update)
             }
         },
-        PrefGroup(listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskChoice() }), top = CLOSE_CARDS) {
+        PrefGroup(listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskChoice() }), top = CLOSE_CARDS, part = 0) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(desk, note = stringResource(R.string.look_desk_note))
                 deskChoice()
             }
         },
-        PrefGroup(listOf(blockItem(mode, words = modes.joinToString(" ") { it.second } + " OLED") { modeChoice() }), top = CLOSE_CARDS) {
+        PrefGroup(listOf(blockItem(mode, words = modes.joinToString(" ") { it.second } + " OLED") { modeChoice() }), top = CLOSE_CARDS, part = 0) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(mode)
                 modeChoice()
             }
         },
-        PrefGroup(listOfNotNull(blockItem(corner, words = corners.joinToString(" ") { it.second }) { cornerChoice() }, glass), top = CLOSE_CARDS) {
+        PrefGroup(listOfNotNull(blockItem(corner, words = corners.joinToString(" ") { it.second }) { cornerChoice() }, glass), top = CLOSE_CARDS, part = 0) {
             Column(Modifier.padding(CLOSE_CARD)) {
                 CardLabel(corner)
                 cornerChoice()
@@ -449,18 +449,22 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
                         PictureTile(name, look.position == edge, tile, onClick = { setLook(look.copy(position = edge)) }) { BarEdgePicture(edge) }
                     }
                 }
-                if (narrow) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    stylePart(Modifier.fillMaxWidth())
-                    placePart(Modifier.fillMaxWidth())
-                } else Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    stylePart(Modifier.weight(1f))
-                    placePart(Modifier.weight(2f))
+                Part(1) {
+                    if (narrow) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        stylePart(Modifier.fillMaxWidth())
+                        placePart(Modifier.fillMaxWidth())
+                    } else Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        stylePart(Modifier.weight(1f))
+                        placePart(Modifier.weight(2f))
+                    }
                 }
-                CardDivider()
-                sizeItem.row()
-                if (countItem != null) {
+                Part(2) {
                     CardDivider()
-                    countItem.row()
+                    sizeItem.row()
+                    if (countItem != null) {
+                        CardDivider()
+                        countItem.row()
+                    }
                 }
             },
         ),
@@ -476,6 +480,7 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
                 ) { s.open(PrefCategory.TOOLBAR, PrefSub.CANVAS_TOOLBAR) },
             ),
             caption = stringResource(R.string.pref_arrange_tools),
+            part = 3,
         ),
     )
 }
