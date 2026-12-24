@@ -1,149 +1,106 @@
 {
- "apk_calismasi": "51640856967",
- "isler": [
-  {
-   "ad": "yazi-1",
-   "is": "yazi",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "yazi-2",
-   "is": "yazi",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "yazi-kucuk",
-   "is": "yazi",
-   "sure": "3600",
-   "ek": "",
-   "ekran": ""
-  },
-  {
-   "ad": "agir-yeni-1",
-   "is": "fotoagir",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "derle": "gece"
-  },
-  {
-   "ad": "agir-yeni-2",
-   "is": "fotoagir",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "derle": "gece"
-  },
-  {
-   "ad": "foto-yeni-1",
-   "is": "foto",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "derle": "gece"
-  },
-  {
-   "ad": "temel-yeni",
-   "is": "temel",
-   "sure": "6600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "derle": "gece"
-  },
-  {
-   "ad": "araclar",
-   "is": "araclar",
-   "sure": "4500",
-   "ek": "",
-   "ekran": ""
-  },
-  {
-   "ad": "ek",
-   "is": "ek",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "secim",
-   "is": "secim",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "gerial",
-   "is": "gerial",
-   "sure": "4500",
-   "ek": "",
-   "ekran": ""
-  },
-  {
-   "ad": "kesinti",
-   "is": "kesinti",
-   "sure": "4500",
-   "ek": "",
-   "ekran": ""
-  },
-  {
-   "ad": "ackapa",
-   "is": "ackapa",
-   "sure": "7200",
-   "ek": "-e tur 150",
-   "ekran": ""
-  },
-  {
-   "ad": "altayar",
-   "is": "altayar",
-   "sure": "4500",
-   "ek": "",
-   "ekran": ""
-  },
-  {
-   "ad": "ayar-dokunma",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler",
-   "ekran": ""
-  },
-  {
-   "ad": "rastgele-11",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 11 -e adim 400",
-   "ekran": ""
-  },
-  {
-   "ad": "rastgele-29",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 29 -e adim 400",
-   "ekran": ""
-  },
-  {
-   "ad": "rastgele-83",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 83 -e adim 400",
-   "ekran": ""
-  },
-  {
-   "ad": "siki-5",
-   "is": "sikirastgele",
-   "sure": "5400",
-   "ek": "-e tohum 5 -e adim 120",
-   "ekran": ""
-  },
-  {
-   "ad": "menudefter",
-   "is": "menudefter",
-   "sure": "5400",
-   "ek": "",
-   "ekran": ""
-  }
- ]
+  "apk_calismasi": "51647738592",
+  "isler": [
+    {
+      "ad": "resimsayfa-1",
+      "is": "resimsayfa",
+      "sure": "3600",
+      "ek": "",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "resimsayfa-2",
+      "is": "resimsayfa",
+      "sure": "3600",
+      "ek": "",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "resimsayfa-kucuk",
+      "is": "resimsayfa",
+      "sure": "3600",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "yazi-1",
+      "is": "yazi",
+      "sure": "3600",
+      "ek": "",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "yazi-2",
+      "is": "yazi",
+      "sure": "3600",
+      "ek": "",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "yazi-kucuk",
+      "is": "yazi",
+      "sure": "3600",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "araclar",
+      "is": "araclar",
+      "sure": "4500",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "foto-yeni-1",
+      "is": "foto",
+      "sure": "3600",
+      "ek": "",
+      "ekran": "1200 1920 270",
+      "derle": "gece"
+    },
+    {
+      "ad": "agir-yeni-1",
+      "is": "fotoagir",
+      "sure": "4500",
+      "ek": "",
+      "ekran": "1200 1920 270",
+      "derle": "gece"
+    },
+    {
+      "ad": "ek",
+      "is": "ek",
+      "sure": "4500",
+      "ek": "",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "secim",
+      "is": "secim",
+      "sure": "4500",
+      "ek": "",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "gerial",
+      "is": "gerial",
+      "sure": "4500",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "kesinti",
+      "is": "kesinti",
+      "sure": "4500",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "temel-yeni",
+      "is": "temel",
+      "sure": "6600",
+      "ek": "",
+      "ekran": "1200 1920 270",
+      "derle": "gece"
+    }
+  ]
 }
