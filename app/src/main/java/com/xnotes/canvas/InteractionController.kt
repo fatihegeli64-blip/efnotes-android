@@ -2107,6 +2107,11 @@ class InteractionController(
         return if (square || loneTapeBox() != null) all.filter { it.id in CORNER_HANDLES } else all
     }
 
+    /** Which resize handle of the selection a press at [content] takes; a line's two ends have no box round them. */
+    private fun resizeHandleAt(content: Pt): HandleId? = ResizeMath.hitHandle(
+        selectionResizeHandles(), content, HANDLE_HIT / state.zoom, if (singleEndpointShape() != null) null else selectionChromeBox(),
+    )
+
     /** The lone selected text box, which shows a hairline frame and round handles. */
     private fun loneTextBox(): TextItem? = selection.singleOrNull()?.item as? TextItem
 
@@ -2185,7 +2190,7 @@ class InteractionController(
         loneConnector()?.let { return grabsConnector(it, content) }
         val tol = HANDLE_HIT / state.zoom
         selectionRotatePoint()?.let { if (it.distanceTo(content) <= tol) return true }
-        if (ResizeMath.hitHandle(selectionResizeHandles(), content, tol) != null) return true
+        if (resizeHandleAt(content) != null) return true
         // A dot can sit outside the box: a knob out on a callout's tail, a thin line's middle.
         pointShape()?.let { sel ->
             if (state.pageRects.getOrNull(sel.pageIndex) != null) {
@@ -2225,7 +2230,7 @@ class InteractionController(
         if (state.pageRects.getOrNull(lone.pageIndex) == null) return false
         val tol = HANDLE_HIT / state.zoom
         selectionRotatePoint()?.let { if (it.distanceTo(content) <= tol) return true }
-        if (ResizeMath.hitHandle(selectionResizeHandles(), content, tol) != null) return true
+        if (resizeHandleAt(content) != null) return true
         val local = state.toPageSpace(lone.pageIndex, content)
         val shape = lone.item as ShapeItem
         return shape.dotNear(local, dotReach()) || shape.touches(local, OUTLINE_GRAB / state.zoom)
@@ -2252,11 +2257,11 @@ class InteractionController(
         }
         val endpoint = singleEndpointShape()
         if (endpoint != null) {
-            val id = ResizeMath.hitHandle(endpointHandles(endpoint), content, tol) ?: return false
+            val id = resizeHandleAt(content) ?: return false
             beginResize(endpoint, id)
             return true
         }
-        val id = ResizeMath.hitHandle(selectionResizeHandles(), content, tol) ?: return false
+        val id = resizeHandleAt(content) ?: return false
         beginTransform(id, content)
         return true
     }
@@ -2370,7 +2375,7 @@ class InteractionController(
     private fun beginScreenshotGesture(content: Pt) {
         val rect = screenshotRect
         if (rect != null) {
-            val grab = ResizeMath.hitHandle(ResizeMath.boxHandles(rect), content, HANDLE_HIT / state.zoom)
+            val grab = ResizeMath.hitHandle(ResizeMath.boxHandles(rect), content, HANDLE_HIT / state.zoom, Obb.fromAabb(rect))
             if (grab != null) {
                 shotStart = rect
                 shotGrab = grab
@@ -2392,7 +2397,7 @@ class InteractionController(
     /** Whether [content] lands on the frozen capture's handles or inside it. */
     private fun fingerHitsCapture(content: Pt): Boolean {
         val rect = screenshotRect ?: return false
-        return ResizeMath.hitHandle(ResizeMath.boxHandles(rect), content, HANDLE_HIT / state.zoom) != null || rect.contains(content)
+        return ResizeMath.hitHandle(ResizeMath.boxHandles(rect), content, HANDLE_HIT / state.zoom, Obb.fromAabb(rect)) != null || rect.contains(content)
     }
 
     /** Drag a handle of the frozen capture: the edge it moves follows the pen, the opposite one stays. */

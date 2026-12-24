@@ -342,4 +342,52 @@ class StickerTouchTest {
         touch.lift(0).lift(1)
         assertEquals(100.0, sticker.rect.w, 1.0)
     }
+
+    // --- a sticker so small that its handles' reach used to cover all of it ---
+
+    private fun small(turn: Double = 0.0): ImageItem {
+        val item = ImageItem(ImageData(File("yok"), 60, 40), Rect(300.0, 400.0, 60.0, 40.0), angle = turn)
+        page.items.add(item)
+        ctrl.selectPlaced(0, listOf(item))
+        return item
+    }
+
+    @Test
+    fun aSmallStickerMovesFromItsMiddleInsteadOfBeingSquashed() {
+        for (tool in listOf(Tool.SELECT, Tool.PAN, Tool.PEN)) {
+            ctrl.setTool(tool)
+            for (off in listOf(Pt(0.0, 0.0), Pt(0.0, -8.0), Pt(0.0, 8.0), Pt(-12.0, 0.0), Pt(12.0, 6.0))) {
+                val item = small()
+                val from = at(330.0, 420.0) + off
+                touch.press(0, from).drag(0 to from + Pt(0.0, 150.0)).lift(0)
+                assertEquals("$tool $off", 60.0, item.rect.w, 1e-6)
+                assertEquals("$tool $off", 40.0, item.rect.h, 1e-6)
+                assertEquals("$tool $off", 550.0, item.rect.top, 1.0)
+                page.items.remove(item)
+            }
+        }
+    }
+
+    @Test
+    fun aSmallTurnedStickerMovesFromItsMiddle() {
+        val item = small(Math.toRadians(60.0))
+        val from = at(330.0, 420.0)
+        touch.press(0, from).drag(0 to from + Pt(100.0, 0.0)).lift(0)
+        assertEquals(60.0, item.rect.w, 1e-6)
+        assertEquals(40.0, item.rect.h, 1e-6)
+        assertEquals(400.0, item.rect.left, 1.0)
+    }
+
+    @Test
+    fun aSmallStickerIsStillStretchedByItsEdgesAndCorners() {
+        for ((at, by) in listOf(Pt(360.0, 440.0) to Pt(60.0, 40.0), Pt(368.0, 447.0) to Pt(60.0, 40.0), Pt(330.0, 442.0) to Pt(0.0, 40.0), Pt(362.0, 420.0) to Pt(60.0, 0.0))) {
+            val item = small()
+            val from = at(at.x, at.y)
+            touch.press(0, from).drag(0 to from + by).lift(0)
+            assertTrue("$at", item.rect.w > 90.0 || item.rect.h > 60.0)
+            assertEquals("$at", 300.0, item.rect.left, 1e-6)
+            assertEquals("$at", 400.0, item.rect.top, 1e-6)
+            page.items.remove(item)
+        }
+    }
 }

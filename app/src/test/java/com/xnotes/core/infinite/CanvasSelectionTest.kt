@@ -107,6 +107,15 @@ class CanvasSelectionTest {
         assertNull(sel.hitHandle(Pt(50.0, 30.0), 5.0))
     }
 
+    @Test fun theMiddleOfASmallBoxIsNoHandle() {
+        val sel = CanvasSelection(docOf())
+        sel.select(listOf(box(0.0, 0.0, 60.0, 40.0)))
+        for (p in listOf(Pt(30.0, 20.0), Pt(30.0, 12.0), Pt(30.0, 28.0), Pt(18.0, 20.0))) assertNull("$p", sel.hitHandle(p, 24.0))
+        assertEquals(HandleId.T, sel.hitHandle(Pt(30.0, 6.0), 24.0))
+        assertEquals("beside it the reach is whole", HandleId.T, sel.hitHandle(Pt(30.0, -20.0), 24.0))
+        assertEquals("the nearest, not the first", HandleId.R, sel.hitHandle(Pt(62.0, 20.0), 24.0))
+    }
+
     @Test fun theRotateGripSitsAboveTheBox() {
         val sel = CanvasSelection(docOf())
         sel.select(listOf(box(0.0, 0.0, 100.0, 60.0)))

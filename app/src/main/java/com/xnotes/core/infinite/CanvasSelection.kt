@@ -140,7 +140,7 @@ class CanvasSelection(private val doc: InfiniteDocument) {
 
     /** Which handle [p] lands on, within [tolerance] content pixels, or null. */
     fun hitHandle(p: Pt, tolerance: Double, screenMargin: Double = 0.0): HandleId? =
-        ResizeMath.hitHandle(handles(screenMargin), p, tolerance)
+        ResizeMath.hitHandle(handles(screenMargin), p, tolerance, if (loneTapeStrip != null || loneEndpointShape != null) null else chromeBox(screenMargin))
 
     // --- transforms ---
 

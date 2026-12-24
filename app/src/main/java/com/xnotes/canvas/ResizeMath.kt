@@ -68,8 +68,25 @@ object ResizeMath {
         ResizeHandle(HandleId.BR, Pt(rect.right + ptl.x, rect.bottom + ptl.y)),
     )
 
-    fun hitHandle(handles: List<ResizeHandle>, content: Pt, tolerance: Double): HandleId? =
-        handles.firstOrNull { it.content.distanceTo(content) <= tolerance }?.id
+    /**
+     * The nearest of [handles] within [tolerance] of [content]. Efnotes: inside the [box] they sit on, a handle reaches
+     * in no further than a quarter of that side, so the middle of a small sticker moves it. The full reach used to
+     * cover all of a small one, and a drag from its middle squashed it.
+     */
+    fun hitHandle(handles: List<ResizeHandle>, content: Pt, tolerance: Double, box: Obb? = null): HandleId? {
+        val within = if (box?.contains(content) == true) {
+            val rx = minOf(tolerance, box.halfW / 2.0)
+            val ry = minOf(tolerance, box.halfH / 2.0)
+            val at = box.worldToLocal(content)
+            handles.filter {
+                val h = box.worldToLocal(it.content)
+                hypot((at.x - h.x) / rx, (at.y - h.y) / ry) <= 1.0
+            }
+        } else {
+            handles.filter { it.content.distanceTo(content) <= tolerance }
+        }
+        return within.minByOrNull { it.content.distanceTo(content) }?.id
+    }
 
     /** The eight generic box handles (four corners + four edge midpoints) for [box], in box's
      *  own coordinate space. Used by the unified resize handles for any multi/mixed selection. */
