@@ -2,55 +2,11 @@
  "apk_calismasi": "51494371449",
  "isler": [
   {
-   "ad": "ek-1",
-   "is": "ek",
-   "sure": "4500",
+   "ad": "pencere",
+   "is": "pencere",
+   "sure": "3000",
    "ek": "",
    "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ek-2",
-   "is": "ek",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ek-kucuk",
-   "is": "ek",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "ilksurukleme",
-   "is": "ilksurukleme",
-   "sure": "3600",
-   "ek": ""
-  },
-  {
-   "ad": "ekkanit",
-   "is": "ekkanit",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "kanit",
-   "is": "kanit",
-   "sure": "3600",
-   "ek": ""
-  },
-  {
-   "ad": "duzeltme",
-   "is": "duzeltme",
-   "sure": "2400",
-   "ek": ""
-  },
-  {
-   "ad": "araclar",
-   "is": "araclar",
-   "sure": "3600",
-   "ek": ""
   }
  ]
 }

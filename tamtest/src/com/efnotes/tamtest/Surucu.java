@@ -39,6 +39,8 @@ final class Surucu {
     static final String KOK = "/data/media/0/Android/data/" + PKT + "/files";
 
     final UiAutomation ui;
+    /** Sürücünün kendisi; tabletin resimlerine resim koyar. */
+    final android.content.Context kendisi;
     final File cikti;
     /** Senaryolar tabletin gerçek ekranını (1200 geniş) bilir; daha küçük çizilen ekranda her koordinat kat ile çevrilir. */
     final int en, boy;
@@ -52,6 +54,7 @@ final class Surucu {
 
     Surucu(Instrumentation in, Bundle args) throws Exception {
         ui = in.getUiAutomation();
+        kendisi = in.getContext();
         AccessibilityServiceInfo i = ui.getServiceInfo();
         i.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         ui.setServiceInfo(i);
