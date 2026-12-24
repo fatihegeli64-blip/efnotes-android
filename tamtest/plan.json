@@ -5,7 +5,8 @@
    "ad": "altdefter",
    "is": "altdefter",
    "sure": "4500",
-   "ek": "-camera-back emulated -camera-front none"
+   "ek": "",
+   "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
   }
  ]
 }
