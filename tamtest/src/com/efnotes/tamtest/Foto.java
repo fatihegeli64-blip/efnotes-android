@@ -12,6 +12,7 @@ import java.util.List;
 final class Foto extends Ortak {
     private static final int[][] RENK = {{225, 45, 45}, {45, 180, 60}, {50, 70, 225}, {235, 200, 40}, {205, 45, 205}, {35, 195, 205}, {240, 130, 35}};
     private final Temel t;
+    private int izle = 3500;
 
     Foto(Surucu s) { super(s); t = new Temel(s); t.defter = "Foto"; }
 
@@ -48,7 +49,7 @@ final class Foto extends Ortak {
             if (once != null) { birak(); bekle(1200); once.run(); }
             PointF p = yer(i);
             if (p == null) { s.not("foto-gorunmuyor", ne + "-" + i); s.resim("foto-yok-" + ne + "-" + i); continue; }
-            t.olc(ne, n++, () -> { bas(p); bekle(3500); });
+            t.olc(ne, n++, () -> { bas(p); bekle(izle); });
             s.not("secildi-" + ne + "-" + i, s.var("Kilitle"));
         }
     }
@@ -87,10 +88,28 @@ final class Foto extends Ortak {
             bas(u); bekle(2500);
             for (int k = 0; k < 4; k++) { int j = k % 2 == 0 ? 1 : -1; t.olc("foto-tasima", k, () -> { s.kaydir(u.x + (j < 0 ? -60 : 0), u.y + (j < 0 ? 80 : 0), u.x + (j < 0 ? 0 : -60), u.y + (j < 0 ? 0 : 80), 900); bekle(1500); }); }
             for (int k = 0; k < 4; k++) { boolean b = k % 2 == 0; t.olc("foto-buyutme", k, () -> { s.kistir(u.x, u.y, b ? 120 : 190, b ? 190 : 120, .3, .3, 0, 0, 1000); bekle(1500); }); }
+            Surucu.Dugum d = s.bekle("Diğer", 2000);
+            if (d != null) {
+                s.dokun(d.x(), d.y());
+                Surucu.Dugum kop = s.bekle("Resim olarak kopyala", 3000);
+                if (kop != null) t.olc("resim-olarak-kopyala", 0, () -> { s.dokun(kop.x(), kop.y()); bekle(7000); });
+                s.denetle("foto", "resim-olarak-kopyalandi", kop != null && s.sh("su 0 ls /data/user/0/" + Surucu.PKT + "/cache/clipboard").contains("capture.png"));
+            } else s.dok("diger-yok");
             t.olc("foto-birakma", 1, () -> { birak(); bekle(3000); });
         }
         for (int k = 0; k < 4; k++) { boolean b = k % 2 == 0; t.olc("foto-yakinlastirma", k, () -> { s.kistir(w / 2, h * .5f, b ? 120 : 330, b ? 330 : 120, .3, .3, 0, 0, 900); bekle(2500); }); }
         s.resim("foto-yakinlastirildi");
+        // Fotoğraf ekranda 1530 noktadan geniş olunca küçültülmeden açılır (biri 50 MB): hepsi birden bellekte duramaz.
+        s.kistir(w * .3f, h * .4f, 100, 340, .3, .3, 0, 0, 900); bekle(7000);
+        s.resim("foto-yakinken");
+        izle = 9000;
+        sec("yakinken-foto-secme", new int[]{3, 6, 2, 5}, null);
+        s.resim("foto-yakinken-secildi");
+        sec("yakinken-donunce-foto-secme", new int[]{3, 6}, () -> { s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(2500); s.baslat(false); defterBekle(8000); bekle(1500); });
+        izle = 3500;
+        s.resim("foto-yakinken-son");
+        s.kistir(w * .3f, h * .4f, 340, 100, .3, .3, 0, 0, 900); bekle(4000);
+        birak(); bekle(3000);
         for (int i = 0; i < 3; i++) galeriden(i);
         s.resim("foto-galeriden-sonra");
         sec("ekleyince-foto-secme", new int[]{0, 3}, null);
