@@ -57,7 +57,7 @@ import java.time.ZoneId
  * go back to their folder on Restore; Empty trash and Delete permanently remove them.
  */
 @Composable
-internal fun TrashPane(editor: Editor, onClose: () -> Unit, onOpenPreferences: () -> Unit) {
+internal fun TrashPane(editor: Editor, onClose: () -> Unit) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val root = editor.browseRoot
@@ -119,10 +119,6 @@ internal fun TrashPane(editor: Editor, onClose: () -> Unit, onOpenPreferences: (
                     else -> pluralStringResource(R.plurals.trash_deleted_after, prefs.trashDays, prefs.trashDays)
                 },
                 color = palette.text.toComposeColor(), fontSize = 13.sp, modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.change), color = palette.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClick = onOpenPreferences).padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }
         Spacer(Modifier.height(10.dp))

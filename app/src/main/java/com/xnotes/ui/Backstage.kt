@@ -716,7 +716,7 @@ private fun LibraryWindows(
             when (v) {
                 BackstageView.HOME -> Unit
                 BackstageView.PREFERENCES -> PreferencesPane(editor, close, onImportCodeTheme, onImportFont, onBackup, onOpenSync = { onSelectView(BackstageView.SYNC) })
-                BackstageView.TRASH -> TrashPane(editor, close, onOpenPreferences = { onSelectView(BackstageView.PREFERENCES) })
+                BackstageView.TRASH -> TrashPane(editor, close)
                 BackstageView.SYNC -> SyncPane(editor, close, live = !editor.homeCovered)
                 BackstageView.ABOUT -> AboutPane(close)
             }

@@ -891,7 +891,6 @@
     <string name="empty_trash">清空回收站</string>
     <string name="trash_off_hint">回收站已关闭，删除将是永久性的。已在此处的项目会保留，直到你清空回收站。</string>
     <string name="trash_forever_hint">项目会一直保留在这里，直到你清空回收站。</string>
-    <string name="change">更改</string>
     <string name="trash_no_root">请先选择一个用于保存笔记的文件夹。</string>
     <string name="trash_empty">回收站是空的。</string>
     <string name="trash_was_in">原位置</string>

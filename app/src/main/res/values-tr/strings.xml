@@ -994,7 +994,6 @@
     <string name="empty_trash">Çöp kutusunu boşalt</string>
     <string name="trash_off_hint">Çöp kutusu kapalı. Silmek kalıcıdır. Burada olanlar sen boşaltana kadar kalır.</string>
     <string name="trash_forever_hint">Öğeler sen çöp kutusunu boşaltana kadar burada kalır.</string>
-    <string name="change">Değiştir</string>
     <string name="trash_no_root">Önce defterlerini tutacağın bir klasör seç.</string>
     <string name="trash_empty">Çöp kutusu boş.</string>
     <string name="trash_was_in">Bulunduğu yer</string>

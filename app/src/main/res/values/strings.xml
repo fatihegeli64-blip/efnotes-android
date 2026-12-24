@@ -1158,7 +1158,6 @@
     <string name="empty_trash">Empty trash</string>
     <string name="trash_off_hint">Trash is off. Deleting is permanent. Items already here stay until you empty the trash.</string>
     <string name="trash_forever_hint">Items stay here until you empty the trash.</string>
-    <string name="change">Change</string>
     <string name="trash_no_root">Choose a folder to keep your notes in first.</string>
     <string name="trash_empty">Trash is empty.</string>
     <string name="trash_was_in">Was in</string>
