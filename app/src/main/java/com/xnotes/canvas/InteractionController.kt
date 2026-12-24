@@ -5413,10 +5413,13 @@ class InteractionController(
                 if (sel.item in followed) continue
                 val pr = state.pageRects.getOrNull(sel.pageIndex) ?: continue
                 if (state.isUnderText(state.document.pages[sel.pageIndex], sel.item)) continue // painted under the ink
-                r.withSave {
-                    r.translate(pr.left + moveOffset.x, pr.top + moveOffset.y)
-                    state.applyPageTransform(r, state.document.pages[sel.pageIndex])
-                    state.paintItem(sel.item, r)
+                sheetsUnder(sel) { sheet ->
+                    r.withSave {
+                        r.clipRect(sheet)
+                        r.translate(pr.left + moveOffset.x, pr.top + moveOffset.y)
+                        state.applyPageTransform(r, state.document.pages[sel.pageIndex])
+                        state.paintItem(sel.item, r)
+                    }
                 }
             }
 
@@ -5575,6 +5578,26 @@ class InteractionController(
         dashOn = com.xnotes.core.infinite.OverlayTessellator.DASH_ON_DP * state.devicePxPerDp,
         dashGap = com.xnotes.core.infinite.OverlayTessellator.DASH_GAP_DP * state.devicePxPerDp,
     )
+
+    /**
+     * Efnotes: the pages the lifted [sel] shows on now. It ends at the paper's edge like anything put down, so a
+     * photo larger than its page never lies over the desk or the page beside; also on the page it would land on if
+     * let go here, and, small enough to be carried from page to page, on any it is over on the way.
+     */
+    private inline fun sheetsUnder(sel: Selected, paint: (Rect) -> Unit) {
+        val own = state.pageRects[sel.pageIndex]
+        paint(own)
+        if (mode != PointerMode.MOVE && mode != PointerMode.TRANSFORM) return
+        val b = state.fromPageSpaceRect(sel.pageIndex, sel.item.paintBounds()).translate(moveOffset.x, moveOffset.y)
+        if (b.left >= own.left && b.right <= own.right && b.top >= own.top && b.bottom <= own.bottom) return
+        val carried = mode == PointerMode.MOVE && b.w < own.w / 2.0 && b.h < own.h / 2.0
+        val lands = pageIndexForBounds(b)
+        for (i in state.drawablePageRange()) {
+            if (i == sel.pageIndex) continue
+            val sheet = state.pageRects.getOrNull(i) ?: continue
+            if (i == lands || (carried && sheet.intersects(b))) paint(sheet)
+        }
+    }
 
     private inline fun paintClippedToPage(r: Renderer, pageIndex: Int?, crossinline paint: () -> Unit) {
         val pi = pageIndex ?: -1

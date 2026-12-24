@@ -515,6 +515,41 @@ class CanvasState(
         return displayRectToPage(page, visible.translate(-pr.left, -pr.top))
     }
 
+    /** Efnotes: the page most of the screen shows, the current one where two show as much. */
+    fun pageMostSeen(): Int {
+        val visible = visibleContentRect()
+        var best = currentPageIndex()
+        var most = areaSeen(best, visible) * 1.01
+        for (i in drawablePageRange()) areaSeen(i, visible).let { if (it > most) { best = i; most = it } }
+        return best
+    }
+
+    /** Efnotes: the page new ones come after: the one most seen, or the right one of an open pair, so the pair being read stays together. */
+    fun pageToFollow(): Int {
+        val best = pageMostSeen()
+        val beside = rowRanges().firstOrNull { best in it }?.last ?: return best
+        val visible = visibleContentRect()
+        return if (areaSeen(beside, visible) >= areaSeen(best, visible) * 0.9) beside else best
+    }
+
+    private fun areaSeen(i: Int, visible: Rect): Double {
+        val r = pageRects.getOrNull(i) ?: return 0.0
+        val w = min(r.right, visible.right) - max(r.left, visible.left)
+        val h = min(r.bottom, visible.bottom) - max(r.top, visible.top)
+        return if (w > 0.0 && h > 0.0) w * h else 0.0
+    }
+
+    /** Efnotes: the part of [page]'s paper on screen, in its page space; all of it when none is. */
+    fun paperSeen(page: Page): Rect {
+        val paper = footprint(page)
+        val seen = seenOf(page) ?: return paper
+        val l = max(paper.left, seen.left)
+        val t = max(paper.top, seen.top)
+        val r = min(paper.right, seen.right)
+        val b = min(paper.bottom, seen.bottom)
+        return if (r > l && b > t) Rect(l, t, r - l, b - t) else paper
+    }
+
     /** The whole paper in page space, margins included: the rect every page-space painter fills. */
     fun footprint(page: Page): Rect {
         val i = insets(page)

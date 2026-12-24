@@ -2984,16 +2984,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /**
      * Efnotes: puts the picture [read] gives on the page, [maxFraction] of it (and of the zoomed view) at most; [select]
-     * leaves it picked, rotate grip showing. Its file is written, measured and read off the main thread, down to the
-     * very sizes it is about to be drawn at, so the page never stands still for it. Where it goes is settled now.
+     * leaves it picked, rotate grip showing. With no place given it lands in the middle of what is seen of the page,
+     * all of it in view. Its file is written, measured and read off the main thread, down to the very sizes it is
+     * about to be drawn at, so the page never stands still for it. Where it goes is settled now.
      */
     private fun placeImage(atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean, unreadable: Int, read: () -> ByteArray?) {
         val doc = state.document
-        val index = (atContent?.let { state.pageIndexAtContent(it) } ?: state.currentPageIndex())
+        val index = (atContent?.let { state.pageIndexAtContent(it) } ?: state.pageMostSeen())
             .coerceIn(0, doc.pages.lastIndex)
         val page = doc.pages[index]
         val pr = state.pageRects.getOrNull(index)
         val seen = state.visibleContentRect()
+        val inView = state.paperSeen(page)
         // Placed anywhere on the paper, margins included, but never hanging off it.
         val cover = state.footprint(page)
         autosaveScope.launch {
@@ -3017,8 +3019,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 }
                 val turned = turn % 180 != 0
                 val (iw, ih) = if (turned) size.height to size.width else size.width to size.height
-                val maxW = minOf(page.width * maxFraction, if (select) seen.w * 0.45 else Double.MAX_VALUE)
-                val maxH = minOf(page.height * maxFraction, if (select) seen.h * 0.45 else Double.MAX_VALUE)
+                val maxW = minOf(page.width * maxFraction, if (select) seen.w * 0.45 else inView.w * 0.9)
+                val maxH = minOf(page.height * maxFraction, if (select) seen.h * 0.45 else inView.h * 0.9)
                 val scale = minOf(1.0, maxW / iw, maxH / ih)
                 val w = iw * scale
                 val h = ih * scale
@@ -3029,7 +3031,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                         w, h,
                     )
                 } else {
-                    Rect((page.width - w) / 2.0, (page.height - h) / 2.0, w, h)
+                    Rect(
+                        (inView.centerX - w / 2).coerceIn(cover.left, cover.right - w),
+                        (inView.centerY - h / 2).coerceIn(cover.top, cover.bottom - h),
+                        w, h,
+                    )
                 }
                 val scales = state.inkScales(page)
                 withContext(Dispatchers.IO) {
