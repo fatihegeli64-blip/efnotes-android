@@ -55,7 +55,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download ${{ needs.plan.outputs.apk }} -R "$GITHUB_REPOSITORY" -n Efnotes-defter-apk -D apk
-          sha256sum apk/*.apk
+          [ -n "${{ matrix.is.apk2 }}" ] && gh run download "${{ matrix.is.apk2 }}" -R "$GITHUB_REPOSITORY" -n Efnotes-defter-apk -D apk2
+          sha256sum apk*/*.apk
       - name: Sürücü
         run: tamtest/derle.sh "$PWD/surucu.apk"
       - name: Senaryo

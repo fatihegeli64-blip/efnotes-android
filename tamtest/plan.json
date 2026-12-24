@@ -2,11 +2,18 @@
  "apk_calismasi": "51509704988",
  "isler": [
   {
-   "ad": "altdefter",
-   "is": "altdefter",
-   "sure": "4500",
-   "ek": "",
-   "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
+   "ad": "pencereolc-1",
+   "is": "pencereolc",
+   "sure": "3300",
+   "ek": "kur,gun",
+   "apk2": "51380463142"
+  },
+  {
+   "ad": "pencereolc-2",
+   "is": "pencereolc",
+   "sure": "3300",
+   "ek": "tam,kur",
+   "apk2": "51380463142"
   }
  ]
 }

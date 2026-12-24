@@ -42,10 +42,28 @@ final class Senaryolar {
             case "profil": new Profil(s).kos(Integer.parseInt(a.getString("dakika", "25"))); break;
             case "altdefter": new Alt(s).defterici(); break;
             case "altkitaplik": new Alt(s).kitaplikici(); break;
+            case "pencereyeri": pencereYeri(s); break;
             case "altayar": new Alt(s).ayarSayfalari(); break;
             case "deneme": deneme(s); break;
             default: throw new IllegalArgumentException("Bilinmeyen senaryo: " + is);
         }
+    }
+
+    /** Pencereleri açan düğmelerin yerleri: olc_pencere.py sürücüsüz, yalnız bu noktalara dokunarak ölçer. */
+    private static void pencereYeri(Surucu s) {
+        Ortak o = new Ortak(s);
+        o.hazirla("Kucuk0", "Kucuk1", "Kucuk2");
+        Surucu.Dugum y = s.bekle("Yeni", 4000);
+        if (y == null) return;
+        s.yaz(Surucu.j("tur", "yer", "ad", "Yeni", "x", y.x(), "y", y.y()));
+        s.dokun(y.x(), y.y());
+        Ortak.bekle(1500);
+        for (String ad : new String[]{"Yeni defter", "Ajanda", "Günlük"}) {
+            Surucu.Dugum d = s.bekle(ad, 3000);
+            if (d != null) s.yaz(Surucu.j("tur", "yer", "ad", ad, "x", d.x(), "y", d.y()));
+        }
+        s.geri();
+        Ortak.bekle(900);
     }
 
     /** Emülatör ayarının kararlı olup olmadığını gösteren kısa tur: açılış, resim, çevirme, yazma, menü. */
