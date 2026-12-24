@@ -1759,14 +1759,11 @@ private fun ExplorerSection(
         showRecent && recents == null -> EmptyState(stringResource(R.string.loading))
         showRecent && recents!!.isEmpty() -> EmptyState(stringResource(R.string.recent_empty), EmptyArt.RECENT)
         source == null -> EmptyState(stringResource(R.string.loading))
-        shelf == LibraryShelf.FAVOURITES && source.isEmpty() -> EmptyState(stringResource(R.string.favourites_empty), EmptyArt.PAGES)
-        shelf == LibraryShelf.FOLDERS && source.isEmpty() -> EmptyState(stringResource(R.string.kind_no_folders), EmptyArt.PAGES)
+        shelf == LibraryShelf.FAVOURITES && source.isEmpty() -> EmptyState(place = EmptyPlace.FAVOURITES)
+        shelf == LibraryShelf.FOLDERS && source.isEmpty() -> EmptyState(place = EmptyPlace.FOLDERS)
         layout == ExplorerLayout.COLUMNS -> null
         pinned.isNotEmpty() -> null
-        source.isEmpty() -> EmptyState(
-            if (layout == ExplorerLayout.TIMELINE) stringResource(R.string.nothing_here_yet) else stringResource(R.string.folder_empty),
-            EmptyArt.PAGES, offersCreate = true,
-        )
+        source.isEmpty() -> EmptyState(place = if (stack.isEmpty()) EmptyPlace.LIBRARY else EmptyPlace.FOLDER)
         arranged.isNullOrEmpty() -> EmptyState(
             when (kindFilter) {
                 null -> stringResource(R.string.nothing_to_show)
@@ -2046,11 +2043,13 @@ private fun ExplorerSection(
                 p.empty != null && !p.shelves -> Column(Modifier.fillMaxSize()) {
                     Spacer(Modifier.height(EXPLORER_HEADER))
                     chipRow(48.dp)
-                    EmptyPane(p.empty.text, p.empty.art, if (!p.empty.offersCreate) null else { {
-                        PrimaryButton(XnotesIcons.notebook, stringResource(R.string.new_note_menu)) { onCreateMode(CreateMode.FILE) }
-                        PrimaryButton(XnotesIcons.canvas, stringResource(R.string.new_canvas_menu)) { onCreateMode(CreateMode.CANVAS) }
-                        PrimaryButton(XnotesIcons.importDoc, stringResource(R.string.import_pdf), onClick = calls.importPdf)
-                    } })
+                    if (p.empty.place == null) EmptyPane(p.empty.text, p.empty.art) else EmptyLibrary(
+                        p.empty.place,
+                        Starts(
+                            quick = { onCreateMode(CreateMode.QUICK) }, planner = { onCreateMode(CreateMode.PLANNER) }, diary = { onCreateMode(CreateMode.DIARY) },
+                            note = { onCreateMode(CreateMode.FILE) }, importPdf = calls.importPdf, canvas = { onCreateMode(CreateMode.CANVAS) }, folder = { onCreateMode(CreateMode.FOLDER) },
+                        ),
+                    )
                 }
                 p.layout == ExplorerLayout.GRID -> GridBody(p.body, p.place.grid, gridColumns(screenWidthDp, p.view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
                 p.layout == ExplorerLayout.GALLERY -> GalleryBody(p.body, p.place.gallery, galleryColumns(railedWidth, p.view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
@@ -2886,7 +2885,7 @@ private fun ShelfLeaf(turn: ShelfTurn?, page: ShelfPage, leaving: Boolean, conte
     }
 }
 
-private class EmptyState(val text: String, val art: EmptyArt? = null, val offersCreate: Boolean = false)
+private class EmptyState(val text: String = "", val art: EmptyArt? = null, val place: EmptyPlace? = null)
 
 /** An empty body: a picture, what is (not) here, and ways to fill it; scrolls when the window is short. */
 @OptIn(ExperimentalLayoutApi::class)

@@ -563,7 +563,7 @@
     <string name="delete">Sil</string>
     <string name="searching">Aranıyor…</string>
     <string name="loading">Yükleniyor…</string>
-    <string name="folder_empty">Bu klasörde defter yok.</string>
+    <string name="folder_empty">Bu klasör boş</string>
     <string name="import_title">İçe aktar</string>
     <string name="keep_as_pdf">PDF olarak tut</string>
     <string name="convert_to_pdf">PDF\'ye dönüştür</string>
@@ -629,7 +629,6 @@
     <string name="err_open_folder">Bu klasör açılamadı.</string>
     <string name="moved_one_to_trash">“%1$s” çöp kutusuna taşındı</string>
     <string name="move_to_trash">Çöp kutusuna taşı</string>
-    <string name="nothing_here_yet">Burada henüz bir şey yok.</string>
     <string name="kind_no_folders">Burada klasör yok.</string>
     <string name="kind_no_notes">Burada defter yok.</string>
     <string name="kind_no_canvases">Burada tuval yok.</string>
@@ -1766,7 +1765,7 @@
     <string name="favourite">Favori</string>
     <string name="favourites">Favoriler</string>
     <string name="folders">Klasörler</string>
-    <string name="favourites_empty">Henüz favori yok. Bir defterin menüsünden Favorilere ekle\'yi seç.</string>
+    <string name="favourites_empty">Henüz favorin yok</string>
     <string name="pref_reset_ask">%1$s ayarları sıfırlansın mı?</string>
     <string name="pref_reset_ask_body">Bu sayfadaki her ayar varsayılanına döner.</string>
     <string name="prefs_look_tools">Görünüm ve araçlar</string>
@@ -1909,4 +1908,8 @@
     <string name="turn_ruler_left">Cetveli sola döndür</string>
     <string name="turn_ruler_right">Cetveli sağa döndür</string>
     <string name="lay_ruler_level">Yatay yap</string>
+    <string name="favourites_how">Bir deftere basılı tut, Favorilere ekle\'yi seç.</string>
+    <string name="folders_empty">Henüz klasörün yok</string>
+    <string name="welcome">Hoş geldin!</string>
+    <string name="welcome_note">İlk defterini oluşturarak başla.</string>
 </resources>

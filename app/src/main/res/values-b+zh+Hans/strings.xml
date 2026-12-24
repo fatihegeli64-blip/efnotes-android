@@ -387,7 +387,7 @@
     <string name="delete">删除</string>
     <string name="searching">正在搜索…</string>
     <string name="loading">正在加载…</string>
-    <string name="folder_empty">此文件夹中没有笔记。</string>
+    <string name="folder_empty">此文件夹为空</string>
     <string name="import_title">导入</string>
     <string name="folder_name">文件夹名称</string>
     <string name="delete_confirm_title">删除？</string>
@@ -449,7 +449,6 @@
     <string name="err_open_folder">无法打开该文件夹。</string>
     <string name="moved_one_to_trash">已将“%1$s”移到回收站</string>
     <string name="move_to_trash">移到回收站</string>
-    <string name="nothing_here_yet">这里还没有内容。</string>
     <string name="kind_no_folders">这里没有文件夹。</string>
     <string name="kind_no_notes">这里没有笔记。</string>
     <string name="kind_no_canvases">这里没有画布。</string>
@@ -1211,4 +1210,9 @@
     <string name="turn_ruler_left">向左旋转直尺</string>
     <string name="turn_ruler_right">向右旋转直尺</string>
     <string name="lay_ruler_level">恢复水平</string>
+    <string name="favourites_empty">还没有收藏</string>
+    <string name="favourites_how">长按笔记本，然后选择“固定到顶部”。</string>
+    <string name="folders_empty">还没有文件夹</string>
+    <string name="welcome">欢迎！</string>
+    <string name="welcome_note">先创建你的第一个笔记本吧。</string>
 </resources>

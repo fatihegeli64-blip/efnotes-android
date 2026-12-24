@@ -1209,31 +1209,39 @@ internal fun EntryCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, mar
     }
 }
 
+/** A folder in [base], its corners [round] px: the back, its tab, the sheets inside, then the front with its glow. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.folder(base: Color, round: Float) {
+    val back = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
+    val light = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f)
+    val w = size.width
+    val h = size.height
+    val r = androidx.compose.ui.geometry.CornerRadius(round)
+    val tab = androidx.compose.ui.geometry.CornerRadius(round * 5f / 7f)
+    val sheet = androidx.compose.ui.geometry.CornerRadius(round * 3f / 7f)
+    drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.45f, h * 0.2f), cornerRadius = tab)
+    drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r)
+    rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
+        drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.07f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.4f), cornerRadius = sheet)
+    }
+    drawRoundRect(Color(0xFFF8F4EA), topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.17f), size = androidx.compose.ui.geometry.Size(w * 0.77f, h * 0.4f), cornerRadius = sheet)
+    drawRoundRect(base.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(w * 0.02f, h * 0.36f), size = androidx.compose.ui.geometry.Size(w * 0.96f, h * 0.655f), cornerRadius = r)
+    drawRoundRect(
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light, base), startY = h * 0.3f, endY = h),
+        topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.3f), size = androidx.compose.ui.geometry.Size(w, h * 0.7f), cornerRadius = r,
+    )
+}
+
 /** A folder's big coloured face (its colour code, else the theme colour), sheets peeking out of it. */
 @Composable
 private fun FolderFace(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, over: @Composable BoxScope.() -> Unit) {
     val palette = LocalPalette.current
     val active = b.host.isSelected(e) || b.host.isDropTarget(e)
     val base = (b.colorOf(e)?.let { codeTint(it, palette) } ?: palette.accent.toComposeColor())
-    val back = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
-    val light = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f)
     Box(modifier) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val r = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
-            // The back, its tab, the sheets inside, then the front with its glow.
-            drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.45f, h * 0.2f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))
-            drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r)
-            rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
-                drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.07f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
-            }
-            drawRoundRect(Color(0xFFF8F4EA), topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.17f), size = androidx.compose.ui.geometry.Size(w * 0.77f, h * 0.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
-            drawRoundRect(base.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(w * 0.02f, h * 0.36f), size = androidx.compose.ui.geometry.Size(w * 0.96f, h * 0.655f), cornerRadius = r)
-            drawRoundRect(
-                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light, base), startY = h * 0.3f, endY = h),
-                topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.3f), size = androidx.compose.ui.geometry.Size(w, h * 0.7f), cornerRadius = r,
-            )
+            folder(base, 14.dp.toPx())
             // Picked, or under what is being carried: a line about it, clear of a folder of the same colour.
             if (active) {
                 val off = 4.dp.toPx()
