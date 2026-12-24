@@ -35,6 +35,7 @@ final class Senaryolar {
             case "araclar": new Araclar(s).kos(); break;
             case "sayfalar": new Araclar(s).sayfalar(); break;
             case "menudefter": new Menuler(s).defter(); break;
+            case "solmenu": new Menuler(s).solMenu(Integer.parseInt(a.getString("tur", "100"))); break;
             case "menukitaplik": new Menuler(s).kitaplik(); break;
             case "etki": new Etki(s).kos(); break;
             case "kitaplik": new Kitaplik(s).kos(); break;

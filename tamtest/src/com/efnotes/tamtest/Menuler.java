@@ -206,4 +206,40 @@ final class Menuler extends Ortak {
         for (String p : new String[]{"Ayarlar", "Bulut", "Çöp kutusu"}) menu(p, true, () -> { s.dokunAd("Sol menüyü aç", 1000); bekle(300); s.dokunAd(p, 1500); }, yeni);
         s.not("bellek", s.bellek());
     }
+
+    /**
+     * Sol menüden Bulut, [kez] defa. Tek sıralarda menü daha kayarken dokunulur, çiftlerde oturması beklenir;
+     * açılmazsa dokunuşun yeri yazılır. Sonunda menünün kendi boş yerlerine dokununca açık kaldığına bakılır.
+     */
+    void solMenu(int kez) {
+        hazirla("Kucuk0", "Kucuk1", "Kucuk2");
+        defterYeri = false;
+        tabanAl();
+        int[] acilmayan = new int[2], sayi = new int[2];
+        for (int i = 0; i < kez; i++) {
+            boolean oturmus = i % 2 == 0;
+            if (!s.dokunAd("Sol menüyü aç", 3000)) { toparla(); continue; }
+            if (oturmus) bekle(1500); else bekle(300);
+            Surucu.Dugum b = s.bekle("Bulut", 1500);
+            if (b == null) { s.not("solmenu-bulunamadi", i); toparla(); continue; }
+            String yer = b.r.toShortString();
+            s.dokun(b.x(), b.y());
+            sayi[oturmus ? 0 : 1]++;
+            bekle(200);
+            boolean acildi = s.bekle(l -> { for (Surucu.Dugum d : l) if (d.isim().equals("Kapat")) return d; return null; }, 4000) != null;
+            if (!acildi) { acilmayan[oturmus ? 0 : 1]++; s.resim("solmenu-" + i); }
+            s.yaz(Surucu.j("tur", "solmenu", "i", i, "oturmus", oturmus, "yer", yer, "x", b.x(), "y", b.y(), "acildi", acildi));
+            toparla();
+            bekle(i % 3 * 120);
+        }
+        s.denetle("menu", "solmenu-oturunca-acilir", acilmayan[0] == 0, "deneme", sayi[0], "acilmayan", acilmayan[0]);
+        s.not("solmenu-kayarken", "deneme " + sayi[1] + " acilmayan " + acilmayan[1]);
+        for (float[] n : new float[][]{{.006f, .3f}, {.006f, .6f}, {.12f, .035f}, {.12f, .985f}}) {
+            s.dokunAd("Sol menüyü aç", 3000); bekle(1500);
+            boolean once = s.var("Favoriler");
+            s.dokun(w * n[0], h * n[1]); bekle(1500);
+            s.not("solmenu-bos-yer", n[0] + "," + n[1] + " acikti " + once + " hala-acik " + s.var("Favoriler"));
+            toparla();
+        }
+    }
 }
