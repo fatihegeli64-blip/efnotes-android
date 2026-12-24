@@ -1290,6 +1290,8 @@ class InteractionController(
                         else -> startPanFling()
                     }
                 }
+                // A tap has something else to do, but the pixels it pulled the page by go back all the same.
+                if (state.flipOffsetX != 0.0 && !pageFlipAnimating) animateFlipPullBack()
             }
             PointerMode.PINCH -> endPinch()
             PointerMode.ERASE -> { endErase(); maybeSwitchBackAfterErase() }
@@ -4061,7 +4063,9 @@ class InteractionController(
     private val dtZoomFrame = Choreographer.FrameCallback { stepDoubleTapZoom(it) }
 
     private fun toggleDoubleTapZoom(viewport: Pt) {
-        if (state.zoomLocked || pageFlipAnimating) return
+        if (state.zoomLocked) return
+        // The few pixels a tap pulled the page by are still on their way back: no turn to wait for.
+        if (pageFlipAnimating) if (pageFlipDestinationRow == null) finishPageFlip() else return
         val rest = restingZoom()
         stopFling()
         dtZoomOut = state.zoom > rest * 1.15

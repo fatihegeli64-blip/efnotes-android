@@ -118,4 +118,23 @@ class SelectionOnTurnTest {
         ctrl.history.undo()
         assertNotEquals(moved, st.liftedLook(pages[0]))
     }
+
+    /** A finger is never quite still: what it pulled in a tap goes back as after any pull. */
+    @Test
+    fun aTapOffItLeavesNoPageHalfPulled() {
+        val from = at(900.0, 1000.0)
+        touch.press(0, from).drag(0 to from - Pt(4.0, 0.0)).lift(0)
+        assertFalse(ctrl.hasSelection)
+        assertTrue("the page goes back", st.flipOffsetX == 0.0 || st.pageFlipAnimating)
+    }
+
+    @Test
+    fun aDoubleTapZoomsThoughTheFingerSlippedALittle() {
+        ctrl.clearSelection()
+        val from = at(900.0, 1000.0)
+        touch.wait(2_000).press(0, from).lift(0)
+        touch.wait(60).press(0, from).drag(0 to from - Pt(4.0, 0.0), steps = 2).lift(0)
+        assertFalse("the zoom does not wait for the page to go back", st.pageFlipAnimating)
+        assertEquals(0.0, st.flipOffsetX, 1e-9)
+    }
 }
