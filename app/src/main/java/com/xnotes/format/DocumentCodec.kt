@@ -532,6 +532,7 @@ class DocumentCodec(
         }
         if (box.borderWidth != 0.0) j.name("box_border_width").value(box.borderWidth)
         if (box.corner != 0.0) j.name("box_corner").value(box.corner)
+        if (t.angle != 0.0) j.name("angle").value(t.angle)
         t.sync?.let { writeSync(j, it) }
         if (t.locked) j.name("locked").value(true)
         t.group?.let { j.name("group").value(it) }
@@ -1825,6 +1826,7 @@ class DocumentCodec(
         } else {
             TextItem(s.pos ?: Pt.ZERO, s.width, s.text, color, s.pointSize, face, textMeasurer, s.autoWidth)
         }
+        item.angle = s.angle
         if (s.boxFill != null || s.boxBorder != null || s.boxBorderWidth != 0.0 || s.boxCorner != 0.0) {
             item.box = BoxStyle(
                 s.boxFill, s.boxBorder,

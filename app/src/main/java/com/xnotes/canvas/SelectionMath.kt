@@ -11,6 +11,7 @@ import com.xnotes.core.model.Page
 import com.xnotes.core.model.ShapeItem
 import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.TapeItem
+import com.xnotes.core.model.TextItem
 import com.xnotes.core.shapes.ShapePath
 import com.xnotes.core.vector.PathFlattener
 
@@ -121,6 +122,7 @@ object SelectionMath {
         is ShapeItem -> if (item.isFill) fillEdge(item) else outlines(item.paths(), item.strokeWidth)
         is ConnectorItem -> outlines(item.paths(), item.strokeWidth)
         is ImageItem -> Drawn(listOf(Line(item.corners(), true)), 0.0)
+        is TextItem -> Drawn(listOf(Line(item.leaning(item.frame()), true)), 0.0)
         // Tape is all body, like a dropped colour, so its edge stands in for an outline.
         is TapeItem -> Drawn(item.shape.outline.map { Line(it.pts, it.closed) }, 0.0)
         else -> Drawn(listOf(Line(corners(item.bounds()), true)), 0.0)

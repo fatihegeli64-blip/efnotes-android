@@ -1107,7 +1107,7 @@ class InteractionController(
             mode != PointerMode.POLYGON && mode != PointerMode.ROOM &&
             mode != PointerMode.SHOT_RESIZE && mode != PointerMode.SHOT_MOVE &&
             // The Text box tool already holds the box it pressed: a hold there is a slow drag, not a grab.
-            !(effectiveTool == Tool.TEXT_BOX && (mode == PointerMode.MOVE || mode == PointerMode.TRANSFORM))
+            !((effectiveTool == Tool.TEXT_BOX || effectiveTool == Tool.TEXT) && (mode == PointerMode.MOVE || mode == PointerMode.TRANSFORM))
         ) {
             armLongPress(Pt(vx, vy), content, isFinger, free)
         }
@@ -2116,10 +2116,10 @@ class InteractionController(
     /** The lone selected text box, which shows a hairline frame and round handles. */
     private fun loneTextBox(): TextItem? = selection.singleOrNull()?.item as? TextItem
 
-    /** A text box's frame around content rect [b]: its corners gently rounded, one size on screen. */
-    private fun boxFrame(b: Rect): List<Pt> {
-        val radius = (BOX_FRAME_CORNER_DP * state.devicePxPerDp / state.zoom).coerceAtMost(minOf(b.w, b.h) / 2.0)
-        return if (radius <= 0.0) listOf(Pt(b.left, b.top), Pt(b.right, b.top), Pt(b.right, b.bottom), Pt(b.left, b.bottom)) else TextItem.roundedRect(b, radius)
+    /** A text box's frame around [b] in content space: its corners gently rounded, one size on screen. */
+    private fun boxFrame(b: Obb): List<Pt> {
+        val radius = (BOX_FRAME_CORNER_DP * state.devicePxPerDp / state.zoom).coerceAtMost(minOf(b.halfW, b.halfH))
+        return if (radius <= 0.0) b.corners() else TextItem.roundedRect(Rect(-b.halfW, -b.halfH, 2.0 * b.halfW, 2.0 * b.halfH), radius).map(b::localToWorld)
     }
 
     /** The hairline that frame is drawn in: thin and low in contrast, so the text reads through it. */
@@ -2170,10 +2170,9 @@ class InteractionController(
         )
     }
 
-    /** Strokes, shapes, connectors and images rotate; text doesn't. A mixed selection rotates only
-     *  when every member is rotatable. */
-    private fun selectionIsRotatable(): Boolean =
-        selection.isNotEmpty() && selection.all { it.item is Stroke || it.item is ShapeItem || it.item is ConnectorItem || it.item is ImageItem || it.item is TapeItem }
+    /** Everything on a page rotates but a recording's pill. A mixed selection rotates only when
+     *  every member is rotatable. */
+    private fun selectionIsRotatable(): Boolean = selection.isNotEmpty() && selection.none { it.item is AudioItem }
 
     /** Rotate-grip centre (content space, no move offset), out past the oriented box's top edge, or
      *  null when the selection can't rotate or is a single line/arrow (reoriented by an endpoint). */
@@ -2213,11 +2212,14 @@ class InteractionController(
         if (!box.grow(FINGER_REACH_DP * state.devicePxPerDp / state.zoom).contains(content)) return false
         val page = state.pageIndexAtContent(content) ?: return true
         val local = state.toPageSpace(page, content)
-        return state.document.pages[page].items.none { it is ImageItem && !it.locked && it.contains(local) && selection.none { s -> s.item === it } }
+        return state.document.pages[page].items.none { heldAsSticker(it) && it.contains(local) && selection.none { s -> s.item === it } }
     }
 
-    /** Efnotes: whether what is selected is stickers and pictures alone, free to be moved. */
-    private fun stickersHeld(): Boolean = selection.isNotEmpty() && selection.all { it.item is ImageItem && !it.item.locked }
+    /** Efnotes: whether what is selected is stickers, pictures and words alone, free to be moved. */
+    private fun stickersHeld(): Boolean = selection.isNotEmpty() && selection.all { heldAsSticker(it.item) }
+
+    /** Efnotes: whether fingers move, size and turn [item] as they do a sticker: a picture, or words put on the page. */
+    private fun heldAsSticker(item: CanvasItem): Boolean = (item is ImageItem || item is TextItem) && !item.locked
 
     /**
      * Whether a drawing tool's press at [content] grabs the selection instead of drawing. A lone
@@ -2574,6 +2576,8 @@ class InteractionController(
         textTapEdits = false
         val lone = selection.singleOrNull()
         if (opens && lone != null && lone.item is TextItem) {
+            // Opened with the page's own text tool armed, the box is written with its own.
+            if (tool == Tool.TEXT) setTool(Tool.TEXT_BOX)
             startEditing(lone.item, lone.pageIndex, isNew = false, at = textTapAt)
             return
         }
@@ -2843,8 +2847,9 @@ class InteractionController(
         }
         bakeTransform(world)
         // A pill stops at its smallest by itself, so its box is read back from it; and a text
-        // box is as tall as its text sets, whatever the handle asked for.
-        if (txItems.isNotEmpty() && (txItems.all { it.item is AudioItem } || txItems.all { it.item is TextItem })) selObb = selectionBox()
+        // box is as tall as its text sets, whatever the handle asked for. Several turned together keep theirs.
+        val upright = handle != null && obb0.angle == 0.0
+        if (txItems.isNotEmpty() && (txItems.all { it.item is AudioItem } || (txItems.all { it.item is TextItem } && (txItems.size == 1 || upright)))) selObb = selectionBox()
         requestRender()
     }
 
@@ -2896,7 +2901,7 @@ class InteractionController(
         }
         if (!free) return false
         val members = if (putAway) pressedSelection else selection.toList()
-        if (members.isEmpty() || members.any { it.item !is ImageItem || it.item.locked }) return false
+        if (members.isEmpty() || !members.all { heldAsSticker(it.item) }) return false
 
         val transforming = mode == PointerMode.TRANSFORM
         val start = (if (putAway) pressedObb else if (transforming) txStartObb else selObb) ?: return false
@@ -2933,7 +2938,11 @@ class InteractionController(
         looseBefore = null
         txHandle = null
         mode = PointerMode.TRANSFORM
-        val tilt = (members.singleOrNull()?.item as? ImageItem)?.angle ?: box.angle
+        val tilt = when (val one = members.singleOrNull()?.item) {
+            is ImageItem -> one.angle
+            is TextItem -> one.angle
+            else -> box.angle
+        }
         val page = state.document.pages.getOrNull(members[0].pageIndex)
         val most = maxOf(page?.width ?: 0.0, page?.height ?: 0.0) * PINCH_MOST_PAGES
         itemPinch = ItemPinch(box, tilt, state.zoom, ItemPinch.scales(box, PINCH_LEAST_DP * dp, most)).apply { start(a, b) }
@@ -2958,6 +2967,8 @@ class InteractionController(
         if (pinch.caught && !caught) onHaptic()
         selObb = pinch.result
         bakeTransform(pinch.transform.compose(itemPinchBefore))
+        // A text box's inset keeps its size while its words grow, so its frame is read back from it.
+        if (txItems.singleOrNull()?.item is TextItem) selObb = selectionBox()
         requestRender()
     }
 
@@ -3340,6 +3351,8 @@ class InteractionController(
      * caret (tap = place caret / toggle checkbox / fill empty lines, drag = select).
      */
     private fun beginTextGesture(content: Pt, viewport: Pt) {
+        // Efnotes: words already put on the page are picked up by this tool too, unless the page's own text is being written.
+        if (flowText?.active != true && beginOnBox(content)) return
         clearSelection()
         mode = PointerMode.FLOW_TEXT
         flowText?.pressAt(content, viewport)
@@ -3353,32 +3366,35 @@ class InteractionController(
      * away, and with none it begins a tap-or-drag for a new box ([endTextDrag] decides which).
      */
     private fun beginTextBoxGesture(content: Pt) {
-        if (tryGrabSelectionHandle(content)) return
-        if (selectionChromeBox()?.contains(content) == true) {
-            val opens = selection.singleOrNull()?.item is TextItem
-            beginMove(content)
-            textTapEdits = opens
-            textTapAt = content
-            return
-        }
-        val pi = state.pageIndexAtContent(content)
-        val hit = pi?.let { textBoxAt(it, state.toPageSpace(it, content)) }
-        if (pi != null && hit != null) {
-            setSelection(listOf(Selected(pi, hit)))
-            beginMove(content)
-            return
-        }
+        if (beginOnBox(content)) return
         if (selection.isNotEmpty()) {
             clearSelection()
             mode = PointerMode.IDLE
             return
         }
-        pi ?: return
+        val pi = state.pageIndexAtContent(content) ?: return
         mode = PointerMode.TEXT_DRAG
         textDragPageIndex = pi
         textDragStart = content
         textDragRect = null
         requestRender()
+    }
+
+    /** A press at [content] on the selection or on a text box takes hold of it; false when it is on neither. */
+    private fun beginOnBox(content: Pt): Boolean {
+        if (tryGrabSelectionHandle(content)) return true
+        if (selectionChromeBox()?.contains(content) == true) {
+            val opens = selection.singleOrNull()?.item is TextItem
+            beginMove(content)
+            textTapEdits = opens
+            textTapAt = content
+            return true
+        }
+        val pi = state.pageIndexAtContent(content) ?: return false
+        val hit = textBoxAt(pi, state.toPageSpace(pi, content)) ?: return false
+        setSelection(listOf(Selected(pi, hit)))
+        beginMove(content)
+        return true
     }
 
     /** The topmost text box at page point [local] that can be picked up. */
@@ -3439,8 +3455,11 @@ class InteractionController(
         // Typing shows no selection: the box is lifted as the one being typed in instead.
         clearSelection()
         if (!isNew && !wasSelected) repairTextRegion(page, item)
+        // Efnotes: words that lean stand up while they are written, so the caret goes where the finger found it.
+        val caret = at?.let { state.fromPageSpace(pi, item.upright(state.toPageSpace(pi, it))) }
+        item.level = true
         ft.retarget(surface)
-        if (at != null) ft.tapAt(at) else ft.startSession(FlowRange.caret(item.flow.endPos()))
+        if (caret != null) ft.tapAt(caret) else ft.startSession(FlowRange.caret(item.flow.endPos()))
         onBoxTyping(true)
         requestRender()
     }
@@ -3506,6 +3525,7 @@ class InteractionController(
         editingWas = null
         // Ends the session, which records the typing still open as its last step.
         flowText?.retarget(null)
+        item.level = false
         // With the caret gone every formula closes over its source again.
         item.revealedMath = { -1 }
         item.reflow()
@@ -3561,6 +3581,7 @@ class InteractionController(
         editingAdd = null
         editingWas = null
         flowText?.retarget(null)
+        item.level = false
         item.revealedMath = { -1 }
         item.reflow()
         onBoxTyping(false)
@@ -4231,6 +4252,29 @@ class InteractionController(
         refreshSelectionMenu()
     }
 
+    /**
+     * Efnotes: [words] as a text box in [look] on page [pageIndex], in the middle of what is seen of it,
+     * picked as a sticker just put there is. Lines longer than that part of the page wrap.
+     */
+    fun placeWords(pageIndex: Int, words: String, look: com.xnotes.core.model.BoxDefaults) {
+        val page = state.document.pages.getOrNull(pageIndex) ?: return
+        val pr = state.pageRects.getOrNull(pageIndex) ?: return
+        val seen = state.visibleContentRect()
+        val part = Rect.ltrb(maxOf(pr.left, seen.left), maxOf(pr.top, seen.top), minOf(pr.right, seen.right), minOf(pr.bottom, seen.bottom)).takeIf { it.w > 0.0 && it.h > 0.0 } ?: pr
+        val room = Rect.fromPoints(state.toPageSpace(pageIndex, part.topLeft), state.toPageSpace(pageIndex, Pt(part.right, part.bottom)))
+        val item = TextItem(Pt.ZERO, text = words, rgba = look.color, pointSize = look.sizePt, face = look.face, measurer = textMeasurer, autoWidth = true)
+        val widest = (room.w * WORDS_MOST_WIDE - 2 * TextItem.PAD_X).coerceAtLeast(MIN_BOX_TEXT_WIDTH)
+        if (item.content.w > widest) item.wrap(widest, false)
+        val at = item.bounds().center
+        item.translate(room.centerX - at.x, room.centerY - at.y)
+        page.items.add(item)
+        history.push(AddItem(page, item))
+        state.document.dirty = true
+        onContentChanged()
+        selectPlaced(pageIndex, listOf(item), baked = false)
+        requestRender()
+    }
+
     fun clearSelection() {
         // Restore the tool a long-press grab temporarily switched away from.
         longPressPrevTool?.let {
@@ -4338,7 +4382,8 @@ class InteractionController(
     /** A lone shape's or rectangle of tape's own turned frame, or else the upright box around everything selected. */
     private fun selectionBox(): Obb? {
         val one = selection.singleOrNull()
-        val frame = (one?.item as? ShapeItem)?.frameObb() ?: loneTapeBox()?.shape?.frame()
+        val words = one?.item as? TextItem
+        val frame = (one?.item as? ShapeItem)?.frameObb() ?: loneTapeBox()?.shape?.frame() ?: words?.frame()?.let { Obb(it.center, it.w / 2.0, it.h / 2.0, words.lean) }
         if (one != null && frame != null && state.pageRects.getOrNull(one.pageIndex) != null) {
             val turn = frame.angle + Math.toRadians(state.rotationDeg.toDouble())
             return Obb(state.fromPageSpace(one.pageIndex, frame.center), frame.halfW, frame.halfH, turn)
@@ -5392,7 +5437,7 @@ class InteractionController(
                         state.paintItem(box, r)
                     }
                     // Only a box with a width of its own shows where its lines will wrap.
-                    if (!box.autoWidth) r.strokePolygon(boxFrame(state.fromPageSpaceRect(editingPageIndex, box.bounds())), boxFramePen())
+                    if (!box.autoWidth) r.strokePolygon(boxFrame(Obb.fromAabb(state.fromPageSpaceRect(editingPageIndex, box.bounds()))), boxFramePen())
                 }
             }
 
@@ -5450,14 +5495,14 @@ class InteractionController(
 
             when {
                 mode == PointerMode.BAND -> bandRect?.let { r.strokeRect(it, accent) }
-                mode == PointerMode.TEXT_DRAG -> textDragRect?.let { r.strokePolygon(boxFrame(it), boxFramePen()) }
+                mode == PointerMode.TEXT_DRAG -> textDragRect?.let { r.strokePolygon(boxFrame(Obb.fromAabb(it)), boxFramePen()) }
                 mode == PointerMode.LASSO_DRAW && lassoPoints.size >= 2 ->
                     r.strokePolyline(lassoPoints, chromePen(1.3))
                 selection.isNotEmpty() ->
                     selectionChromeBox()?.let { obb ->
-                        val corners = obb.corners().map { Pt(it.x + moveOffset.x, it.y + moveOffset.y) }
+                        val at = obb.translate(moveOffset.x, moveOffset.y)
                         // A lone text box wears its own quiet frame; everything else the marquee.
-                        if (loneTextBox() != null) r.strokePolygon(boxFrame(Rect.bounding(corners)), boxFramePen()) else r.strokePolygon(corners, accent)
+                        if (loneTextBox() != null) r.strokePolygon(boxFrame(at), boxFramePen()) else r.strokePolygon(at.corners(), accent)
                     }
             }
 
@@ -5834,6 +5879,9 @@ class InteractionController(
 
         /** Efnotes: a second finger this soon (ms) after the first landed with it. */
         const val TOGETHER_MS = 300L
+
+        /** Efnotes: how much of the page seen words put on it may run across before they wrap. */
+        private const val WORDS_MOST_WIDE = 0.8
 
         /** Efnotes: how far (dp) beside a selected sticker a finger still drags it. */
         const val FINGER_REACH_DP = 24.0

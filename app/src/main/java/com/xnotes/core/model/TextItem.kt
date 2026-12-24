@@ -1,6 +1,7 @@
 package com.xnotes.core.model
 
 import com.xnotes.core.geometry.Affine
+import com.xnotes.core.geometry.Flip
 import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.pal.BoxTextHost
@@ -20,8 +21,11 @@ import com.xnotes.core.text.Paragraph
 import com.xnotes.core.text.Run
 import com.xnotes.core.text.TextFlow
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.round
 import kotlin.math.sin
 
 /** A text box's own frame: what is painted behind and around its text. All off by default. */
@@ -66,6 +70,9 @@ class BoxContent(
  * note's flowing text. [pos] is the top-left of the text and [width] what it wraps at; the box
  * stands [PAD_X] and [PAD_Y] out from that, so a file written before boxes had an inset still puts
  * every word where it was. With [autoWidth] nothing wraps and the box is as wide as its text.
+ *
+ * Efnotes: it leans by [angle] about the middle of its frame, as a sticker does, and stands upright
+ * while it is typed in ([level]). The text itself is always set upright and turned as it is drawn.
  *
  * The flow is only edited on the main thread, and [reflow] must follow every edit: it publishes
  * [content], which is all that painting, bounds and saving read, on any thread.
@@ -121,6 +128,16 @@ class TextItem(
         set(value) = wrap(wrapWidth, value)
 
     var box: BoxStyle = BoxStyle.NONE
+
+    /** Efnotes: free rotation about the middle of [frame], radians clockwise. */
+    var angle: Double = 0.0
+
+    /** Efnotes: held upright for now, whatever [angle] says: the caret and the keys know no slanted lines. */
+    @Volatile
+    var level: Boolean = false
+
+    /** Efnotes: how far it is turned as it is drawn and touched. */
+    val lean: Double get() = if (level) 0.0 else angle
 
     @Volatile
     var content: BoxContent = typeset()
@@ -210,11 +227,35 @@ class TextItem(
     /** Where the text itself sits, inside the inset. */
     fun textRect(): Rect = content.let { Rect(pos.x, pos.y, it.w, it.h) }
 
-    override fun bounds(): Rect = content.let { Rect(pos.x - PAD_X, pos.y - PAD_Y, it.w + 2 * PAD_X, it.h + 2 * PAD_Y) }
+    /** Efnotes: the box's own upright frame, before [angle] turns it. */
+    fun frame(): Rect = content.let { Rect(pos.x - PAD_X, pos.y - PAD_Y, it.w + 2 * PAD_X, it.h + 2 * PAD_Y) }
 
-    override fun paintBounds(): Rect = if (box.outlined) bounds().outset(box.borderWidth / 2.0) else bounds()
+    override fun bounds(): Rect = hull(frame())
+
+    override fun paintBounds(): Rect = hull(if (box.outlined) frame().outset(box.borderWidth / 2.0) else frame())
+
+    /** The upright box round [r] once it is turned with the frame. */
+    private fun hull(r: Rect): Rect = if (lean == 0.0) r else Rect.bounding(leaning(r))
+
+    /** Efnotes: the corners of [r], given in the upright frame, where they are drawn: from its top left, clockwise. */
+    fun leaning(r: Rect): List<Pt> = listOf(r.topLeft, Pt(r.right, r.top), Pt(r.right, r.bottom), Pt(r.left, r.bottom)).let { cs ->
+        val a = lean
+        if (a == 0.0) cs else Affine.rotateAbout(frame().center, a).let { t -> cs.map(t::apply) }
+    }
+
+    /** Efnotes: [p] brought back into the upright frame. */
+    fun upright(p: Pt): Pt = lean.let { a -> if (a == 0.0) p else Affine.rotateAbout(frame().center, -a).apply(p) }
 
     override fun paint(r: Renderer) {
+        val a = lean
+        if (a == 0.0) return paintUpright(r)
+        r.save()
+        r.turn(a, frame().center)
+        paintUpright(r)
+        r.restore()
+    }
+
+    private fun paintUpright(r: Renderer) {
         val c = content
         paintFrame(r)
         r.save()
@@ -234,7 +275,7 @@ class TextItem(
     private fun paintFrame(r: Renderer) {
         val s = box
         if (!s.visible) return
-        val b = bounds()
+        val b = frame()
         val corner = s.corner.coerceIn(0.0, minOf(b.w, b.h) / 2.0)
         if (corner <= 0.0) {
             s.fill?.let { r.fillRect(b, it) }
@@ -250,12 +291,12 @@ class TextItem(
         pos = Pt(pos.x + dx, pos.y + dy)
     }
 
-    override fun contains(p: Pt): Boolean = bounds().contains(p)
+    override fun contains(p: Pt): Boolean = frame().contains(upright(p))
 
-    override fun centroid(): Pt = bounds().center
+    override fun centroid(): Pt = frame().center
 
     override fun intersectsCircle(cx: Double, cy: Double, radius: Double): Boolean =
-        bounds().distanceTo(Pt(cx, cy)) <= radius
+        frame().distanceTo(upright(Pt(cx, cy))) <= radius
 
     override fun geometry(): GeoHandle = TextHandle(pos, content.w, autoWidth)
 
@@ -266,11 +307,12 @@ class TextItem(
     }
 
     override fun snapshotGeometry(): GeometrySnapshot =
-        TextSnapshot(pos, width, autoWidth, flow.defaultSizePt, flow.paragraphs.flatMap { p -> p.runs.map { it.style.sizePt } })
+        TextSnapshot(pos, width, autoWidth, flow.defaultSizePt, flow.paragraphs.flatMap { p -> p.runs.map { it.style.sizePt } }, angle)
 
     override fun restoreGeometry(snap: GeometrySnapshot) {
         if (snap !is TextSnapshot) return
         pos = snap.pos
+        angle = snap.angle
         flow.defaultSizePt = snap.baseSize
         val runs = flow.paragraphs.flatMap { p -> p.runs.map { p to it } }
         if (runs.size == snap.runSizes.size) {
@@ -288,34 +330,82 @@ class TextItem(
     }
 
     /**
-     * Text never rotates. A uniform (corner) scale grows every text size with the box; a scale
-     * along x alone sets the wrap width, which ends the box hugging its text. Height always
-     * follows the text, and the inset does not scale, so the box is not quite the size the scale
-     * asks for: the corner or edge the scale holds still is what stays where it is.
+     * A uniform (corner) scale grows every text size with the box; a scale along its lines alone sets
+     * the wrap width, which ends the box hugging its text. Height always follows the text, and the
+     * inset does not scale, so the box is not quite the size the scale asks for: the corner or edge
+     * the scale holds still is what stays where it is. A turn is kept in [angle], about the middle,
+     * and a mirror moves the box and leans it the other way, its words still to be read.
      */
     override fun applyTransform(t: Affine) {
-        val b = bounds()
-        if (!t.isAxisAligned || t.a <= 0.0 || t.d <= 0.0) {
-            // A turn carries the box's corner round with it and leaves the box upright.
-            val corner = t.apply(Pt(b.left, b.top))
-            pos = Pt(corner.x + PAD_X, corner.y + PAD_Y)
+        val c = frame().center
+        val a = angle
+        // As the box itself sees it, its own lines running level.
+        val own = if (a == 0.0) t else Affine.rotateAbout(c, -a).compose(t).compose(Affine.rotateAbout(c, a))
+        val scale = when {
+            t.determinant <= 0.0 -> null
+            own.isAxisAligned -> own
+            abs(own.b) < SLACK && abs(own.c) < SLACK -> {
+                val x = if (abs(own.a - 1.0) < SLACK) 1.0 else own.a
+                own.copy(a = x, b = 0.0, c = 0.0, d = if (abs(own.d - x) < SLACK) x else if (abs(own.d - 1.0) < SLACK) 1.0 else own.d)
+            }
+            else -> null
+        }
+        if (scale != null && scale.a > 0.0) {
+            scaleFrame(scale)
+            // Its middle has moved, and that is what it leans about.
+            if (a != 0.0) {
+                val now = frame().center
+                val at = Affine.rotateAbout(c, a).apply(now)
+                translate(at.x - now.x, at.y - now.y)
+            }
             return
         }
+        val at = t.apply(c)
+        if (t.determinant < 0.0) {
+            angle = folded(Flip.across(t, a).first)
+        } else {
+            val even = abs(t.a - t.d) < SLACK && abs(t.b + t.c) < SLACK
+            if (even) {
+                if (abs(t.scaleX - 1.0) > SLACK) scaleBox(t.scaleX)
+            } else {
+                // Pulled askew with a group: the words keep their shape, and only their lines run longer or shorter.
+                val along = hypot(t.a * cos(a) + t.c * sin(a), t.b * cos(a) + t.d * sin(a))
+                wrap((frame().w * along - 2 * PAD_X).coerceAtLeast(MIN_TEXT_WIDTH), false)
+            }
+            angle = folded(a + t.rotationAngle)
+        }
+        val now = frame().center
+        translate(at.x - now.x, at.y - now.y)
+    }
+
+    /** [t], a plain scale in the box's own upright frame, done to it. */
+    private fun scaleFrame(t: Affine) {
+        val b = frame()
         // Where in the box the still point lies, held to the box for one outside it (a group's).
         val u = if (t.a == 1.0) 0.0 else ((t.e / (1.0 - t.a) - b.left) / b.w).coerceIn(0.0, 1.0)
         val v = if (t.d == 1.0) 0.0 else ((t.f / (1.0 - t.d) - b.top) / b.h).coerceIn(0.0, 1.0)
         val held = t.apply(Pt(b.left + u * b.w, b.top + v * b.h))
         if (t.isUniformScale) {
-            if (t.a != 1.0) {
-                scaleText(t.a)
-                if (!hugs) wrapWidth = (b.w * t.a - 2 * PAD_X).coerceAtLeast(MIN_TEXT_WIDTH)
-                reflow()
-            }
+            if (t.a != 1.0) scaleBox(t.a)
         } else if (t.a != 1.0) {
             wrap((b.w * t.a - 2 * PAD_X).coerceAtLeast(MIN_TEXT_WIDTH), false)
         }
         val now = content
         pos = Pt(held.x - u * (now.w + 2 * PAD_X) + PAD_X, held.y - v * (now.h + 2 * PAD_Y) + PAD_Y)
+    }
+
+    /** The words and the box round them, [s] times as large. */
+    private fun scaleBox(s: Double) {
+        val w = frame().w
+        scaleText(s)
+        if (!hugs) wrapWidth = (w * s - 2 * PAD_X).coerceAtLeast(MIN_TEXT_WIDTH)
+        reflow()
+    }
+
+    /** [a] within half a turn either way, and exactly upright once it has come all the way round. */
+    private fun folded(a: Double): Double {
+        val r = a - 2.0 * PI * round(a / (2.0 * PI))
+        return if (abs(r) < SLACK) 0.0 else r
     }
 
     /** Multiply every text size in the box by [s]; the caller sets the text afresh. */
@@ -333,7 +423,10 @@ class TextItem(
     }
 
     /** An independent copy: its own flow, the same place, look and frame. */
-    fun copy(): TextItem = TextItem(pos, width, autoWidth, flow.deepCopy(), measurer).also { it.box = box }
+    fun copy(): TextItem = TextItem(pos, width, autoWidth, flow.deepCopy(), measurer).also {
+        it.box = box
+        it.angle = angle
+    }
 
     companion object {
         const val KIND = "text"
@@ -351,6 +444,9 @@ class TextItem(
 
         /** Room past the measured text of a hugging box, so rounding never wraps its last word. */
         private const val HUG_SLACK = 1.0
+
+        /** What a turn worked out through sines may be off by. */
+        private const val SLACK = 1e-9
 
         /** A page no box runs off the end of. */
         private const val TALL = 1.0e7
@@ -414,4 +510,5 @@ private data class TextSnapshot(
     val autoWidth: Boolean,
     val baseSize: Double,
     val runSizes: List<Double?>,
+    val angle: Double,
 ) : GeometrySnapshot

@@ -1422,4 +1422,19 @@ class DocumentCodecTest {
         assertEquals("kept", back.text)
         assertEquals(80.0, back.width, 1e-9)
     }
+
+    @Test
+    fun aLeaningTextBoxLeansWhenReadBack() {
+        val doc = Document.blank()
+        val lean = TextItem(Pt(100.0, 110.0), text = "eğik", rgba = Rgba(1, 2, 3, 255), pointSize = 22.0, measurer = FakeTextMeasurer(), autoWidth = true).apply { angle = -0.75 }
+        // Typed in while it is saved, it is upright on screen alone.
+        lean.level = true
+        val upright = TextItem(Pt(100.0, 410.0), text = "düz", measurer = FakeTextMeasurer())
+        doc.pages[0].items.addAll(listOf(lean, upright))
+        val back = roundTrip(doc).pages[0].items.map { it as TextItem }
+        assertEquals(-0.75, back[0].angle, 0.0)
+        assertFalse(back[0].level)
+        assertEquals(lean.pos, back[0].pos)
+        assertEquals(0.0, back[1].angle, 0.0)
+    }
 }

@@ -352,4 +352,122 @@ class TextBoxTest {
         assertEquals(b.translate(7.0, -3.0), t.bounds())
         assertTrue(t.autoWidth)
     }
+
+    // --- Efnotes: a box that leans ---
+
+    private fun assertAt(want: Pt, got: Pt) {
+        assertEquals(want.x, got.x, 1e-6)
+        assertEquals(want.y, got.y, 1e-6)
+    }
+
+    @Test fun aTurnLeansItAboutTheMiddleOfTheTurn() {
+        val t = box("lean", auto = true)
+        val f = t.frame()
+        t.applyTransform(Affine.rotateAbout(f.center, 0.5))
+        assertEquals(0.5, t.angle, 1e-12)
+        assertEquals("its words are set as they were", f.w, t.frame().w, 1e-9)
+        assertAt(f.center, t.frame().center)
+        assertEquals("it takes the room its corners do", com.xnotes.core.geometry.Rect.bounding(t.leaning(f)).w, t.bounds().w, 1e-6)
+        // About some other point it goes round that, as part of a group does.
+        t.applyTransform(Affine.rotateAbout(Pt(0.0, 0.0), -0.5))
+        assertEquals(0.0, t.angle, 0.0)
+        assertAt(Affine.rotateAbout(Pt(0.0, 0.0), -0.5).apply(f.center), t.frame().center)
+    }
+
+    @Test fun allTheWayRoundItIsUprightAgain() {
+        val t = box("round", auto = true)
+        val was = t.bounds()
+        val at = was.center
+        repeat(7) { t.applyTransform(Affine.rotateAbout(at, 2.0 * Math.PI / 7.0)) }
+        assertEquals(0.0, t.angle, 0.0)
+        assertAt(was.topLeft, t.bounds().topLeft)
+        assertEquals(10.0, t.pointSize, 0.0)
+    }
+
+    @Test fun aFingerMeansWhatItSeesOfALeaningBox() {
+        val t = box("a long line of words", auto = true)
+        val f = t.frame()
+        t.applyTransform(Affine.rotateAbout(f.center, Math.PI / 2.0))
+        assertTrue("where its end stands now", t.contains(Pt(f.center.x, f.center.y + f.w / 2.0 - 2.0)))
+        assertFalse("where its end was", t.contains(Pt(f.right - 2.0, f.center.y)))
+        assertFalse(t.intersectsCircle(f.right, f.center.y, 3.0))
+        assertAt(Pt(f.left, f.center.y), t.upright(Pt(f.center.x, f.center.y - f.w / 2.0)))
+    }
+
+    @Test fun aLeaningBoxGrowsAlongItsOwnLines() {
+        val t = box("grow me", auto = true)
+        val c = t.frame().center
+        t.applyTransform(Affine.rotateAbout(c, 0.7))
+        val f = t.frame()
+        val corner = t.leaning(f)[0]
+        t.applyTransform(Affine.scaleAlongAxes(corner, 0.7, 2.0, 2.0))
+        assertEquals(20.0, t.pointSize, 1e-6)
+        assertEquals(0.7, t.angle, 1e-9)
+        assertTrue(t.autoWidth)
+        assertAt(corner, t.leaning(t.frame())[0])
+        // A side handle sets where its lines end, as on an upright one.
+        val wide = t.frame().w
+        val left = t.leaning(t.frame())[0]
+        t.applyTransform(Affine.scaleAlongAxes(left, 0.7, 0.6, 1.0))
+        assertEquals(wide * 0.6, t.frame().w, 1e-6)
+        assertEquals(20.0, t.pointSize, 1e-6)
+        assertAt(left, t.leaning(t.frame())[0])
+    }
+
+    @Test fun twoFingersTurnAndGrowItAtOnce() {
+        val t = box("pinched", auto = true)
+        val c = t.frame().center
+        val snap = t.snapshotGeometry()
+        val both = Affine.translateBy(30.0, -12.0).compose(Affine.rotateAbout(c, 1.1)).compose(Affine.scaleAbout(c, 3.0, 3.0))
+        t.applyTransform(both)
+        assertEquals(1.1, t.angle, 1e-9)
+        assertEquals(30.0, t.pointSize, 1e-6)
+        assertAt(Pt(c.x + 30.0, c.y - 12.0), t.frame().center)
+        t.restoreGeometry(snap)
+        assertEquals(0.0, t.angle, 0.0)
+        assertAt(c, t.frame().center)
+        assertEquals(10.0, t.pointSize, 1e-9)
+    }
+
+    @Test fun aMirrorLeavesItsWordsToBeRead() {
+        val t = box("mirror", auto = true)
+        val c = t.frame().center
+        t.applyTransform(Affine.scaleAbout(Pt(0.0, 0.0), -1.0, 1.0))
+        assertEquals(0.0, t.angle, 0.0)
+        assertAt(Pt(-c.x, c.y), t.frame().center)
+        t.angle = 0.3
+        t.applyTransform(Affine.scaleAbout(Pt(0.0, 0.0), -1.0, 1.0))
+        assertEquals(-0.3, t.angle, 1e-9)
+        assertEquals(10.0, t.pointSize, 0.0)
+    }
+
+    @Test fun itStandsUprightWhileItIsTypedIn() {
+        val t = box("typing", auto = true)
+        t.angle = 0.9
+        val leaning = t.bounds()
+        t.level = true
+        assertEquals(t.frame(), t.bounds())
+        assertEquals("the lean itself is kept, and saved", 0.9, t.angle, 0.0)
+        t.level = false
+        assertEquals(leaning, t.bounds())
+        assertEquals(0.9, t.copy().angle, 0.0)
+    }
+
+    @Test fun onlyALeaningBoxTurnsThePainter() {
+        val turns = ArrayList<Pair<Double, Pt>>()
+        var open = 0
+        val fake = FakeRenderer()
+        val r = object : com.xnotes.core.pal.Renderer by fake {
+            override fun save() { open++; fake.save() }
+            override fun restore() { open--; fake.restore() }
+            override fun turn(angle: Double, about: Pt) { turns += angle to about }
+        }
+        val t = box("paint", auto = true)
+        t.paint(r)
+        assertTrue(turns.isEmpty())
+        t.angle = 0.4
+        t.paint(r)
+        assertEquals(listOf(0.4 to t.frame().center), turns)
+        assertEquals(0, open)
+    }
 }

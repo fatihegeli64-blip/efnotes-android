@@ -117,6 +117,10 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
         }
     }
 
+    override fun turn(angle: Double, about: Pt) {
+        canvas.rotate(Math.toDegrees(angle).toFloat(), about.x.toFloat(), about.y.toFloat())
+    }
+
     override fun scale(sx: Double, sy: Double) {
         canvas.scale(sx.toFloat(), sy.toFloat())
         scaleX *= sx.toFloat()

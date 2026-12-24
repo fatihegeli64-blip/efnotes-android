@@ -101,10 +101,10 @@ class SearchTints(
     private fun paint(r: Renderer, hit: SearchHit, color: Rgba, outline: Pen?) {
         val b = boxesOf(hit) ?: return
         val target = hit.target
-        if (target is SearchTarget.Label) {
-            // A label turns with its shape, so its pieces are drawn as turned quads.
+        if (turned(target)) {
+            // A label turns with its shape, and a text box leans, so their pieces are drawn as turned quads.
             for (k in b.rects.indices) {
-                val quad = labelQuad(hit, target.item, b.rects[k]) ?: continue
+                val quad = quadOf(hit, b.rects[k]) ?: continue
                 r.fillPolygon(quad, color)
                 if (outline != null) r.strokePolygon(quad, outline)
             }
@@ -119,9 +119,8 @@ class SearchTints(
 
     private fun boundsOf(hit: SearchHit): Rect? {
         val b = boxesOf(hit) ?: return null
-        val target = hit.target
-        if (target is SearchTarget.Label) {
-            val corners = b.rects.mapNotNull { labelQuad(hit, target.item, it) }.flatten()
+        if (turned(hit.target)) {
+            val corners = b.rects.mapNotNull { quadOf(hit, it) }.flatten()
             return if (corners.isEmpty()) null else Rect.bounding(corners)
         }
         var acc: Rect? = null
@@ -227,6 +226,18 @@ class SearchTints(
             }
         }
         return Boxes(IntArray(0), out.toTypedArray(), frame.w)
+    }
+
+    /** Whether the pieces of a match in [target] stand on a slant. */
+    private fun turned(target: SearchTarget): Boolean = target is SearchTarget.Label || (target is SearchTarget.Box && target.item.lean != 0.0)
+
+    /** [rel], a piece of a match in something [turned], from the corner of its text, as the quad it covers in content space. */
+    private fun quadOf(hit: SearchHit, rel: Rect): List<Pt>? = when (val target = hit.target) {
+        is SearchTarget.Label -> labelQuad(hit, target.item, rel)
+        is SearchTarget.Box -> if (state.pageRects.getOrNull(hit.page) == null) null else {
+            target.item.leaning(rel.translate(target.item.pos.x, target.item.pos.y)).map { state.fromPageSpace(hit.page, it) }
+        }
+        else -> null
     }
 
     /** [rel], a piece of a label match from its frame's corner, as the turned quad it covers in content space. */

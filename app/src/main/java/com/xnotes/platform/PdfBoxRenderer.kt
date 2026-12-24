@@ -93,7 +93,7 @@ internal class PdfBoxRenderer(
     private val stack = ArrayDeque<Frame>()
     private val scaleAbs get() = (abs(sx) + abs(sy)) / 2.0
 
-    private class Frame(val ox: Double, val oy: Double, val sx: Double, val sy: Double, val layer: Layer?)
+    private class Frame(val ox: Double, val oy: Double, val sx: Double, val sy: Double, val turning: Boolean, val layer: Layer?)
 
     /** An open layer: its group, the stream it is painted into, and the opacity and blend it is painted with. */
     private class Layer(val form: PDFormXObject, val outer: PDPageContentStream, val state: PDExtendedGraphicsState)
@@ -103,7 +103,7 @@ internal class PdfBoxRenderer(
 
     // --- transform stack ---
     override fun save() {
-        stack.addLast(Frame(ox, oy, sx, sy, null))
+        stack.addLast(Frame(ox, oy, sx, sy, turning, null))
         cs.saveGraphicsState()
     }
 
@@ -118,7 +118,7 @@ internal class PdfBoxRenderer(
         }
         tagger?.restoring(stack.size)
         cs.restoreGraphicsState()
-        frame?.let { ox = it.ox; oy = it.oy; sx = it.sx; sy = it.sy }
+        frame?.let { ox = it.ox; oy = it.oy; sx = it.sx; sy = it.sy; turning = it.turning }
     }
 
     override fun saveLayerAlpha(bounds: Rect, alpha: Double) = saveLayer(bounds, alpha, null)
@@ -144,7 +144,7 @@ internal class PdfBoxRenderer(
             setItem(COSName.S, COSName.TRANSPARENCY)
             setBoolean(COSName.I, true)
         })
-        stack.addLast(Frame(ox, oy, sx, sy, Layer(form, cs, ctx.graphicsState(alpha, blend))))
+        stack.addLast(Frame(ox, oy, sx, sy, turning, Layer(form, cs, ctx.graphicsState(alpha, blend))))
         cs = PDPageContentStream(doc, form, form.contentStream.createOutputStream(COSName.FLATE_DECODE))
         layers++
     }
@@ -436,26 +436,29 @@ internal class PdfBoxRenderer(
         tagger?.boxLink = -1
     }
 
-    /** True inside [drawTextTurned], whose text the page's upright annotations cannot follow. */
+    /** True inside a [turn], whose text the page's upright annotations cannot follow. */
     private var turning = false
 
     // The turn goes into the stream as a cm about the rect's centre, so the text stays real text.
     override fun drawTextTurned(text: String, rect: Rect, font: FontSpec, color: Rgba, flags: TextFlags, angle: Double) {
         if (angle == 0.0) return drawText(text, rect, font, color, flags)
         if (text.isEmpty()) return
-        val cx = ux(rect.centerX).toDouble()
-        val cy = uy(rect.centerY).toDouble()
-        val co = cos(angle)
-        val sn = sin(angle)
         save()
-        cs.transform(Matrix(co.toFloat(), (-sn).toFloat(), sn.toFloat(), co.toFloat(), (cx - co * cx - sn * cy).toFloat(), (cy + sn * cx - co * cy).toFloat()))
-        turning = true
+        turn(angle, rect.center)
         try {
             drawText(text, rect, font, color, flags)
         } finally {
-            turning = false
             restore()
         }
+    }
+
+    override fun turn(angle: Double, about: Pt) {
+        val cx = ux(about.x).toDouble()
+        val cy = uy(about.y).toDouble()
+        val co = cos(angle)
+        val sn = sin(angle)
+        cs.transform(Matrix(co.toFloat(), (-sn).toFloat(), sn.toFloat(), co.toFloat(), (cx - co * cx - sn * cy).toFloat(), (cy + sn * cx - co * cy).toFloat()))
+        turning = true
     }
 
     override val writesText: Boolean get() = true
