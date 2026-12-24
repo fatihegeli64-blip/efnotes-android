@@ -69,7 +69,8 @@ jobs:
           DERLE: ${{ matrix.is.derle || 'speed-profile' }}
           EMU_EK: ${{ matrix.is.emu || '-gpu guest -cores 4' }}
         run: |
-          [ -f tamtest/uret.py ] && python3 tamtest/uret.py tamtest/veri
+          [ "${{ matrix.is.is }}" = foto ] && { python3 -c "import PIL, numpy" 2>/dev/null || pip install -q --break-system-packages pillow numpy; }
+          [ -f tamtest/uret.py ] && python3 tamtest/uret.py tamtest/veri "${{ matrix.is.is }}"
           tamtest/kos.sh "${{ matrix.is.is }}" "$(ls apk/*.apk)" "$PWD/surucu.apk" "$PWD/sonuc" "${{ matrix.is.sure }}"
       - name: Sonuçları günlüğe yaz
         if: always()

@@ -11,7 +11,7 @@ import java.util.TreeSet;
  */
 final class Temel extends Ortak {
     private final Ek ek;
-    private String defter;
+    String defter;
 
     /** Yalnız düzeneği denemek için: her hareketten bir tane. */
     boolean kisa;
@@ -203,7 +203,7 @@ final class Temel extends Ortak {
     }
 
     /** Tek hareketi çekirdek iziyle ölçer; kare ve kare dışı işler ayrı yazılır. */
-    private void olc(String ne, int i, Runnable is) {
+    void olc(String ne, int i, Runnable is) {
         if (kisa && i > 0) return;
         boolean izlek = ne.equals("acma") || ne.equals("kaydederken");
         Cekirdek.basla(s);
