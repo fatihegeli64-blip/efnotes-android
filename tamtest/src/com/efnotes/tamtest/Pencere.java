@@ -17,12 +17,40 @@ final class Pencere extends Ortak {
     Pencere(Surucu s) { super(s); }
 
     void kos() {
-        hazirla("Kucuk0", "Kucuk1");
+        hazirla("Kucuk0", "Kucuk1", "Yogun");
+        uzunAcilis();
         resimKoy();
         golge();
         cop();
         kapakli();
         stickerlar();
+    }
+
+    // ---- açılış ----
+
+    /** Okuması uzun süren defter: pencere çıkar, defter ekrana gelince de durmaz. */
+    private void uzunAcilis() {
+        for (int tur = 0; tur < 3; tur++) {
+            Surucu.Dugum d = kapak("Yogun");
+            if (d == null) { s.denetle("pencere", "uzun-acilis-" + tur, false, "neden", "kitap rafta yok"); return; }
+            long t = simdi(), gorundu = -1, gitti = -1;
+            s.dokun(d.x(), d.y() - 150);
+            for (int i = 0; i < 60 && gitti < 0; i++) {
+                Bitmap b = s.tamResim();
+                boolean var = hazirlaniyor(b);
+                if (i < 12) saklaKare("uzun-" + tur + "-" + i, b);
+                if (var && gorundu < 0) gorundu = simdi() - t;
+                if (!var && b != null && gorundu >= 0) { gitti = simdi() - t; saklaKare("uzun-" + tur + "-gidince", b); }
+                bekle(60);
+            }
+            boolean acildi = defterBekle(20000);
+            acik = "Yogun";
+            long okuma = okumaSuresi();
+            s.not("uzun-acilis-" + tur, "okumaMs " + okuma + ", pencere " + gorundu + "-" + gitti + " ms");
+            s.denetle("pencere", "uzun-acilis-" + tur, acildi && (okuma < 600 || gorundu >= 0 && gitti > gorundu), "okumaMs", okuma, "gorunduMs", gorundu, "gittiMs", gitti);
+            bekle(1500);
+            kapat(); bekle(1500);
+        }
     }
 
     // ---- gölge ----
@@ -192,13 +220,15 @@ final class Pencere extends Ortak {
             long t = simdi();
             s.dokun(d.x(), d.y() - 150);
             double ciplak = 0; int cok = 0;
-            // Önce "hazırlanıyor" penceresi, gidince kapağıyla kitap: arada boş masa ya da kapaksız kitap yok.
+            // Çabuk okunan defter penceresiz açılır; pencere çıktıysa o gidince kapağıyla kitap vardır: arada boş masa ya da kapaksız kitap yok.
             Bitmap[] kare = new Bitmap[14];
             boolean[] penceresiz = new boolean[kare.length];
+            long[] an = new long[kare.length];
             long gorundu = -1, gitti = -1;
             for (int i = 0; i < kare.length; i++) {
                 // Pencere bir iki saniye durur; yazı ağacı yavaş cihazda o kadar sürede gelmiyor, resimden tanınır.
                 kare[i] = s.tamResim();
+                an[i] = simdi() - t;
                 boolean var = hazirlaniyor(kare[i]);
                 if (var && gorundu < 0) gorundu = simdi() - t;
                 if (!var && kare[i] != null && gorundu >= 0 && gitti < 0) gitti = simdi() - t;
@@ -207,9 +237,15 @@ final class Pencere extends Ortak {
             }
             int ilkKapak = -1;
             for (int i = 0; i < kare.length && ilkKapak < 0; i++) if (penceresiz[i]) ilkKapak = i;
-            s.denetle("pencere", "hazirlaniyor-yazar-" + tur, gorundu >= 0 && gitti > gorundu, "gorunduMs", gorundu, "gittiMs", gitti);
+            long okuma = okumaSuresi();
+            // 160 ms: pencerenin çıkma sınırı. Ona yakın okunanda ikisi de olur.
+            if (okuma >= 0 && okuma < 120) s.denetle("pencere", "cabuk-acilan-penceresiz-" + tur, gorundu < 0, "okumaMs", okuma, "gorunduMs", gorundu);
+            if (okuma > 600) s.denetle("pencere", "hazirlaniyor-yazar-" + tur, gorundu >= 0 && gitti > gorundu, "okumaMs", okuma, "gorunduMs", gorundu, "gittiMs", gitti);
+            int kapakKaresi = -1;
+            for (int i = 0; i < kare.length && kapakKaresi < 0; i++) if (kare[i] != null && bordo(kare[i]) > 60) kapakKaresi = i;
+            s.not("kapak-geldi-" + tur, "okumaMs " + okuma + ", pencere " + gorundu + "-" + gitti + " ms, kapak " + (kapakKaresi < 0 ? "-" : an[kapakKaresi] + " ms"));
             double bordo = ilkKapak < 0 ? 0 : bordo(kare[ilkKapak]);
-            s.denetle("pencere", "pencere-gidince-kapak-orada-" + tur, bordo > 60, "kapakYuzde", bordo, "kare", ilkKapak);
+            if (gorundu >= 0) s.denetle("pencere", "pencere-gidince-kapak-orada-" + tur, bordo > 60, "kapakYuzde", bordo, "kare", ilkKapak);
             boolean acildi = defterBekle(20000);
             long acilis = simdi() - t;
             acik = ad;
@@ -236,6 +272,15 @@ final class Pencere extends Ortak {
         // Açılırken Geri: rafta kalır, uygulamadan çıkmaz.
         kapat(); bekle(1200);
         kitapligaDon();
+    }
+
+    /** Son açılan defterin dosyadan okunma süresi, uygulamanın kendi günlüğünden; yoksa -1. */
+    private long okumaSuresi() {
+        String son = null;
+        for (String l : s.sh("logcat -d -s xnotes.save:I").split("\n")) if (l.contains("open read ")) son = l;
+        if (son == null) return -1;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("open read (\\d+)ms").matcher(son);
+        return m.find() ? Long.parseLong(m.group(1)) : -1;
     }
 
     /** "Hazırlanıyor" penceresi: ortada beyaz kart, çevresi kararmış. */
