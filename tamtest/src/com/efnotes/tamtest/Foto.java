@@ -154,7 +154,7 @@ final class Foto extends Ortak {
     private boolean bizde() { String o = ""; for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l; return o.contains(Surucu.PKT); }
 
     private void galeriden(int i) {
-        s.cubukta("Ekle"); s.dokunAd("Ekle", 1500); bekle(800); s.dokunAd("Resim ekle…", 1500);
+        s.cubukta("Ekle"); s.dokunAd("Ekle", 1500); bekle(800); s.dokunAd("Resim", 1500);
         long son = simdi() + 8000;
         while (simdi() < son && bizde()) bekle(200);
         bekle(3000);

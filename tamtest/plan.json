@@ -1,25 +1,146 @@
 {
-  "apk_calismasi": "51647738592",
+  "apk_calismasi": "51681353546",
   "isler": [
     {
-      "ad": "resimsayfa-1",
+      "ad": "tasarim-bos",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum bos",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-ayar",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum ayar",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-panel",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum panel",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-icindekiler",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum icindekiler",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-ajanda",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum ajanda",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-cetvel",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum cetvel",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-araclar",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum araclar",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-secim",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum secim",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-tuval",
+      "is": "tasarim",
+      "sure": "3000",
+      "ek": "-e bolum tuval",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "temel",
+      "is": "temel",
+      "sure": "6600",
+      "ek": "",
+      "ekran": "1200 1920 270",
+      "derle": "gece"
+    },
+    {
+      "ad": "resimsayfa",
       "is": "resimsayfa",
       "sure": "3600",
       "ek": "",
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "resimsayfa-2",
-      "is": "resimsayfa",
+      "ad": "yazi",
+      "is": "yazi",
       "sure": "3600",
       "ek": "",
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "resimsayfa-kucuk",
-      "is": "resimsayfa",
-      "sure": "3600",
+      "ad": "ek",
+      "is": "ek",
+      "sure": "4500",
       "ek": "",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "araclar",
+      "is": "araclar",
+      "sure": "4500",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "sayfalar",
+      "is": "sayfalar",
+      "sure": "4500",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "menudefter",
+      "is": "menudefter",
+      "sure": "5400",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "altdefter",
+      "is": "altdefter",
+      "sure": "4500",
+      "ek": "",
+      "ekran": "",
+      "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
+    },
+    {
+      "ad": "etki",
+      "is": "etki",
+      "sure": "4500",
+      "ek": "",
+      "ekran": ""
+    },
+    {
+      "ad": "rastgele-131",
+      "is": "rastgele",
+      "sure": "7200",
+      "ek": "-e tohum 131 -e adim 500",
+      "ekran": ""
+    },
+    {
+      "ad": "siki-9",
+      "is": "sikirastgele",
+      "sure": "5400",
+      "ek": "-e tohum 9 -e adim 120",
       "ekran": ""
     }
   ]

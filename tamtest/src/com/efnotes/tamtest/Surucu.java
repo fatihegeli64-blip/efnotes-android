@@ -509,6 +509,17 @@ final class Surucu {
 
     void kaydir(float x1, float y1, float x2, float y2, long ms) { yol(new float[][]{{x1, y1}, {x2, y2}}, ms, PARMAK, 0); }
 
+    /** Basılı tutup (uzun basma sayılana dek) sonra taşıma, varınca kısa bir duruş. */
+    void kaydirTut(float x1, float y1, float x2, float y2, long ms) {
+        long t = SystemClock.uptimeMillis();
+        ver(t, MotionEvent.ACTION_DOWN, new float[][]{{x1, y1}}, PARMAK, 0.35f, true);
+        SystemClock.sleep(900);
+        int adim = (int) Math.max(8, ms / 16);
+        for (int i = 1; i <= adim; i++) { float k = i / (float) adim; ver(t, MotionEvent.ACTION_MOVE, new float[][]{{x1 + (x2 - x1) * k, y1 + (y2 - y1) * k}}, PARMAK, 0.35f, false); SystemClock.sleep(16); }
+        SystemClock.sleep(500);
+        ver(t, MotionEvent.ACTION_UP, new float[][]{{x2, y2}}, PARMAK, 0f, true);
+    }
+
     void kalem(float[][] n, long ms) { yol(n, ms, KALEM, 0); }
 
     /** İki parmak: aralık r1'den r2'ye, aci1'den aci2'ye; orta nokta (dx,dy) kadar kayar. */

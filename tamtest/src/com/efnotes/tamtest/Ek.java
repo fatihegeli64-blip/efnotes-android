@@ -682,7 +682,7 @@ final class Ek extends Ortak {
         bekle(2500);
         defterAc();
         int once = resimler().size();
-        s.cubukta("Ekle"); s.dokunAd("Ekle", 1500); bekle(700); s.dokunAd("Resim ekle…", 1500); bekle(4000);
+        s.cubukta("Ekle"); s.dokunAd("Ekle", 1500); bekle(700); s.dokunAd("Resim", 1500); bekle(4000);
         s.dok("resim-secici");
         Surucu.Dugum f = s.bul(x -> x.ad.contains("Photo taken") || x.ad.contains("Fotoğraf") && x.ad.contains("20"));
         if (f == null) f = s.bul(x -> x.tik && x.r.top > h * .25f && x.r.width() > 150 && Math.abs(x.r.width() - x.r.height()) < 30);

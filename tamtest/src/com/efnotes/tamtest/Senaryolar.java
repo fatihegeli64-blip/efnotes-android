@@ -35,6 +35,7 @@ final class Senaryolar {
             case "foto": new Foto(s).kos(); break;
             case "yazi": new Yazi(s).kos(); break;
             case "resimsayfa": new ResimSayfa(s).kos(); break;
+            case "tasarim": new Tasarim(s).kos(a.getString("bolum", "hepsi")); break;
             case "fotoagir": new Foto(s).agir(); break;
             case "film": new Veri(s).film(); break;
             case "araclar": new Araclar(s).kos(); break;

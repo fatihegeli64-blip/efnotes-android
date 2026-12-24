@@ -243,7 +243,8 @@ final class Araclar extends Ortak {
         s.dokun(enYakin.x(), enYakin.y());
         bekle(450);
         for (String i : is) {
-            Surucu.Dugum d = s.bekle(i, 1500);
+            // Menüdeki "Ekle" çubuktaki "Ekle" ile aynı adı taşır: üstte çizilen menününkidir.
+            Surucu.Dugum d = s.bekle(i, 1500) == null ? null : s.sonuncu(i);
             if (d == null) { Surucu.Dugum k = s.bul(x -> x.kayar && x.r.height() > 300 && x.pencere == 0); if (k != null) { s.kaydir(k.x(), k.r.bottom - 60, k.x(), k.r.top + 60, 250); bekle(400); } d = s.bul(i); }
             if (d == null) { s.dok("menu-ogesi-yok-" + i); s.geri(); bekle(300); return false; }
             s.dokun(d.x(), d.y());
@@ -256,7 +257,7 @@ final class Araclar extends Ortak {
         hazirla(K, "Kucuk1");
         ac(K); bekle(1800);
         for (int i = 0; i < 1; i++) { ileri(); bekle(900); }
-        Object[][] isler = {{"Sayfa ekle", 1}, {"Çoğalt", 1}, {"Kes", -1}, {"Sayfayı temizle", 0}, {"Sil", -1}};
+        Object[][] isler = {{"Ekle", 1}, {"Çoğalt", 1}, {"Kes", -1}, {"Sayfayı temizle", 0}, {"Sayfayı sil", -1}};
         for (Object[] x : isler) for (int no : new int[]{2, 3}) {
             String ad = (String) x[0];
             Defter o = dosya(K, 2000);
@@ -269,7 +270,7 @@ final class Araclar extends Ortak {
             int degisen = d.farkliSayfa(o);
             if (ad.equals("Sayfayı temizle")) dogru &= degisen == 1 && d.oge() < o.oge();
             if (ad.equals("Çoğalt")) dogru &= d.oge() > o.oge();
-            if (ad.equals("Sayfa ekle")) dogru &= d.oge() == o.oge();
+            if (ad.equals("Ekle")) dogru &= d.oge() == o.oge();
             s.denetle("sayfa", ad + "-" + no, dogru, "sayfaFarki", fark, "ogeOnce", o.oge(), "ogeSonra", d.oge(), "uiEn", k.uiEn);
             s.dokunAd("Geri al", 1500);
             Defter g = dosya(K, 3200);
@@ -290,7 +291,7 @@ final class Araclar extends Ortak {
             s.denetle("sayfa", "yapistir-geri-al", dosya(K, 3200).farkliSayfa(o) == 0);
         } else s.denetle("sayfa", "kopyala-yapistir", false);
         // Döndür.
-        if (sayfaIsi(2, "Döndür…", "Sağa")) { Defter d = dosya(K, 3200); s.denetle("sayfa", "dondur", d.farkliSayfa(o) >= 1 && d.oge() == o.oge(), "farkli", d.farkliSayfa(o)); s.resim("dondu"); s.dokunAd("Geri al", 1500); s.denetle("sayfa", "dondur-geri-al", dosya(K, 3200).farkliSayfa(o) == 0); }
+        if (sayfaIsi(2, "Döndür", "Sağa")) { Defter d = dosya(K, 3200); s.denetle("sayfa", "dondur", d.farkliSayfa(o) >= 1 && d.oge() == o.oge(), "farkli", d.farkliSayfa(o)); s.resim("dondu"); s.dokunAd("Geri al", 1500); s.denetle("sayfa", "dondur-geri-al", dosya(K, 3200).farkliSayfa(o) == 0); }
         else s.denetle("sayfa", "dondur", false);
         // Sayfaya basılı tut: çoklu seçim, sil, geri al.
         Surucu.Dugum p = s.bul("Sayfa 2");

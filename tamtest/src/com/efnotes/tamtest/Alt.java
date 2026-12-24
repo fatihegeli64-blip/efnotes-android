@@ -176,7 +176,7 @@ final class Alt extends Ortak {
         s.denetle("alt", "arama-kapaninca-panel-kapali", !panelAcik());
         // Panel açıkken açılan arama kapanınca panele döner: kapanma ölçüsü böyle alınır.
         alt("Defterde ara", () -> { paneliAc(); s.cubukta("Ara"); bekle(500); }, () -> s.dokunAd("Ara", 1500), () -> s.dokunAd("Aramayı kapat", 1500));
-        for (String a : new String[]{"Stil", "Kenar boşluğu", "Sayfa görünümü"}) { alt("Defter ayarları › " + a, () -> menuUstu("Defter ayarları"), () -> s.dokunAd(a, 1500), this::geriDugmesi); geriTusuNereye("Defter ayarları", a, "Salt okunur"); }
+        for (String a : new String[]{"Kâğıt", "Kenar boşluğu", "Sayfa görünümü"}) { alt("Defter ayarları › " + a, () -> menuUstu("Defter ayarları"), () -> s.dokunAd(a, 1500), this::geriDugmesi); geriTusuNereye("Defter ayarları", a, "Salt okunur"); }
         for (String a : new String[]{"Favoriler", "Benimkiler"}) { alt("Stickerlar › " + a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500), this::geriDugmesi); geriTusuNereye("Stickerlar", a, "Fotoğraftan sticker"); }
         // Boş kâğıtta uzun basma menüsü yalnız panoda bir şey varken çıkar: önce bir çizgi seçilip kopyalanır.
         defterTaban();
@@ -187,7 +187,7 @@ final class Alt extends Ortak {
         s.denetle("alt", "secim-kopyala", s.dokunAd("Kopyala", 1500));
         bekle(600);
         alt("Sayfada uzun basma", () -> { defterTaban(); new Araclar(s).sec("Kaydır"); }, () -> s.uzunBas(w * .72f, h * .6f), null);
-        for (String a : new String[]{"Resim ekle…", "Fotoğraf çek", "Dosyadan ses…"}) dis(a, () -> menuUstu("Ekle"), () -> s.dokunAd(a, 1500));
+        for (String a : new String[]{"Resim", "Fotoğraf çek", "Dosyadan ses"}) dis(a, () -> menuUstu("Ekle"), () -> s.dokunAd(a, 1500));
         for (String a : new String[]{"Fotoğraftan sticker", "Sticker sayfası"}) dis(a, () -> menuUstu("Stickerlar"), () -> s.dokunAd(a, 1500));
         ses();
     }
