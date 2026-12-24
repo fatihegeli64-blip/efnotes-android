@@ -60,6 +60,9 @@ class PageCargoTest {
         assertTrue(cargo.cover)
         assertEquals(listOf("two" to 1), cargo.bookmarks.map { it.label to it.page })
         assertFalse(PageCargo.pack(src, listOf(1, 2), measurer).cover)
+        // A heading of the note's contents goes along as one.
+        src.bookmarks.add(Bookmark(2, "Türev", 1))
+        assertEquals(listOf(Bookmark(1, "two"), Bookmark(1, "Türev", 1)), PageCargo.pack(src, listOf(0, 2), measurer).bookmarks)
         // The copies themselves are ordinary pages; whoever lands them decides about a cover.
         assertFalse(cargo.unpack(note(), null, measurer).first().cover)
     }

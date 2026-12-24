@@ -314,6 +314,7 @@ class DocumentCodec(
             j.beginObject()
             j.name("page").value(b.page)
             j.name("label").value(b.label)
+            b.level?.let { j.name("level").value(it) }
             j.endObject()
         }
         j.endArray()
@@ -1029,7 +1030,7 @@ class DocumentCodec(
                 "writer" -> writer = intOr(p, 0)
                 "created" -> created = stringOrNull(p)?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
                 "has_pdf" -> hasPdf = boolOr(p, false)
-                "bookmarks" -> ArrayList<Bookmark>().also { parseBookmarks(p, it) }.let { mark = it.firstOrNull()?.label }
+                "bookmarks" -> ArrayList<Bookmark>().also { parseBookmarks(p, it) }.let { mark = it.firstOrNull { b -> !b.isHeading }?.label }
                 "pages" -> {
                     if (p.peek() != JsonPull.Token.BEGIN_ARRAY) { p.skipValue(); continue }
                     p.beginArray()
@@ -1089,16 +1090,18 @@ class DocumentCodec(
             }
             var page = 0
             var label = ""
+            var level: Int? = null
             p.beginObject()
             while (p.hasNext()) {
                 when (p.nextName()) {
                     "page" -> page = intOr(p, 0)
                     "label" -> label = stringOr(p, "")
+                    "level" -> level = intOrNull(p)?.coerceIn(0, 1)
                     else -> p.skipValue()
                 }
             }
             p.endObject()
-            out.add(Bookmark(page, label))
+            out.add(Bookmark(page, label, level))
         }
         p.endArray()
     }

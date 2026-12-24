@@ -802,7 +802,6 @@
     <string name="page_added">Page added</string>
     <string name="pages_already_empty">Those pages are already empty.</string>
     <string name="erase">Erase pages</string>
-    <string name="rotate_ellipsis">Rotate…</string>
     <string name="page_size">Page size</string>
     <string name="page_size_ellipsis">Page size…</string>
     <string name="apply">Apply</string>
@@ -835,14 +834,10 @@
     <string name="back_share_as">Share as</string>
     <string name="image_png">Image (PNG)</string>
     <string name="back_save_as">Save as</string>
-    <string name="add_page">Add page</string>
     <string name="insert_pdf">Insert PDF</string>
     <string name="erase_page">Erase page</string>
-    <string name="share_ellipsis">Share…</string>
-    <string name="save_as_ellipsis">Save as…</string>
     <string name="clear_selection">Clear selection</string>
     <string name="save_as">Save as</string>
-    <string name="no_contents">— no table of contents —</string>
     <string name="add_bookmark">Add bookmark</string>
     <string name="share_as_image">Share as image</string>
     <string name="err_share_image">Couldn’t share the image.</string>
@@ -854,7 +849,7 @@
     <string name="annotations">Annotations</string>
     <string name="no_annotations">No highlights or other marks yet</string>
     <string name="close_search">Close search</string>
-    <string name="no_bookmarks">— no bookmarks —</string>
+    <string name="no_bookmarks">No bookmarks yet</string>
     <string name="add">Add</string>
     <string name="page_n">Page %1$d</string>
     <string name="bookmark_removed">Bookmark removed</string>
@@ -1938,4 +1933,18 @@
     <string name="shape_dashed">Dashed</string>
     <string name="recent_colours">Recently used</string>
     <string name="rgb_fields">Red, green and blue</string>
+    <string name="paste_pages_here">Paste here</string>
+    <string name="delete_page">Delete page</string>
+    <string name="bookmark_this_page">Add this page</string>
+    <string name="add_heading_here">Add a heading here</string>
+    <string name="add_heading">Add heading</string>
+    <string name="subheading">Subheading</string>
+    <string name="make_subheading">Make it a subheading</string>
+    <string name="make_heading">Make it a heading</string>
+    <string name="delete_heading">Delete heading</string>
+    <string name="heading_options">Heading options</string>
+    <string name="no_headings">No headings yet</string>
+    <string name="type_a_word">Type a word</string>
+    <string name="type_to_search">Type the word you are looking for</string>
+    <string name="search_results">results</string>
 </resources>

@@ -411,6 +411,8 @@ class DocumentCodecTest {
         assertTrue(pdf.imported)
         assertFalse(pdf.bare)
         assertTrue(peek(pdfNote().also { it.bookmarks.add(Bookmark(1, "Bölüm 1")) }).imported)
+        // A heading of the note's own does not pass for a planner's first bookmark.
+        assertTrue(peek(pdfNote().also { it.bookmarks.add(Bookmark(0, "Ocak", 0)) }).imported)
 
         for (label in listOf("Yıl", "Ocak", "Year", "January")) {
             val planner = peek(pdfNote().also { it.bookmarks.add(Bookmark(1, label)) })
@@ -735,6 +737,15 @@ class DocumentCodecTest {
         assertEquals(2.0, poly.dashGap, 1e-9)
         val line = items[2] as ShapeItem
         assertFalse(line.dashed)
+    }
+
+    @Test fun headingsKeepTheirLevelAndBookmarksHaveNone() {
+        val doc = Document(dpi = 150)
+        repeat(3) { doc.pages.add(Page(100.0, 200.0)) }
+        doc.bookmarks.add(Bookmark(0, "Matematik", 0))
+        doc.bookmarks.add(Bookmark(1, "Türev", 1))
+        doc.bookmarks.add(Bookmark(2, "Sınav"))
+        assertEquals(listOf(Bookmark(0, "Matematik", 0), Bookmark(1, "Türev", 1), Bookmark(2, "Sınav")), roundTrip(doc).bookmarks)
     }
 
     @Test fun manifestBytesMatchTheHistoricalForm() {

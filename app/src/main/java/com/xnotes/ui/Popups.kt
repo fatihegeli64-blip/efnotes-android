@@ -675,11 +675,11 @@ internal val BAR_END = 4.dp
 
 /** The frame of a bar or card floating by what it acts on: the menus' surface and corners, lifted off the page. */
 @Composable
-internal fun Modifier.floatingBar(shape: Shape = MaterialTheme.shapes.large): Modifier {
+internal fun Modifier.floatingBar(shape: Shape = MaterialTheme.shapes.large, fill: Color = LocalPalette.current.menuBg.toComposeColor()): Modifier {
     val palette = LocalPalette.current
     if (com.xnotes.ui.glass.glassHere()) return glass(shape, sheet = true).clip(shape)
     return shadow(6.dp, shape)
-        .background(palette.menuBg.toComposeColor(), shape)
+        .background(fill, shape)
         .border(1.dp, palette.border.toComposeColor(), shape)
         .clip(shape)
 }

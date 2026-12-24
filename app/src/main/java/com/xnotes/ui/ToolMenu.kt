@@ -164,19 +164,25 @@ internal fun RowScope.IconTile(label: String, icon: ImageVector, enabled: Boolea
     Icon(icon, contentDescription = null, tint = LocalPalette.current.let { if (enabled) it.text else it.disabled }.toComposeColor(), modifier = Modifier.size(21.dp))
 }
 
-/** An action as a row of a card: its [icon] in the theme colour and its [label]; a [note] under it says why it cannot be chosen now. */
+/**
+ * An action as a row of a card: its [icon] in the theme colour and its [label]; a [note] under it says why it
+ * cannot be chosen now. [danger] colours one that takes something away, and [more] marks one that opens further rows.
+ */
 @Composable
-internal fun CardRow(label: String, icon: ImageVector, enabled: Boolean = true, note: String? = null, onClick: () -> Unit) {
+internal fun CardRow(
+    label: String, icon: ImageVector, enabled: Boolean = true, note: String? = null, danger: Boolean = false, more: Boolean = false, onClick: () -> Unit,
+) {
     val palette = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = (if (enabled) palette.accent else palette.disabled).toComposeColor(), modifier = Modifier.size(19.dp))
+        Icon(icon, contentDescription = null, tint = (if (!enabled) palette.disabled else if (danger) palette.danger else palette.accent).toComposeColor(), modifier = Modifier.size(19.dp))
         Column(Modifier.weight(1f).padding(start = 13.dp)) {
-            PanelText(label, size = 14f, color = (if (enabled) palette.text else palette.disabled).toComposeColor())
+            PanelText(label, size = 14f, color = (if (!enabled) palette.disabled else if (danger) palette.danger else palette.text).toComposeColor())
             if (note != null) PanelText(note, size = 12f, color = palette.textDim.toComposeColor())
         }
+        if (more) Icon(XnotesIcons.chevronRight, contentDescription = null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(15.dp))
     }
 }
 

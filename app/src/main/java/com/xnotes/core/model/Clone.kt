@@ -74,7 +74,7 @@ fun Document.deepCopy(measurer: TextMeasurer): Document = Document(
     displayName = displayName,
     dirty = dirty,
     pdfFile = pdfFile,
-    bookmarks = bookmarks.mapTo(mutableListOf()) { Bookmark(it.page, it.label) },
+    bookmarks = bookmarks.mapTo(mutableListOf()) { it.copy() },
     style = style,
     margins = margins,
     // The flow must be cloned too or the autosave snapshot would race live edits.
@@ -108,7 +108,7 @@ fun Document.snapshot(): Document = Document(
     displayName = displayName,
     dirty = dirty,
     pdfFile = pdfFile,
-    bookmarks = bookmarks.mapTo(mutableListOf()) { Bookmark(it.page, it.label) },
+    bookmarks = bookmarks.mapTo(mutableListOf()) { it.copy() },
     style = style,
     margins = margins,
     flow = flow.deepCopy(),

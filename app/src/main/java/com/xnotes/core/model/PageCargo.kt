@@ -74,7 +74,7 @@ class PageCargo private constructor(
             val pages = picked.map { doc.pages[it].deepCopy(measurer) }
             val looks = picked.map { doc.pages[it].bakedStyle(doc) to doc.pages[it].resolvedMargins(doc) }
             val keys = looks.mapNotNullTo(HashSet()) { it.first.template }
-            val bookmarks = doc.bookmarks.mapNotNull { b -> picked.indexOf(b.page).takeIf { it >= 0 }?.let { Bookmark(it, b.label) } }
+            val bookmarks = doc.bookmarks.mapNotNull { b -> picked.indexOf(b.page).takeIf { it >= 0 }?.let { b.copy(page = it) } }
             val cover = picked.firstOrNull() == 0 && doc.pages.firstOrNull()?.cover == true
             return PageCargo(
                 pages, looks, doc.dpi, pages.mapNotNull { it.pdfPage }.distinct(),

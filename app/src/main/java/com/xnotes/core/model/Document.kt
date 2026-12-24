@@ -3,8 +3,14 @@ package com.xnotes.core.model
 import com.xnotes.core.text.TextFlow
 import com.xnotes.core.util.Paths
 
-/** A user bookmark into a document (spec 02 §3). */
-data class Bookmark(var page: Int, var label: String)
+/**
+ * A user bookmark into a document (spec 02 §3). Efnotes: with a [level] it is a heading of the note's own
+ * contents instead, 0 or, under another, 1. The two keep to their pages alike, and an app that knows no
+ * headings shows them as bookmarks.
+ */
+data class Bookmark(var page: Int, var label: String, var level: Int? = null) {
+    val isHeading: Boolean get() = level != null
+}
 
 /** What was aimed at a page when it was taken out: its bookmarks, with their list slots, and the page breaks to it. */
 class PageMarks(val bookmarks: List<Pair<Int, Bookmark>>, val breaks: List<com.xnotes.core.text.Paragraph>) {

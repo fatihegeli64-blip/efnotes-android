@@ -577,8 +577,8 @@
     <string name="search_notes">Defter adı ara</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="search">Ara</string>
-    <string name="find_in_note">Defterde bul</string>
-    <string name="match_case">Büyük/küçük harf duyarlı</string>
+    <string name="find_in_note">Defterde ara</string>
+    <string name="match_case">Büyük/küçük</string>
     <string name="whole_words">Tam kelime</string>
     <string name="previous_match">Önceki eşleşme</string>
     <string name="next_match">Sonraki eşleşme</string>
@@ -727,7 +727,6 @@
     <string name="page_added">Sayfa eklendi</string>
     <string name="pages_already_empty">Bu sayfalar zaten boş.</string>
     <string name="erase">Sayfaları temizle</string>
-    <string name="rotate_ellipsis">Döndür…</string>
     <string name="page_size">Sayfa boyutu</string>
     <string name="page_size_ellipsis">Sayfa boyutu…</string>
     <string name="apply">Uygula</string>
@@ -754,14 +753,10 @@
     <string name="back_share_as">Şöyle paylaş</string>
     <string name="image_png">Resim (PNG)</string>
     <string name="back_save_as">Farklı kaydet</string>
-    <string name="add_page">Sayfa ekle</string>
     <string name="insert_pdf">PDF ekle</string>
     <string name="erase_page">Sayfayı temizle</string>
-    <string name="share_ellipsis">Paylaş…</string>
-    <string name="save_as_ellipsis">Farklı kaydet…</string>
     <string name="clear_selection">Seçimi temizle</string>
     <string name="save_as">Farklı kaydet</string>
-    <string name="no_contents">— içindekiler yok —</string>
     <string name="add_bookmark">Yer imi ekle</string>
     <string name="share_as_image">Resim olarak paylaş</string>
     <string name="err_share_image">Resim paylaşılamadı.</string>
@@ -773,7 +768,7 @@
     <string name="annotations">İşaretler</string>
     <string name="no_annotations">Henüz vurgu ya da başka işaret yok</string>
     <string name="close_search">Aramayı kapat</string>
-    <string name="no_bookmarks">— yer imi yok —</string>
+    <string name="no_bookmarks">Henüz yer imi yok</string>
     <string name="add">Ekle</string>
     <string name="page_n">Sayfa %1$d</string>
     <string name="bookmark_removed">Yer imi kaldırıldı</string>
@@ -1895,4 +1890,18 @@
     <string name="shape_dashed">Kesik</string>
     <string name="recent_colours">Son kullandıkların</string>
     <string name="rgb_fields">Kırmızı, yeşil, mavi</string>
+    <string name="paste_pages_here">Buraya yapıştır</string>
+    <string name="delete_page">Sayfayı sil</string>
+    <string name="bookmark_this_page">Bu sayfaya ekle</string>
+    <string name="add_heading_here">Bu sayfaya başlık ekle</string>
+    <string name="add_heading">Başlık ekle</string>
+    <string name="subheading">Alt başlık</string>
+    <string name="make_subheading">Alt başlık yap</string>
+    <string name="make_heading">Başlık yap</string>
+    <string name="delete_heading">Başlığı sil</string>
+    <string name="heading_options">Başlık seçenekleri</string>
+    <string name="no_headings">Henüz başlık yok</string>
+    <string name="type_a_word">Kelime yaz</string>
+    <string name="type_to_search">Aradığın kelimeyi yaz</string>
+    <string name="search_results">sonuç</string>
 </resources>

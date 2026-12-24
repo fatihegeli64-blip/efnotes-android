@@ -1341,7 +1341,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     val currentUri: String? get() = state.document.path
 
     /** The bookmarks in page order; ones on the same page keep the order they were made in. */
-    val bookmarks: List<Bookmark> get() = state.document.bookmarks.sortedBy { it.page }
+    val bookmarks: List<Bookmark> get() = state.document.bookmarks.filter { !it.isHeading }.sortedBy { it.page }
+
+    /** Efnotes: the headings given to this note's pages, in page order. */
+    val headings: List<Bookmark> get() = state.document.bookmarks.filter { it.isHeading }.sortedBy { it.page }
 
     val controller: InteractionController = InteractionController(
         state,
@@ -4427,10 +4430,26 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         bookmarksChanged()
     }
 
+    /** Efnotes: give the page in view a heading of the note's contents, [level] 1 for one under another. */
+    fun addHeading(title: String, level: Int) {
+        state.document.bookmarks.add(Bookmark(state.currentPageIndex(), title, level))
+        bookmarksChanged()
+    }
+
+    fun setHeadingLevel(mark: Bookmark, level: Int) {
+        val found = state.document.bookmarks.firstOrNull { it === mark } ?: return
+        found.level = level
+        bookmarksChanged()
+    }
+
+    /** Efnotes: the months of a ready-made planner or journal and the note page of each of their days; null for any other note. */
+    fun plannerContents(): com.xnotes.core.util.PlannerContents? =
+        com.xnotes.core.util.PlannerContents.of(bookmarks.map { it.label to it.page }, state.document.pages.map { it.pdfPage })
+
     /** Bookmark page [index], or take its bookmarks off, with Undo, when it has some. */
     fun toggleBookmark(index: Int) {
         val marks = state.document.bookmarks
-        val taken = marks.withIndex().filter { it.value.page == index }
+        val taken = marks.withIndex().filter { it.value.page == index && !it.value.isHeading }
         if (taken.isEmpty()) {
             marks.add(Bookmark(index, appContext.getString(R.string.page_n, index + 1)))
         } else {
@@ -9143,7 +9162,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val cargo = com.xnotes.core.model.PageCargo.pack(doc, indices, textMeasurer)
         if (cargo.size == 0) return
         val pdf = doc.pdfFile?.takeIf { cargo.pdfIndices.isNotEmpty() }?.let { keepPdf(it) }
-        PageClipboard.put(PageClipboard.Clip(cargo, java.lang.ref.WeakReference(doc), pdf, cut))
+        val first = indices.min()
+        PageClipboard.put(PageClipboard.Clip(cargo, java.lang.ref.WeakReference(doc), pdf, cut, first + 1, pageAt(first)?.let(::cachedPageThumbnail)))
     }
 
     /** [file] under a second name in the PDF temp dir, else a copy, so it outlives its note; null when neither worked. */
@@ -9161,6 +9181,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      */
     fun pastePagesAfter(index: Int) {
         val clip = PageClipboard.clip ?: return
+        PageClipboard.offered = false
         val doc = state.document
         val cargo = clip.cargo
         when {
@@ -9212,7 +9233,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
         val firstAt = (index + 1).coerceIn(0, doc.pages.size)
         val cmds = pages.mapIndexed { n, page -> AddPage(doc, page, firstAt + n).also { it.redo() } }
-        for (b in marks) doc.bookmarks.add(Bookmark(firstAt + b.page, b.label))
+        for (b in marks) doc.bookmarks.add(b.copy(page = firstAt + b.page))
         history.push(CompositeCommand(cmds))
         afterPageEdit()
         goToPage(firstAt)
@@ -9304,7 +9325,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val pages = cargo.unpack(note, if (pdf != null) 0 else null, textMeasurer)
         if (cargo.cover) pages.firstOrNull()?.cover = true
         note.pages.addAll(pages)
-        note.bookmarks.addAll(cargo.bookmarks.map { Bookmark(it.page, it.label) })
+        note.bookmarks.addAll(cargo.bookmarks.map { it.copy() })
         val name = uniqueDocumentName(root, parentId, rawName, com.xnotes.core.util.DocumentKind.NOTE)
         val uri = createNoteFile(root, parentId, name) { codec.write(note, it) } ?: return null
         return MadeFile(uri, name)
@@ -9382,7 +9403,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 }
                 val offset = merged.pages.size
                 merged.pages.addAll(cargo.unpack(merged, base, textMeasurer))
-                for (b in cargo.bookmarks) merged.bookmarks.add(Bookmark(offset + b.page, b.label))
+                for (b in cargo.bookmarks) merged.bookmarks.add(b.copy(page = offset + b.page))
                 com.xnotes.core.text.FlowMerge.append(merged.flow, doc.flow, offset + flowStart(doc))
             }
             merged.pdfFile = pdf
@@ -9545,6 +9566,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     // --- side-panel page selection (multi-select) ---
 
     val canPastePages: Boolean get() = PageClipboard.clip != null
+
+    /** The pages the Pages tab's gaps offer to take, just put by; null when none wait. */
+    internal val pagesToPaste: PageClipboard.Clip? get() = PageClipboard.clip?.takeIf { PageClipboard.offered }
+
+    fun stopPastingPages() {
+        PageClipboard.offered = false
+    }
+
     val pageSelectionCount: Int get() = selectedPages.size
     val inPageSelectionMode: Boolean get() = selectedPages.isNotEmpty()
 

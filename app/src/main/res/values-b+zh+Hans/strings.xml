@@ -604,12 +604,9 @@
     <string name="back_share_as">分享为</string>
     <string name="image_png">图片（PNG）</string>
     <string name="back_save_as">另存为</string>
-    <string name="add_page">添加页面</string>
     <string name="insert_pdf">插入 PDF</string>
     <string name="erase_page">清空页面</string>
     <string name="erase">清空页面</string>
-    <string name="share_ellipsis">分享…</string>
-    <string name="rotate_ellipsis">旋转…</string>
     <string name="back_rotate">旋转</string>
     <string name="rotate_right">向右</string>
     <string name="rotate_left">向左</string>
@@ -618,12 +615,10 @@
     <string name="page_size_ellipsis">页面大小…</string>
     <string name="apply">应用</string>
     <string name="pdf_pages_keep_size">PDF 页面保持原有大小。</string>
-    <string name="save_as_ellipsis">另存为…</string>
     <string name="clear_selection">取消选择</string>
     <string name="save_as">另存为</string>
-    <string name="no_contents">— 没有目录 —</string>
     <string name="add_bookmark">添加书签</string>
-    <string name="no_bookmarks">— 没有书签 —</string>
+    <string name="no_bookmarks">还没有书签</string>
     <string name="add">添加</string>
     <string name="page_n">第 %1$d 页</string>
     <string name="expand_entry">展开</string>
@@ -1197,4 +1192,18 @@
     <string name="recent_colours">最近使用</string>
     <string name="rgb_fields">红、绿、蓝</string>
     <string name="audio_from_file">从文件添加音频</string>
+    <string name="paste_pages_here">粘贴到这里</string>
+    <string name="delete_page">删除页面</string>
+    <string name="bookmark_this_page">添加此页</string>
+    <string name="add_heading_here">为此页添加标题</string>
+    <string name="add_heading">添加标题</string>
+    <string name="subheading">子标题</string>
+    <string name="make_subheading">设为子标题</string>
+    <string name="make_heading">设为标题</string>
+    <string name="delete_heading">删除标题</string>
+    <string name="heading_options">标题选项</string>
+    <string name="no_headings">还没有标题</string>
+    <string name="type_a_word">输入文字</string>
+    <string name="type_to_search">输入要查找的文字</string>
+    <string name="search_results">个结果</string>
 </resources>

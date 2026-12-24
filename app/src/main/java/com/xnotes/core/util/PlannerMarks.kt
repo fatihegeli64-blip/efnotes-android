@@ -22,6 +22,15 @@ object PlannerMarks {
         }
     }
 
+    /** The month a bookmark [label] names in either language, or null. */
+    fun monthOf(label: String): Month? =
+        Month.entries.firstOrNull { label == month(it, TURKISH) || label == month(it, Locale.ENGLISH) }
+
+    /** Whether [label] marks one of the planner's own parts beside its months: the year, or the notes at its end. */
+    fun isPart(label: String): Boolean = label in PARTS
+
+    private val PARTS = setOf(year(true), year(false), "Notlar", "Notes")
+
     /** Whether a note whose first bookmark is [label] is one of ours. */
     fun isOne(label: String?): Boolean = label != null && label in ours
 }

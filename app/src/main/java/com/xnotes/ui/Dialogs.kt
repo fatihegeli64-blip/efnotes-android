@@ -241,7 +241,7 @@ internal fun ConfirmButtons(
 
 /**
  * A dialog's text field: a card under an optional [label], outlined in the accent while it is
- * typed in and in the danger colour over its [error]. More than one of [lines] makes it a box.
+ * typed in and in the danger colour over its [error], [end] written at its far side. More than one of [lines] makes it a box.
  */
 @Composable
 internal fun DialogField(
@@ -252,6 +252,7 @@ internal fun DialogField(
     error: String? = null,
     lines: Int = 1,
     autoFocus: Boolean = false,
+    end: String? = null,
     onDone: (() -> Unit)? = null,
     onEscape: (() -> Unit)? = null,
 ) {
@@ -305,7 +306,10 @@ internal fun DialogField(
                     if (placeholder != null && value.text.isEmpty()) {
                         Text(placeholder, color = palette.textDim.toComposeColor(), fontSize = 15.sp, lineHeight = 21.sp, maxLines = 1)
                     }
-                    inner()
+                    if (end == null) inner() else Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { inner() }
+                        Text(end, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+                    }
                 }
             },
         )
@@ -325,6 +329,7 @@ internal fun DialogField(
     error: String? = null,
     lines: Int = 1,
     autoFocus: Boolean = false,
+    end: String? = null,
     onDone: (() -> Unit)? = null,
     onEscape: (() -> Unit)? = null,
 ) {
@@ -340,6 +345,7 @@ internal fun DialogField(
         error = error,
         lines = lines,
         autoFocus = autoFocus,
+        end = end,
         onDone = onDone,
         onEscape = onEscape,
     )

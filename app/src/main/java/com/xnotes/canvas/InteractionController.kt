@@ -1405,7 +1405,7 @@ class InteractionController(
         if (marks.isEmpty()) return
         val dp = state.devicePxPerDp
         for (i in state.drawablePageRange()) {
-            if (marks.none { it.page == i }) continue
+            if (marks.none { it.page == i && !it.isHeading }) continue
             val ribbon = BookmarkCorner.ribbon(pageOnScreen(i) ?: continue, dp)
             r.fillPolygon(ribbon, chromeOver(shownPaper(i)))
         }
