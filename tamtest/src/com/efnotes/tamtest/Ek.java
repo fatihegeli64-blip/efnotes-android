@@ -47,6 +47,40 @@ final class Ek extends Ortak {
         bolum("kilit", this::kilitKaydi);
     }
 
+    /** Sıfırdan açılan uygulamada ilk sürükleme: sticker konur konmaz parmakla tutulur; hareketin ortası da görüntülenir. */
+    void ilkSurukleme() {
+        hazirla(K, "Kucuk1");
+        stickerKur();
+        for (int i = 0; i < 12; i++) {
+            String arac = i % 2 == 0 ? "Kaydır" : "Kalem";
+            s.sh("am force-stop " + Surucu.PKT); bekle(700);
+            s.baslat(false); acik = null; kitaplikBekle(20000); bekle(1200);
+            defterAc();
+            new Araclar(s).sec(arac);
+            if (!stickerKoy()) { de("ilk-kondu-" + i, false); continue; }
+            Rect m = magenta(); double[] a = son();
+            if (m == null || a == null) { de("ilk-kondu-" + i, false, "ekranda", String.valueOf(m)); continue; }
+            Rect[] orta = new Rect[1];
+            int tur = i;
+            s.kalkmadan = () -> { orta[0] = magenta(); s.resim("ilk-orta-" + tur); };
+            s.kaydir(m.centerX(), m.centerY(), m.centerX() - 60, m.centerY() + 150, 500);
+            String yol = s.sonYol;
+            bekle(1500);
+            Rect m2 = magenta(); double[] b = son();
+            de("ilk-surukleme-" + arac + "-" + i, m2 != null && Math.abs(m2.centerY() - m.centerY()) > 80, "yol", yol, "secili", s.var("Kilitle"),
+                    "ekranda", m.centerY(), "ortada", orta[0] == null ? -1 : orta[0].centerY(), "sonunda", m2 == null ? -1 : m2.centerY(), "once", yaz(a), "sonra", yaz(b));
+            if (m2 == null) continue;
+            if (Math.abs(m2.centerY() - m.centerY()) <= 80) {
+                s.kaydir(m2.centerX(), m2.centerY(), m2.centerX() - 60, m2.centerY() + 150, 500); bekle(1500);
+                Rect m3 = magenta();
+                s.not("ikinci-deneme", s.sonYol + (m3 == null ? " yok" : " " + m2.centerY() + " > " + m3.centerY()));
+                if (m3 != null) m2 = m3;
+            }
+            if (!s.var("Kilitle")) sec(m2, "Kalem");
+            s.dokunAd("Sil", 1500); bekle(1500);
+        }
+    }
+
     private void tutma() {
         for (String arac : new String[]{"Kaydır", "Kalem", "Kaydır", "Kalem"}) {
             defterAc();

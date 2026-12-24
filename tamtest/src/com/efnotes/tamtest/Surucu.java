@@ -433,11 +433,17 @@ final class Surucu {
         return MotionEvent.obtain(bas, SystemClock.uptimeMillis(), eylem, p.length, pp, pc, 0, 0, 1f, 1f, 0, 0, kaynak, 0);
     }
 
-    private void ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) {
+    private boolean ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) {
         MotionEvent e = olay(bas, eylem, p, arac, basinc);
-        ui.injectInputEvent(e, bekle);
+        boolean oldu = ui.injectInputEvent(e, bekle);
         e.recycle();
+        return oldu;
     }
+
+    /** Son [yol]'un cihaza nasıl vardığı: indirme kaç ms sürdü, hepsi kaç ms, kaç olay kabul edilmedi. */
+    String sonYol = "";
+    /** Parmak kalkmadan önce bir kez çalışır (hareketin ortasındaki resim için). */
+    Runnable kalkmadan;
 
     void dokun(float x, float y) { basKaldir(x, y, 45, PARMAK); }
 
@@ -460,7 +466,8 @@ final class Surucu {
     /** Noktalardan geçen tek hareket; ms toplam süre, sonunda tut kadar bekler. */
     void yol(float[][] n, long ms, int arac, long tut) {
         long t = SystemClock.uptimeMillis();
-        ver(t, MotionEvent.ACTION_DOWN, new float[][]{n[0]}, arac, 0.35f, true);
+        int red = ver(t, MotionEvent.ACTION_DOWN, new float[][]{n[0]}, arac, 0.35f, true) ? 0 : 1;
+        long indi = SystemClock.uptimeMillis() - t;
         int adim = (int) Math.max(2, ms / 8);
         for (int i = 1; i <= adim; i++) {
             float k = i / (float) adim * (n.length - 1);
@@ -470,10 +477,13 @@ final class Surucu {
             long hedef = t + i * ms / adim;
             long kal = hedef - SystemClock.uptimeMillis();
             if (kal > 0) SystemClock.sleep(kal);
-            ver(t, MotionEvent.ACTION_MOVE, p, arac, 0.35f + 0.4f * (float) Math.sin(Math.PI * i / adim), false);
+            if (!ver(t, MotionEvent.ACTION_MOVE, p, arac, 0.35f + 0.4f * (float) Math.sin(Math.PI * i / adim), false)) red++;
         }
+        long gitti = SystemClock.uptimeMillis() - t;
         if (tut > 0) SystemClock.sleep(tut);
-        ver(t, MotionEvent.ACTION_UP, new float[][]{n[n.length - 1]}, arac, 0f, true);
+        if (kalkmadan != null) { Runnable r = kalkmadan; kalkmadan = null; r.run(); }
+        if (!ver(t, MotionEvent.ACTION_UP, new float[][]{n[n.length - 1]}, arac, 0f, true)) red++;
+        sonYol = "indi " + indi + " gitti " + gitti + " kalkti " + (SystemClock.uptimeMillis() - t) + " red " + red;
     }
 
     void kaydir(float x1, float y1, float x2, float y2, long ms) { yol(new float[][]{{x1, y1}, {x2, y2}}, ms, PARMAK, 0); }

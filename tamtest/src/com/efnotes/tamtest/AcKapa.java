@@ -78,7 +78,11 @@ final class AcKapa extends Ortak {
             d = kapak(KITAP[3]);
             for (int i = 0; i < 5; i++) { s.dokun(d.x(), d.y()); bekle(ms / 6 + 20); }
             sakin("bes-dokunus-" + ms);
+            // Yavaş okunan defterde dokunuşların biri bekleme penceresini kapatıp öteki kitabı yeniden açabilir: iş bitince bakılır.
+            bekle(2500);
+            if (!kitaplikta()) kitapligaDon();
             d = kapak(KITAP[2]);
+            if (d == null) { s.not("kapak-yok", "acilirken-arka-plan-" + ms); s.resim("kapak-yok-" + ms); kitapligaDon(); continue; }
             s.dokun(d.x(), d.y()); bekle(ms); s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(900); s.baslat(false);
             sakin("acilirken-arka-plan-" + ms);
             ac(KITAP[2]); bekle(300); s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(700); s.baslat(false); bekle(700);

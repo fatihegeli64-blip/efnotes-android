@@ -16,6 +16,7 @@ final class Senaryolar {
             case "ek": new Ek(s).kos(); break;
             case "duzeltme": new Duzeltme(s).kos(); break;
             case "ekkanit": new Ek(s).kanit(); break;
+            case "ilksurukleme": new Ek(s).ilkSurukleme(); break;
             case "rafsoguk": new Kanit(s).rafSoguk(); break;
             case "baskakitap": new Kanit(s).baskaKitap(); break;
             case "oturum": new Kanit(s).oturum(); break;
