@@ -66,7 +66,16 @@ nobet() {
   done
 }
 nobet & NOB=$!
-SN=240 adb shell cmd package compile -m ${DERLE:-speed-profile} -f $PKT > /dev/null 2>&1
+# Derleme hâli: varsayılan yeni kurulmuş gibi (listesi daha işlenmemiş); speed hepsi derli; gece ise kurulup bir kez
+# açılmış ve tabletin gece bakımından geçmiş: APK'nın taşıdığı liste işte o zaman derlenir.
+if [ "${DERLE:-}" = gece ]; then
+  SN=60 adb shell monkey -p $PKT -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25
+  adb shell am force-stop $PKT
+  SN=600 adb shell cmd package bg-dexopt-job $PKT 2>&1 | tail -3
+else
+  SN=240 adb shell cmd package compile -m ${DERLE:-speed-profile} -f $PKT > /dev/null 2>&1
+fi
+SN=60 adb shell "dumpsys package dexopt | grep -A6 '\[$PKT\]'" | tee "$C/derleme.txt" | head -8
 de "senaryo başlıyor: $IS ${EK:-}"
 B=$(date +%s)
 if [ "$IS" = pencereolc ]; then

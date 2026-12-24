@@ -583,6 +583,16 @@ final class Surucu {
             for (double[] u : uzun) o.append(String.format(Locale.ROOT, "%+.0f:%.0f(d%.0f h%.0f y%.0f c%.0f) ", u[0] - t, u[1], u[2], u[3], u[4], u[5]));
             return o.toString().trim();
         }
+        /** Karelerin başladığı, ana iş parçacığının işini bitirdiği ve ekrana vardığı an (uptimeMillis). */
+        List<double[]> hepsi = new ArrayList<>();
+
+        /** [t] anından sonra başlayan ilk [n] kare: "başladı/iş bitti/ekranda", [t]'ye göre ms. */
+        String ilkler(long t, int n) {
+            StringBuilder o = new StringBuilder();
+            hepsi.sort((a, b) -> Double.compare(a[0], b[0]));
+            for (double[] u : hepsi) if (u[1] >= t && n-- > 0) o.append(String.format(Locale.ROOT, "%.0f/%.0f/%.0f ", u[0] - t, u[1] - t, u[2] - t));
+            return o.toString().trim();
+        }
         JSONObject json() { return j("kare", kare, "uiOrt", uiOrt, "uiP95", uiP95, "uiEn", uiEn, "ui16ustu", yavas16, "ui33ustu", yavas33, "ui100ustu", yavas100, "fpsYazilimGpu", fps, "enUzunAra", enUzunAra); }
     }
 
@@ -592,6 +602,7 @@ final class Surucu {
     Kare kareOku() {
         List<Double> uis = new ArrayList<>(), tum = new ArrayList<>();
         List<Long> vs = new ArrayList<>();
+        List<double[]> hepsi = new ArrayList<>();
         Set<Long> gorulen = new HashSet<>();
         String[] bas = null;
         boolean ic = false;
@@ -610,12 +621,13 @@ final class Surucu {
                 long hareket = al(bas, c, "AnimationStart"), yer = al(bas, c, "PerformTraversalsStart"), cizim = al(bas, c, "DrawStart");
                 uzun.add(new double[]{giris / 1e6, (sync - giris) / 1e6, (hareket - giris) / 1e6, (yer - hareket) / 1e6, (cizim - yer) / 1e6, (sync - cizim) / 1e6});
             }
-            if (bitis > giris) tum.add((bitis - giris) / 1e6);
+            if (bitis > giris) { tum.add((bitis - giris) / 1e6); hepsi.add(new double[]{giris / 1e6, sync / 1e6, bitis / 1e6}); }
             vs.add(bitis);
         }
         Kare k = new Kare();
         k.kare = uis.size();
         k.uzun = uzun;
+        k.hepsi = hepsi;
         if (k.kare == 0) return k;
         for (double u : uis) { k.uiOrt += u / k.kare; k.uiEn = Math.max(k.uiEn, u); if (u > 16.7) k.yavas16++; if (u > 33.4) k.yavas33++; if (u > 100) k.yavas100++; }
         List<Double> sirali = new ArrayList<>(uis);

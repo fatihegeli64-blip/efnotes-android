@@ -84,7 +84,7 @@ final class Secim extends Ortak {
         long t = s.sonDokunus;
         bekle(1800);
         Surucu.Kare k = s.kareOku();
-        s.not("secim-sade", Surucu.j("ne", ne, "hal", hal, "tur", tur, "uiEn", k.uiEn, "uiOrt", k.uiOrt, "kare", k.kare, "tumOrt", k.tumOrt, "uzunlar", k.uzunlar(t)));
+        s.not("secim-sade", Surucu.j("ne", ne, "hal", hal, "tur", tur, "uiEn", k.uiEn, "uiOrt", k.uiOrt, "kare", k.kare, "tumOrt", k.tumOrt, "ilkler", k.ilkler(t, 5), "uzunlar", k.uzunlar(t)));
     }
 
     private void sade(String hal, int tur) {
