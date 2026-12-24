@@ -31,6 +31,16 @@ class Touches(private val ctrl: InteractionController) {
         }
     }
 
+    /** The fingers go through [ways] while the app is busy: one event brings it all, the last place as where they are. */
+    fun dragWhileBusy(ways: List<Map<Int, Pt>>) = apply {
+        val past = ways.map { way ->
+            now += 8
+            for ((id, p) in way) down[id] = MotionEvent.Finger(id, p.x, p.y, down.getValue(id).toolType)
+            down.values.toList()
+        }
+        ctrl.onTouch(MotionEvent(MotionEvent.ACTION_MOVE, 0, past.last(), since, now, 0, past.dropLast(1)))
+    }
+
     fun lift(id: Int, takenBack: Boolean = false) = apply {
         now += 10
         send(if (down.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP, id, if (takenBack) MotionEvent.FLAG_CANCELED else 0)

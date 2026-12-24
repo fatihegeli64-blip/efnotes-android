@@ -343,6 +343,29 @@ class StickerTouchTest {
         assertEquals(100.0, sticker.rect.w, 1.0)
     }
 
+    /** A frame that comes late, as the fingers set off, takes nothing off the turn: every place they were counts. */
+    @Test
+    fun aTurnBegunWhileTheAppIsBusyIsNotCutShort() {
+        val mid = at(450.0, 680.0)
+        fun two(deg: Int): Map<Int, Pt> {
+            val r = Math.toRadians(deg.toDouble())
+            val d = Pt(cos(r), sin(r)) * 150.0
+            return mapOf(0 to mid - d, 1 to mid + d)
+        }
+        fun angleAfter(busy: Boolean): Double {
+            sticker.angle = 0.0
+            ctrl.selectPlaced(0, listOf(sticker))
+            touch.press(0, two(0).getValue(0)).press(1, two(0).getValue(1))
+            if (busy) touch.dragWhileBusy((1..200).map { two(it) }) else turn(mid, 300.0, 1, 200)
+            turn(mid, 300.0, 201, 240)
+            touch.lift(1).lift(0)
+            return Math.toDegrees(sticker.angle)
+        }
+        val smooth = angleAfter(busy = false)
+        assertTrue("$smooth", smooth > 210.0 || smooth in -150.0..-110.0)
+        assertEquals(smooth, angleAfter(busy = true), 1e-6)
+    }
+
     // --- a sticker so small that its handles' reach used to cover all of it ---
 
     private fun small(turn: Double = 0.0): ImageItem {

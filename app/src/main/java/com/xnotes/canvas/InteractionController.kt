@@ -2869,6 +2869,8 @@ class InteractionController(
 
     private fun pointerAt(e: MotionEvent, index: Int) = Pt(e.getX(index).toDouble(), e.getY(index).toDouble())
 
+    private fun historicalAt(e: MotionEvent, index: Int, h: Int) = Pt(e.getHistoricalX(index, h).toDouble(), e.getHistoricalY(index, h).toDouble())
+
     private fun beginItemPinch(e: MotionEvent): Boolean {
         if (e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER || e.getToolType(1) != MotionEvent.TOOL_TYPE_FINGER) return false
         if (!beginItemPinch(pointerAt(e, 0), pointerAt(e, 1), together = e.eventTime - e.downTime <= TOGETHER_MS)) return false
@@ -2945,13 +2947,13 @@ class InteractionController(
     private fun extendItemPinch(e: MotionEvent) {
         val a = e.findPointerIndex(itemPinchA)
         val b = e.findPointerIndex(itemPinchB)
-        if (a >= 0 && b >= 0) extendItemPinch(pointerAt(e, a), pointerAt(e, b))
-    }
-
-    private fun extendItemPinch(a: Pt, b: Pt) {
+        if (a < 0 || b < 0) return
         val pinch = itemPinch ?: return
         val caught = pinch.caught
-        if (!pinch.move(a, b)) return
+        // Where the fingers were while the last frame was busy counts too: a turn is measured from the moment they
+        // left the still zone, and a late first frame used to take all they had turned by then off it.
+        for (h in 0 until e.historySize) pinch.move(historicalAt(e, a, h), historicalAt(e, b, h))
+        if (!pinch.move(pointerAt(e, a), pointerAt(e, b))) return
         if (pinch.caught && !caught) onHaptic()
         selObb = pinch.result
         bakeTransform(pinch.transform.compose(itemPinchBefore))
