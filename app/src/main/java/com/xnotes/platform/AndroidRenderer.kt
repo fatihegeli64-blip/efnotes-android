@@ -450,6 +450,8 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
     override var standsIn = false
         private set
 
+    override fun solid(image: ImageData): Boolean = ImageDecoder.solid(image.file.path)
+
     /** What drawing a formula that is not set yet does; the live canvas queues it rather than waits. */
     var mathPace = MathRendering.Pace.WAIT
 

@@ -34,9 +34,10 @@ class PictureAtHandTest {
         override fun drawImage(image: ImageData, dest: Rect, orientation: Int, angle: Double, flip: Flip, part: Rect?) {
             if (hasty) { shelf.hasty++; if (!shelf.atHand) standsIn = true } else shelf.read++
         }
+        override fun solid(image: ImageData) = shelf.solid
     }
 
-    private class Shelf { var atHand = true; var hasty = 0; var read = 0 }
+    private class Shelf { var atHand = true; var solid = false; var hasty = 0; var read = 0 }
 
     private class Surface(override val width: Int, override val height: Int, private val shelf: Shelf) : RasterSurface {
         override val devicePixelRatio = 1.0
@@ -200,5 +201,38 @@ class PictureAtHandTest {
         assertEquals(1, st.layersOf(page).count { it.built() > 0 })
         settle()
         assertFalse(band(st).stale)
+    }
+
+    @Test
+    fun `of photos piled up only the top one is painted, whoever paints them`() {
+        page.items.clear()
+        repeat(7) { page.items.add(photo(10.0, 10.0)) }
+        shelf.solid = true
+        shelf.read = 0
+        val st = state(vw = 100)
+        assertEquals("the page's own picture", 1, shelf.read)
+        shelf.read = 0
+        st.requestSharpViewport()
+        settle()
+        assertTrue("the sharp view, band by band", shelf.read in 1..st.document.pages.size * 8)
+        shelf.hasty = 0
+        st.repairRegion(page, page.items[0].paintBounds())
+        val painted = shelf.hasty
+        shelf.solid = false
+        shelf.hasty = 0
+        st.repairRegion(page, page.items[0].paintBounds())
+        assertEquals("a tap", painted * 7, shelf.hasty)
+    }
+
+    @Test
+    fun `a photo lifted off the pile covers nothing there`() {
+        page.items.clear()
+        repeat(2) { page.items.add(photo(10.0, 10.0)) }
+        shelf.solid = true
+        val st = state()
+        st.isLiftedItem = { it === page.items[1] }
+        shelf.hasty = 0
+        st.repairRegion(page, page.items[1].paintBounds())
+        assertEquals("the one under it shows now", 1, shelf.hasty)
     }
 }

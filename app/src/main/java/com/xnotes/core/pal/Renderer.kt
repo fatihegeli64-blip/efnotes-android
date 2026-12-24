@@ -248,6 +248,9 @@ interface Renderer {
     /** Efnotes: whether [drawImage] had to draw another size of a picture, or nothing, for want of time to read its file; what was drawn is to be drawn again. */
     val standsIn: Boolean get() = false
 
+    /** Efnotes: whether [drawImage] would leave nothing of what is under [image] to be seen, as far as that is known without reading its file. */
+    fun solid(image: ImageData): Boolean = false
+
     fun drawText(text: String, rect: Rect, font: FontSpec, color: Rgba, flags: TextFlags = TextFlags())
 
     /**

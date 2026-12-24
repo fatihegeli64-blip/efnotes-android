@@ -94,6 +94,9 @@ object ImageDecoder {
         return bmp
     }
 
+    /** Efnotes: whether the picture at [path] is known to have no see-through part. One known always has something at hand to draw. */
+    fun solid(path: String): Boolean = glimpses.get(path)?.hasAlpha() == false
+
     /** Efnotes: [bmp] small enough to be kept for a long time. */
     private fun glimpse(bmp: Bitmap): Bitmap {
         val long = max(bmp.width, bmp.height)

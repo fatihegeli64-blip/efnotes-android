@@ -4,6 +4,7 @@ import com.xnotes.core.geometry.Affine
 import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.CanvasItem
+import com.xnotes.core.model.CoveredPictures
 import com.xnotes.core.model.Document
 import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.Page
@@ -1791,7 +1792,8 @@ class CanvasState(
         val f = fade
         InkFade.paint(items.under, r, f, { it.paintBounds().intersects(held) }) { it.paint(r) }
         if (includeFlow) paintFlow?.invoke(page, r, held)
-        InkFade.paint(items.over, r, f, { it.paintBounds().intersects(held) }) { it.paint(r) }
+        val hidden = if (f == null) CoveredPictures.of(items.over, held, r) else emptySet()
+        InkFade.paint(items.over, r, f, { it.paintBounds().intersects(held) && it !in hidden }) { it.paint(r) }
         noteGeometryBuilt(page)
         return Band(surface)
     }
@@ -2183,8 +2185,8 @@ class CanvasState(
      * thread; what a zoom left behind goes, and what replaced it stands in should the view go back.
      */
 
-    /** Whether the sharp view covers the screen for the very view it was rendered for. */
-    private fun underSharp(): Boolean = sharpViewportBlit()?.let { it.scale == 1.0 && it.dx == 0.0 && it.dy == 0.0 } == true
+    /** Whether the sharp view covers the screen for the very view it was rendered for, with no room open over it. */
+    private fun underSharp(): Boolean = roomView == null && sharpViewportBlit()?.let { it.scale == 1.0 && it.dx == 0.0 && it.dy == 0.0 } == true
 
     private fun PageLayer.holds(rect: Rect): Boolean = grid.meeting(rect, held = true).all { bands[it] != null }
 
@@ -2230,8 +2232,11 @@ class CanvasState(
             InkFade.paint(page.items.subList(0, n), r, f, { !isLiftedItem(it) && it.paintBounds().intersects(region) }) { it.paint(r) }
             paintFlow?.invoke(page, r, region)
         }
-        InkFade.paint(page.items.subList(n, page.items.size), r, f, {
-            !isLiftedItem(it) && !it.isHighlighterInk() && it.paintBounds().intersects(region)
+        val over = page.items.subList(n, page.items.size)
+        // What is lifted out is not there to cover anything.
+        val hidden = if (f == null) CoveredPictures.of(over.filter { it is ImageItem && !isLiftedItem(it) }, region, r) else emptySet()
+        InkFade.paint(over, r, f, {
+            !isLiftedItem(it) && !it.isHighlighterInk() && it.paintBounds().intersects(region) && it !in hidden
         }) { it.paint(r) }
     }
 
@@ -2811,7 +2816,8 @@ class CanvasState(
             if (withFlow && d.region.w > 0.0 && d.region.h > 0.0) {
                 paintFlow?.invoke(d.page, ri, d.region)
             }
-            InkFade.paint(d.items.over, ri, f) { it.paint(ri) }
+            val hidden = if (f == null) CoveredPictures.of(d.items.over, d.region, ri) else emptySet()
+            InkFade.paint(d.items.over, ri, f, { it !in hidden }) { it.paint(ri) }
             ri.restore()
         }
     }

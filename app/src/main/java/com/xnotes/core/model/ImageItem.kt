@@ -57,6 +57,12 @@ class ImageItem(
         }
     }
 
+    /** Efnotes: whether all of the shape with [corners] lies under this picture's box, turned as it is. */
+    fun covers(corners: List<Pt>): Boolean = corners.all {
+        val p = unturn(it)
+        p.x >= rect.left - SLACK && p.x <= rect.right + SLACK && p.y >= rect.top - SLACK && p.y <= rect.bottom + SLACK
+    }
+
     /** Efnotes: the px the whole of [image], as stored, spans when this is drawn at [scale] px to a page unit. */
     fun boxAt(scale: Double): Pair<Int, Int> {
         val turned = orientation % 180 != 0
@@ -126,6 +132,9 @@ class ImageItem(
 
     companion object {
         const val KIND = "image"
+
+        /** What turning a point back and forth may put it off by. */
+        private const val SLACK = 1e-6
     }
 }
 
