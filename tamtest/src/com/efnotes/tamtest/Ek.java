@@ -120,10 +120,16 @@ final class Ek extends Ortak {
         float x = w * .92f, y = h * .70f;
         s.kaydir(x, y, x - 4, y, 60); bekle(1500);
         boolean kalkti = !s.var("Kilitle");
-        int[] kaymis = sayfaResmi();
+        // Çekili kalan sayfa beklemekle düzelmez, ancak yeni bir dokunuşla döner. Dönmekte olan ise yavaş emülatörde birkaç
+        // saniye sürebilir: dokunmadan 5 saniye bakılır, sonuncusu dokunuştan sonraki görüntünün aynısı olmalıdır.
+        List<int[]> bakis = new ArrayList<>();
+        for (int i = 0; i < 4; i++) { bakis.add(sayfaResmi()); s.resim("kaymis-" + ad + "-" + i); if (i < 3) bekle(1200); }
         s.dokun(x, y); bekle(1500);
-        double f = Surucu.fark(kaymis, sayfaResmi());
-        de("kayan-dokunusta-sayfa-cekili-kalmaz-" + ad, secili && kalkti && f < .005, "seciliydi", secili, "kalkti", kalkti, "fark", f);
+        int[] durgun = sayfaResmi();
+        StringBuilder farklar = new StringBuilder();
+        for (int[] b : bakis) farklar.append(String.format(java.util.Locale.US, "%.3f ", Surucu.fark(b, durgun)));
+        double f = Surucu.fark(bakis.get(bakis.size() - 1), durgun);
+        de("kayan-dokunusta-sayfa-cekili-kalmaz-" + ad, secili && kalkti && f < .005, "seciliydi", secili, "kalkti", kalkti, "fark", f, "bakislar", farklar.toString().trim());
         s.resim("kayan-dokunus-" + ad);
         int[] once = sayfaResmi();
         String yakin = cift(once, true, () -> { s.dokun(x - 60, y); SystemClock.sleep(60); s.kaydir(x - 60, y, x - 64, y, 40); });
