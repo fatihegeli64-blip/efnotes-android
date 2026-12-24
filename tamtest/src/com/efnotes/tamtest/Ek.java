@@ -554,7 +554,21 @@ final class Ek extends Ortak {
         de("yakinken-goruneni-ortalar", k && m != null && Math.abs(m.centerX() - w / 2) < w * .2 && Math.abs(m.centerY() - h / 2) < h * .15, "ekranda", String.valueOf(m));
         boolean sil = s.dokunAd("Sil", 1500);
         bekle(900);
-        de("secimden-silinir", sil && magenta() == null);
+        boolean gitti = magenta() == null;
+        long t0 = simdi();
+        while (!gitti && magenta() != null && simdi() - t0 < 8000) bekle(50);
+        s.not("silinince-kaybolma", sil + (gitti ? " bekleme-icinde" : " +" + (simdi() - t0) + " ms"));
+        de("secimden-silinir", sil && gitti);
+        for (int n = 0; sil && n < 6; n++) {
+            if (!stickerKoy() || magenta() == null) { s.not("sil-tekrar-konmadi", n); continue; }
+            Surucu.Dugum d = s.bekle("Sil", 1500);
+            if (d == null) { s.not("sil-tekrar-dugme-yok", n); continue; }
+            long t1 = simdi();
+            s.dokun(d.x(), d.y());
+            while (magenta() != null && simdi() - t1 < 8000) bekle(20);
+            s.not("sil-suresi", simdi() - t1);
+            bekle(900);
+        }
         sigdir();
     }
 

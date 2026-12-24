@@ -2,369 +2,96 @@
  "apk_calismasi": "51626099091",
  "isler": [
   {
-   "ad": "foto-main-1",
-   "is": "foto",
-   "sure": "3600",
+   "ad": "agir-main-1",
+   "is": "fotoagir",
+   "sure": "4500",
    "ek": "",
    "ekran": "1200 1920 270",
    "apk": "51571119507",
    "derle": "gece"
   },
   {
-   "ad": "foto-main-2",
-   "is": "foto",
-   "sure": "3600",
+   "ad": "agir-main-2",
+   "is": "fotoagir",
+   "sure": "4500",
    "ek": "",
    "ekran": "1200 1920 270",
    "apk": "51571119507",
    "derle": "gece"
   },
   {
-   "ad": "foto-son-1",
-   "is": "foto",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "apk": "51626099091",
-   "derle": "gece"
-  },
-  {
-   "ad": "foto-son-2",
-   "is": "foto",
-   "sure": "3600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "apk": "51626099091",
-   "derle": "gece"
-  },
-  {
-   "ad": "temel-tam-son-1",
-   "is": "temel",
-   "sure": "6600",
-   "ek": "",
-   "ekran": "1200 1920 270",
-   "apk": "51626099091",
-   "derle": "gece"
-  },
-  {
-   "ad": "profil-7gun",
-   "is": "profil",
-   "sure": "19500",
-   "ek": "-e dakika 4"
-  },
-  {
-   "ad": "rastgele-11",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 11 -e adim 750"
-  },
-  {
-   "ad": "rastgele-29",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 29 -e adim 750"
-  },
-  {
-   "ad": "rastgele-47",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 47 -e adim 750"
-  },
-  {
-   "ad": "rastgele-83",
-   "is": "rastgele",
-   "sure": "10800",
-   "ek": "-e tohum 83 -e adim 750"
-  },
-  {
-   "ad": "senaryo-1",
-   "is": "senaryo",
-   "sure": "10800",
-   "ek": "-e tur 25 -e tohum 7"
-  },
-  {
-   "ad": "senaryo-2",
-   "is": "senaryo",
-   "sure": "10800",
-   "ek": "-e tur 25 -e tohum 101"
-  },
-  {
-   "ad": "senaryo-3",
-   "is": "senaryo",
-   "sure": "10800",
-   "ek": "-e tur 25 -e tohum 202"
-  },
-  {
-   "ad": "senaryo-4",
-   "is": "senaryo",
-   "sure": "10800",
-   "ek": "-e tur 25 -e tohum 303"
-  },
-  {
-   "ad": "ackapa-1000",
-   "is": "ackapa",
-   "sure": "19500",
-   "ek": "-e tur 1000"
-  },
-  {
-   "ad": "siki-5",
-   "is": "sikirastgele",
-   "sure": "5400",
-   "ek": "-e tohum 5 -e adim 120"
-  },
-  {
-   "ad": "siki-77",
-   "is": "sikirastgele",
-   "sure": "7200",
-   "ek": "-e tohum 77 -e adim 200"
-  },
-  {
-   "ad": "buyuk",
-   "is": "buyuk",
-   "sure": "7200",
-   "ek": ""
-  },
-  {
-   "ad": "navigasyon",
-   "is": "navigasyon",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "menudefter",
-   "is": "menudefter",
-   "sure": "5400",
-   "ek": ""
-  },
-  {
-   "ad": "altdefter",
-   "is": "altdefter",
+   "ad": "agir-son-1",
+   "is": "fotoagir",
    "sure": "4500",
    "ek": "",
-   "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
+   "ekran": "1200 1920 270",
+   "apk": "51626099091",
+   "derle": "gece"
   },
   {
-   "ad": "ek",
+   "ad": "agir-son-2",
+   "is": "fotoagir",
+   "sure": "4500",
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51626099091",
+   "derle": "gece"
+  },
+  {
+   "ad": "ek-son-1",
    "is": "ek",
    "sure": "4500",
    "ek": "",
-   "ekran": "1200 1920 270"
+   "ekran": "1200 1920 270",
+   "apk": "51626099091"
   },
   {
-   "ad": "menukitaplik",
-   "is": "menukitaplik",
+   "ad": "ek-son-2",
+   "is": "ek",
    "sure": "4500",
-   "ek": ""
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51626099091"
   },
   {
-   "ad": "altkitaplik",
-   "is": "altkitaplik",
+   "ad": "ek-son-3",
+   "is": "ek",
    "sure": "4500",
-   "ek": ""
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51626099091"
   },
   {
-   "ad": "altayar",
-   "is": "altayar",
+   "ad": "ek-main-1",
+   "is": "ek",
    "sure": "4500",
-   "ek": ""
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51571119507"
   },
   {
-   "ad": "ayardayanik",
-   "is": "ayardayanik",
+   "ad": "ek-main-2",
+   "is": "ek",
    "sure": "4500",
-   "ek": ""
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51571119507"
   },
   {
-   "ad": "ayar-cubuk",
-   "is": "ayarlar",
+   "ad": "ek-main-3",
+   "is": "ek",
    "sure": "4500",
-   "ek": "-e sayfa Araç_çubuğu,Kalem"
-  },
-  {
-   "ad": "ayar-dokunma",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"
+   "ek": "",
+   "ekran": "1200 1920 270",
+   "apk": "51571119507"
   },
   {
    "ad": "ayar-gorunum",
    "is": "ayarlar",
    "sure": "4500",
    "ek": "-e sayfa Görünüm",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ayar-dosya",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"
-  },
-  {
-   "ad": "ayar-yeni",
-   "is": "ayarlar",
-   "sure": "4500",
-   "ek": "-e sayfa Yeni_defterler,Metin_ve_kod"
-  },
-  {
-   "ad": "araclar",
-   "is": "araclar",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "sayfalar",
-   "is": "sayfalar",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "kitaplik",
-   "is": "kitaplik",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "etki",
-   "is": "etki",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "kesinti",
-   "is": "kesinti",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "kayip",
-   "is": "kayip",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "yarimkayit",
-   "is": "yarimkayit",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "oturum",
-   "is": "oturum",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "baskakitap",
-   "is": "baskakitap",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "arkaplan",
-   "is": "arkaplan",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "raf",
-   "is": "raf",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "rafsoguk",
-   "is": "rafsoguk",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "gerial",
-   "is": "gerial",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "kanit",
-   "is": "kanit",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "duzeltme",
-   "is": "duzeltme",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "ekkanit",
-   "is": "ekkanit",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ek-kucuk",
-   "is": "ek",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "ilksurukleme",
-   "is": "ilksurukleme",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "ilksurukleme-buyuk",
-   "is": "ilksurukleme",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "pencere",
-   "is": "pencere",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "pencere-kucuk",
-   "is": "pencere",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "masa",
-   "is": "masa",
-   "sure": "4500",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "solmenu",
-   "is": "solmenu",
-   "sure": "2700",
-   "ek": "-e tur 100"
-  },
-  {
-   "ad": "kesif",
-   "is": "kesif",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
-   "ad": "acilis",
-   "is": "acilis",
-   "sure": "1800",
-   "ek": "",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "film",
-   "is": "film",
-   "sure": "1200",
-   "ek": ""
+   "ekran": "1200 1920 270",
+   "apk": "51626099091"
   }
  ]
 }

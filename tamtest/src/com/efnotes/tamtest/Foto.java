@@ -123,6 +123,32 @@ final class Foto extends Ortak {
         if (ac("Foto") >= 0) { bekle(8000); s.resim("foto-yeniden-acildi"); kitapligaDon(); }
     }
 
+    /**
+     * Sayfayı kaplayan yedi fotoğraf, ekranda tam boylarının istendiği yakınlıkta: hazır tutulan yere birlikte sığmazlar.
+     * Uygulama donmadan seçilebilmeli, sonunda net durmalı.
+     */
+    void agir() {
+        t.defter = "FotoAgir";
+        hazirla("FotoAgir");
+        int anr0 = anr();
+        if (ac("FotoAgir") < 0) { s.denetle("foto", "defter-acilir", false); return; }
+        bekle(9000);
+        s.kistir(w * .2f, h * .365f, 100, 340, Math.PI / 2, Math.PI / 2, w * .49f, 0, 1000); bekle(12000);
+        if (new Araclar(s).sec("Seç") == null) s.not("arac-yok", "Seç");
+        bekle(2500);
+        s.resim("agir-acik");
+        izle = 15000;
+        sec("agir-foto-secme", new int[]{0, 3, 6, 1}, null);
+        s.resim("agir-secildi");
+        s.not("donma-secince", anr() - anr0);
+        sec("agir-donunce-foto-secme", new int[]{2, 6}, () -> { s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(2500); s.baslat(false); defterBekle(8000); bekle(1500); });
+        s.resim("agir-son");
+        s.not("bellek-FotoAgir", s.bellek());
+        int donma = anr() - anr0;
+        s.denetle("foto", "yanit-vermiyor-cikmaz", donma == 0, "kac", donma);
+        s.denetle("foto", "ayakta", s.ayakta("fotoagir"));
+    }
+
     private boolean bizde() { String o = ""; for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l; return o.contains(Surucu.PKT); }
 
     private void galeriden(int i) {
