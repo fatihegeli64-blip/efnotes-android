@@ -84,7 +84,35 @@ final class Pencere extends Ortak {
         // Kayma yarım kalıp lastik gibi uzayan sayfa birebir üst üste gelmez: orada gölge resimden bakılır.
         boolean uzadi = !kayar && enAz > 1.5;
         if (uzadi) s.not("golge-uzadi-" + ad, "kayma " + iyi + " ortFark " + enAz);
-        else s.denetle("pencere", "golge-" + ad, (!kayar || iyi > 8) && pay < 0.05, "kayma", iyi, "ortFark", enAz, "farkliYuzde", pay, "enCokFark", enCok);
+        else {
+            double koyulma = koyulma(p, q, en, x0, gen, y0 + iyi, y1, iyi);
+            s.denetle("pencere", "golge-" + ad, (!kayar || iyi > 8) && koyulma <= 1, "kayma", iyi, "koyulma", koyulma, "ortFark", enAz, "farkliYuzde", pay, "enCokFark", enCok);
+        }
+    }
+
+    /**
+     * Düz yüzeylerin kayınca en çok değişen 24x24 parçası, renk başına 0-255 basamak. Gölge düz yüzeyi toptan koyultur;
+     * yarım piksel kayan harf kenarı ve renk geçişinin noktalanması ise ortalamada kaybolur, onlar gölge değildir.
+     */
+    static double koyulma(int[] p, int[] q, int en, int x0, int gen, int y0, int y1, int kayma) {
+        final int c = 24;
+        double enCok = 0;
+        for (int by = y0; by + c <= y1; by += c) for (int bx = x0; bx + c <= x0 + gen; bx += c) {
+            long t = 0; int n = 0;
+            for (int y = by; y < by + c; y++) for (int x = bx; x < bx + c; x++) {
+                if (!duz(p, en, x, y) || !duz(q, en, x, y - kayma)) continue;
+                int a = p[y * en + x], b = q[(y - kayma) * en + x];
+                t += (a >> 16 & 255) + (a >> 8 & 255) + (a & 255) - (b >> 16 & 255) - (b >> 8 & 255) - (b & 255); n++;
+            }
+            if (n > c * c / 4) enCok = Math.max(enCok, Math.abs(t / 3.0 / n));
+        }
+        return enCok;
+    }
+
+    private static boolean duz(int[] p, int en, int x, int y) {
+        int m = p[y * en + x];
+        for (int i = 1; i <= 4; i++) if (ayrim(m, p[y * en + x + i]) > 6 || ayrim(m, p[y * en + x - i]) > 6 || ayrim(m, p[(y + i) * en + x]) > 6 || ayrim(m, p[Math.max(0, y - i) * en + x]) > 6) return false;
+        return true;
     }
 
     /** Üç rengin toplam farkı. */
@@ -136,10 +164,16 @@ final class Pencere extends Ortak {
         acik = ad;
         s.resim("yeni-defter");
         for (int i = 0; i < 4; i++) { ileri(); bekle(1500); }
-        yaz(8, w * .56f, h * .42f);
+        // Boş sayfalar birbirinin aynıdır: kalınan sayfa ancak üstündeki yazıdan tanınır.
+        int[] bos = sayfaResmi();
+        new Araclar(s).sec("Kalem");
+        yaz(18, w * .56f, h * .42f);
         bekle(2200);
+        new Araclar(s).sec("Kaydır");
+        bekle(700);
         int[] kalinan = sayfaResmi();
         s.resim("kalinan-sayfa");
+        s.denetle("pencere", "kalinan-sayfada-yazi-var", Surucu.fark(bos, kalinan) > .4, "fark", Surucu.fark(bos, kalinan));
         for (int tur = 0; tur < 3; tur++) {
             s.kareSifirla();
             long kapanis = kapat();
@@ -157,12 +191,13 @@ final class Pencere extends Ortak {
             boolean[] penceresiz = new boolean[kare.length];
             long gorundu = -1, gitti = -1;
             for (int i = 0; i < kare.length; i++) {
-                boolean var = s.ekran().stream().anyMatch(n -> n.isim().contains("hazırlanıyor"));
-                if (var && gorundu < 0) gorundu = simdi() - t;
-                if (!var && gorundu >= 0 && gitti < 0) { gitti = simdi() - t; bekle(200); }
-                penceresiz[i] = gitti >= 0;
+                // Pencere bir iki saniye durur; yazı ağacı yavaş cihazda o kadar sürede gelmiyor, resimden tanınır.
                 kare[i] = s.tamResim();
-                bekle(20);
+                boolean var = hazirlaniyor(kare[i]);
+                if (var && gorundu < 0) gorundu = simdi() - t;
+                if (!var && kare[i] != null && gorundu >= 0 && gitti < 0) gitti = simdi() - t;
+                penceresiz[i] = gitti >= 0;
+                bekle(60);
             }
             int ilkKapak = -1;
             for (int i = 0; i < kare.length && ilkKapak < 0; i++) if (penceresiz[i]) ilkKapak = i;
@@ -186,15 +221,30 @@ final class Pencere extends Ortak {
             }
             s.denetle("pencere", "kapak-ciplak-gorunmez-" + tur, ciplak < 0.5, "beyazYuzde", ciplak, "kare", cok);
             double kimildama = Surucu.fark(ilk, sonra), sayfadan = Surucu.fark(sonra, kalinan);
-            s.denetle("pencere", "kapakta-bekler-" + tur, acildi && kimildama < .5 && sayfadan > 5, "kimildama", kimildama, "sayfadanFark", sayfadan, "acilisMs", acilis, "kapanisMs", kapanis, "acilisUiEn", ak.uiEn, "kapanisUiEn", kk.uiEn);
+            s.denetle("pencere", "kapakta-bekler-" + tur, acildi && kimildama < .5 && sayfadan > 5, "kimildama", kimildama, "sayfadanFark", sayfadan, "acilisMs", acilis, "kapanisMs", kapanis, "acilisUiEn", ak.uiEn, "acilisUzunlar", ak.uzunlar(t), "gorunduMs", gorundu, "gittiMs", gitti, "kapanisUiEn", kk.uiEn);
             ileri(); bekle(2600);
             double donus = Surucu.fark(sayfaResmi(), kalinan);
             s.resim("cevrilince-" + tur);
-            s.denetle("pencere", "kapak-cevrilince-kalinan-sayfa-" + tur, donus < 1.5, "fark", donus);
+            s.denetle("pencere", "kapak-cevrilince-kalinan-sayfa-" + tur, donus < .3, "fark", donus);
         }
         // Açılırken Geri: rafta kalır, uygulamadan çıkmaz.
         kapat(); bekle(1200);
         kitapligaDon();
+    }
+
+    /** "Hazırlanıyor" penceresi: ortada beyaz kart, çevresi kararmış. */
+    private static boolean hazirlaniyor(Bitmap b) {
+        return b != null && acik(b, .02f, .80f, .12f, .94f) < 150 && acik(b, .275f, .38f, .30f, .50f) > 215;
+    }
+
+    /** Resmin verilen parçasının ortalama aydınlığı, 0-255. */
+    private static double acik(Bitmap b, float x0, float y0, float x1, float y1) {
+        int x = (int) (b.getWidth() * x0), y = (int) (b.getHeight() * y0), g = (int) (b.getWidth() * (x1 - x0)), v = (int) (b.getHeight() * (y1 - y0));
+        int[] p = new int[g * v];
+        b.getPixels(p, 0, g, x, y, g, v);
+        long t = 0;
+        for (int c : p) t += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+        return t / 3.0 / p.length;
     }
 
     /** Kapağın durduğu yerde boş kâğıt beyazı, yüzde: bordo kapakta, masada ve rafın boş yerinde hiç yok. */

@@ -25,13 +25,14 @@ final class AcKapa extends Ortak {
             String k = i <= 100 ? KITAP[0] : KITAP[r.nextInt(KITAP.length)];
             boolean olc = i % 5 == 0;
             if (olc) s.kareSifirla();
-            long t = ac(k);
+            long t0 = simdi(), t = ac(k);
             if (t < 0) { acilmadi++; s.denetle("ackapa", "acilmadi-" + i, false, "defter", k); kitapligaDon(); continue; }
             acma.add((double) t);
             if (olc) {
                 bekle(650);
                 Surucu.Kare a = s.kareOku();
                 uiAc.add(a.uiEn);
+                s.yaz(Surucu.j("tur", "acilis-kare", "i", i, "sureMs", t, "uiEn", a.uiEn, "uzunlar", a.uzunlar(t0)));
                 s.durul(1500);
                 double f = Surucu.fark(ilk.get(k), sayfaResmi());
                 fark.add(f);

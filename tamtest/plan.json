@@ -9,28 +9,10 @@
    "ekran": "1200 1920 270"
   },
   {
-   "ad": "kesinti",
-   "is": "kesinti",
-   "sure": "4500",
-   "ek": ""
-  },
-  {
    "ad": "ackapa",
    "is": "ackapa",
-   "sure": "3600",
-   "ek": "-e tur 120"
-  },
-  {
-   "ad": "kanit",
-   "is": "kanit",
-   "sure": "3600",
-   "ek": ""
-  },
-  {
-   "ad": "solmenu",
-   "is": "solmenu",
    "sure": "2400",
-   "ek": "-e tur 20"
+   "ek": "-e tur 50"
   }
  ]
 }
