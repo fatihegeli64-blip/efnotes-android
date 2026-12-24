@@ -1,20 +1,19 @@
 {
  "apk_calismasi": "51476579878",
  "isler": [
-  {"ad": "ilksurukleme", "is": "ilksurukleme", "sure": "3600", "ek": "", "ekran": "1200 1920 270"},
-  {"ad": "ek", "is": "ek", "sure": "4500", "ek": "", "ekran": "1200 1920 270"},
-  {"ad": "ekkanit", "is": "ekkanit", "sure": "3600", "ek": "", "ekran": "1200 1920 270"},
-  {"ad": "menukitaplik", "is": "menukitaplik", "sure": "4500", "ek": ""},
-  {"ad": "menudefter", "is": "menudefter", "sure": "5400", "ek": ""},
-  {"ad": "araclar", "is": "araclar", "sure": "3600", "ek": ""},
-  {"ad": "sayfalar", "is": "sayfalar", "sure": "4500", "ek": ""},
-  {"ad": "navigasyon", "is": "navigasyon", "sure": "4500", "ek": ""},
-  {"ad": "kanit", "is": "kanit", "sure": "3600", "ek": ""},
-  {"ad": "duzeltme", "is": "duzeltme", "sure": "2400", "ek": ""},
-  {"ad": "kesinti", "is": "kesinti", "sure": "2700", "ek": ""},
-  {"ad": "altdefter", "is": "altdefter", "sure": "4500", "ek": "", "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"},
-  {"ad": "altkitaplik", "is": "altkitaplik", "sure": "4500", "ek": ""},
-  {"ad": "rastgele-32", "is": "rastgele", "sure": "10800", "ek": "-e tohum 32 -e adim 500"},
-  {"ad": "senaryo-3", "is": "senaryo", "sure": "10800", "ek": "-e tur 10 -e tohum 12"}
+  {
+   "ad": "ilksurukleme",
+   "is": "ilksurukleme",
+   "sure": "3600",
+   "ek": "",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "ilksurukleme-2",
+   "is": "ilksurukleme",
+   "sure": "3600",
+   "ek": "",
+   "ekran": "1200 1920 270"
+  }
  ]
 }

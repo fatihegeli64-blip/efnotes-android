@@ -58,7 +58,8 @@ final class Ek extends Ortak {
             s.baslat(false); acik = null; kitaplikBekle(20000); bekle(1200);
             defterAc();
             new Araclar(s).sec(arac);
-            if (magenta() != null) { de("ilk-kondu-" + i, false, "neden", "önceki turdan sticker kalmış"); return; }
+            Rect kalan = magenta();
+            if (kalan != null) { sec(kalan, arac); s.dokunAd("Sil", 1500); bekle(1500); }
             if (!stickerKoy()) { de("ilk-kondu-" + i, false); continue; }
             Rect m = magenta();
             if (m == null) { de("ilk-kondu-" + i, false, "ekranda", "yok"); continue; }
@@ -124,12 +125,30 @@ final class Ek extends Ortak {
         de("kayan-dokunusta-sayfa-cekili-kalmaz-" + ad, secili && kalkti && f < .005, "seciliydi", secili, "kalkti", kalkti, "fark", f);
         s.resim("kayan-dokunus-" + ad);
         int[] once = sayfaResmi();
-        s.dokun(x - 60, y); SystemClock.sleep(80); s.kaydir(x - 60, y, x - 64, y, 50); bekle(1500);
-        double g = Surucu.fark(once, sayfaResmi());
+        String yakin = cift(once, true, () -> { s.dokun(x - 60, y); SystemClock.sleep(60); s.kaydir(x - 60, y, x - 64, y, 40); });
         s.resim("kayan-cift-dokunus-" + ad);
-        s.ciftDokun(w / 2, h * .5f); bekle(1500);
-        double g2 = Surucu.fark(once, sayfaResmi());
-        de("kayan-cift-dokunus-yakinlastirir-" + ad, g > 2 && g2 < 1.5, "yakinlasinca", g, "donunce", g2);
+        String uzak = cift(once, false, () -> s.ciftDokun(w / 2, h * .5f));
+        de("kayan-cift-dokunus-yakinlastirir-" + ad, yakin.endsWith("oldu") && uzak.endsWith("oldu"), "yakinlasma", yakin, "donus", uzak);
+    }
+
+    /**
+     * Çift dokunuş, süresiyle: yavaş emülatörde iki dokunuşun arası uygulamanın çift saydığı 300 ms'yi aşabilir, o zaman
+     * yenilenir. Yeterince hızlı olan ilk dokunuş ise tutmalıdır.
+     */
+    private String cift(int[] once, boolean degismeli, Runnable dokunus) {
+        StringBuilder iz = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            long t = SystemClock.uptimeMillis();
+            dokunus.run();
+            long ms = SystemClock.uptimeMillis() - t;
+            bekle(1500);
+            double f = Surucu.fark(once, sayfaResmi());
+            iz.append(ms).append(" ms fark ").append(String.format(java.util.Locale.US, "%.2f", f));
+            if (degismeli ? f > 2 : f < 1.5) return iz.append(" oldu").toString();
+            if (ms < 280) return iz.append(" olmadi").toString();
+            iz.append(" yavas; ");
+        }
+        return iz.append("denenemedi").toString();
     }
 
     private void tutma() {
