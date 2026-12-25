@@ -108,7 +108,6 @@
     <string name="pattern_dots">Noktalı</string>
     <string name="pattern_grid">Kareli</string>
     <string name="caption_pattern_colour">Desen rengi</string>
-    <string name="caption_template">Şablon</string>
     <string name="caption_accent_colour">Vurgu rengi</string>
     <string name="customize">Özelleştir</string>
     <string name="import_template">İçe aktar</string>
@@ -890,7 +889,6 @@
     <string name="hue_blue">Mavi</string>
     <string name="hue_purple">Mor</string>
     <string name="hue_pink">Pembe</string>
-    <string name="layout_grid">Izgara</string>
     <string name="layout_gallery">Galeri</string>
     <string name="layout_list">Liste</string>
     <string name="layout_columns">Sütunlar</string>
@@ -904,9 +902,7 @@
     <string name="opt_compact_rows">Sık satırlar</string>
     <string name="opt_tile_size">Kapak boyutu</string>
     <string name="opt_place_by">Yerleştir</string>
-    <string name="opt_whole_page_thumbs">Tam sayfa küçük resimler</string>
     <string name="shown_of">%1$d / %2$d</string>
-    <string name="show_page_count">Sayfa sayısı</string>
     <string name="show_time">Saat</string>
     <string name="opt_group_by">Grupla</string>
     <string name="view_every_folder">Her klasörde bu görünüm</string>

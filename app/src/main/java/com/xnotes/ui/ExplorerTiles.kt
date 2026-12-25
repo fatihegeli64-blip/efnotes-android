@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,7 +81,6 @@ import com.xnotes.platform.DocMetaStore
 import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.settings.ExplorerView
-import com.xnotes.settings.ThumbShape
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
@@ -255,12 +253,10 @@ internal fun kindLabel(k: EntryKind): String = when (k) {
     EntryKind.CANVAS -> stringResource(R.string.kind_canvas)
 }
 
-/** A document's first page: the top cropped to fill [shape]'s square, or the whole page fitted in. */
+/** The top of a document's first page, cropped to fill a square. */
 @Composable
-internal fun EntryThumb(editor: Editor, entry: BrowseEntry, shape: ThumbShape, modifier: Modifier = Modifier) {
-    val whole = shape == ThumbShape.PAGE
-    ThumbImage(rememberThumb(editor, entry, whole), whole, modifier)
-}
+internal fun EntryThumb(editor: Editor, entry: BrowseEntry, modifier: Modifier = Modifier) =
+    ThumbImage(rememberThumb(editor, entry, whole = false), whole = false, modifier)
 
 /** The top of [entry]'s first page as a square, or with [whole] the page entire; seeded from memory, null until loaded. */
 @Composable
@@ -332,7 +328,7 @@ internal fun ThumbBadges(b: ExplorerBody, e: BrowseEntry, inset: Dp = 8.dp, name
             TileBadge(kindIcon(kind), if (kind == EntryKind.PDF) "PDF" else stringResource(R.string.kind_canvas), Modifier.align(Alignment.BottomStart))
         }
         val pages = b.pages(e)
-        if (b.view.showPages && pages > 1) TileBadge(XnotesIcons.pages, "$pages", Modifier.align(Alignment.BottomEnd))
+        if (pages > 1) TileBadge(XnotesIcons.pages, "$pages", Modifier.align(Alignment.BottomEnd))
         CoverMarks(b, e)
     }
 }
@@ -593,44 +589,6 @@ internal fun OpenMark(b: ExplorerBody, e: BrowseEntry, gap: Dp = 7.dp) {
     )
 }
 
-/** A file in the grid: the outlined thumbnail with its badges, and under it, outside the outline, the name, date and ⋮. */
-@Composable
-internal fun GridFileTile(b: ExplorerBody, e: BrowseEntry) {
-    val palette = LocalPalette.current
-    val selecting = b.host.selecting()
-    val selected = b.host.isSelected(e)
-    val press = remember { MutableInteractionSource() }
-    Column(
-        Modifier
-            .alpha(b.dim(e))
-            .marked(b.host.isSelected(e))
-            .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
-            .registered(b, e),
-    ) {
-        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(b.coverRatio(e)).onShelf(b, e, press)) { if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
-        // Efnotes: just the name, centred under the cover, its ••• beside it.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .padding(top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(40.dp))
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                OpenMark(b, e)
-                Text(
-                    b.label(e), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-                if (!selecting) EntryMenuButton(b, e, palette.textDim.toComposeColor())
-            }
-        }
-    }
-}
-
 /**
  * A folder as a chip in the folder row: its icon, name, how many items it holds, and ⋮. Selected (or under a
  * dragged selection) it fills with the accent; a dropped move flicks it.
@@ -697,54 +655,6 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
     }
 }
 
-/** A folder sorted in among file cards: the same outlined square with the folder's icon where a page would be, its name under it. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun FolderCardTile(b: ExplorerBody, e: BrowseEntry) {
-    val palette = LocalPalette.current
-    val selecting = b.host.selecting()
-    val active = b.host.isSelected(e) || b.host.isDropTarget(e)
-    val code = b.colorOf(e)?.toComposeColor()
-    val accent = palette.accent.toComposeColor()
-    val shape = MaterialTheme.shapes.medium
-    Column(
-        Modifier
-            .alpha(b.dim(e))
-            .marked(b.host.isSelected(e))
-            .registered(b, e)
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { b.host.onClick(e) },
-                onLongClick = { b.host.onLongClick(e) },
-            ),
-    ) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(if (b.view.thumb == ThumbShape.PAGE) 100f / 141f else 1f)
-                .clip(shape).background(palette.surface.toComposeColor())
-                .border(if (active) 2.dp else 1.dp, if (active) accent else (code ?: palette.border.toComposeColor()), shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(XnotesIcons.folder, null, tint = code ?: palette.textDim.toComposeColor(), modifier = Modifier.size(44.dp))
-            SyncBadge(b, e, Modifier.align(Alignment.TopStart).padding(8.dp))
-            if (selecting) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.TopEnd).padding(8.dp))
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 50.dp)
-                .padding(start = 10.dp, end = 2.dp, top = 7.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(b.metaText(e), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1)
-            }
-            if (!selecting) EntryMenuButton(b, e, palette.textDim.toComposeColor())
-        }
-    }
-}
-
 /** One row of the List layout. [wide] shows the Kind, Pages and Size columns. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -785,7 +695,7 @@ internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean) {
                 Icon(kindIcon(kind), null, tint = code ?: dim, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
             }
         } else {
-            EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.size(box).clip(shape).border(1.dp, palette.border.toComposeColor(), shape))
+            EntryThumb(b.editor, e, Modifier.size(box).clip(shape).border(1.dp, palette.border.toComposeColor(), shape))
         }
         Row(Modifier.weight(1f).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f, fill = false)) {
@@ -839,7 +749,7 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry) {
             .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
-        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(b.coverRatio(e)).onShelf(b, e, press)) { if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
+        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO).onShelf(b, e, press)) { if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
         // Efnotes: only the name under a notebook; no page count or date.
         Row(
             Modifier.fillMaxWidth().height(GALLERY_NAME).padding(horizontal = 4.dp),
@@ -871,7 +781,7 @@ internal fun TimelineCard(b: ExplorerBody, e: BrowseEntry, side: Dp) {
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Box(Modifier.size(side).clip(shape).border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), shape)) {
-            EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.fillMaxSize())
+            EntryThumb(b.editor, e, Modifier.fillMaxSize())
             if (b.view.showKind) {
                 val kind = b.kind(e)
                 if (kind == EntryKind.PDF || kind == EntryKind.CANVAS) {
@@ -1014,7 +924,7 @@ private fun RecentCard(b: ExplorerBody, r: RecentEntry, onOpen: (BrowseEntry) ->
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Box(Modifier.size(168.dp).clip(shape).border(1.dp, palette.border.toComposeColor(), shape)) {
-            EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.fillMaxSize())
+            EntryThumb(b.editor, e, Modifier.fillMaxSize())
             ThumbBadges(b, e, 6.dp)
         }
         Spacer(Modifier.height(4.dp))
@@ -1058,7 +968,7 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         } else {
             val shape = MaterialTheme.shapes.medium
             Box(Modifier.size(width).clip(shape).border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), shape)) {
-                EntryThumb(b.editor, e, ThumbShape.TOP, Modifier.fillMaxSize())
+                EntryThumb(b.editor, e, Modifier.fillMaxSize())
                 ThumbBadges(b, e, 6.dp)
                 if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
@@ -1099,7 +1009,7 @@ internal fun ShelfTitle(title: String, action: String? = null, onAction: () -> U
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, gallery: Boolean = false) {
+internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry) {
     val palette = LocalPalette.current
     val selecting = b.host.selecting()
     val press = remember { MutableInteractionSource() }
@@ -1127,11 +1037,11 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, gallery: Boolean = f
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(b.coverRatio(e)).onShelf(b, e, press)) {
+        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO).onShelf(b, e, press)) {
             if (selecting) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 8.dp))
         }
         Row(
-            if (gallery) Modifier.fillMaxWidth().height(GALLERY_NAME) else Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 6.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().height(GALLERY_NAME),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.width(40.dp))
@@ -1148,10 +1058,6 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry, gallery: Boolean = f
         }
     }
 }
-
-/** How wide an entry's cover stands for its height: a book's in the gallery and where whole pages show, else a square. */
-internal fun ExplorerBody.coverRatio(@Suppress("UNUSED_PARAMETER") e: BrowseEntry): Float =
-    if (view.layout == com.xnotes.settings.ExplorerLayout.GALLERY || view.thumb == ThumbShape.PAGE) BOOK_RATIO else 1f
 
 /** A cover on its shelf: it gives a little under a finger, and leaves its place to the one a held finger lifts. */
 @Composable
@@ -1171,9 +1077,9 @@ internal fun FileCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier) =
     BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), LocalPalette.current.accent.toComposeColor(), false, b.leaves(e), modifier)
 
 /**
- * Efnotes: an entry as it stands in the library, the same on its shelf and in the hand: a book's cover, a
- * folder, or the square of the top of a page. [over] is laid on it by the tile, in place of its own marks while
- * items are picked; [marks] off leaves it bare.
+ * Efnotes: an entry as it stands in the library, the same on its shelf and in the hand: a book's cover or a
+ * folder. [over] is laid on it by the tile, in place of its own marks while items are picked; [marks] off
+ * leaves it bare.
  */
 @Composable
 internal fun EntryCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, marks: Boolean = true, over: @Composable BoxScope.() -> Unit = {}) {
@@ -1182,18 +1088,8 @@ internal fun EntryCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, mar
     val selecting = b.host.selecting()
     val selected = b.host.isSelected(e)
     val accent = palette.accent.toComposeColor()
-    val gallery = b.view.layout == com.xnotes.settings.ExplorerLayout.GALLERY
-    if (gallery || b.view.thumb == ThumbShape.PAGE) {
-        BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), accent, selected, b.leaves(e), modifier) {
-            if (marks && !selecting) { if (gallery) Box(Modifier.fillMaxSize().padding(8.dp)) { CoverMarks(b, e) } else ThumbBadges(b, e, named = false) }
-            over()
-        }
-        return
-    }
-    val shape = MaterialTheme.shapes.medium
-    Box(modifier.shadow(if (selected) 2.dp else 5.dp, shape).clip(shape).then(if (selected) Modifier.border(3.dp, accent, shape) else Modifier)) {
-        EntryThumb(b.editor, e, b.view.thumb, Modifier.fillMaxSize())
-        if (marks && !selecting) ThumbBadges(b, e, named = false)
+    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), accent, selected, b.leaves(e), modifier) {
+        if (marks && !selecting) Box(Modifier.fillMaxSize().padding(8.dp)) { CoverMarks(b, e) }
         over()
     }
 }

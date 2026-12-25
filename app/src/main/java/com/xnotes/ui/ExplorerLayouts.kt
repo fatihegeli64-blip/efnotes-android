@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.settings.ExplorerView
-import com.xnotes.settings.ThumbShape
 import com.xnotes.settings.TileSize
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -76,12 +75,6 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-
-/** Columns the grid shows at [size], from the screen's width so folding the sidebar never reflows it. */
-internal fun gridColumns(screenWidthDp: Int, size: TileSize): Int {
-    val tile = when (size) { TileSize.S -> 180f; TileSize.M -> 240f; TileSize.L -> 320f; TileSize.XL -> 420f }
-    return Math.round(screenWidthDp / tile).coerceIn(1, 10)
-}
 
 /** Columns the gallery shows at [size] in [width]: covers near the size's own width, stretched or shrunk to fill the row. */
 internal fun galleryColumns(width: Dp, size: TileSize): Int {
@@ -94,42 +87,6 @@ private val GALLERY_GAP = 34.dp
 private val GALLERY_EDGE = 14.dp
 
 internal fun timelineCard(size: TileSize): Dp = when (size) { TileSize.S -> 110.dp; TileSize.M -> 140.dp; TileSize.L -> 180.dp; TileSize.XL -> 230.dp }
-
-/**
- * Grid: the chip row, the top folder's pinned notes on a shelf, folders in a row of chips (or mixed in as cards),
- * then file cards under their group headings.
- */
-@Composable
-internal fun GridBody(b: ExplorerBody, state: LazyGridState, columns: Int, chips: @Composable (Dp) -> Unit, top: (LazyGridScope.() -> Unit)?, modifier: Modifier = Modifier) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        state = state,
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = EXPLORER_HEADER, bottom = 88.dp),
-    ) {
-        item(key = "chips", span = { GridItemSpan(maxLineSpan) }, contentType = "chips") { chips(48.dp) }
-        top?.invoke(this)
-        if (b.pinned.isNotEmpty()) {
-            item(key = "pinned", span = { GridItemSpan(maxLineSpan) }, contentType = "pinned") { PinnedShelf(b, whole = b.view.thumb == ThumbShape.PAGE) }
-        }
-        if (b.folders.isNotEmpty()) {
-            // Efnotes: folders as big folders beside the notebooks, as in the web app.
-            items(b.folders, key = { it.documentUri }, contentType = { "folder" }) { BigFolderTile(b, it) }
-        }
-        b.groups.forEach { g ->
-            if (g.label.isNotEmpty()) {
-                item(key = "group:${g.key}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    GroupHeader(g.label, g.items.size, Modifier.padding(top = 2.dp))
-                }
-            }
-            items(g.items, key = { it.documentUri }, contentType = { if (it.isDir) "folderCard" else "file" }) { e ->
-                if (e.isDir) BigFolderTile(b, e) else GridFileTile(b, e)
-            }
-        }
-    }
-}
 
 /** List: the chip row, the top folder's pinned notes on a shelf and a header of sortable column names, all scrolling away with one row per item. */
 @Composable
@@ -223,7 +180,7 @@ internal fun GalleryBody(b: ExplorerBody, state: LazyGridState, columns: Int, ch
             item(key = "pinned", span = { GridItemSpan(maxLineSpan) }, contentType = "pinned") { PinnedShelf(b, whole = true) }
         }
         // Efnotes: folders stand among the notebooks as big folders, the same size as them.
-        items(b.folders, key = { it.documentUri }, contentType = { "folder" }) { BigFolderTile(b, it, gallery = true) }
+        items(b.folders, key = { it.documentUri }, contentType = { "folder" }) { BigFolderTile(b, it) }
         b.groups.forEach { g ->
             if (g.label.isNotEmpty()) {
                 item(key = "group:${g.key}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
@@ -231,7 +188,7 @@ internal fun GalleryBody(b: ExplorerBody, state: LazyGridState, columns: Int, ch
                 }
             }
             items(g.items, key = { it.documentUri }, contentType = { if (it.isDir) "folder" else "page" }) { e ->
-                if (e.isDir) BigFolderTile(b, e, gallery = true) else GalleryItem(b, e)
+                if (e.isDir) BigFolderTile(b, e) else GalleryItem(b, e)
             }
         }
     }

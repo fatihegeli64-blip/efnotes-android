@@ -112,7 +112,6 @@
     <string name="pattern_dots">Dots</string>
     <string name="pattern_grid">Grid</string>
     <string name="caption_pattern_colour">Pattern colour</string>
-    <string name="caption_template">Template</string>
     <string name="caption_accent_colour">Accent colour</string>
     <string name="customize">Customize</string>
     <string name="import_template">Import</string>
@@ -977,7 +976,6 @@
     <string name="hue_blue">Blue</string>
     <string name="hue_purple">Purple</string>
     <string name="hue_pink">Pink</string>
-    <string name="layout_grid">Grid</string>
     <string name="layout_gallery">Gallery</string>
     <string name="layout_list">List</string>
     <string name="layout_columns">Columns</string>
@@ -1046,9 +1044,7 @@
     <string name="opt_compact_rows">Compact rows</string>
     <string name="opt_tile_size">Cover size</string>
     <string name="opt_place_by">Place files by</string>
-    <string name="opt_whole_page_thumbs">Whole-page thumbnails</string>
     <string name="shown_of">%1$d of %2$d</string>
-    <string name="show_page_count">Page count</string>
     <string name="show_time">Time</string>
     <string name="opt_group_by">Group by</string>
     <string name="view_every_folder">This view in every folder</string>

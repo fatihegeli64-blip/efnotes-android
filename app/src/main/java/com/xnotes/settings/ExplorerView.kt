@@ -4,14 +4,14 @@ import org.json.JSONObject
 
 /** The explorer's ways of laying out a folder. */
 enum class ExplorerLayout(val id: String) {
-    GRID("grid"),
     GALLERY("gallery"),
     LIST("list"),
     COLUMNS("columns"),
     TIMELINE("timeline");
 
     companion object {
-        fun fromId(id: String?): ExplorerLayout? = entries.firstOrNull { it.id == id }
+        /** What was once the grid showed the same covers as the gallery, and is that now. */
+        fun fromId(id: String?): ExplorerLayout? = entries.firstOrNull { it.id == id } ?: GALLERY.takeIf { id == "grid" }
     }
 }
 
@@ -24,16 +24,6 @@ enum class TileSize(val id: String) {
 
     companion object {
         fun fromId(id: String?): TileSize = entries.firstOrNull { it.id == id } ?: M
-    }
-}
-
-/** A tile's thumbnail: the top of the first page, cropped square, or the whole first page. */
-enum class ThumbShape(val id: String) {
-    TOP("top"),
-    PAGE("page");
-
-    companion object {
-        fun fromId(id: String?): ThumbShape = entries.firstOrNull { it.id == id } ?: PAGE
     }
 }
 
@@ -62,11 +52,9 @@ enum class FolderPlacement(val id: String) {
 
 /** Everything the View options popover sets for a folder. Loading is forgiving: anything missing takes its default. */
 data class ExplorerView(
-    val layout: ExplorerLayout = ExplorerLayout.GRID,
+    val layout: ExplorerLayout = ExplorerLayout.GALLERY,
     val tileSize: TileSize = TileSize.M,
-    val thumb: ThumbShape = ThumbShape.PAGE,
     val showKind: Boolean = true,
-    val showPages: Boolean = true,
     val showTime: Boolean = true,
     val showSize: Boolean = false,
     val groupBy: GroupBy = GroupBy.DATE,
@@ -81,9 +69,7 @@ data class ExplorerView(
     fun toJson(): JSONObject = JSONObject()
         .put("layout", layout.id)
         .put("tile_size", tileSize.id)
-        .put("thumb", thumb.id)
         .put("show_kind", showKind)
-        .put("show_pages", showPages)
         .put("show_time", showTime)
         .put("show_size", showSize)
         .put("group_by", groupBy.id)
@@ -97,11 +83,9 @@ data class ExplorerView(
         fun fromJson(o: JSONObject?): ExplorerView {
             if (o == null) return ExplorerView()
             return ExplorerView(
-                layout = ExplorerLayout.fromId(o.optString("layout")) ?: ExplorerLayout.GRID,
+                layout = ExplorerLayout.fromId(o.optString("layout")) ?: ExplorerLayout.GALLERY,
                 tileSize = TileSize.fromId(o.optString("tile_size")),
-                thumb = ThumbShape.fromId(o.optString("thumb")),
                 showKind = o.optBoolean("show_kind", true),
-                showPages = o.optBoolean("show_pages", true),
                 showTime = o.optBoolean("show_time", true),
                 showSize = o.optBoolean("show_size", false),
                 groupBy = GroupBy.fromId(o.optString("group_by")),

@@ -213,7 +213,7 @@ internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: ()
 }
 
 /** Whether a layout stands its files up as covers, which can be lifted off their shelf. */
-internal val ExplorerLayout.showsCovers: Boolean get() = this == ExplorerLayout.GALLERY || this == ExplorerLayout.GRID
+internal val ExplorerLayout.showsCovers: Boolean get() = this == ExplorerLayout.GALLERY
 
 /** The cover itself, off the shelf: lifted a little by its menu, smaller under a carrying finger so the folder below shows. */
 @Composable

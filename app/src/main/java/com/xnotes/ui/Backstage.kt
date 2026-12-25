@@ -171,7 +171,6 @@ import com.xnotes.settings.ExplorerView
 import com.xnotes.settings.FolderPlacement
 import com.xnotes.settings.GroupBy
 import com.xnotes.settings.PinnedFolder
-import com.xnotes.settings.ThumbShape
 import com.xnotes.settings.TileSize
 import com.xnotes.ui.glass.MenuHost
 import com.xnotes.ui.icons.XnotesIcons
@@ -1155,7 +1154,7 @@ private fun ExplorerSection(
     val viewNow = rememberUpdatedState(view)
     val flat = searching || showRecent || shelf != null
     val layout = when {
-        flat && (view.layout == ExplorerLayout.COLUMNS || view.layout == ExplorerLayout.TIMELINE) -> ExplorerLayout.GRID
+        flat && (view.layout == ExplorerLayout.COLUMNS || view.layout == ExplorerLayout.TIMELINE) -> ExplorerLayout.GALLERY
         compactScreen && view.layout == ExplorerLayout.COLUMNS -> ExplorerLayout.LIST
         else -> view.layout
     }
@@ -1211,14 +1210,14 @@ private fun ExplorerSection(
         value = withContext(Dispatchers.IO) { editor.filesUnder(root, currentDocId, includeSubfolders) }
     }
     val shelves = prefs.homeOpensTo == "shelves" && stack.isEmpty() && !flat &&
-        (layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.LIST)
+        (layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.LIST)
     val recents by produceState<List<RecentEntry>?>(null, root, showRecent || shelves, editor.recentDocs, refreshKey, editor.tabs.homeEpoch, editor.treeVersion) {
         if (showRecent || shelves) value = withContext(Dispatchers.IO) { editor.recentEntries(root) }
     }
     val recentByUri = remember(recents) { recents.orEmpty().associateBy { it.entry.documentUri } }
     // Pinned notes head the top folder in the layouts that read top to bottom, nowhere else.
     val showPinned = stack.isEmpty() && !flat &&
-        (layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.LIST)
+        (layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.LIST)
     val pinnedRaw by produceState(emptyList<BrowseEntry>(), root, showPinned, editor.notePins, refreshKey, editor.tabs.homeEpoch, editor.treeVersion) {
         value = if (showPinned && editor.notePins.isNotEmpty()) withContext(Dispatchers.IO) { editor.pinnedEntries(root) } else emptyList()
     }
@@ -1304,7 +1303,7 @@ private fun ExplorerSection(
     LaunchedEffect(window, currentDocId) { held = null }
     val haptics = LocalHapticFeedback.current
     // Each place keeps how far it was scrolled, so coming back out of a folder finds the shelf as it was left.
-    val kept = Triple(rememberLazyGridState(), rememberLazyGridState(), rememberLazyListState())
+    val kept = rememberLazyGridState() to rememberLazyListState()
     val places = remember(root) { HashMap<String, ShelfPlace>() }
     val placeId = when {
         showRecent -> "recent"
@@ -1318,16 +1317,15 @@ private fun ExplorerSection(
         val chain = stack.map { it.first }
         val before = shownPlace[0]
         // One opened anew starts at its top; the shelves around it are left as they were.
-        if (before == null) ShelfPlace(kept.first, kept.second, kept.third).also { places[placeId] = it }
+        if (before == null) ShelfPlace(kept.first, kept.second).also { places[placeId] = it }
         else if (before.chain != null && before.chain.size > chain.size && before.chain.subList(0, chain.size) == chain) places.getOrPut(placeId) { ShelfPlace() }
         else ShelfPlace().also { places[placeId] = it }
     }
-    val gridState = place.grid
     val galleryState = place.gallery
     val listState = place.list
     val timelineState = rememberLazyListState()
     val scrollNow = rememberUpdatedState<ScrollableState>(
-        when (layout) { ExplorerLayout.LIST -> listState; ExplorerLayout.GALLERY -> galleryState; ExplorerLayout.TIMELINE -> timelineState; else -> gridState },
+        when (layout) { ExplorerLayout.LIST -> listState; ExplorerLayout.TIMELINE -> timelineState; else -> galleryState },
     )
     // Page counts, PDF flags and the created times files record fill in behind the listing, a few files at a
     // time. Each telling lays the whole shelf out anew, so they are told together, and never while it moves.
@@ -1485,7 +1483,7 @@ private fun ExplorerSection(
     val goingIn = remember(root) { HashSet<String>() }
     fun takeUp(e: BrowseEntry) {
         renaming = null; opError = null
-        held = Held(e, (folderSpots[e.documentUri] ?: fileSpots[e.documentUri])?.coverFrame(layoutNow.value, viewNow.value), layoutNow.value.showsCovers, menu = true)
+        held = Held(e, (folderSpots[e.documentUri] ?: fileSpots[e.documentUri])?.coverFrame(layoutNow.value), layoutNow.value.showsCovers, menu = true)
     }
     val host = remember(root) {
         TileHost(
@@ -1675,7 +1673,6 @@ private fun ExplorerSection(
     LaunchedEffect(searchOpen) {
         if (searchOpen) placeNow.value.let { p ->
             when (layoutNow.value) {
-                ExplorerLayout.GRID -> p.grid.scrollToItem(0)
                 ExplorerLayout.GALLERY -> p.gallery.scrollToItem(0)
                 ExplorerLayout.LIST -> p.list.scrollToItem(0)
                 else -> Unit
@@ -1699,7 +1696,7 @@ private fun ExplorerSection(
         try { t.turn.run() } finally { goingIn.clear() }
     }
 
-    val pinchable = layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.TIMELINE
+    val pinchable = layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.TIMELINE
     val filesNow = rememberUpdatedState(arranged.orEmpty())
     val pinnedNow = rememberUpdatedState(pinned)
     val pullState = rememberPullToRefreshState()
@@ -1804,7 +1801,7 @@ private fun ExplorerSection(
                         val picking = selection.isNotEmpty()
                         if (picking && selection.none { it.documentUri == hit.documentUri }) selection.add(hit)
                         val taken = if (picking) selection.toList() else listOf(hit)
-                        val h = Held(hit, spot.value.coverFrame(layoutNow.value, viewNow.value), layoutNow.value.showsCovers, menu = !picking, grab = winDown)
+                        val h = Held(hit, spot.value.coverFrame(layoutNow.value), layoutNow.value.showsCovers, menu = !picking, grab = winDown)
                         held = h
                         // Dragging moves files only.
                         val movable = taken.none { it.isDir }
@@ -1836,7 +1833,7 @@ private fun ExplorerSection(
                         }
                         // Let go: into the folder under the finger, which gives a beat as they land, or back to their places.
                         val target = dropTargetUri
-                        val into = target?.let { folderSpots[it] }?.takeIf { it.isAttached }?.coverFrame(layoutNow.value, viewNow.value)
+                        val into = target?.let { folderSpots[it] }?.takeIf { it.isAttached }?.coverFrame(layoutNow.value)
                         dragPos = null; dropTargetUri = null; dragItems = emptyList()
                         scope.launch {
                             if (target != null && into != null) {
@@ -1858,7 +1855,7 @@ private fun ExplorerSection(
         ) {
             val shelfBlock: (@Composable () -> Unit)? = if (!shelves) null else ({
                 HomeShelves(
-                    body, recents.orEmpty(), emptyList(), layout == ExplorerLayout.GALLERY || (layout == ExplorerLayout.GRID && view.thumb == ThumbShape.PAGE),
+                    body, recents.orEmpty(), emptyList(), layout == ExplorerLayout.GALLERY,
                     editor.sidebarPins, rootName ?: stringResource(R.string.folder),
                     counts = countsLabel(words, arranged.orEmpty().count { it.isDir }, arranged.orEmpty().count { !it.isDir }),
                     onSeeAll = { showRecent = true; shelf = null; selection.clear() },
@@ -1881,7 +1878,6 @@ private fun ExplorerSection(
                         ),
                     )
                 }
-                p.layout == ExplorerLayout.GRID -> GridBody(p.body, p.place.grid, gridColumns(screenWidthDp, p.view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
                 p.layout == ExplorerLayout.GALLERY -> GalleryBody(p.body, p.place.gallery, galleryColumns(railedWidth, p.view.tileSize), chipRow, gridTop, Modifier.fillMaxSize())
                 p.layout == ExplorerLayout.LIST -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     ListBody(
@@ -2557,10 +2553,10 @@ internal fun entryLabel(entry: BrowseEntry): String =
     if (entry.isDir) entry.name else com.xnotes.core.util.DocumentKind.stripSuffix(entry.name)
 
 /** Where the cover of the tile standing here is in the window: the tile's top where covers stand, all of it where it is a row. */
-private fun LayoutCoordinates.coverFrame(layout: ExplorerLayout, view: ExplorerView): androidx.compose.ui.geometry.Rect? {
+private fun LayoutCoordinates.coverFrame(layout: ExplorerLayout): androidx.compose.ui.geometry.Rect? {
     if (!isAttached) return null
     val at = positionInWindow()
-    val h = if (!layout.showsCovers) size.height.toFloat() else if (layout == ExplorerLayout.GALLERY || view.thumb == ThumbShape.PAGE) size.width / BOOK_RATIO else size.width.toFloat()
+    val h = if (layout.showsCovers) size.width / BOOK_RATIO else size.height.toFloat()
     return androidx.compose.ui.geometry.Rect(at.x, at.y, at.x + size.width, at.y + h)
 }
 
@@ -2667,13 +2663,12 @@ private fun turnOf(before: ShelfPage, now: ShelfPage, folders: Map<String, Layou
     var stands: LayoutCoordinates? = null
     val folder = {
         val c = stands?.takeIf { it.isAttached } ?: folders.entries.firstOrNull { runCatching { docId(it.key) }.getOrNull() == door }?.value.also { stands = it }
-        c?.coverFrame(outer.layout, outer.view)
+        c?.coverFrame(outer.layout)
     }
     val from = if (into) folder() else null
     val shown = if (into) inner.uris() else Snapshot.withoutReadObservation {
-        val state = if (inner.layout == ExplorerLayout.GALLERY) inner.place.gallery else inner.place.grid
         val known = inner.uris().toSet()
-        state.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.takeIf(known::contains) }
+        inner.place.gallery.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.takeIf(known::contains) }
     }
     val turn = ShelfTurn(way, shown.withIndex().associate { (i, uri) -> uri to i }) { if (into) from else folder() }
     inner.place.turn = turn

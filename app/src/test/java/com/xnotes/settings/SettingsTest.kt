@@ -45,6 +45,15 @@ class SettingsTest {
         assertFalse(Settings.fromJson(off.toJson()).prefs.scrollMomentum)
     }
 
+    @Test fun aLibraryLeftInTheOldGridOpensAsTheGallery() {
+        val old = JSONObject().put("explorer_view", JSONObject().put("layout", "grid"))
+            .put("prefs", JSONObject().put("switcher_layouts", org.json.JSONArray(listOf("grid", "gallery", "list"))))
+        val s = Settings.fromJson(old)
+        assertEquals(ExplorerLayout.GALLERY, s.explorerView.layout)
+        assertEquals(listOf(ExplorerLayout.GALLERY, ExplorerLayout.LIST), s.prefs.switcherLayouts)
+        assertEquals(ExplorerLayout.GALLERY, Settings.fromJson(JSONObject()).explorerView.layout)
+    }
+
     @Test fun viewDefaultsRoundTrip() {
         val original = Settings(
             viewDefaultsLight = com.xnotes.canvas.ViewSettings(

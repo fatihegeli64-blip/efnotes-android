@@ -724,7 +724,6 @@
     <string name="hue_blue">蓝色</string>
     <string name="hue_purple">紫色</string>
     <string name="hue_pink">粉色</string>
-    <string name="layout_grid">网格</string>
     <string name="layout_gallery">画廊</string>
     <string name="layout_list">列表</string>
     <string name="layout_columns">分栏</string>
@@ -789,9 +788,7 @@
     <string name="opt_compact_rows">紧凑行</string>
     <string name="opt_tile_size">封面大小</string>
     <string name="opt_place_by">文件排列依据</string>
-    <string name="opt_whole_page_thumbs">整页缩略图</string>
     <string name="shown_of">%1$d/%2$d</string>
-    <string name="show_page_count">页数</string>
     <string name="show_time">时间</string>
     <string name="opt_group_by">分组方式</string>
     <string name="view_every_folder">在所有文件夹中使用此视图</string>

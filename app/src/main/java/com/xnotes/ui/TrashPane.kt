@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.util.DocumentKind
 import com.xnotes.settings.Preferences
-import com.xnotes.settings.ThumbShape
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -241,7 +240,7 @@ private fun TrashRow(
                 Icon(XnotesIcons.folder, null, tint = e.color?.toComposeColor() ?: dim, modifier = Modifier.size(22.dp))
             }
         } else {
-            EntryThumb(editor, e, ThumbShape.TOP, Modifier.size(40.dp).clip(shape).border(1.dp, palette.border.toComposeColor(), shape))
+            EntryThumb(editor, e, Modifier.size(40.dp).clip(shape).border(1.dp, palette.border.toComposeColor(), shape))
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(label(item), color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

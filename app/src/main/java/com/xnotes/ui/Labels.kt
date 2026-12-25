@@ -149,7 +149,6 @@ fun fontLabel(face: FontFace): String = when (face) {
 @get:StringRes
 val ExplorerLayout.labelRes: Int
     get() = when (this) {
-        ExplorerLayout.GRID -> R.string.layout_grid
         ExplorerLayout.GALLERY -> R.string.layout_gallery
         ExplorerLayout.LIST -> R.string.layout_list
         ExplorerLayout.COLUMNS -> R.string.layout_columns

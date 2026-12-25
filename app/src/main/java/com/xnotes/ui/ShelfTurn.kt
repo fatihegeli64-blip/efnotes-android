@@ -46,7 +46,7 @@ internal fun turnWay(from: List<String>?, to: List<String>?, covers: Boolean): T
 
 /** A place in the library while it is shown: how far each layout of it is scrolled, and the turn its covers are taking. */
 @Stable
-internal class ShelfPlace(val grid: LazyGridState = LazyGridState(), val gallery: LazyGridState = LazyGridState(), val list: LazyListState = LazyListState()) {
+internal class ShelfPlace(val gallery: LazyGridState = LazyGridState(), val list: LazyListState = LazyListState()) {
     var turn by mutableStateOf<ShelfTurn?>(null)
 }
 

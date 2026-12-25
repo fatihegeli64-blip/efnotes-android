@@ -67,7 +67,6 @@ import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.settings.ExplorerView
 import com.xnotes.settings.FolderPlacement
 import com.xnotes.settings.GroupBy
-import com.xnotes.settings.ThumbShape
 import com.xnotes.settings.TileSize
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -77,7 +76,6 @@ import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
 internal fun layoutIcon(l: ExplorerLayout): ImageVector = when (l) {
-    ExplorerLayout.GRID -> XnotesIcons.layoutGrid
     ExplorerLayout.GALLERY -> XnotesIcons.gallery
     ExplorerLayout.LIST -> XnotesIcons.list
     ExplorerLayout.COLUMNS -> XnotesIcons.columns
@@ -364,20 +362,12 @@ private fun LayoutCard(view: ExplorerView, layouts: List<ExplorerLayout>, below:
                 if (below != null) add { MenuSwitch(stringResource(R.string.include_subfolders), below, onChange = onBelow) }
                 add { MenuSwitch(stringResource(R.string.show_kind_mark), view.showKind) { onChange(view.copy(showKind = it)) } }
             }
-            ExplorerLayout.GRID -> {
-                add {
-                    MenuSwitch(stringResource(R.string.opt_whole_page_thumbs), view.thumb == ThumbShape.PAGE) {
-                        onChange(view.copy(thumb = if (it) ThumbShape.PAGE else ThumbShape.TOP))
-                    }
-                }
-                add { MenuSwitch(stringResource(R.string.show_page_count), view.showPages) { onChange(view.copy(showPages = it)) } }
-            }
             else -> Unit
         }
     })
 }
 
-/** How large the covers stand, between a small grid and a large one. */
+/** How large the covers stand, from many small ones to a few large. */
 @Composable
 private fun SizeRow(view: ExplorerView, onChange: (ExplorerView) -> Unit) {
     val dim = LocalPalette.current.textDim.toComposeColor()
