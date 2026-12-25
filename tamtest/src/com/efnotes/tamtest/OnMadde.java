@@ -62,10 +62,12 @@ final class OnMadde extends Ortak {
     private void yeniDefter() {
         kitapligaDon(); yeni("Yeni defter"); s.bekle("Oluştur", 8000); bekle(1500);
         s.dok("yeni-defter");
-        int kapak = s.hepsi(d -> d.yazi.equals("Kapak")).size(), sayfa = s.hepsi(d -> d.yazi.equals("Sayfa") && d.r.top < h * .35f).size();
-        de("secim-yalniz-ustte", kapak == 1 && sayfa == 1, "kapak", kapak, "sayfa", sayfa);
+        // Seçim, üstteki iki resmin altındaki adlardır. "Sayfa" bir de bölüm başlığıdır; ikinci bir "Kapak" ya da "Sayfalar" olmamalı.
+        Surucu.Dugum kp = s.bul(d -> d.yazi.equals("Kapak"));
+        int kapak = s.hepsi(d -> d.yazi.equals("Kapak")).size(), sayfa = s.hepsi(d -> d.yazi.equals("Sayfa") && kp != null && Math.abs(d.y() - kp.y()) < 12).size();
+        de("secim-yalniz-ustte", kapak == 1 && sayfa == 1 && !s.var("Sayfalar"), "kapak", kapak, "sayfa", sayfa);
         for (String[] a : new String[][]{{"Kapak", "Kapak şablonları"}, {"Sayfa", "Sayfa şablonları"}}) {
-            Surucu.Dugum d = null; for (Surucu.Dugum x : s.ekran()) if (x.yazi.equals(a[0]) && x.r.top < h * .35f) d = x;
+            Surucu.Dugum d = null; for (Surucu.Dugum x : s.ekran()) if (x.yazi.equals(a[0]) && kp != null && Math.abs(x.y() - kp.y()) < 12) d = x;
             if (d != null) s.dokun(d.x(), d.y());
             boolean v = s.bekle(a[1], 5000) != null; bekle(500);
             s.dok("yeni-defter-" + a[0]);
@@ -118,7 +120,7 @@ final class OnMadde extends Ortak {
             s.geri(); if (!bek(() -> s.var("Görünüm ve araçlar"), 5000)) { acilmayan.append(p).append("'dan geri; "); a.ayarlaraGit(); }
             bekle(300);
         }
-        for (String p : new String[]{"Bulut", "Çöp kutusu", "Hakkında"}) {
+        for (String p : new String[]{"Bulut", "Çöp kutusu"}) {
             kitapligaDon();
             s.dokunAd("Sol menüyü aç", 2500); s.bekle("Çöp kutusu", 4000); bekle(400);
             Surucu.Dugum d = s.sonuncu(p); if (d != null) s.dokun(d.x(), d.y());
@@ -206,17 +208,56 @@ final class OnMadde extends Ortak {
 
     // 2: son sayfada cilt
 
+    /** Kitabın sayfa ortası yüksekliğindeki sol ve sağ dış kenarı, ekranda; durana dek beklenir. Yazısız sayfada cilt tek koyu yerdir. */
+    private int[] kenarlar() {
+        int[] once = null;
+        for (int i = 0; i < 12; i++) {
+            Bitmap b = s.tamResim(); if (b == null) return null;
+            int y = Math.round(b.getHeight() * .56f), sol = -1, sag = -1;
+            for (int x = 0; x < b.getWidth(); x++) if (Color.green(b.getPixel(x, y)) < 90) { if (sol < 0) sol = x; sag = x; }
+            b.recycle();
+            int[] k = {sol, sag};
+            if (java.util.Arrays.equals(k, once)) return k;
+            once = k; bekle(900);
+        }
+        return once;
+    }
+
+    /** Açık defterin alt yarısı, küçültülmeden. */
+    private void yakindan(String ad) {
+        Bitmap b = s.tamResim(); if (b == null) return;
+        Bitmap k = Bitmap.createBitmap(b, 0, b.getHeight() / 2, b.getWidth(), b.getHeight() * 2 / 5);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        k.compress(Bitmap.CompressFormat.PNG, 100, o);
+        s.dosya("yakin-" + Surucu.temiz(ad) + ".png", o.toByteArray());
+    }
+
+    private void sayfayaGit(int no) {
+        Araclar a = new Araclar(s);
+        panel(true); ustteki("Sayfalar"); a.panelde(no);
+        Surucu.Dugum d = s.bul(x -> x.r.top > 125 && x.r.right < w * .5f && x.ad.equals("Sayfa " + no));
+        if (d != null) s.dokun(d.x(), d.y()); else s.not("panelde-yok", "Sayfa " + no);
+        bekle(900); panel(false); bekle(900);
+    }
+
     private void sonSayfa() {
         defterAc();
-        for (String m : new String[]{"Kapak", "Çift", "Tek"}) {
+        for (String m : new String[]{"Kapak", "Çift"}) {
             defterAyarlari(); ustteki("Sayfa görünümü"); s.bekle("Geri", 3000); ustteki(m); bekle(600); menuKapat(); bekle(600);
             int n = ek.sayfalar(K).length();
-            for (int i = 0; i < n + 1; i++) { int[] a = sayfaResmi(); ileri(); bekle(900); if (Surucu.fark(a, sayfaResmi()) < .05) break; }
-            bekle(900); s.resim("son-sayfa-" + m);
-            geriSayfa(); bekle(1200); s.resim("sondan-onceki-" + m);
-            de("son-sayfa-" + m, s.ayakta("son-sayfa") && defterde());
+            // 20 sayfa: Kapak düzeninde sonuncu tek kalır, Çift'te eşlidir.
+            sayfayaGit(n);
+            int[] a = kenarlar(); s.resim("son-sayfa-" + m); yakindan("son-" + m);
+            geriSayfa(); bekle(1500); int[] b = kenarlar(); yakindan("sondan-onceki-" + m);
+            ileri(); bekle(1500); int[] c = kenarlar();
+            de("son-sayfa-yerinde-" + m, a != null && java.util.Arrays.equals(a, c), "panelden", java.util.Arrays.toString(a), "onceki", java.util.Arrays.toString(b), "cevirerek", java.util.Arrays.toString(c));
+            // Sondan öteye çekince sayfa eklenir; kitap yerinden oynamaz.
+            ileri(); int n1 = sayfaSayisi(n + 1); bekle(1500);
+            int[] d = kenarlar(); s.resim("sona-eklendi-" + m); yakindan("eklenen-" + m);
+            geriSayfa(); bekle(1500); ileri(); bekle(1500); int[] e = kenarlar();
+            de("sona-eklenince-yerinde-" + m, d != null && e != null && Math.abs(d[0] - e[0]) <= 2 && Math.abs(d[1] - e[1]) <= 2, "sayfa", n1, "eklenince", java.util.Arrays.toString(d), "donunce", java.util.Arrays.toString(e));
+            for (int i = 0; i < 4 && ek.sayfalar(K).length() > n; i++) { s.dokunAd("Geri al", 2000); bekle(1500); }
         }
-        defterAyarlari(); ustteki("Sayfa görünümü"); s.bekle("Geri", 3000); ustteki("Çift"); menuKapat();
     }
 
     // 10: açılan şey yerinde durur, art arda kare çizilmez

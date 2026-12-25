@@ -78,5 +78,5 @@ if len(sys.argv) > 2 and sys.argv[2] == "fotoagir":
     # Sayfayı kaplayan, neredeyse tam üst üste yedi fotoğraf: yakından bakınca hepsi birden tam boyda istenir.
     fotolar(sys.argv[1], "FotoAgir", [(renk, 6120 if i == 3 else 3060, 8160 if i == 3 else 4080, "jpg") for i, (renk, *_) in enumerate(FOTO)],
             lambda i, w, h: [30 + i * 30, 60 + i * 35, 1000, 1000 * h / w])
-if len(sys.argv) > 2 and sys.argv[2] == "resimsayfa":
+if len(sys.argv) > 2 and sys.argv[2] in ("resimsayfa", "onmadde"):
     galeri(sys.argv[1])

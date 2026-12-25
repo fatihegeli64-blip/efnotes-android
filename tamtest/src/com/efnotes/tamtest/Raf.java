@@ -26,6 +26,7 @@ final class Raf extends Ortak {
         if (bolum.contains("secim")) bolum("secim", this::secim);
         if (bolum.contains("kapak")) bolum("kapak", this::kapakDuzenle);
         if (bolum.contains("renk")) bolum("renk", this::renk);
+        if (bolum.contains("nokta")) bolum("nokta", this::nokta);
         if (bolum.contains("ajanda")) bolum("ajanda", this::ajanda);
         if (bolum.contains("iz")) bolum("iz", this::iz);
         s.not("bellek", s.bellek());
@@ -278,6 +279,34 @@ final class Raf extends Ortak {
         s.dok("renk-son");
         de("kapak-rengi-her-basista", kacan == 0, "deneme", n, "kacan", kacan, "hangileri", iz.toString());
         s.geri(); bekle(1200);
+    }
+
+    private boolean secili(String r) { return bek(() -> s.bul(d -> d.sinif.endsWith("RadioButton") && d.ad.equals(r) && d.isaretli) != null, 4000); }
+
+    /** Renk noktası neden tutmuyor: dokunuş mu ulaşmıyor, düğmenin işi mi eski kalıyor? Pencerenin her açılışında ayrı ayrı denenir. */
+    private void nokta() {
+        for (int k = 0; k < 4; k++) {
+            StringBuilder iz = new StringBuilder();
+            pencereyiAc("Kucuk1"); bekle(2500);
+            s.dokunAd("Yeşil", 2500); iz.append("dokun:").append(secili("Yeşil"));
+            s.dok("nokta-" + k + "-dokun");
+            Surucu.Dugum t = s.sonuncu("Turuncu");
+            if (t != null) { iz.append(" tikla:").append(t.n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)); iz.append("/").append(secili("Turuncu")); }
+            t = s.sonuncu("Pembe");
+            if (t != null) { s.basKaldir(t.x(), t.y(), 220, Surucu.PARMAK); iz.append(" yavas:").append(secili("Pembe")); }
+            s.dokunAd("Başka renk", 1500); bekle(1200); s.dok("nokta-" + k + "-baska");
+            iz.append(" baska:").append(!s.var("Kapaklar") || s.bul(d -> d.pencere > 0) != null);
+            s.geri(); bekle(1200);
+            if (!s.var("Kapaklar")) pencereyiAc("Kucuk1");
+            pencerede("Badem çiçeği"); s.dokunAd("Yeşil", 2500); iz.append(" bademden:").append(secili("Yeşil"));
+            pencerede("Bez cilt"); s.dokunAd("Turuncu", 2500); iz.append(" bezden:").append(secili("Turuncu"));
+            // Pencere elden geçince (Etiket açılıp kapanınca) düğmeler yeniden kurulur.
+            s.dokunAd("Etiket", 1500); bekle(1200); s.geri(); bekle(1000);
+            s.dokunAd("Pembe", 2500); iz.append(" etiketten-sonra:").append(secili("Pembe"));
+            s.dok("nokta-" + k + "-son");
+            de("nokta-" + k, !iz.toString().contains("false"), "iz", iz.toString());
+            taban();
+        }
     }
 
     private boolean bitti() { pencerede("Bitti"); boolean k = bek(() -> kitaplikta() && !s.var("Kapaklar"), 20000); bekle(900); return k; }
