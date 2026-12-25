@@ -1,0 +1,105 @@
+{
+  "xtemplate": 1,
+  "id": "com.efnotes.reading-log",
+  "name": "Reading log",
+  "description": "Books read, four to an A4 page: cover, author, dates, stars and notes.",
+  "license": "MIT",
+  "tags": ["planner"],
+  "items": [
+    { "type": "text", "text": "Okuma günlüğü", "x": 14, "y": 19, "size": "min(6.4mm, W * 0.045)", "fill": "ink", "weight": "bold" },
+    {
+      "type": "group",
+      "x": 14,
+      "y": 28,
+      "w": "100% - 28mm",
+      "h": "100% - 40mm",
+      "children": [
+        {
+          "type": "repeat",
+          "axis": "y",
+          "children": [
+            {
+              "type": "group",
+              "x": 0,
+              "y": 2,
+              "w": "100%",
+              "h": "100% - 7mm",
+              "children": [
+                { "type": "rect", "rx": 2, "opacity": 0.8 },
+                {
+                  "type": "group",
+                  "x": 5,
+                  "y": 5,
+                  "w": "min(H - 10mm, 30mm) * 0.7",
+                  "h": "min(H - 10mm, 30mm)",
+                  "children": [
+                    { "type": "rect", "rx": 1, "dash": [1.2, 1.2], "opacity": 0.7 },
+                    { "type": "text", "text": "Kapak", "x": "50%", "y": "50%", "size": 2.6, "align": "middle", "baseline": "middle", "opacity": 0.7 }
+                  ]
+                },
+                {
+                  "type": "group",
+                  "x": "min(H - 10mm, 30mm) * 0.7 + 11mm",
+                  "y": 5,
+                  "w": "100% - min(H - 10mm, 30mm) * 0.7 - 16mm",
+                  "h": "100% - 9mm",
+                  "children": [
+                    { "type": "text", "text": "Kitap", "x": 0, "y": 4, "size": 3, "fill": "accent" },
+                    { "type": "hline", "y": 5.2, "x1": 22, "x2": "100%", "opacity": 0.7 },
+                    { "type": "text", "text": "Yazar", "x": 0, "y": 12, "size": 3, "fill": "accent" },
+                    { "type": "hline", "y": 13.2, "x1": 22, "x2": "100%", "opacity": 0.7 },
+                    { "type": "text", "text": "Başladı", "x": 0, "y": 20, "size": 3, "fill": "accent" },
+                    { "type": "hline", "y": 21.2, "x1": 22, "x2": "48%", "opacity": 0.7 },
+                    { "type": "text", "text": "Bitti", "x": "52%", "y": 20, "size": 3, "fill": "accent" },
+                    { "type": "hline", "y": 21.2, "x1": "52% + 12mm", "x2": "100%", "opacity": 0.7 },
+                    { "type": "text", "text": "Puan", "x": 0, "y": 28, "size": 3, "fill": "accent" },
+                    {
+                      "type": "group",
+                      "x": 22,
+                      "y": 23.6,
+                      "w": "min(30mm, W - 22mm)",
+                      "h": 6,
+                      "children": [
+                        {
+                          "type": "repeat",
+                          "axis": "x",
+                          "children": [
+                            {
+                              "type": "path",
+                              "d": "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z",
+                              "viewBox": "0 0 24 24",
+                              "strokeWidth": 0.28
+                            }
+                          ],
+                          "count": 5
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "x": 0,
+                      "y": 31,
+                      "w": "100%",
+                      "h": "100% - 31mm",
+                      "children": [
+                        {
+                          "type": "repeat",
+                          "axis": "y",
+                          "children": [{"type": "hline", "y": "100%", "x1": 0, "x2": "100%", "opacity": 0.55}],
+                          "period": 7.5,
+                          "fit": "round"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "period": 62,
+          "fit": "round"
+        }
+      ]
+    }
+  ]
+}

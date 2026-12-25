@@ -1,0 +1,56 @@
+{
+  "xtemplate": 1,
+  "id": "com.efnotes.year-planner",
+  "name": "Year planner",
+  "description": "Twelve months side by side, a few lines each.",
+  "license": "MIT",
+  "tags": ["planner"],
+  "items": [
+    { "type": "text", "text": "Yıl planı", "x": 14, "y": 19, "size": "min(6.4mm, W * 0.045)", "fill": "ink", "weight": "bold" },
+    { "type": "text", "text": "Yıl", "x": "100% - min(62mm, W * 0.42)", "y": 19, "size": "min(3.2mm, W * 0.0225)", "fill": "accent" },
+    { "type": "hline", "y": 20, "x1": "100% - min(50mm, W * 0.33)", "x2": "100% - 14mm", "opacity": 0.6 },
+    {
+      "type": "group",
+      "x": 12,
+      "y": 25,
+      "w": "100% - 24mm",
+      "h": "100% - 35mm",
+      "children": [
+        {
+          "type": "repeat",
+          "axis": "xy",
+          "children": [
+            { "type": "rect", "rx": 2, "x": 2, "y": 2, "w": "100% - 4mm", "h": "100% - 4mm" },
+            {
+              "type": "text",
+              "text": ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"],
+              "x": 7,
+              "y": 9.4,
+              "size": 3.8,
+              "fill": "accent",
+              "weight": "bold",
+              "select": "j*3+i"
+            },
+            {
+              "type": "group",
+              "x": 7,
+              "y": 13,
+              "w": "100% - 14mm",
+              "h": "100% - 19mm",
+              "children": [
+                {
+                  "type": "repeat",
+                  "axis": "y",
+                  "children": [{"type": "hline", "y": "100%", "x1": 0, "x2": "100%", "opacity": 0.55}],
+                  "period": 7,
+                  "fit": "round"
+                }
+              ]
+            }
+          ],
+          "count": [3, 4]
+        }
+      ]
+    }
+  ]
+}

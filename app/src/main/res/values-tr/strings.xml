@@ -1884,4 +1884,16 @@
     <string name="remove_written_cover">Kapağın üstündeki yazılar ve resimler de silinir.</string>
     <string name="err_cover_in_use">Bu defter şu an kullanımda. Bir kez açıp kapatın, sonra yeniden deneyin.</string>
     <string name="err_change_cover">Kapak değiştirilemedi.</string>
+    <string name="tpl_habits">Alışkanlık</string>
+    <string name="tpl_reading">Okuma günlüğü</string>
+    <string name="tpl_year">Yıl planı</string>
+    <string name="tpl_meals">Öğün planı</string>
+    <string name="tpl_budget">Bütçe</string>
+    <string name="tpl_mood">Ruh hâli</string>
+    <string name="about_habits">On iki alışkanlık için ayın her gününe bir yuvarlak, altında ayın notları.</string>
+    <string name="about_reading">Sayfada dört kitap: kapağı, yazarı, okuduğun tarihler, puanı ve notların.</string>
+    <string name="about_year">On iki ay yan yana, her birine birkaç satır.</string>
+    <string name="about_meals">Yedi gün, üç öğün ve alışveriş listesi.</string>
+    <string name="about_budget">Ayın geliri, gideri ve kalanı; altında harcama listesi.</string>
+    <string name="about_mood">Yılın her gününe bir kare; renklerini altta sen belirlersin.</string>
 </resources>

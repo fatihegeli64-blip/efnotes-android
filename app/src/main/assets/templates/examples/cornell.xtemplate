@@ -23,9 +23,9 @@
       { "type": "repeat", "axis": "y", "period": "spacing", "children": [ { "type": "hline", "y": "100%" } ] }
     ]},
     { "type": "group", "fill": "accent", "size": "3mm", "children": [
-      { "type": "text", "text": "Cues", "x": "4mm", "y": "28mm" },
-      { "type": "text", "text": "Notes", "x": "W * cue + 4mm", "y": "28mm" },
-      { "type": "text", "text": "Summary", "x": "4mm", "y": "100% - summary + 6mm" }
+      { "type": "text", "text": "İpuçları", "x": "4mm", "y": "28mm" },
+      { "type": "text", "text": "Notlar", "x": "W * cue + 4mm", "y": "28mm" },
+      { "type": "text", "text": "Özet", "x": "4mm", "y": "100% - summary + 6mm" }
     ]}
   ]
 }

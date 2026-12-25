@@ -1,0 +1,130 @@
+{
+  "xtemplate": 1,
+  "id": "com.efnotes.habit-tracker",
+  "name": "Habit tracker",
+  "description": "A circle for every day of the month for twelve habits, with room for notes below.",
+  "license": "MIT",
+  "tags": ["planner"],
+  "items": [
+    { "type": "text", "text": "Alışkanlık takibi", "x": 14, "y": 19, "size": "min(6.4mm, W * 0.045)", "fill": "ink", "weight": "bold" },
+    { "type": "text", "text": "Ay", "x": "100% - min(62mm, W * 0.42)", "y": 19, "size": "min(3.2mm, W * 0.0225)", "fill": "accent" },
+    { "type": "hline", "y": 20, "x1": "100% - min(50mm, W * 0.33)", "x2": "100% - 14mm", "opacity": 0.6 },
+    {
+      "type": "group",
+      "x": 14,
+      "y": 28,
+      "w": "100% - 28mm",
+      "h": "58%",
+      "children": [
+        { "type": "text", "text": "Alışkanlık", "x": 0, "y": 4.4, "size": 3, "fill": "accent" },
+        {
+          "type": "group",
+          "x": "27%",
+          "y": 0,
+          "w": "73%",
+          "h": 7,
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "x",
+              "children": [{"type": "text", "text": "{i+1}", "x": "50%", "y": 4.4, "size": "min(2.1mm, W * 0.5)", "align": "middle"}],
+              "count": 31
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "x": 0,
+          "y": 7,
+          "w": "100%",
+          "h": "100% - 7mm",
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "y",
+              "children": [{"type": "rect", "fill": "ink", "stroke": "none", "opacity": 0.12, "y": 0, "h": "mod(i+1,2)*100%"}],
+              "count": 12
+            },
+            {
+              "type": "repeat",
+              "axis": "y",
+              "children": [
+                { "type": "hline", "y": "100%", "x1": 0, "x2": "100%", "opacity": 0.7 },
+                { "type": "hline", "y": "74%", "x1": 0, "x2": "31%", "opacity": 0.0 }
+              ],
+              "count": 12
+            },
+            { "type": "hline", "y": 0, "x1": 0, "x2": "100%" },
+            {
+              "type": "group",
+              "x": "27%",
+              "y": 0,
+              "w": "73%",
+              "h": "100%",
+              "children": [
+                {
+                  "type": "repeat",
+                  "axis": "xy",
+                  "children": [{"type": "circle", "cx": "50%", "cy": "50%", "r": "min(W,H)*0.42", "strokeWidth": 0.22}],
+                  "count": [31, 12]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "x": 14,
+      "y": "58% + 38mm",
+      "w": "50% - 18mm",
+      "h": "42% - 52mm",
+      "children": [
+        { "type": "text", "text": "Bu ay iyi giden", "x": 0, "y": 4, "size": 3.4, "fill": "accent" },
+        {
+          "type": "group",
+          "x": 0,
+          "y": 6,
+          "w": "100%",
+          "h": "100% - 6mm",
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "y",
+              "children": [{"type": "hline", "y": "100%", "x1": 0, "x2": "100%", "opacity": 0.55}],
+              "period": 8,
+              "fit": "round"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "x": "50% + 4mm",
+      "y": "58% + 38mm",
+      "w": "50% - 18mm",
+      "h": "42% - 52mm",
+      "children": [
+        { "type": "text", "text": "Gelecek ay için", "x": 0, "y": 4, "size": 3.4, "fill": "accent" },
+        {
+          "type": "group",
+          "x": 0,
+          "y": 6,
+          "w": "100%",
+          "h": "100% - 6mm",
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "y",
+              "children": [{"type": "hline", "y": "100%", "x1": 0, "x2": "100%", "opacity": 0.55}],
+              "period": 8,
+              "fit": "round"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

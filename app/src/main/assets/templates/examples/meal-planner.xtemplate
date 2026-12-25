@@ -1,0 +1,128 @@
+{
+  "xtemplate": 1,
+  "id": "com.efnotes.meal-planner",
+  "name": "Meal planner",
+  "description": "Seven days, three meals and a shopping list.",
+  "license": "MIT",
+  "tags": ["planner"],
+  "items": [
+    { "type": "text", "text": "Öğün planı", "x": 14, "y": 19, "size": "min(6.4mm, W * 0.045)", "fill": "ink", "weight": "bold" },
+    { "type": "text", "text": "Hafta", "x": "100% - min(62mm, W * 0.42)", "y": 19, "size": "min(3.2mm, W * 0.0225)", "fill": "accent" },
+    { "type": "hline", "y": 20, "x1": "100% - min(50mm, W * 0.33)", "x2": "100% - 14mm", "opacity": 0.6 },
+    {
+      "type": "group",
+      "x": 14,
+      "y": 28,
+      "w": "100% - 28mm",
+      "h": "66%",
+      "children": [
+        {
+          "type": "group",
+          "x": 28,
+          "y": 0,
+          "w": "100% - 28mm",
+          "h": 8,
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "x",
+              "children": [
+                {
+                  "type": "text",
+                  "text": ["Kahvaltı", "Öğle", "Akşam"],
+                  "x": "50%",
+                  "y": 5.2,
+                  "size": 3.2,
+                  "fill": "accent",
+                  "align": "middle",
+                  "weight": "bold"
+                }
+              ],
+              "count": 3
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "x": 0,
+          "y": 8,
+          "w": "100%",
+          "h": "100% - 8mm",
+          "children": [
+            { "type": "rect", "rx": 2 },
+            {
+              "type": "repeat",
+              "axis": "y",
+              "children": [
+                { "type": "hline", "y": 0, "x1": 0, "x2": "100%", "opacity": "min(i,1)*0.6" },
+                {
+                  "type": "text",
+                  "text": ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"],
+                  "x": 4,
+                  "y": "50%",
+                  "size": 3.2,
+                  "baseline": "middle",
+                  "weight": "bold"
+                }
+              ],
+              "count": 7
+            },
+            {
+              "type": "group",
+              "x": 28,
+              "y": 0,
+              "w": "100% - 28mm",
+              "h": "100%",
+              "children": [{"type": "repeat", "axis": "x", "children": [{"type": "vline", "x": 0, "y1": 0, "y2": "100%", "opacity": 0.6}], "count": 3}]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "x": 14,
+      "y": "66% + 36mm",
+      "w": "100% - 28mm",
+      "h": "34% - 48mm",
+      "children": [
+        { "type": "text", "text": "Alışveriş", "x": 0, "y": 4, "size": 3.4, "fill": "accent" },
+        {
+          "type": "group",
+          "x": 0,
+          "y": 7,
+          "w": "100%",
+          "h": "100% - 7mm",
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "x",
+              "children": [
+                {
+                  "type": "group",
+                  "x": 0,
+                  "y": 0,
+                  "w": "100% - 6mm",
+                  "h": "100%",
+                  "children": [
+                    {
+                      "type": "repeat",
+                      "axis": "y",
+                      "children": [
+                        { "type": "rect", "y": "100% - 5mm", "w": 4, "h": 4, "rx": 0.6 },
+                        { "type": "hline", "y": "100% - 1mm", "x1": 6.5, "x2": "100%", "opacity": 0.6 }
+                      ],
+                      "period": 8,
+                      "fit": "round"
+                    }
+                  ]
+                }
+              ],
+              "count": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

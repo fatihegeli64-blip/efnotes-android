@@ -70,6 +70,14 @@ object TemplateLibrary {
     private const val LEGACY = "legacy:"
     private const val MAX_PICTURE_SIDE = 8192
 
+    /** Efnotes: the keys the planners had while their words were English: a default paper chosen then still finds its template. */
+    internal val FORMER_KEYS = mapOf(
+        "162b5b654ee946bf" to "xtemplate.examples.weekly-planner",
+        "f2997abe7136acd2" to "xtemplate.examples.daily-planner",
+        "c458ac7c8a466e47" to "xtemplate.examples.cornell",
+        "58ba828c343ad504" to "xtemplate.examples.todo",
+    )
+
     @Volatile
     private var legacyDir: File? = null
     @Volatile
@@ -115,6 +123,7 @@ object TemplateLibrary {
     fun all(): List<Entry> = bundled + imported.values.sortedBy { it.template.name.lowercase() }
 
     fun entry(key: String): Entry? = bundled.firstOrNull { it.key == key } ?: imported[key]
+        ?: FORMER_KEYS[key]?.let { id -> bundled.firstOrNull { it.template.id == id } }
 
     /** The key of a plain template that is not built in: a hash of its text. */
     fun keyOf(text: String): String = hex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)))

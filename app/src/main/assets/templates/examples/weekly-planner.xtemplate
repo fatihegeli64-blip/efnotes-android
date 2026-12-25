@@ -9,7 +9,7 @@
     { "type": "group", "inset": ["14mm", "10mm", "10mm", "10mm"], "children": [
       { "type": "repeat", "axis": "xy", "count": [2, 4], "children": [
         { "type": "rect", "x": "2mm", "y": "2mm", "w": "100% - 4mm", "h": "100% - 4mm", "rx": "2mm" },
-        { "type": "text", "text": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Notes"],
+        { "type": "text", "text": ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar", "Notlar"],
           "select": "j * 2 + i", "x": "6mm", "y": "9mm", "size": "3.5mm", "weight": "bold", "fill": "accent" },
         { "type": "group", "x": "6mm", "y": "12mm", "w": "100% - 12mm", "h": "100% - 16mm", "children": [
           { "type": "repeat", "axis": "y", "period": "7mm", "children": [ { "type": "hline", "y": "100%", "opacity": 0.5 } ] }

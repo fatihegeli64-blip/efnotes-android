@@ -1927,4 +1927,16 @@
     <string name="remove_written_cover">What is written or stuck on the cover goes with it.</string>
     <string name="err_cover_in_use">This notebook is in use. Open and close it once, then try again.</string>
     <string name="err_change_cover">The cover could not be changed.</string>
+    <string name="tpl_habits">Habit tracker</string>
+    <string name="tpl_reading">Reading log</string>
+    <string name="tpl_year">Year planner</string>
+    <string name="tpl_meals">Meal planner</string>
+    <string name="tpl_budget">Budget</string>
+    <string name="tpl_mood">Mood tracker</string>
+    <string name="about_habits">A circle for every day of the month for twelve habits, with room for the month’s notes below.</string>
+    <string name="about_reading">Four books a page: cover, author, the dates you read it, its stars and your notes.</string>
+    <string name="about_year">Twelve months side by side, a few lines each.</string>
+    <string name="about_meals">Seven days, three meals and a shopping list.</string>
+    <string name="about_budget">The month’s income, spending and what is left, over a list of expenses.</string>
+    <string name="about_mood">A square for every day of the year, in colours you choose below.</string>
 </resources>

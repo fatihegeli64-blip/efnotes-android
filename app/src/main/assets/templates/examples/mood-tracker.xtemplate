@@ -1,0 +1,96 @@
+{
+  "xtemplate": 1,
+  "id": "com.efnotes.mood-tracker",
+  "name": "Mood tracker",
+  "description": "A square for every day of the year, with five moods to colour.",
+  "license": "MIT",
+  "tags": ["planner"],
+  "items": [
+    { "type": "text", "text": "Ruh hâli", "x": 14, "y": 19, "size": "min(6.4mm, W * 0.045)", "fill": "ink", "weight": "bold" },
+    { "type": "text", "text": "Yıl", "x": "100% - min(62mm, W * 0.42)", "y": 19, "size": "min(3.2mm, W * 0.0225)", "fill": "accent" },
+    { "type": "hline", "y": 20, "x1": "100% - min(50mm, W * 0.33)", "x2": "100% - 14mm", "opacity": 0.6 },
+    {
+      "type": "group",
+      "x": 14,
+      "y": 27,
+      "w": "100% - 28mm",
+      "h": "100% - 60mm",
+      "children": [
+        {
+          "type": "group",
+          "x": 12,
+          "y": 0,
+          "w": "100% - 12mm",
+          "h": 7,
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "x",
+              "children": [
+                {
+                  "type": "text",
+                  "text": ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
+                  "x": "50%",
+                  "y": 4.6,
+                  "size": "min(2.9mm, W * 0.42)",
+                  "fill": "accent",
+                  "align": "middle",
+                  "weight": "bold"
+                }
+              ],
+              "count": 12
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "x": 0,
+          "y": 7,
+          "w": 10,
+          "h": "100% - 7mm",
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "y",
+              "children": [{"type": "text", "text": "{i+1}", "x": "100% - 1mm", "y": "50%", "size": 2.6, "align": "end", "baseline": "middle"}],
+              "count": 31
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "x": 12,
+          "y": 7,
+          "w": "100% - 12mm",
+          "h": "100% - 7mm",
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "xy",
+              "children": [{"type": "rect", "x": 0.7, "y": 0.7, "w": "100% - 1.4mm", "h": "100% - 1.4mm", "rx": 1, "strokeWidth": 0.22}],
+              "count": [12, 31]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "x": 14,
+      "y": "100% - 27mm",
+      "w": "100% - 28mm",
+      "h": 15,
+      "children": [
+        {
+          "type": "repeat",
+          "axis": "x",
+          "children": [
+            { "type": "rect", "y": "5.5mm - min(3mm, W * 0.1)", "w": "min(6mm, W * 0.2)", "h": "min(6mm, W * 0.2)", "rx": "min(1.2mm, W * 0.04)" },
+            { "type": "text", "text": ["Harika", "İyi", "Şöyle böyle", "Yorgun", "Kötü"], "x": "min(8.5mm, W * 0.28)", "y": "5.5mm + min(1.1mm, W * 0.037)", "size": "min(3mm, W * 0.105)" }
+          ],
+          "count": 5
+        }
+      ]
+    }
+  ]
+}

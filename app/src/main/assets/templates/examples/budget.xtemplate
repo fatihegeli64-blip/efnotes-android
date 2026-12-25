@@ -1,0 +1,64 @@
+{
+  "xtemplate": 1,
+  "id": "com.efnotes.budget",
+  "name": "Budget",
+  "description": "The month's income, spending and rest over a list of expenses.",
+  "license": "MIT",
+  "tags": ["planner"],
+  "items": [
+    { "type": "text", "text": "Bütçe", "x": 14, "y": 19, "size": "min(6.4mm, W * 0.045)", "fill": "ink", "weight": "bold" },
+    { "type": "text", "text": "Ay", "x": "100% - min(62mm, W * 0.42)", "y": 19, "size": "min(3.2mm, W * 0.0225)", "fill": "accent" },
+    { "type": "hline", "y": 20, "x1": "100% - min(50mm, W * 0.33)", "x2": "100% - 14mm", "opacity": 0.6 },
+    {
+      "type": "group",
+      "x": 14,
+      "y": 28,
+      "w": "100% - 28mm",
+      "h": 19,
+      "children": [
+        {
+          "type": "repeat",
+          "axis": "x",
+          "children": [
+            { "type": "rect", "rx": 2, "x": "i*2mm", "w": "100% - 4mm" },
+            { "type": "text", "text": ["Gelir", "Gider", "Kalan"], "x": "i*2mm + 5mm", "y": 6.6, "size": 3.2, "fill": "accent", "weight": "bold" }
+          ],
+          "count": 3
+        }
+      ]
+    },
+    {
+      "type": "group",
+      "x": 14,
+      "y": 54,
+      "w": "100% - 28mm",
+      "h": "100% - 66mm",
+      "children": [
+        { "type": "rect", "h": 8, "rx": 2, "fill": "ink", "stroke": "none", "opacity": 0.1 },
+        { "type": "text", "text": "Gün", "x": 4, "y": 5.3, "size": 3, "fill": "accent", "weight": "bold" },
+        { "type": "text", "text": "Ne için", "x": 24, "y": 5.3, "size": 3, "fill": "accent", "weight": "bold" },
+        { "type": "text", "text": "Tür", "x": "62%", "y": 5.3, "size": 3, "fill": "accent", "weight": "bold" },
+        { "type": "text", "text": "Tutar", "x": "100% - 4mm", "y": 5.3, "size": 3, "fill": "accent", "weight": "bold", "align": "end" },
+        {
+          "type": "group",
+          "x": 0,
+          "y": 8,
+          "w": "100%",
+          "h": "100% - 8mm",
+          "children": [
+            {
+              "type": "repeat",
+              "axis": "y",
+              "children": [{"type": "hline", "y": "100%", "x1": 0, "x2": "100%", "opacity": 0.55}],
+              "period": 8.5,
+              "fit": "round"
+            },
+            { "type": "vline", "x": 20, "y1": 0, "y2": "100%", "opacity": 0.5 },
+            { "type": "vline", "x": "60%", "y1": 0, "y2": "100%", "opacity": 0.5 },
+            { "type": "vline", "x": "80%", "y1": 0, "y2": "100%", "opacity": 0.5 }
+          ]
+        }
+      ]
+    }
+  ]
+}
