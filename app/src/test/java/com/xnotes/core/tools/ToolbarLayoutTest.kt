@@ -23,7 +23,7 @@ class ToolbarLayoutTest {
             ),
             d.sections[2].entries.map { it.item },
         )
-        assertEquals(listOf(ToolbarItem.STICKER, ToolbarItem.PHOTO), d.sections[3].entries.map { it.item })
+        assertEquals(listOf(ToolbarItem.STICKER, ToolbarItem.NOTE, ToolbarItem.PHOTO), d.sections[3].entries.map { it.item })
         assertEquals(
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
             d.sections[4].entries.map { it.item },
@@ -114,12 +114,21 @@ class ToolbarLayoutTest {
     @Test fun aBarStoredBeforeThePhotoButtonGainsItBesideTheStickers() {
         // Someone's own bar: the stickers moved to its end, the lasso hidden.
         val raw = ToolbarLayout.DEFAULT.toRaw()
-            .map { s -> s.filterNot { it.first == ToolbarItem.PHOTO.id || it.first == ToolbarItem.STICKER.id }.map { if (it.first == ToolbarItem.LASSO.id) it.first to false else it } }
+            .map { s -> s.filterNot { it.first in STICKER_IDS }.map { if (it.first == ToolbarItem.LASSO.id) it.first to false else it } }
             .filter { it.isNotEmpty() } + listOf(listOf(ToolbarItem.STICKER.id to true))
         val back = ToolbarLayout.fromRaw(raw)
-        assertEquals(listOf(ToolbarEntry(ToolbarItem.STICKER), ToolbarEntry(ToolbarItem.PHOTO)), back.sections.last().entries)
+        assertEquals(listOf(ToolbarEntry(ToolbarItem.STICKER), ToolbarEntry(ToolbarItem.NOTE), ToolbarEntry(ToolbarItem.PHOTO)), back.sections.last().entries)
         // Nothing else of it moves.
-        assertEquals(raw, back.toRaw().map { s -> s.filterNot { it.first == ToolbarItem.PHOTO.id } })
+        assertEquals(raw, back.toRaw().map { s -> s.filterNot { it.first == ToolbarItem.PHOTO.id || it.first == ToolbarItem.NOTE.id } })
+    }
+
+    @Test fun aBarStoredBeforeTheNoteButtonGainsItBetweenTheStickersAndThePhotos() {
+        val raw = ToolbarLayout.DEFAULT.toRaw().map { s -> s.filterNot { it.first == ToolbarItem.NOTE.id } }
+        assertEquals(ToolbarLayout.DEFAULT, ToolbarLayout.fromRaw(raw))
+        // Stickers taken off the bar take nothing with them: the note button stands where they were, and shows.
+        val hidden = ToolbarLayout.fromRaw(raw.map { s -> s.map { if (it.first == ToolbarItem.STICKER.id) it.first to false else it } })
+        assertEquals(ToolbarEntry(ToolbarItem.NOTE), hidden.sections[3].entries[1])
+        assertTrue("a canvas has none", ToolbarItem.NOTE !in ToolbarLayout.CANVAS_ITEMS)
     }
 
     @Test fun aCanvasBarStoredBeforeThePhotoButtonGainsItBesideInsert() {
@@ -127,8 +136,10 @@ class ToolbarLayoutTest {
         assertEquals(ToolbarLayout.CANVAS_DEFAULT, ToolbarLayout.fromRaw(raw, ToolbarLayout.CANVAS_ITEMS, ToolbarLayout.CANVAS_DEFAULT))
     }
 
+    private val STICKER_IDS = setOf(ToolbarItem.STICKER.id, ToolbarItem.NOTE.id, ToolbarItem.PHOTO.id)
+
     @Test fun anOldBarGetsStickersAndPhotosTogetherAfterTheEraser() {
-        val old = ToolbarLayout.fromRaw(ToolbarLayout.DEFAULT.toRaw().map { s -> s.filterNot { it.first == ToolbarItem.PHOTO.id || it.first == ToolbarItem.STICKER.id } }.filter { it.isNotEmpty() })
+        val old = ToolbarLayout.fromRaw(ToolbarLayout.DEFAULT.toRaw().map { s -> s.filterNot { it.first in STICKER_IDS } }.filter { it.isNotEmpty() })
         assertEquals(ToolbarLayout.DEFAULT, old.withStickerAfterEraser())
     }
 

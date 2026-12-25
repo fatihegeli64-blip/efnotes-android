@@ -1191,6 +1191,17 @@
     <string name="remove_written_cover">封面上的书写和贴图也会一起删除。</string>
     <string name="err_cover_in_use">此笔记本正在使用中。请先打开并关闭一次，然后重试。</string>
     <string name="err_change_cover">无法更改封面。</string>
+    <string name="sticky_note">便利贴</string>
+    <string name="lbl_note">便签</string>
+    <string name="note_classic">经典</string>
+    <string name="note_curl">卷角</string>
+    <string name="note_taped">胶带</string>
+    <string name="note_pinned">图钉</string>
+    <string name="note_clipped">回形针</string>
+    <string name="note_torn">撕边</string>
+    <string name="note_bubble">对话气泡</string>
+    <string name="note_tag">标签</string>
+    <string name="note_plain">空白</string>
     <string name="tpl_habits">习惯打卡</string>
     <string name="tpl_reading">阅读记录</string>
     <string name="tpl_year">年计划</string>

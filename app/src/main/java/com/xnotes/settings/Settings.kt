@@ -93,6 +93,8 @@ data class Settings(
     val textBox: BoxDefaults? = null,
     /** Efnotes: the hand, ink and size the text menu last wrote with; null before it has. */
     val textAdd: BoxDefaults? = null,
+    /** Efnotes: the sticky note last put on a page; null before there was one. */
+    val noteLook: com.xnotes.core.note.NoteLook? = null,
     /** Background stamped onto every newly created canvas; null ⇒ none saved. */
     val newCanvasBackground: CanvasBackground? = null,
     /** Size and look the insert-table dialog starts from ("Default for new tables"). */
@@ -164,6 +166,7 @@ data class Settings(
             .apply { newNoteFlow?.let { put("new_note_flow", flowDefaultsJson(it)) } }
             .apply { textBox?.let { put("text_box", boxDefaultsJson(it)) } }
             .apply { textAdd?.let { put("text_add", boxDefaultsJson(it)) } }
+            .apply { noteLook?.let { put("note_look", it.text) } }
             .apply { newCanvasBackground?.let { put("new_canvas_background", canvasBackgroundJson(it)) } }
             .apply { if (!newTable.isFactory) put("new_table", tableDefaultsJson(newTable)) }
             .put("prefs", prefs.toJson())
@@ -240,6 +243,7 @@ data class Settings(
                 newNoteFlow = o.optJSONObject("new_note_flow")?.let { flowDefaults(it) },
                 textBox = o.optJSONObject("text_box")?.let { boxDefaults(it) },
                 textAdd = o.optJSONObject("text_add")?.let { boxDefaults(it) },
+                noteLook = com.xnotes.core.note.NoteLook.of(o.optString("note_look", "")),
                 newCanvasBackground = canvasBackground(o.optJSONObject("new_canvas_background")),
                 newTable = tableDefaults(o.optJSONObject("new_table")),
                 prefs = Preferences.fromJson(o.optJSONObject("prefs")),

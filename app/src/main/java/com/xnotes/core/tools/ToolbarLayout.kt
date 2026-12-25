@@ -48,7 +48,10 @@ enum class ToolbarItem(val id: String) {
     STICKER("sticker"),
 
     /** Efnotes: opens the photos straight from the bar. Kept after the sticker, which it stands beside. */
-    PHOTO("photo");
+    PHOTO("photo"),
+
+    /** Efnotes: opens the sticky notes straight from the bar. Kept last, so it stands right after the sticker on a stored bar too. */
+    NOTE("note");
 
     companion object {
         fun fromId(id: String?): ToolbarItem? = entries.firstOrNull { it.id == id }
@@ -120,13 +123,13 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
         return copy(sections = mutable.mapIndexed { idx, e -> sections[idx].copy(entries = e) })
     }
 
-    /** Efnotes: the sticker button gets a section right after the one holding the eraser, the photo button with it. */
+    /** Efnotes: the sticker button gets a section right after the one holding the eraser, the note and photo buttons with it. */
     fun withStickerAfterEraser(): ToolbarLayout {
-        val stripped = sections.map { s -> s.copy(entries = s.entries.filter { it.item != ToolbarItem.STICKER && it.item != ToolbarItem.PHOTO }) }
+        val stripped = sections.map { s -> s.copy(entries = s.entries.filter { it.item !in STICKER_SECTION }) }
             .filterIndexed { i, s -> s.entries.isNotEmpty() || sections[i].entries.isEmpty() }
         val at = stripped.indexOfFirst { s -> s.entries.any { it.item == ToolbarItem.ERASER } }
         if (at < 0) return this
-        return copy(sections = stripped.toMutableList().also { it.add(at + 1, ToolbarSection(listOf(ToolbarEntry(ToolbarItem.STICKER), ToolbarEntry(ToolbarItem.PHOTO)))) })
+        return copy(sections = stripped.toMutableList().also { it.add(at + 1, ToolbarSection(STICKER_SECTION.map { ToolbarEntry(it) })) })
     }
 
     /** Add any of [among] missing from this layout, visible, so the bar never goes stale
@@ -176,7 +179,11 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.STICKER to listOf(ToolbarItem.IMAGE),
             // A canvas has no stickers on its bar.
             ToolbarItem.PHOTO to listOf(ToolbarItem.STICKER, ToolbarItem.IMAGE),
+            ToolbarItem.NOTE to listOf(ToolbarItem.STICKER, ToolbarItem.IMAGE),
         )
+
+        /** What stands together after the eraser. */
+        private val STICKER_SECTION = listOf(ToolbarItem.STICKER, ToolbarItem.NOTE, ToolbarItem.PHOTO)
 
         /** Later-added items that join a stored bar as a section of their own at its end. */
         private val OWN_SECTION = setOf(ToolbarItem.SEARCH)
@@ -206,7 +213,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
                 ToolbarItem.PEN, ToolbarItem.PENCIL, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
-            listOf(ToolbarItem.STICKER, ToolbarItem.PHOTO),
+            STICKER_SECTION,
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
             listOf(ToolbarItem.IMAGE),

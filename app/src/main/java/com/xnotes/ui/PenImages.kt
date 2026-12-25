@@ -51,7 +51,7 @@ internal val EFNOTES_INKS: List<com.xnotes.core.model.Rgba> = listOf(
 ).map { com.xnotes.core.model.Rgba((it shr 16) and 255, (it shr 8) and 255, it and 255, 255) }
 
 /**
- * Efnotes: a pen's colours as round swatches, six to a row, the last one a rainbow that opens the
+ * Efnotes: a pen's colours as round swatches, [across] to a row, the last one a rainbow that opens the
  * full picker, which stays up while the colour is tried out. [selected] gets a ring; a pick goes to
  * [onPick], and the colour the picker is left on to [onKeep], for the recents.
  */
@@ -61,6 +61,9 @@ internal fun EfnotesInkGrid(
     recents: List<com.xnotes.core.model.Rgba>,
     inks: List<com.xnotes.core.model.Rgba> = EFNOTES_INKS,
     onKeep: (com.xnotes.core.model.Rgba) -> Unit = {},
+    across: Int = 6,
+    cell: androidx.compose.ui.unit.Dp = 36.dp,
+    gap: androidx.compose.ui.unit.Dp = 8.dp,
     onPick: (com.xnotes.core.model.Rgba) -> Unit,
 ) {
     var pickerOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -72,14 +75,14 @@ internal fun EfnotesInkGrid(
         androidx.compose.ui.Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
     ) {
-        cells.chunked(6).forEach { row ->
-            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        cells.chunked(across).forEach { row ->
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(gap)) {
                 row.forEach { c ->
                     val on = c != null && selected != null && c.r == selected.r && c.g == selected.g && c.b == selected.b
                     val custom = c == null && selected != null && inks.none { it.r == selected.r && it.g == selected.g && it.b == selected.b }
                     androidx.compose.foundation.layout.Box(
                         androidx.compose.ui.Modifier
-                            .size(36.dp)
+                            .size(cell)
                             .border(if (on || custom) 2.dp else 0.dp, if (on || custom) ring else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.CircleShape)
                             .padding(4.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)

@@ -101,6 +101,7 @@ val ToolbarItem.labelRes: Int
         ToolbarItem.SEARCH -> R.string.search
         ToolbarItem.STICKER -> R.string.stickers
         ToolbarItem.PHOTO -> R.string.photo
+        ToolbarItem.NOTE -> R.string.sticky_note
         ToolbarItem.SHAPE -> R.string.tool_shape
         ToolbarItem.RULER -> R.string.tool_ruler
         ToolbarItem.TEXT -> R.string.tool_text

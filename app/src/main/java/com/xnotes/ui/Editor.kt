@@ -245,6 +245,9 @@ private const val TEMPLATES_DIR = "templates"
 
 /** How long after a tap its settings change is written, clear of the 150 ms animations it starts. */
 private const val SETTINGS_SAVE_DELAY_MS = 400L
+
+/** How much of a page's width a new sticky note takes. */
+private const val NOTE_OF_PAGE = 0.32
 private const val TOOLS_SAVE_DELAY_MS = 1000L
 
 /** The width of the cover a note's upload carries, for Drive to show where it cannot draw the note itself. */
@@ -2997,7 +3000,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * all of it in view. Its file is written, measured and read off the main thread, down to the very sizes it is
      * about to be drawn at, so the page never stands still for it. Where it goes is settled now.
      */
-    private fun placeImage(atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean, unreadable: Int, read: () -> ByteArray?) {
+    private fun placeImage(atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean, unreadable: Int, had: () -> ImageData? = { null }, read: () -> ByteArray?) {
         val doc = state.document
         val index = (atContent?.let { state.pageIndexAtContent(it) } ?: state.pageMostSeen())
             .coerceIn(0, doc.pages.lastIndex)
@@ -3009,7 +3012,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val cover = state.footprint(page)
         autosaveScope.launch {
             placing.withLock {
-                val file = withContext(Dispatchers.IO) {
+                // The note may hold the very picture already, as [had] finds it: then it shows it once more, with no second file.
+                val same = withContext(Dispatchers.IO) { runCatching { had() }.getOrNull() }
+                val file = same?.file ?: withContext(Dispatchers.IO) {
                     runCatching {
                         read()?.let { bytes -> java.io.File.createTempFile("img", null, imageDir).apply { writeBytes(bytes) } }
                     }.getOrNull()
@@ -3022,7 +3027,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 // A photo stands the way its camera's EXIF data says, turned in place rather than re-encoded.
                 val (size, turn) = withContext(Dispatchers.IO) { imageCodec.probeFile(file.path) to com.xnotes.platform.ImageDecoder.exifTurn(file.path) }
                 if (size == null || size.width <= 0 || size.height <= 0) {
-                    file.delete()
+                    if (same == null) file.delete()
                     message = appContext.getString(R.string.err_read_image)
                     return@withLock
                 }
@@ -3057,10 +3062,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 // Another note, or none, came on screen meanwhile, or the page went: it has nowhere to go.
                 val at = state.document.pages.indexOf(page)
                 if (state.document !== doc || !noteOpen || at < 0) {
-                    file.delete()
+                    if (same == null) file.delete()
                     return@withLock
                 }
-                val item = ImageItem(ImageData(file, size.width, size.height), rect, orientation = turn)
+                val item = ImageItem(same ?: ImageData(file, size.width, size.height), rect, orientation = turn)
                 page.items.add(item)
                 // One left picked is drawn over the page's ink, not in it.
                 if (!select) state.appendToCache(page, item)
@@ -3173,6 +3178,24 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             file.takeIf { it.isFile }?.readBytes()
         }
         noteStickerUsed(file)
+    }
+
+    /** Efnotes: the sticky note the menu opens on: the last one put on a page. */
+    internal val noteLook: com.xnotes.core.note.NoteLook get() = settings.noteLook ?: com.xnotes.core.note.NoteLook()
+
+    /** Efnotes: a sticky note in [look] in the middle of what is on screen, picked as a new sticker is. */
+    internal fun insertNote(look: com.xnotes.core.note.NoteLook) {
+        if (readOnly || !noteOpen || canvasOpen) return
+        if (settings.noteLook != look) {
+            settings = settings.copy(noteLook = look).let { if (look.rgb in com.xnotes.core.note.NoteLook.COLOURS) it else it.rememberColor(Rgba((look.rgb shr 16) and 255, (look.rgb shr 8) and 255, look.rgb and 255, 255)) }
+            saveSettingsSoon()
+        }
+        val seen = state.visibleContentRect()
+        val pictures = state.document.pages.flatMap { p -> p.items.mapNotNull { (it as? ImageItem)?.image } }
+        placeImage(
+            com.xnotes.core.geometry.Pt(seen.centerX, seen.centerY), NOTE_OF_PAGE, select = true, unreadable = R.string.err_read_image,
+            had = { pictures.firstOrNull { it.note == look } },
+        ) { com.xnotes.core.note.NotePng.marked(StickerSheet.png(notePicture(look).asAndroidBitmap()), look) }
     }
 
     /** Efnotes: what the text menu holds: words not put on a page yet stay in it, and the look stays for the next. */
@@ -8748,6 +8771,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun toggleWand() {
         controller.toggleWand()
         wandEnabled = controller.wandEnabled()
+        // Efnotes: it is ink that disappears, so it comes with a pen: with the eraser in hand it went on erasing.
+        if (wandEnabled && !tool.isStroke) selectTool(controller.lastPen)
     }
 
     override fun setAllTapePeeled(peeled: Boolean) = controller.setAllTapePeeled(peeled)
@@ -8771,8 +8796,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val page = Page(w, h, style = PageStyle(template = template))
         controller.clearSelection() // inserting shifts later page indices; drop any stale item selection
         history.push(AddPage(state.document, page, at).also { it.redo() })
-        // Efnotes: it is ink that disappears, so it comes with a pen: with the eraser in hand it went on erasing.
-        if (wandEnabled && !tool.isStroke) selectTool(controller.lastPen)
         bookmarkVersion++
         state.document.dirty = true
         state.relayout()

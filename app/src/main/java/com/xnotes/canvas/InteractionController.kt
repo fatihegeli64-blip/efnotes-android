@@ -442,6 +442,9 @@ class InteractionController(
 
     // SELECTION
     private val selection = mutableListOf<Selected>()
+
+    /** Efnotes: what the selected sticky notes brought along, lying on them, and the note each lies on. */
+    private val carried = java.util.IdentityHashMap<CanvasItem, CanvasItem>()
     private val lassoPoints = mutableListOf<Pt>()
     private var bandRect: Rect? = null
     private var moveOrigin = Pt.ZERO
@@ -742,10 +745,10 @@ class InteractionController(
         eraserCursor = null
         previousTool = tool
         tool = t
+        if (t.isStroke) lastPen = t
         onToolChanged(t)
         requestRender()
     }
-        if (t.isStroke) lastPen = t
 
     fun rulerVisible(): Boolean = ruler.visible
 
@@ -2133,7 +2136,9 @@ class InteractionController(
             return all.filter { it.id != HandleId.T && it.id != HandleId.B }
         }
         val square = (selection.singleOrNull()?.item as? ShapeItem)?.shape?.keepsAspect == true
-        return if (square || loneTapeBox() != null) all.filter { it.id in CORNER_HANDLES } else all
+        // Efnotes: a sticky note keeps its shape, and what is written on it with it.
+        val note = loneOf(selection)?.let { com.xnotes.core.note.StickyNotes.isNote(it) } == true
+        return if (square || note || loneTapeBox() != null) all.filter { it.id in CORNER_HANDLES } else all
     }
 
     /** Which resize handle of the selection a press at [content] takes; a line's two ends have no box round them. */
@@ -2246,8 +2251,18 @@ class InteractionController(
     /** Efnotes: whether what is selected is stickers, pictures and words alone, free to be moved. */
     private fun stickersHeld(): Boolean = selection.isNotEmpty() && selection.all { heldAsSticker(it.item) }
 
+    /** Efnotes: the lone sticker selected, a sticky note counting as one with all that lies on it. */
+    private fun loneOf(members: List<Selected>): CanvasItem? = members.singleOrNull { it.item !in carried }?.item
+
+    /**
+     * Efnotes: what a press on [hit] means: ink on a sticky note is the note's, or a finger that meant the note would
+     * drag one letter off it. Words, pictures and shapes on a note are picked by themselves, to be moved about on it.
+     */
+    private fun meant(hit: CanvasItem, items: List<CanvasItem>): CanvasItem =
+        if (hit is Stroke) com.xnotes.core.note.StickyNotes.under(hit, items)?.takeIf { it.locked == hit.locked } ?: hit else hit
+
     /** Efnotes: whether fingers move, size and turn [item] as they do a sticker: a picture, or words put on the page. */
-    private fun heldAsSticker(item: CanvasItem): Boolean = (item is ImageItem || item is TextItem) && !item.locked
+    private fun heldAsSticker(item: CanvasItem): Boolean = (item is ImageItem || item is TextItem || item in carried) && !item.locked
 
     /**
      * Whether a drawing tool's press at [content] grabs the selection instead of drawing. A lone
@@ -2316,7 +2331,8 @@ class InteractionController(
         val pageIndex = state.pageIndexAtContent(content)
         if (pageIndex != null) {
             val local = state.toPageSpace(pageIndex, content)
-            val hit = SelectionMath.pick(state.document.pages[pageIndex].items, local, pickReach()) { !it.locked }
+            val items = state.document.pages[pageIndex].items
+            val hit = SelectionMath.pick(items, local, pickReach()) { !it.locked }?.let { meant(it, items) }
             if (hit != null) {
                 if (selection.none { it.item === hit }) setSelection(listOf(Selected(pageIndex, hit)))
                 beginMove(content)
@@ -2966,7 +2982,7 @@ class InteractionController(
         looseBefore = null
         txHandle = null
         mode = PointerMode.TRANSFORM
-        val tilt = when (val one = members.singleOrNull()?.item) {
+        val tilt = when (val one = loneOf(members)) {
             is ImageItem -> one.angle
             is TextItem -> one.angle
             else -> box.angle
@@ -4169,7 +4185,7 @@ class InteractionController(
             tool == Tool.LASSO || tool == Tool.SHAPE || tool == Tool.TEXT || tool == Tool.TEXT_BOX || tool == Tool.TAPE)
         val pageIndex = state.pageIndexAtContent(content)
         val hit = if (pageIndex != null) {
-            SelectionMath.pick(state.document.pages[pageIndex].items, state.toPageSpace(pageIndex, content), pickReach())
+            state.document.pages[pageIndex].items.let { items -> SelectionMath.pick(items, state.toPageSpace(pageIndex, content), pickReach())?.let { meant(it, items) } }
         } else {
             null
         }
@@ -4261,7 +4277,7 @@ class InteractionController(
         // A member picked brings its whole group along, from its own page: a group never spans pages.
         val onPages = picked.map { it.pageIndex }.distinct().asSequence()
             .flatMap { i -> state.document.pages.getOrNull(i)?.items.orEmpty().asSequence().map { Selected(i, it) } }
-        val items = com.xnotes.core.model.Groups.withMembers(picked, onPages.asIterable()) { it.item }
+        val items = withNotesLoad(com.xnotes.core.model.Groups.withMembers(picked, onPages.asIterable()) { it.item })
         // Items whose lifted state flips: those leaving the old selection (repainted back
         // into the cache) and those entering it (lifted out of it). Update the selection
         // first so the in-place repair below sees the new lifted set.
@@ -4273,6 +4289,30 @@ class InteractionController(
         repairRegions(dirtyRegions(touched))
         onSelectionChanged(selection.isNotEmpty())
         requestRender()
+    }
+
+    /**
+     * Efnotes: [picked] with all that lies on the sticky notes among them, in the order it is painted in, noting in
+     * [carried] what came along. What was picked itself but lies on a picked note counts as brought by it too.
+     */
+    private fun withNotesLoad(picked: List<Selected>): List<Selected> {
+        carried.clear()
+        val out = ArrayList(picked)
+        val have = picked.mapTo(HashSet()) { it.item }
+        for (s in picked) {
+            val note = s.item as? ImageItem ?: continue
+            if (note.image.note == null) continue
+            val items = state.document.pages.getOrNull(s.pageIndex)?.items ?: continue
+            for (item in com.xnotes.core.note.StickyNotes.on(note, items)) {
+                if (item.locked) continue
+                carried[item] = note
+                if (have.add(item)) out.add(Selected(s.pageIndex, item))
+            }
+        }
+        if (out.size == picked.size) return picked
+        val place = java.util.IdentityHashMap<CanvasItem, Int>()
+        for (i in out.map { it.pageIndex }.distinct()) state.document.pages[i].items.forEachIndexed { at, item -> place[item] = at }
+        return out.sortedWith(compareBy({ it.pageIndex }, { place[it.item] ?: 0 }))
     }
 
     /** Select [items] just placed on page [pageIndex], as a paste leaves its clones, so they can be dragged at once. */
@@ -4363,7 +4403,8 @@ class InteractionController(
             val target = if (from == null || state.pageRects.getOrNull(sel.pageIndex) == null) {
                 null
             } else {
-                pageIndexForBounds(state.fromPageSpaceRect(sel.pageIndex, sel.item.bounds()))
+                // What lies on a sticky note crosses to the next page with it, or not at all.
+                pageIndexForBounds(state.fromPageSpaceRect(sel.pageIndex, (carried[sel.item] ?: sel.item).bounds()))
             }
             if (from == null || target == null || target == sel.pageIndex) {
                 rehomed.add(sel)
@@ -4667,8 +4708,14 @@ class InteractionController(
     /** Release [item], so it can be selected again. Nothing else about it changes. */
     fun unlockItem(item: CanvasItem) {
         if (!item.locked) return
-        item.locked = false
-        history.push(LockItems(listOf(item), false))
+        // Efnotes: a sticky note was locked with what is written on it, and is let go with it, or it would leave it behind.
+        val load = if (item is ImageItem && com.xnotes.core.note.StickyNotes.isNote(item)) {
+            state.document.pages.firstOrNull { p -> p.items.any { it === item } }
+                ?.let { p -> com.xnotes.core.note.StickyNotes.on(item, p.items).filter { it.locked } }.orEmpty()
+        } else emptyList()
+        val items = listOf(item) + load
+        for (one in items) one.locked = false
+        history.push(LockItems(items, false))
         state.document.dirty = true
         onContentChanged()
     }

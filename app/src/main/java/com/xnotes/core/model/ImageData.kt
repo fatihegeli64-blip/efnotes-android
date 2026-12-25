@@ -13,4 +13,7 @@ class ImageData(
     val file: File,
     val width: Int,
     val height: Int,
-)
+) {
+    /** Efnotes: the sticky note this is a picture of, or null for any other picture. Read once, from the file's first bytes. */
+    val note: com.xnotes.core.note.NoteLook? by lazy { com.xnotes.core.note.NotePng.read(file) }
+}

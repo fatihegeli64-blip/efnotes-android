@@ -1927,6 +1927,17 @@
     <string name="remove_written_cover">What is written or stuck on the cover goes with it.</string>
     <string name="err_cover_in_use">This notebook is in use. Open and close it once, then try again.</string>
     <string name="err_change_cover">The cover could not be changed.</string>
+    <string name="sticky_note">Sticky note</string>
+    <string name="lbl_note">Note</string>
+    <string name="note_classic">Classic</string>
+    <string name="note_curl">Curled corner</string>
+    <string name="note_taped">Taped</string>
+    <string name="note_pinned">Pinned</string>
+    <string name="note_clipped">Clipped</string>
+    <string name="note_torn">Torn edge</string>
+    <string name="note_bubble">Speech bubble</string>
+    <string name="note_tag">Tag</string>
+    <string name="note_plain">Plain</string>
     <string name="tpl_habits">Habit tracker</string>
     <string name="tpl_reading">Reading log</string>
     <string name="tpl_year">Year planner</string>

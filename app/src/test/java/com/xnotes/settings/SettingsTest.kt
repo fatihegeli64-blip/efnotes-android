@@ -104,6 +104,13 @@ class SettingsTest {
         assertEquals(Tool.DASHED, apart.lastTool)
     }
 
+    @Test fun theStickyNoteLastPutIsRemembered() {
+        assertEquals(null, Settings.fromJson(Settings().toJson()).noteLook)
+        val look = com.xnotes.core.note.NoteLook(com.xnotes.core.note.NoteShape.TAG, com.xnotes.core.note.NoteSheet.DOTS, 0x123ABC)
+        assertEquals(look, Settings.fromJson(Settings(noteLook = look).toJson()).noteLook)
+        assertEquals("one this version does not know", null, Settings.fromJson(Settings().toJson().put("note_look", "9;yıldız;plain;FFFFFF")).noteLook)
+    }
+
     @Test fun scrollMomentumIsOnUntilTurnedOff() {
         assertTrue(Settings.fromJson(JSONObject()).prefs.scrollMomentum)
         val off = Settings(prefs = Preferences(scrollMomentum = false))

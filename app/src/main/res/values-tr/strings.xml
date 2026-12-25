@@ -1884,6 +1884,17 @@
     <string name="remove_written_cover">Kapağın üstündeki yazılar ve resimler de silinir.</string>
     <string name="err_cover_in_use">Bu defter şu an kullanımda. Bir kez açıp kapatın, sonra yeniden deneyin.</string>
     <string name="err_change_cover">Kapak değiştirilemedi.</string>
+    <string name="sticky_note">Yapışkan not</string>
+    <string name="lbl_note">Not</string>
+    <string name="note_classic">Klasik</string>
+    <string name="note_curl">Kıvrık köşe</string>
+    <string name="note_taped">Bantlı</string>
+    <string name="note_pinned">Raptiyeli</string>
+    <string name="note_clipped">Ataşlı</string>
+    <string name="note_torn">Yırtık kenar</string>
+    <string name="note_bubble">Konuşma balonu</string>
+    <string name="note_tag">Etiket</string>
+    <string name="note_plain">Düz</string>
     <string name="tpl_habits">Alışkanlık</string>
     <string name="tpl_reading">Okuma günlüğü</string>
     <string name="tpl_year">Yıl planı</string>

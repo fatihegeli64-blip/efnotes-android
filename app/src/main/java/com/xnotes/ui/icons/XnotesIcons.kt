@@ -163,6 +163,8 @@ object XnotesIcons {
         circle(8.5, 8.5, 1.5), "M20.4 20.4l-4.7-4.7a2 2 0 0 0-2.8 0L7.6 21",
     )
     val stickerSheet = icon(tinySticker(3, 3), tinySticker(14, 3), tinySticker(3, 14), tinySticker(14, 14))
+    // A sheet with its foot's corner turned up, written on: told from the round-eyed sticker by where it peels.
+    val stickyNote = icon("M15 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z", "M15 21v-4a2 2 0 0 1 2-2h4", "M8 8.5h8", "M8 12.5h4")
     val mic = icon("M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3")
     val music = icon("M9 18V5l12-2v13", circle(6.0, 18.0, 3.0), circle(18.0, 16.0, 3.0))
     // The recording menu's stop: a plain square.
