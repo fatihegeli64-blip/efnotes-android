@@ -150,8 +150,13 @@ final class Tasarim extends Ortak {
         v = ustteki("Yeni klasör");
         Surucu.Dugum yz = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 4000);
         if (yz != null) { s.yaziGir(yz, "Dersler"); bekle(600); }
+        // Klavye pencereyi yukarı iterken eski yere dokunulursa pencerenin dışına dokunulmuş olur: düğme iki bakışta aynı yerde olana dek beklenir, kaydıysa yazılır.
+        Surucu.Dugum od = s.bekle("Oluştur", 1500);
+        String ilkYer = od == null ? "yok" : od.r.toShortString(), sonYer = ilkYer;
+        for (int i = 0; i < 12; i++) { bekle(500); od = s.bul("Oluştur"); String y = od == null ? "yok" : od.r.toShortString(); if (y.equals(sonYer) && i > 0) break; sonYer = y; }
+        s.not("olustur-dugmesi", ilkYer + (ilkYer.equals(sonYer) ? " durdu" : " -> " + sonYer));
         if (!s.dokunAd("Oluştur", 1500)) s.dokunAd("Tamam", 1500);
-        bekle(1800);
+        for (int i = 0; i < 8 && !s.var("Dersler"); i++) bekle(500);
         s.dok("klasor-kuruldu");
         de("klasor-kurulur", v && yz != null && s.var("Dersler"));
         solMenu("Tüm defterler"); bekle(500);

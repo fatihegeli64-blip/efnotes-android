@@ -199,6 +199,13 @@ final class Ayarlar extends Ortak {
         List<String> kalan = farklar(son, oku());
         sayfaAc(ad); bekle(500); s.durul(2000);
         double f2 = Surucu.fark(g1, pencere());
+        // Denetim ilk bakışa göre karar verir; tutmadıysa ekranın sonradan aynı olup olmadığı (geç okunan resim) ve kaç ms sürdüğü ayrıca yazılır.
+        if (f2 >= 1.5) {
+            long bas = android.os.SystemClock.uptimeMillis(), gec = 0;
+            double f3 = f2;
+            while (f3 >= 1.5 && gec < 20000) { bekle(300); f3 = Surucu.fark(g1, pencere()); gec = android.os.SystemClock.uptimeMillis() - bas; }
+            s.not(ad + "-ekran-sonradan-ayni", (f3 < 1.5 ? "evet, " : "hayır, ") + gec + " ms");
+        }
         s.denetle("ayarlar", ad + "-yeniden-acinca-ayni", kalan.isEmpty() && f2 < 1.5, "ekranFarki", f2, "farklar", String.join(" | ", kalan));
         // Sıfırla: onaylayınca bu sayfanın ayarları ilk hâline döner.
         if (s.var("Sıfırla") && !farklar(sayfaBasi, son).isEmpty()) {
