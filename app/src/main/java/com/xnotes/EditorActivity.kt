@@ -370,8 +370,12 @@ class EditorActivity : ComponentActivity() {
         }
     }
 
-    /** The status and navigation bars in the theme's desk colour, which Android 15 and later already show behind them. */
+    /**
+     * The status and navigation bars in the theme's desk colour, which Android 15 and later already show behind them,
+     * and the window's ground, which shows below the app until it has grown back over a keyboard that went away.
+     */
     private fun tintSystemBars(color: Int, light: Boolean) {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
         @Suppress("DEPRECATION")
         window.statusBarColor = color
         @Suppress("DEPRECATION")
