@@ -204,9 +204,15 @@ final class Araclar extends Ortak {
             geriAl(a[0], o, dosya(K, 1800));
             s.dokunAd("Geri al", 1000);
         }
-        // Metin kutusu: dokun, yaz, dışarı dokun.
+        // Metin kutusu: dokun, yaz, dışarı dokun. Metin: penceresinden, "Ekle" ile.
         for (String a : new String[]{"Metin kutusu", "Metin"}) {
             Defter o = dosya(K, 1800);
+            if (a.equals("Metin")) {
+                boolean v = new Yazi(s).koy("Deneme123"); bekle(900);
+                Defter d = dosya(K, 2600);
+                s.denetle("araclar", "Metin-yazar", v && d.oge() == o.oge() + 1 && defterde(), "once", o.toString(), "sonra", d.toString());
+                continue;
+            }
             if (sec(a) == null) { s.denetle("araclar", a + "-cubukta-yok", false); continue; }
             s.basKaldir(w * .62f, h * .45f, 50, Surucu.KALEM);
             bekle(900);

@@ -88,7 +88,7 @@ final class Yazi extends Ortak {
     private void defterAc() { if (defterde() && K.equals(acik)) return; kitapligaDon(); ac(K); bekle(1500); panel(false); }
 
     /** Pencereden bir yazı koyar: el yazısı, yeşil. */
-    private boolean koy(String soz) {
+    boolean koy(String soz) {
         if (!pencereAc()) return false;
         s.dokunAd("El yazısı", 1500); bekle(250);
         s.dokunAd("Yeşil", 1500); bekle(250);
