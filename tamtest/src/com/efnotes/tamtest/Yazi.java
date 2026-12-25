@@ -139,8 +139,8 @@ final class Yazi extends Ortak {
         List<JSONObject> l = kutular();
         JSONObject k = l.isEmpty() ? null : l.get(l.size() - 1);
         de("sayfaya-eklenir", l.size() == once + 1 && m != null && k.optString("text").equals(SOZ) && k.optString("font_face").equals("Caveat"), "dosyada", yaz(k), "ekranda", String.valueOf(m));
-        // Pencerede 22 yazan yazı ekranda da o boydadır: harflerin boyu, sayfa ne kadar uzaktan görünürse görünsün.
-        de("gorunen-boyda", m != null && m.height() > 26 && m.height() < 52, "ekranda", String.valueOf(m), "nokta", boy(k));
+        // Yazı ekranda da penceredeki boyda, 28 dp gelir: harflerin boyu, sayfa ne kadar uzaktan görünürse görünsün.
+        de("gorunen-boyda", m != null && m.height() > 33 && m.height() < 66, "ekranda", String.valueOf(m), "nokta", boy(k));
         de("ortaya-gelir", m != null && Math.abs(m.centerX() - w / 2) < w * .3 && Math.abs(m.centerY() - h / 2) < h * .15, "ekranda", String.valueOf(m));
         de("sticker-menusu-cikar", s.var("Sil") && s.var("Kopyala") && s.var("Kilitle") && s.var("Metni düzenle"));
         if (k == null || m == null) return;
