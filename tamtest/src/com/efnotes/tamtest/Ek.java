@@ -771,6 +771,9 @@ final class Ek extends Ortak {
         String l = s.sh("ls -la " + Defter.KLASOR);
         s.not("pdf-dosyalar", l);
         kapat(); bekle(1500);
+        // Android 13 ve sonrası: ilk kez yazılan PDF kapanınca bildirim izni bir kez sorulur; cevaplanmadan sonraki deneme ona takılır.
+        Surucu.Dugum izin = android.os.Build.VERSION.SDK_INT < 33 ? null : s.bekle(x -> { for (Surucu.Dugum y : x) if (y.tik && y.yazi.replace('’', '\'').equalsIgnoreCase("don't allow")) return y; return null; }, 8000);
+        if (izin != null) { s.not("bildirim-izni", "soruldu, izin verilmedi"); s.dokun(izin.x(), izin.y()); bekle(1500); }
         acik = null;
     }
 

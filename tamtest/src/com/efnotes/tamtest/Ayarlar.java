@@ -70,6 +70,13 @@ final class Ayarlar extends Ortak {
     /** Ayarlar listesindeki [ad] satırına dokunur. */
     boolean sayfayaDokun(String ad) {
         Surucu.Dugum d = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.tik && (Surucu.uyar(x, ad) || Surucu.uyarGevsek(x, ad))) return x; return Surucu.bul(l, ad); }, 2500);
+        // Telefonda liste ekrana sığmaz: satır görünmüyorsa liste aşağı çekilerek aranır.
+        for (int i = 0; d == null && i < 4; i++) {
+            Surucu.Dugum k = kayan();
+            if (k == null) break;
+            s.kaydir(k.x(), k.r.top + k.r.height() * .8f, k.x(), k.r.top + k.r.height() * .35f, 400); bekle(900);
+            d = s.bul(ad);
+        }
         if (d == null) return false;
         s.dokun(d.x(), d.y());
         return true;
