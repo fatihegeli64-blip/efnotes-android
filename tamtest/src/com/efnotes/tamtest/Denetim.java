@@ -40,6 +40,7 @@ final class Denetim extends Ortak {
             case "guncelleme": guncelleme(); break;
             case "pdf": pdf(); break;
             case "pdfkal": pdfKal(); break;
+            case "onaysifir": onaySifir(); break;
             case "dolu2": doluKapat(); break;
             case "bozuk": bozuk(); break;
             case "saat": saat(Integer.parseInt(a.getString("dakika", "60"))); break;
@@ -930,6 +931,40 @@ final class Denetim extends Ortak {
             de(p + "-dosyasi-gecerli-pdf", n > 0, "sayfa", n, "bayt", Surucu.sayi(s.sh("stat -c %s " + Defter.KLASOR + p + ".pdf"), "(\\d+)"));
             s.not("bellek-sonra-" + p, s.bellek());
             de(p + "-ayakta", s.ayakta(p));
+        }
+    }
+
+    /** Uygulama yeni açılmışken sorulan ilk "Sıfırla" onayı: dokunuş işliyor mu, işlemediyse ikincisi işliyor mu? */
+    private void onaySifir() {
+        hazirla("Kucuk0");
+        Ayarlar ay = new Ayarlar(s);
+        for (String ad : new String[]{"Yeni defterler", "Metin ve kod", "Dokunma ve tuşlar"}) {
+            int n = 0, yutulan = 0, dugmesiz = 0, acilmayan = 0, ikinci = 0;
+            List<Double> kapanma = new ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                s.baslat(true); kitaplikBekle(15000); bekle(1200);
+                if (!ay.sayfaAc(ad)) { acilmayan++; continue; }
+                bekle(500); s.durul(2000);
+                s.dokunAd("Sıfırla", 1000);
+                if (i % 3 != 2) { bekle(1500); s.durul(2000); }
+                Surucu.Dugum on = null, vaz = s.bekle("Vazgeç", 4000);
+                if (vaz == null) { acilmayan++; s.resim("onay-gelmedi-" + ad + i); continue; }
+                for (Surucu.Dugum x : s.ekran()) if (x.isim().equals("Sıfırla") && Math.abs(x.y() - vaz.y()) < 40) on = x;
+                if (on == null) { dugmesiz++; s.resim("onay-dugmesiz-" + ad + i); continue; }
+                n++;
+                long t0 = simdi();
+                s.dokun(on.x(), on.y());
+                boolean kapandi = false;
+                while (simdi() - t0 < 5000 && !(kapandi = !s.var("Vazgeç"))) bekle(60);
+                if (kapandi) { kapanma.add((double) (simdi() - t0)); continue; }
+                yutulan++;
+                s.resim("onay-yutuldu-" + ad + i);
+                s.yaz(Surucu.j("tur", "onay-yutuldu", "sayfa", ad, "i", i, "dugme", on.r.toShortString(), "vazgec", vaz.r.toShortString()));
+                s.dokunAd("Vazgeç", 1000); bekle(1500);
+                if (!s.var("Vazgeç")) ikinci++;
+            }
+            s.yaz(Surucu.j("tur", "onay-sifir", "sayfa", ad, "deneme", n, "yutulan", yutulan, "ikincideKapanan", ikinci, "dugmesiz", dugmesiz, "acilmayan", acilmayan, "ortanca", yuzde(kapanma, .5), "enCok", yuzde(kapanma, 1)));
+            de("ilk-onay-kapanir-" + ad, yutulan == 0 && n >= 10, "deneme", n, "yutulan", yutulan, "dugmesiz", dugmesiz, "acilmayan", acilmayan, "enCok", yuzde(kapanma, 1));
         }
     }
 

@@ -2,16 +2,24 @@
  "apk_calismasi": "51811845063",
  "isler": [
   {
-   "ad": "ondefter-2",
+   "ad": "onaysifir-1",
    "is": "denetim",
-   "sure": "14400",
-   "ek": "-e bolum ondefter -e adim 400"
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum onaysifir"
   },
   {
-   "ad": "telefon-ek-2",
-   "is": "ek",
+   "ad": "onaysifir-2",
+   "is": "denetim",
    "sure": "5400",
-   "ekran": "1080 2340 420"
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum onaysifir"
+  },
+  {
+   "ad": "onaysifir-kucuk",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum onaysifir"
   }
  ]
 }
