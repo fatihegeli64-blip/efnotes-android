@@ -150,7 +150,8 @@ final class Surucu {
     }
 
     List<Dugum> ekran() {
-        if (Build.VERSION.SDK_INT >= 34) ui.clearCache();
+        // Eski Android'de ekran ağacının saklanan kopyası yalnız hizmet bilgisi yeniden yazılınca boşalır; yoksa açılan menü görünmez.
+        if (Build.VERSION.SDK_INT >= 34) ui.clearCache(); else ui.setServiceInfo(ui.getServiceInfo());
         List<Dugum> l = new ArrayList<>();
         List<AccessibilityWindowInfo> ws = ui.getWindows();
         for (int w = 0; w < ws.size(); w++) {
@@ -238,7 +239,10 @@ final class Surucu {
         List<Dugum> l = ekran();
         if (bul(l, "Sayfa seçenekleri") != null) return false;
         // Alt kenardaki yazı biçim çubuğu ile yakınlık göstergesi menü değildir.
-        for (Dugum d : l) if (d.r.top > 100 && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+|Genişlik|Yükseklik"))) return true;
+        // Telefonda çubuğun yazıları da 100'ün altına iner: çubuğun içindekiler sayılmaz.
+        Rect cb = null;
+        for (Dugum d : l) if (d.kayar && d.r.top < 60 && d.r.width() > en / 2 && d.r.height() < 200 && d.r.height() > 40) cb = d.r;
+        for (Dugum d : l) if (d.r.top > 100 && (cb == null || d.r.bottom > cb.bottom) && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+|Genişlik|Yükseklik"))) return true;
         return false;
     }
 
