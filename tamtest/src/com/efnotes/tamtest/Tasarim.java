@@ -31,6 +31,7 @@ final class Tasarim extends Ortak {
             if (bolum.equals("hepsi") || bolum.contains("ajanda")) bolum("ajanda", this::ajanda);
             if (bolum.equals("hepsi") || bolum.contains("cetvel")) bolum("cetvel", this::cetvel);
             if (bolum.equals("hepsi") || bolum.contains("araclar")) bolum("araclar", this::araclar);
+            if (bolum.equals("hepsi") || bolum.contains("renk")) bolum("renk", this::renk);
             if (bolum.equals("hepsi") || bolum.contains("secim")) bolum("secim", this::secim);
             if (bolum.equals("hepsi") || bolum.contains("kement")) bolum("kement", this::kement);
             if (bolum.equals("hepsi") || bolum.contains("tuval")) bolum("tuval", this::tuval);
@@ -567,10 +568,10 @@ final class Tasarim extends Ortak {
         s.resim("bantlar");
         aracMenusu("Bant"); v = kaydirBul("Hepsini aç") && dokun("Hepsini aç"); s.resim("bantlar-acik"); boolean v2 = dokun("Hepsini kapat"); menuKapat();
         de("bant-ac-kapat", v && v2);
-        // Renk seçici: yalnız renk alanı, sekme yok.
+        // Renk seçici: iki sekme, ayrıntısı "renk" bölümünde.
         aracMenusu("Kalem"); s.dok("kalem-menusu");
         Surucu.Dugum sec = s.bul("Seç") != null ? null : s.bul(d -> d.r.top > 125 && (d.isim().contains("Renk") || d.isim().contains("renk")));
-        if (sec != null) { olc("renk-secici", () -> s.dokun(sec.x(), sec.y())); de("renk-secici", s.ayakta("renk-secici") && !s.var("Material")); }
+        if (sec != null) { olc("renk-secici", () -> s.dokun(sec.x(), sec.y())); de("renk-secici", s.ayakta("renk-secici") && s.var("Renk örnekleri") && s.var("Tayf")); }
         menuKapat();
         // Ekle.
         menuKapat(); s.cubukta("Ekle");
@@ -582,6 +583,85 @@ final class Tasarim extends Ortak {
     }
 
     private String adlar() { StringBuilder b = new StringBuilder(); for (Surucu.Dugum d : s.ekran()) if (d.r.top > 125 && !d.isim().isEmpty()) b.append(d.isim()).append("; "); return b.toString(); }
+
+    // ---- renk seçici ----
+
+    /** Seçicinin altındaki Hex kutusunda yazan. */
+    private String hex() { Surucu.Dugum d = s.bul(x -> x.yazi.matches("[0-9A-F]{6}")); return d == null ? "" : d.yazi; }
+
+    private static int kanal(String hex, int k) { return hex.length() < 6 ? -999 : Integer.parseInt(hex.substring(k * 2, k * 2 + 2), 16); }
+
+    private static boolean yakin(String hex, int r, int g, int b, int pay) { return Math.abs(kanal(hex, 0) - r) <= pay && Math.abs(kanal(hex, 1) - g) <= pay && Math.abs(kanal(hex, 2) - b) <= pay; }
+
+    private String kutular() {
+        StringBuilder b = new StringBuilder();
+        for (Surucu.Dugum d : s.ekran()) if (d.yazi.matches("[0-9]{1,3}") && d.sinif.contains("EditText")) b.append(d.yazi).append(' ');
+        return b.toString().trim();
+    }
+
+    /** İki sekme aynı boyda durur; kareden ve tayftan seçilen renk kutulara ve kaleme geçer. */
+    private void renk() {
+        defterAc("Kucuk2");
+        aracMenusu("Kalem");
+        Surucu.Dugum d = s.bul(x -> x.r.top > 125 && x.isim().equals("Özel renk seç"));
+        if (d == null) { de("renk-acilir", false, "menude", adlar()); return; }
+        olc("renk-acilis", () -> s.dokun(d.x(), d.y()));
+        s.dok("renk-ornekleri");
+        Surucu.Dugum t = s.bekle("Tayf", 3000), h1 = s.bul("Hex"), g = s.bul("Kırmızı, yeşil, mavi");
+        StringBuilder yok = new StringBuilder();
+        for (String k : new String[]{"Renk örnekleri", "Tayf", "Hex", "R", "G", "B", "Ekrandan renk seç"}) if (!s.var(k)) yok.append(k).append("; ");
+        de("renk-iki-sekme", t != null && h1 != null && g == null && yok.length() == 0, "olmayan", yok.toString());
+        if (t == null || h1 == null) { menuKapat(); return; }
+        // Karenin solu önceki rengin solu, eni 260 dp; altı Hex yazısının 28 dp üstünde.
+        Surucu.Dugum onceki = s.bul("Önceki renk");
+        if (onceki == null) { de("renk-onceki", false, "ekran", adlar()); menuKapat(); return; }
+        int sol = onceki.r.left;
+        float dp = 270 / 160f, en = 260 * dp, alt = h1.r.top - 28 * dp, ust = alt - en;
+        s.not("renk-kare", sol + "," + Math.round(ust) + " " + Math.round(sol + en) + "," + Math.round(alt));
+        int[][] beklenen = {{0, 5, 255, 0, 0}, {8, 5, 0, 79, 255}, {4, 5, 39, 255, 0}, {12, 12, 0, 0, 0}, {0, 12, 255, 255, 255}};
+        StringBuilder iz = new StringBuilder(); boolean hepsi = true;
+        for (int[] b : beklenen) {
+            s.dokun(sol + (b[0] + .5f) * en / 13, ust + (b[1] + .5f) * en / 13); bekle(500);
+            String v = hex(); boolean o = yakin(v, b[2], b[3], b[4], 2); hepsi &= o;
+            iz.append(b[0]).append(',').append(b[1]).append(':').append(v).append(o ? " " : "! ");
+        }
+        de("renk-kareden-secilir", hepsi, "iz", iz.toString());
+        // Basılı kaydırınca parmağın altındaki renk büyür, bırakılan yerdeki seçilir.
+        s.kalkmadan = () -> s.resim("renk-buyutec");
+        s.yol(new float[][]{{sol + .5f * en / 13, ust + 5.5f * en / 13}, {sol + 10.5f * en / 13, ust + 5.5f * en / 13}}, 500, Surucu.PARMAK, 500);
+        bekle(600);
+        String v = hex(); de("renk-kaydirarak-secilir", yakin(v, 157, 0, 255, 3), "hex", v);
+        s.dok("renk-kaydirildi");
+        dokun("Tayf"); s.dok("renk-tayf");
+        Surucu.Dugum h2 = s.bul("Hex");
+        de("renk-sekmede-boy-degismez", h2 != null && Math.abs(h2.r.top - h1.r.top) <= 1 && hex().equals(v), "once", String.valueOf(h1.r), "sonra", h2 == null ? "-" : String.valueOf(h2.r), "hex", hex());
+        s.yol(new float[][]{{sol + en * .5f, ust + en * .5f}, {sol + en * .75f, ust + en * .25f}}, 400, Surucu.PARMAK, 0); bekle(600);
+        String a = hex();
+        float cubuk = alt - 12 * dp;
+        s.yol(new float[][]{{sol + en * .5f, cubuk}, {sol + en * .34f, cubuk}}, 400, Surucu.PARMAK, 0); bekle(600);
+        String c = hex();
+        s.dok("renk-tayf-secildi");
+        de("renk-tayftan-secilir", !a.isEmpty() && !a.equals(v) && !c.equals(a) && kanal(c, 1) > kanal(c, 0) && kanal(c, 1) > kanal(c, 2), "alan", a, "cubuk", c, "kutular", kutular());
+        dokun("Renk örnekleri");
+        s.dokun(sol + 8.5f * en / 13, ust + 5.5f * en / 13); bekle(500);
+        String son = hex();
+        menuKapat();
+        Defter o = dosya("Kucuk2", 1500);
+        s.kalem(new float[][]{{w * .56f, h * .5f}, {w * .7f, h * .52f}, {w * .86f, h * .5f}}, 300);
+        Defter y = dosya("Kucuk2", 2800);
+        List<String> yeni = y.yeniler(o);
+        s.resim("renk-yazildi");
+        de("renk-kaleme-gecer", yeni.size() == 1 && yeni.get(0).contains("|" + kanal(son, 0) + " " + kanal(son, 1) + " " + kanal(son, 2) + " "), "hex", son, "yeni", String.join(";", yeni));
+        // Seçilen renk son kullanılanların başına geçer; oradan bir dokunuşla geri gelir.
+        aracMenusu("Kalem");
+        Surucu.Dugum d2 = s.bul(x -> x.r.top > 125 && x.isim().equals("Özel renk seç"));
+        if (d2 != null) { s.dokun(d2.x(), d2.y()); bekle(900); }
+        s.dok("renk-son-kullanilanlar");
+        s.dokun(sol + en - 8, ust + en - 8); bekle(500);
+        s.dokun(sol + 13 * dp, ust - 23 * dp); bekle(500);
+        de("renk-son-kullanilan", hex().equals(son), "hex", hex(), "beklenen", son);
+        menuKapat();
+    }
 
     // ---- 19: seçim çubuğu ----
 

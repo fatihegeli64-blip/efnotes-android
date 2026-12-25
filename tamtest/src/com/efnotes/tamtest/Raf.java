@@ -295,7 +295,7 @@ final class Raf extends Ortak {
             t = s.sonuncu("Pembe");
             if (t != null) { s.basKaldir(t.x(), t.y(), 220, Surucu.PARMAK); iz.append(" yavas:").append(secili("Pembe")); }
             s.dokunAd("Başka renk", 1500); bekle(1200); s.dok("nokta-" + k + "-baska");
-            iz.append(" baska:").append(s.var("RGB"));
+            iz.append(" baska:").append(s.var("Tayf"));
             s.geri(); bekle(1200);
             if (!s.var("Kapaklar")) pencereyiAc("Kucuk1");
             pencerede("Badem çiçeği"); s.dokunAd("Yeşil", 2500); iz.append(" bademden:").append(secili("Yeşil"));
