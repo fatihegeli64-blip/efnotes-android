@@ -2,158 +2,36 @@
  "apk_calismasi": "51811845063",
  "isler": [
   {
-   "ad": "dolu",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum dolu"
-  },
-  {
-   "ad": "yeniden",
-   "is": "yeniden",
-   "sure": "7200"
-  },
-  {
-   "ad": "guncelleme",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum guncelleme",
-   "apk": "51779517542",
-   "apk2": "51811845063"
-  },
-  {
-   "ad": "yazarken",
+   "ad": "onay-1",
    "is": "denetim",
    "sure": "5400",
-   "ek": "-e bolum yazarken"
+   "ek": "-e bolum onay -e kez 60"
   },
   {
-   "ad": "disaaktar",
+   "ad": "onay-2",
    "is": "denetim",
-   "sure": "7200",
-   "ek": "-e bolum disaaktar"
+   "sure": "5400",
+   "ek": "-e bolum onay -e kez 60"
   },
   {
-   "ad": "kademe-1",
-   "is": "denetim",
-   "sure": "9000",
-   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000"
-  },
-  {
-   "ad": "kademe-2",
-   "is": "denetim",
-   "sure": "9000",
-   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000"
-  },
-  {
-   "ad": "kademe-tamekran",
-   "is": "denetim",
-   "sure": "9000",
-   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi10000",
+   "ad": "masa-2",
+   "is": "masa",
+   "sure": "5400",
    "ekran": "1200 1920 270"
   },
   {
-   "ad": "cevir100",
-   "is": "denetim",
+   "ad": "ayar-dokunma-2",
+   "is": "ayarlar",
    "sure": "5400",
-   "ek": "-e bolum cevir100"
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"
   },
   {
-   "ad": "cizim",
-   "is": "denetim",
+   "ad": "ayar-gorunum-2",
+   "is": "ayarlar",
    "sure": "5400",
-   "ek": "-e bolum cizim"
-  },
-  {
-   "ad": "isabet",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum isabet"
-  },
-  {
-   "ad": "geriagir",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum geriagir"
-  },
-  {
-   "ad": "pdf",
-   "is": "denetim",
-   "sure": "5400",
-   "ek": "-e bolum pdf"
-  },
-  {
-   "ad": "bozuk",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum bozuk"
-  },
-  {
-   "ad": "cevrimdisi",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum cevrimdisi"
-  },
-  {
-   "ad": "boyut",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum boyut"
-  },
-  {
-   "ad": "saat-60",
-   "is": "denetim",
-   "sure": "7200",
-   "ek": "-e bolum saat -e dakika 60"
-  },
-  {
-   "ad": "ondefter",
-   "is": "denetim",
-   "sure": "14400",
-   "ek": "-e bolum ondefter -e adim 400"
-  },
-  {
-   "ad": "maymun-1",
-   "is": "denetim",
-   "sure": "7200",
-   "ek": "-e bolum maymun -e tohum 1"
-  },
-  {
-   "ad": "maymun-2",
-   "is": "denetim",
-   "sure": "7200",
-   "ek": "-e bolum maymun -e tohum 2"
-  },
-  {
-   "ad": "maymun-3",
-   "is": "denetim",
-   "sure": "7200",
-   "ek": "-e bolum maymun -e tohum 3"
-  },
-  {
-   "ad": "azbellek-saat",
-   "is": "denetim",
-   "sure": "7200",
-   "ek": "-e bolum saat -e dakika 60",
-   "bellek": "2048"
-  },
-  {
-   "ad": "azbellek-pdf",
-   "is": "denetim",
-   "sure": "5400",
-   "ek": "-e bolum pdf",
-   "bellek": "2048"
-  },
-  {
-   "ad": "azbellek-buyuk",
-   "is": "buyuk",
-   "sure": "5400",
-   "bellek": "2048"
-  },
-  {
-   "ad": "azbellek-arkaplan",
-   "is": "arkaplan",
-   "sure": "5400",
-   "bellek": "2048"
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Görünüm"
   }
  ]
 }

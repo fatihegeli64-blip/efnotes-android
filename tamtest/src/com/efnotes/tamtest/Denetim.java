@@ -43,10 +43,88 @@ final class Denetim extends Ortak {
             case "saat": saat(Integer.parseInt(a.getString("dakika", "60"))); break;
             case "ondefter": onDefter(Integer.parseInt(a.getString("adim", "400"))); break;
             case "maymun": maymun(Integer.parseInt(a.getString("tohum", "1"))); break;
+            case "onay": onay(Integer.parseInt(a.getString("kez", "60"))); break;
             default: throw new IllegalArgumentException(bolum);
         }
         s.not("bellek-son", s.bellek());
         de("ayakta", s.ayakta(bolum));
+    }
+
+    // ---- birinci dalgada bir kez görülen kırmızıların tekrarı ----
+
+    /** Ekran [enCok] ms içinde [ilk]e benzer hâle geliyor mu, kaç ms'de? Gelmezse -1. */
+    private long benzer(int[] ilk, long enCok) {
+        long t0 = simdi();
+        do {
+            if (Surucu.fark(ilk, s.kucuk(24, 40)) < 1.5) return simdi() - t0;
+            bekle(80);
+        } while (simdi() - t0 < enCok);
+        return -1;
+    }
+
+    /**
+     * Ayar sayfasında bir ayar değiştirilir, "Sıfırla" ve onay düğmesine basılır: pencere kapanmalı, ayar dönmeli. Dokunuş onay
+     * penceresi durunca, tek yarıda ise gelir gelmez yapılır. Ardından Görünüm sayfası sıfırdan açılışta tam geliyor mu diye bakılır.
+     */
+    private void onay(int kez) {
+        hazirla("Kucuk0", "Kucuk1");
+        Ayarlar ay = new Ayarlar(s);
+        int yutulan = 0, gelmeyen = 0, donmeyen = 0, n = 0;
+        List<Double> kapanma = new ArrayList<>();
+        for (int i = 0; i < kez; i++) {
+            if (!s.var("Ses tuşları sayfa çevirsin")) { kitapligaDon(); if (!ay.sayfaAc("Dokunma ve tuşlar")) { gelmeyen++; continue; } bekle(600); }
+            s.dokunAd("Ses tuşları sayfa çevirsin", 2000); bekle(500);
+            s.dokunAd("Sıfırla", 2000);
+            Surucu.Dugum vaz = s.bekle("Vazgeç", 3000), on = null;
+            if (vaz == null) { gelmeyen++; continue; }
+            if (i % 2 == 0) { bekle(700); s.durul(2000); }
+            vaz = s.bekle("Vazgeç", 1000);
+            if (vaz != null) for (Surucu.Dugum x : s.ekran()) if (x.isim().equals("Sıfırla") && Math.abs(x.y() - vaz.y()) < 40) on = x;
+            if (on == null) { gelmeyen++; continue; }
+            n++;
+            long t0 = simdi();
+            s.dokun(on.x(), on.y());
+            boolean kapandi = false;
+            while (simdi() - t0 < 4000 && !(kapandi = !s.var("Vazgeç"))) bekle(60);
+            if (kapandi) kapanma.add((double) (simdi() - t0));
+            else { yutulan++; s.resim("onay-kapanmadi-" + i); s.yaz(Surucu.j("tur", "onay-kapanmadi", "i", i, "x", on.x(), "y", on.y(), "beklemeli", i % 2 == 0)); s.dokunAd("Vazgeç", 1000); bekle(500); }
+        }
+        s.yaz(Surucu.j("tur", "onay", "deneme", n, "yutulan", yutulan, "gelmeyen", gelmeyen, "kapanmaOrtanca", yuzde(kapanma, .5), "kapanmaEnCok", yuzde(kapanma, 1)));
+        de("sifirla-onayi-her-dokunusta-kapanir", n >= kez * 9 / 10 && yutulan == 0, "deneme", n, "yutulan", yutulan, "gelmeyen", gelmeyen);
+        // Görünüm sayfası: sıfırdan açılışta içi dolana kadar geçen süre.
+        kitapligaDon();
+        ay.sayfaAc("Görünüm"); bekle(4000);
+        int[] tam = s.kucuk(24, 40);
+        List<Double> dolma = new ArrayList<>();
+        int bos = 0;
+        for (int i = 0; i < 12; i++) {
+            s.baslat(true); kitaplikBekle(15000); bekle(1200);
+            long t0 = simdi();
+            if (!ay.sayfaAc("Görünüm")) { bos++; continue; }
+            long d = benzer(tam, 15000);
+            if (d < 0) { bos++; s.resim("gorunum-dolmadi-" + i); } else dolma.add((double) (simdi() - t0));
+        }
+        s.yaz(Surucu.j("tur", "gorunum-dolma", "ortanca", yuzde(dolma, .5), "enCok", yuzde(dolma, 1), "dolmayan", bos));
+        de("gorunum-her-acilista-dolar", bos == 0, "dolmayan", bos, "ortanca", yuzde(dolma, .5), "enCok", yuzde(dolma, 1));
+        // Köşe seçimi: dosyaya ne kadar sonra yazılıyor?
+        String[][] kose = {{"Keskin", "sharp"}, {"Yumuşak", "soft"}, {"Yuvarlak", "rounded"}};
+        List<Double> yazma = new ArrayList<>();
+        int yazilmayan = 0;
+        for (int i = 0; i < 30; i++) {
+            String[] m = kose[i % 3];
+            s.dokunAd(m[0], 2000);
+            long t0 = simdi();
+            boolean oldu = false;
+            while (simdi() - t0 < 6000 && !oldu) {
+                String v = ay.oku().getOrDefault("prefs.corner_style", "");
+                oldu = v.equals(m[1]) || v.isEmpty() && m[1].equals("rounded");
+                if (!oldu) bekle(50);
+            }
+            if (oldu) yazma.add((double) (simdi() - t0)); else yazilmayan++;
+            bekle(300);
+        }
+        de("kose-secimi-hep-yazilir", yazilmayan == 0, "yazilmayan", yazilmayan, "ortanca", yuzde(yazma, .5), "enCok", yuzde(yazma, 1));
+        kitapligaDon();
     }
 
     // ---- ortak parçalar ----
