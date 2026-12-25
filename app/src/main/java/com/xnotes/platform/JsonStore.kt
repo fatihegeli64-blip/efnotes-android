@@ -1,6 +1,7 @@
 package com.xnotes.platform
 
 import android.content.Context
+import com.xnotes.core.util.settle
 import org.json.JSONObject
 import java.io.File
 
@@ -8,9 +9,10 @@ import java.io.File
  * Reads and atomically writes a single UTF-8 JSON file (PAL §11). Failure
  * tolerant: a missing/corrupt file yields an empty object; a failed write is
  * swallowed (settings are a convenience and must never crash the app). With [backup], a second copy
- * synced to the disk stands in when the file itself did not survive a power loss.
+ * synced to the disk stands in when the file itself did not survive a power loss. [settled] has the
+ * file itself on the disk before a write returns, for what is written off the main thread and matters.
  */
-class JsonStore(private val file: File, private val backup: Boolean = false) {
+class JsonStore(private val file: File, private val backup: Boolean = false, private val settled: Boolean = false) {
 
     private val copy get() = File(file.parentFile, "${file.name}.bak")
 
@@ -29,6 +31,7 @@ class JsonStore(private val file: File, private val backup: Boolean = false) {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.writeText(text, Charsets.UTF_8)
+            if (settled) tmp.settle()
             if (!tmp.renameTo(file)) {
                 file.delete()
                 tmp.renameTo(file)

@@ -2,6 +2,7 @@ package com.xnotes.platform
 
 import com.xnotes.canvas.NoteViewOverrides
 import com.xnotes.core.model.Document
+import com.xnotes.core.util.settle
 import com.xnotes.format.DocumentCodec
 import org.json.JSONObject
 import java.io.File
@@ -22,7 +23,7 @@ import java.io.FileOutputStream
 class SessionStore(private val dir: File, private val codec: DocumentCodec, private val pdfDir: File, private val imageDir: File) {
 
     private val docFile = File(dir, "document.xnote")
-    private val meta = JsonStore(File(dir, "session.json"))
+    private val meta = JsonStore(File(dir, "session.json"), settled = true)
 
     /** A restored session: the document plus the view state to reapply. */
     class Snapshot(
@@ -55,6 +56,7 @@ class SessionStore(private val dir: File, private val codec: DocumentCodec, priv
             if (writeDocument || !docFile.exists()) {
                 val tmp = File(dir, "document.xnote.tmp")
                 FileOutputStream(tmp).use { codec.write(document, it) }
+                tmp.settle()
                 if (!tmp.renameTo(docFile)) {
                     docFile.delete()
                     tmp.renameTo(docFile)

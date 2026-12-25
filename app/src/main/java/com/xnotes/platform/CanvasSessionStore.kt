@@ -1,6 +1,7 @@
 package com.xnotes.platform
 
 import com.xnotes.core.infinite.InfiniteDocument
+import com.xnotes.core.util.settle
 import com.xnotes.format.CanvasCodec
 import org.json.JSONObject
 import java.io.File
@@ -22,7 +23,7 @@ import java.io.FileOutputStream
 class CanvasSessionStore(private val dir: File, private val codec: CanvasCodec, private val imageDir: File) {
 
     private val docFile = File(dir, "canvas.xcanvas")
-    private val meta = JsonStore(File(dir, "canvas-session.json"))
+    private val meta = JsonStore(File(dir, "canvas-session.json"), settled = true)
 
     /** Whether a canvas session exists, so the host knows which editor to restore into. */
     fun exists(): Boolean = docFile.exists()
@@ -34,6 +35,7 @@ class CanvasSessionStore(private val dir: File, private val codec: CanvasCodec, 
             if (writeDocument || !docFile.exists()) {
                 val tmp = File(dir, "canvas.xcanvas.tmp")
                 FileOutputStream(tmp).use { codec.write(document, it) }
+                tmp.settle()
                 if (!tmp.renameTo(docFile)) {
                     docFile.delete()
                     tmp.renameTo(docFile)
@@ -62,7 +64,7 @@ class CanvasSessionStore(private val dir: File, private val codec: CanvasCodec, 
     fun clear() {
         runCatching {
             docFile.delete()
-            meta.write(JSONObject())
+            File(dir, "canvas-session.json").delete()
         }
     }
 }

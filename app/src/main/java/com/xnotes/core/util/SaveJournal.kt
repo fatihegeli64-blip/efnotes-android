@@ -20,7 +20,9 @@ import java.security.MessageDigest
  * It also tells until the next launch which saves landed, by when what they hold was taken from the
  * document ([landed]): a session written beside a save is only needed when that save is not there.
  *
- * One save is kept per file, the last to begin.
+ * One save is kept per file, the last to begin. What is held is on the disk before the file is touched,
+ * and [write][put] is to have the file there before it says it is done, so that not even a dead battery
+ * finds neither whole; see [settle].
  */
 class SaveJournal(private val dir: File) {
 
@@ -57,7 +59,11 @@ class SaveJournal(private val dir: File) {
         file(key, NOTE).delete() // what the last failed save left is not for these bytes
         if (!bytes.renameTo(held)) return null
         val said = JSONObject().put("uri", uri).put("at", at).put("was", was).put("asOf", asOf).put("length", held.length())
-        if (writeWhole(file(key, NOTE), said.toString())) return held
+        val kept = runCatching {
+            writeWhole(file(key, NOTE), said.toString()).also { if (it) { held.settle(); file(key, NOTE).settle() } }
+        }.getOrDefault(false)
+        if (kept) return held
+        file(key, NOTE).delete()
         held.renameTo(bytes)
         return null
     }
@@ -99,6 +105,7 @@ class SaveJournal(private val dir: File) {
                 // Over the end of a file it grows with what is written, and is cut to length last.
                 (ends && (cut.at == 0L || same > 0L)) || (cut.at > 0L && read.size() == cut.was) -> {
                     write.layDown(cut.at, bytes)
+                    write.settle()
                     true
                 }
                 else -> false
@@ -122,13 +129,14 @@ class SaveJournal(private val dir: File) {
     }
 
     private fun mark(key: String, asOf: Long) {
-        if (asOf > 0L) writeWhole(file(key, DONE), asOf.toString()) else file(key, DONE).delete()
+        if (asOf > 0L) writeWhole(file(key, DONE), asOf.toString(), settled = true) else file(key, DONE).delete()
     }
 
-    private fun writeWhole(to: File, text: String): Boolean = runCatching {
+    private fun writeWhole(to: File, text: String, settled: Boolean = false): Boolean = runCatching {
         dir.mkdirs()
         val temp = File(dir, "${to.name}.tmp")
         temp.writeText(text)
+        if (settled) temp.settle()
         temp.renameTo(to)
     }.getOrDefault(false)
 

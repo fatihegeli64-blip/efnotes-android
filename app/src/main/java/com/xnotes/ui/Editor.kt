@@ -123,6 +123,7 @@ import com.xnotes.core.util.DocumentKind
 import com.xnotes.core.util.FileStamp
 import com.xnotes.core.util.NameTemplate
 import com.xnotes.core.util.layDown
+import com.xnotes.core.util.settle
 import com.xnotes.format.DocumentCodec
 import com.xnotes.format.FileWindow
 import com.xnotes.format.SvgColors
@@ -3707,10 +3708,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun saveCanvasSession() {
         val canvas = infiniteOrNull
         if (!canvasOpen || canvas == null) {
-            canvasSession.clear()
+            if (sessionJob?.isActive == true) inSessionOrder { canvasSession.clear() } else canvasSession.clear()
             return
         }
-        canvasSession.save(canvas.document, writeDocument = true, awaits = if (canvasWriteJob?.isActive == true) canvasOut else 0L)
+        // As with a note's: taken here, written off the main thread, which would wait for the disk otherwise.
+        val snapshot = canvas.document.snapshotForWrite()
+        val awaits = if (canvasWriteJob?.isActive == true) canvasOut else 0L
+        inSessionOrder { canvasSession.save(snapshot, writeDocument = true, awaits = awaits) }
     }
 
     /** Persist the working session (open document + zoom/scroll) so the next launch
@@ -5755,6 +5759,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         forgetCover(uri.toString())
         return runCatching {
             appContext.contentResolver.openOutputStream(uri, "wt")?.use { write(it) }
+            runCatching { appContext.contentResolver.openFileDescriptor(uri, "rw")?.use { java.io.FileOutputStream(it.fileDescriptor).channel.settle() } }
             uri.toString()
         }.getOrElse {
             runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, uri) }
@@ -7028,6 +7033,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val out = java.io.FileOutputStream(pfd.fileDescriptor).channel
                 saveJournal.put(uri, end, doc.takenAt, at = tailStart, was = out.size()) { bytes ->
                     java.io.FileInputStream(bytes).use { out.layDown(tailStart, it.channel) }
+                    out.settle()
                     true
                 }.also {
                     // The directory the file now ends in, read while its descriptor is still open.
@@ -7156,6 +7162,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 XnotesPdf.Inspection.Unreadable -> return PdfSave.FAILED
             }
         } ?: return PdfSave.FAILED
+        ch.settle()
         pdfTails[uri] = tail
         rememberStamp(uri)
         // The pages are behind the note from here until an export draws them again.
