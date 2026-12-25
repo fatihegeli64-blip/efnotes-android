@@ -1694,16 +1694,12 @@ private fun SplitHost(editor: Editor, actions: PaneActions) {
         if (shared) {
             val active = editor.active
             val reading = !active.canvasOpen && active.readOnly
-            // Fading away for a read-only pane, the bar keeps the tools it last showed.
-            var last by remember { mutableStateOf(active) }
-            SideEffect { if (!reading) last = active }
-            val shown = if (reading && last.noteOpen) last else active
             com.xnotes.ui.SplitToolbar(
                 splitBar,
                 bar = {
-                    key(shown) {
-                        CompositionLocalProvider(com.xnotes.ui.glass.LocalGlassMenus provides sharedMenus.takeUnless { shown.canvasOpen }) {
-                            PaneBar(shown, actions, closable = true)
+                    key(active) {
+                        CompositionLocalProvider(com.xnotes.ui.glass.LocalGlassMenus provides sharedMenus.takeUnless { active.canvasOpen }) {
+                            PaneBar(active, actions, closable = true)
                         }
                     }
                 },
@@ -1946,7 +1942,7 @@ private fun EditorPane(
                     SideEffect { editor.setPanelCover(panelPx) }
                     Box(Modifier.fillMaxSize()) {
                         page(Modifier.fillMaxWidth())
-                        com.xnotes.ui.SidePanelSlide(editor.sidebarVisible) {
+                        if (editor.sidebarVisible) {
                             val clear = Modifier.padding(com.xnotes.ui.LocalToolbarCover.current)
                             panel((if (floatingPanel) clear.padding(8.dp) else clear).leavesLetByTouches())
                         }

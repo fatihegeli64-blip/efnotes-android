@@ -536,12 +536,12 @@ private fun CloudEntryMenu(b: ExplorerBody, e: BrowseEntry, expanded: Boolean, o
     }
 }
 
-/** Keeps a tile's coordinates registered for hit-testing a drag, and drops them when it leaves. What it holds comes out of its folder. */
+/** Keeps a tile's coordinates registered for hit-testing a drag, and drops them when it leaves. */
 @Composable
 private fun Modifier.registered(b: ExplorerBody, e: BrowseEntry): Modifier {
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
     DisposableEffect(e.documentUri) { onDispose { here[0]?.let { b.host.onGone(e, it) } } }
-    return this.onPlaced { here[0] = it; b.host.onPlaced(e, it) }.outOfFolder(e.documentUri, here)
+    return this.onPlaced { here[0] = it; b.host.onPlaced(e, it) }
 }
 
 /** What sync says of [e] before its name, where a row or a chip has no thumbnail to carry it: the badge's marks, smaller. */

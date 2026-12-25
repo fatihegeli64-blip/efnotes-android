@@ -1,6 +1,5 @@
 package com.xnotes.ui
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -131,8 +130,7 @@ internal fun BookCover(
 ) {
     if (kind == CoverKind.CANVAS) return CoverFace(img, kind, cloth, selected, 5.dp, modifier, marks)
     val palette = LocalPalette.current
-    // A count read only now (a file never seen before) lets the block grow into place rather than jump.
-    val depth by animateDpAsState(bookDepth(pages).dp, label = "depth")
+    val depth = bookDepth(pages).dp
     val board = lerp(remember(img, kind, cloth) { img?.takeIf { kind == CoverKind.BOOK }?.let(::boardColour) ?: cloth }, Color.Black, 0.28f)
     // The leaves are the paper the cover shows: a bare notebook's own in dark theme, cream inside a bound one.
     val own = palette.isDark && kind == CoverKind.BARE

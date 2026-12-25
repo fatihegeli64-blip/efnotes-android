@@ -40,8 +40,8 @@ import kotlinx.coroutines.delay
 
 /**
  * Efnotes' opening animation, as the notebook's web app plays it: the logo grows in, the gradient
- * feather is drawn on from its tip to its quill, then the EF letters rise into place. It holds at
- * least [MIN_MS] and until [ready], then fades out and calls [onDone].
+ * feather is drawn on from its tip to its quill, then the EF letters rise into place, all of it within
+ * [MIN_MS]. It holds until [ready], then fades out and calls [onDone].
  */
 @Composable
 internal fun EfnotesSplash(ready: Boolean, onDone: () -> Unit) {
@@ -49,13 +49,13 @@ internal fun EfnotesSplash(ready: Boolean, onDone: () -> Unit) {
     val ink = palette.text.toComposeColor()
     val time = remember { Animatable(0f) }
     var leaving by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { time.animateTo(MIN_MS, tween(MIN_MS.toInt(), easing = LinearEasing)) }
-    val held = time.value >= MIN_MS
+    LaunchedEffect(Unit) { time.animateTo(DRAWN, tween(MIN_MS, easing = LinearEasing)) }
+    val held = time.value >= DRAWN
     LaunchedEffect(held && ready) {
-        if (held && ready) { leaving = true; delay(450); onDone() }
+        if (held && ready) { leaving = true; delay(LEAVE_MS + 20L); onDone() }
     }
-    val fade by animateFloatAsState(if (leaving) 0f else 1f, tween(400), label = "splashFade")
-    val leaveScale by animateFloatAsState(if (leaving) 1.06f else 1f, tween(400), label = "splashScale")
+    val fade by animateFloatAsState(if (leaving) 0f else 1f, tween(LEAVE_MS), label = "splashFade")
+    val leaveScale by animateFloatAsState(if (leaving) 1.06f else 1f, tween(LEAVE_MS), label = "splashScale")
     val letters = remember { PathParser().parsePathString(LETTERS).toPath().apply { fillType = PathFillType.EvenOdd } }
     val feather = remember { PathParser().parsePathString(FEATHER).toPath().apply { fillType = PathFillType.EvenOdd } }
     val featherBrush = remember { Brush.linearGradient(*FEATHER_STOPS, start = GRAD_START, end = GRAD_END) }
@@ -109,7 +109,10 @@ internal fun EfnotesLogo(height: Dp, modifier: Modifier = Modifier) {
 /** The logo's own bounds, in the units its paths are drawn in. */
 private val LOGO = Rect(74.75f, 80.5f, 809f, 743f)
 
-private const val MIN_MS = 1500f
+/** The clock its strokes are timed on, and how long that takes to run down. */
+private const val DRAWN = 1500f
+private const val MIN_MS = 900
+private const val LEAVE_MS = 200
 private val GROW = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 private val GRAD_START = Offset(88.5f, 81f)
 private val GRAD_END = Offset(644.4f, 725.1f)

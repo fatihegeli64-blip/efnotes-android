@@ -1,21 +1,7 @@
 package com.xnotes.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.EaseIn
-import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,9 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,8 +48,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -85,7 +66,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -165,13 +145,6 @@ internal class ReadingChrome {
     val held: Boolean get() = panelOpen || playerOpen || scrubPage >= 0 || typing
 }
 
-/** How an island fades: gone at once once the note is written in again, quickly otherwise. */
-private fun fade(reading: Boolean, shown: Boolean, ms: Int, easing: Easing): AnimationSpec<Float> = when {
-    !reading -> snap()
-    shown -> tween(ms, easing = easing)
-    else -> tween(HIDE_MS, easing = EaseIn)
-}
-
 /**
  * The islands over a read-only note's pages; nothing while the note is written in, nor while its
  * pane is not [focused] under the bar a split shares.
@@ -212,14 +185,7 @@ internal fun BoxScope.ReadingIslands(
     }
     val present = reading && focused
     val shown = present && chrome.awake
-    val alpha = animateFloatAsState(if (shown) 1f else 0f, fade(reading, shown, SHOW_MS, EaseOut), label = "islandsAlpha")
-    val drift = animateFloatAsState(if (shown) 0f else 1f, fade(reading, shown, SHOW_DRIFT_MS, Settle), label = "islandsDrift")
-    val gear = animateFloatAsState(if (present) 1f else 0f, if (reading) tween(SHOW_MS, easing = EaseOut) else snap(), label = "gearAlpha")
-    // Once faded out they leave, so a touch where they stood reaches the page.
-    val gone by remember { derivedStateOf { alpha.value == 0f } }
-    val gearGone by remember { derivedStateOf { gear.value == 0f } }
     if (!reading) return
-    val up = shown || !gone
 
     val marks = remember(editor.tocVersion, editor.contentVersion) { editor.tableOfContentsPages() }
     val chapters = remember(marks) {
@@ -234,32 +200,22 @@ internal fun BoxScope.ReadingIslands(
     CompositionLocalProvider(LocalBar provides bar) {
         Box(Modifier.fillMaxSize().onPlaced { root[0] = it }) {
             TopIslands {
-                if (up) {
-                    HomeIsland(editor, chrome, onHome, Modifier.layoutId(HOME).drifting(alpha, drift, -TOP_DRIFT))
-                }
-                if (present || !gearGone) {
-                    GearIsland(editor, chrome, fullscreen, onToggleFullscreen, onImportTemplate, onClose, Modifier.layoutId(GEAR).graphicsLayer { this.alpha = gear.value })
-                }
+                if (shown) HomeIsland(editor, chrome, onHome, Modifier.layoutId(HOME))
+                if (present) GearIsland(editor, chrome, fullscreen, onToggleFullscreen, onImportTemplate, onClose, Modifier.layoutId(GEAR))
             }
-            if (up) {
-                BottomIsland(editor, chrome, chapters, Modifier.drifting(alpha, drift, BOTTOM_DRIFT), refocus) { c ->
+            if (shown) {
+                BottomIsland(editor, chrome, chapters, Modifier, refocus) { c ->
                     val r = root[0]?.takeIf { it.isAttached } ?: return@BottomIsland
                     trackX = r.localPositionOf(c, Offset.Zero).x + inset
                     trackW = c.size.width - 2 * inset
                 }
             }
-            ScrubCard(editor, chrome.scrubPage, marks) { page ->
+            if (chrome.scrubPage >= 0) ScrubCard(editor, chrome.scrubPage, marks) { page ->
                 val last = (editor.pageCount - 1).coerceAtLeast(1)
                 trackX + trackW * page / last
             }
         }
     }
-}
-
-/** An island as it fades: [alpha], and [drift] of the way to [toward] from its place. */
-private fun Modifier.drifting(alpha: State<Float>, drift: State<Float>, toward: Dp): Modifier = graphicsLayer {
-    this.alpha = alpha.value
-    translationY = toward.toPx() * drift.value
 }
 
 /** The row along the top: the home island at the start, the gear at the end. */
@@ -493,7 +449,7 @@ private fun PageScrubber(
     val past = on.copy(alpha = 0.4f)
     val rest = palette.border.toComposeColor()
     val cut = palette.panel.toComposeColor()
-    val thumb by animateDpAsState(if (scrubbing) 18.dp else 14.dp, tween(120), label = "scrubThumb")
+    val thumb = if (scrubbing) 18.dp else 14.dp
     val scrub by rememberUpdatedState(onScrub)
     val letGo by rememberUpdatedState(onLetGo)
     val label = stringResource(R.string.caption_page)
@@ -563,16 +519,11 @@ private fun sectionAt(marks: List<Pair<PdfOutlineEntry, Int>>, page: Int): Strin
 
 /** The card over the scrubber while it is dragged: the page under the finger, its number and its heading. */
 @Composable
-private fun BoxScope.ScrubCard(editor: Editor, scrubPage: Int, marks: List<Pair<PdfOutlineEntry, Int>>, thumbX: (Int) -> Float) {
+private fun BoxScope.ScrubCard(editor: Editor, page: Int, marks: List<Pair<PdfOutlineEntry, Int>>, thumbX: (Int) -> Float) {
     val palette = LocalPalette.current
     val bar = LocalBar.current
     val density = LocalDensity.current
-    // The card keeps the page it last showed while it goes.
-    val held = remember { mutableIntStateOf(0) }
-    SideEffect { if (scrubPage >= 0) held.intValue = scrubPage }
-    val page = if (scrubPage >= 0) scrubPage else held.intValue
     val margin = with(density) { 8.dp.roundToPx() }
-    val lift = with(density) { 6.dp.roundToPx() }
     val shape = MaterialTheme.shapes.large
     Box(
         Modifier
@@ -584,37 +535,31 @@ private fun BoxScope.ScrubCard(editor: Editor, scrubPage: Int, marks: List<Pair<
                 layout(c.maxWidth, p.height) { p.place(x, 0) }
             },
     ) {
-        AnimatedVisibility(
-            visible = scrubPage >= 0,
-            enter = fadeIn(tween(120)) + scaleIn(tween(160), 0.97f, TransformOrigin(0.5f, 1f)) + slideInVertically(tween(160)) { lift },
-            exit = fadeOut(tween(120)) + scaleOut(tween(160), 0.97f, TransformOrigin(0.5f, 1f)) + slideOutVertically(tween(160)) { lift },
+        Column(
+            Modifier
+                .width(CARD_W)
+                .shadow(12.dp, shape)
+                .clip(shape)
+                .background(palette.panel.toComposeColor())
+                .border(1.dp, palette.border.toComposeColor(), shape)
+                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            Column(
-                Modifier
-                    .width(CARD_W)
-                    .shadow(12.dp, shape)
-                    .clip(shape)
-                    .background(palette.panel.toComposeColor())
-                    .border(1.dp, palette.border.toComposeColor(), shape)
-                    .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 11.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                PageThumbnail(editor, page)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.page_n, page + 1), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    sectionAt(marks, page)?.let { section ->
-                        Text(
-                            section,
-                            color = palette.textDim.toComposeColor(),
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
+            PageThumbnail(editor, page)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.page_n, page + 1), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                sectionAt(marks, page)?.let { section ->
+                    Text(
+                        section,
+                        color = palette.textDim.toComposeColor(),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
         }

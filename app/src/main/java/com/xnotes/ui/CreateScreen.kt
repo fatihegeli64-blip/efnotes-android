@@ -1,8 +1,6 @@
 package com.xnotes.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -166,7 +164,7 @@ private const val PARTS = 4
 
 /**
  * How many of the [PARTS] there are by now, so no single frame has to hold the whole page. Its window hears of the
- * last one a frame later, once that is drawn too, and only then starts to open.
+ * last one a frame later, once that is drawn too, and only then shows it.
  */
 @Composable
 private fun partsLaid(): Int {
@@ -181,7 +179,7 @@ private fun partsLaid(): Int {
 }
 
 /**
- * The page itself, inside a [TaskWindow] that opens in parts. [hero] and [options] come first and [pages] after them. A
+ * The page itself, inside a [TaskWindow] made in parts. [hero] and [options] come first and [pages] after them. A
  * wide screen lying flat has a second column for the [pages], and for the [options] too with
  * [optionsBeside], where the pages are few. [over] lies on top of it all.
  */
@@ -580,14 +578,14 @@ internal class PageTile(
 /** [tiles] under their [title], if they have one. */
 internal class TileGroup(val title: String?, val tiles: List<PageTile>)
 
-/** One card of [groups], [columns] pictures a row, each [aspect] as wide as it is high. A row is an item of its own, so only those in sight are drawn. Its pictures move by [slide]. */
-internal fun LazyListScope.tileCard(columns: Int, aspect: Float, groups: List<TileGroup>, slide: Modifier = Modifier) {
+/** One card of [groups], [columns] pictures a row, each [aspect] as wide as it is high. A row is an item of its own, so only those in sight are drawn. */
+internal fun LazyListScope.tileCard(columns: Int, aspect: Float, groups: List<TileGroup>) {
     val shown = groups.filter { it.tiles.isNotEmpty() }
     shown.forEachIndexed { g, group ->
         val rows = group.tiles.chunked(columns)
         rows.forEachIndexed { r, row ->
             item(key = "tiles/${group.title}/${row[0].key}", contentType = "tiles") {
-                TileRow(row, columns, aspect, group.title.takeIf { r == 0 }, first = g == 0 && r == 0, last = g == shown.lastIndex && r == rows.lastIndex, slide)
+                TileRow(row, columns, aspect, group.title.takeIf { r == 0 }, first = g == 0 && r == 0, last = g == shown.lastIndex && r == rows.lastIndex)
             }
         }
     }
@@ -605,7 +603,7 @@ internal fun tileRowOf(columns: Int, groups: List<TileGroup>): Int? {
 }
 
 @Composable
-private fun TileRow(row: List<PageTile>, columns: Int, aspect: Float, title: String?, first: Boolean, last: Boolean, slide: Modifier) {
+private fun TileRow(row: List<PageTile>, columns: Int, aspect: Float, title: String?, first: Boolean, last: Boolean) {
     val flat = CornerSize(0.dp)
     val shape = MaterialTheme.shapes.medium.let { s ->
         s.copy(
@@ -623,7 +621,7 @@ private fun TileRow(row: List<PageTile>, columns: Int, aspect: Float, title: Str
                 modifier = Modifier.padding(start = 4.dp, top = if (first) 0.dp else 8.dp, bottom = 8.dp),
             )
         }
-        Row(Modifier.fillMaxWidth().then(slide)) {
+        Row(Modifier.fillMaxWidth()) {
             row.forEach { t -> key(t.key) { Tile(t, aspect, Modifier.weight(1f).padding(horizontal = 4.dp)) } }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
@@ -702,10 +700,8 @@ internal fun TemplateSheet(t: Template?, key: String, own: TemplateSettings, pap
                 TemplateThumbs.Spec(key, pageMm, d.look.ink, d.look.accent, paper, d.values.numbers, d.values.colors, thumbPx(w))
             }
             val bmp = rememberTemplateThumb(t, spec, keep)
-            // A picture drawn just now fades in; one drawn before shows at once.
-            val shown by animateFloatAsState(if (bmp != null) 1f else 0f, tween(180), label = "thumb")
             // Cropping, not fitting: a pixel of rounding between the bitmap and its box never shows as a band.
-            if (bmp != null) Image(bmp, contentDescription = templateName(t), Modifier.size(w, h), contentScale = ContentScale.Crop, alpha = shown)
+            if (bmp != null) Image(bmp, contentDescription = templateName(t), Modifier.size(w, h), contentScale = ContentScale.Crop)
         }
     }
 }

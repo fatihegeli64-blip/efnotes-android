@@ -1,11 +1,5 @@
 package com.xnotes.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,7 +63,6 @@ import com.xnotes.settings.GroupBy
 import com.xnotes.settings.TileSize
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
@@ -286,41 +278,30 @@ internal fun ViewOptionsMenu(
         onBack = if (atFolder) ({ atFolder = false }) else null,
         action = if (atFolder) null else ({ ResetChip(title, ask = false, onReset = onReset) }),
     ) {
-        AnimatedContent(
-            atFolder,
-            transitionSpec = {
-                (slideInHorizontally(Motion.medium()) { if (targetState) it / 4 else -it / 4 } + fadeIn(Motion.medium()))
-                    .togetherWith(slideOutHorizontally(Motion.medium()) { if (targetState) -it / 4 else it / 4 } + fadeOut(Motion.small()))
-            },
-            label = "viewMenu",
-        ) { inner ->
-            CompositionLocalProvider(LocalPageShown provides (inner == atFolder)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (inner) MainFolder(folder, onDismiss)
-                    else {
-                        LayoutCard(view, layouts, below, onBelow, wideRows, onChange)
-                        if (view.layout != ExplorerLayout.TIMELINE) SortCard(view, onChange)
-                        MenuCard(buildList<MenuGroup> {
-                            if (view.layout != ExplorerLayout.COLUMNS && view.layout != ExplorerLayout.TIMELINE) add {
-                                val groups = GroupBy.entries
-                                MenuChoice(stringResource(R.string.opt_group_by), groups.map { stringResource(it.labelRes) }, groups.indexOf(view.groupBy)) { onChange(view.copy(groupBy = groups[it])) }
-                            }
-                            if (view.layout != ExplorerLayout.TIMELINE) add {
-                                val places = FolderPlacement.entries
-                                MenuChoice(
-                                    stringResource(R.string.kind_folders),
-                                    places.map { stringResource(if (it == FolderPlacement.TOP) R.string.folders_on_top_short else it.labelRes) },
-                                    places.indexOf(view.folders),
-                                ) { onChange(view.copy(folders = places[it])) }
-                            }
-                            add { MenuSwitch(stringResource(R.string.view_every_folder), everyFolder, onChange = onEveryFolder) }
-                        })
-                        PanelCard(padding = NO_ROOM) {
-                            CardRow(stringResource(R.string.select_all), XnotesIcons.selectAll) { onDismiss(); onSelectAll() }
-                            CardDivider(46.dp)
-                            CardRow(stringResource(R.string.main_folder), XnotesIcons.folder, value = folder.name, more = true) { atFolder = true }
-                        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (atFolder) MainFolder(folder, onDismiss)
+            else {
+                LayoutCard(view, layouts, below, onBelow, wideRows, onChange)
+                if (view.layout != ExplorerLayout.TIMELINE) SortCard(view, onChange)
+                MenuCard(buildList<MenuGroup> {
+                    if (view.layout != ExplorerLayout.COLUMNS && view.layout != ExplorerLayout.TIMELINE) add {
+                        val groups = GroupBy.entries
+                        MenuChoice(stringResource(R.string.opt_group_by), groups.map { stringResource(it.labelRes) }, groups.indexOf(view.groupBy)) { onChange(view.copy(groupBy = groups[it])) }
                     }
+                    if (view.layout != ExplorerLayout.TIMELINE) add {
+                        val places = FolderPlacement.entries
+                        MenuChoice(
+                            stringResource(R.string.kind_folders),
+                            places.map { stringResource(if (it == FolderPlacement.TOP) R.string.folders_on_top_short else it.labelRes) },
+                            places.indexOf(view.folders),
+                        ) { onChange(view.copy(folders = places[it])) }
+                    }
+                    add { MenuSwitch(stringResource(R.string.view_every_folder), everyFolder, onChange = onEveryFolder) }
+                })
+                PanelCard(padding = NO_ROOM) {
+                    CardRow(stringResource(R.string.select_all), XnotesIcons.selectAll) { onDismiss(); onSelectAll() }
+                    CardDivider(46.dp)
+                    CardRow(stringResource(R.string.main_folder), XnotesIcons.folder, value = folder.name, more = true) { atFolder = true }
                 }
             }
         }

@@ -1,6 +1,5 @@
 package com.xnotes.ui
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -44,7 +43,6 @@ import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -108,7 +106,7 @@ internal fun FolderPickerDialog(
             }
         }
         PanelCard(padding = NO_ROOM) {
-            Column(Modifier.fillMaxWidth().animateContentSize(Motion.medium())) {
+            Column(Modifier.fillMaxWidth()) {
                 val list = listed?.second
                 if (list != null && list.isEmpty()) {
                     val color = path.lastOrNull()?.color

@@ -1,12 +1,6 @@
 package com.xnotes.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +50,6 @@ import com.xnotes.core.util.DocumentKind
 import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 
 /*
@@ -199,33 +192,23 @@ private enum class EntryPage { MAIN, SHARE, COLOUR }
 @Composable
 internal fun EntryMenu(b: ExplorerBody, held: Held, onDismiss: () -> Unit) {
     var page by remember(held) { mutableStateOf(EntryPage.MAIN) }
-    BackHandler(enabled = page != EntryPage.MAIN && held.up) { page = EntryPage.MAIN }
-    AnimatedContent(
-        page,
-        transitionSpec = {
-            val deeper = targetState != EntryPage.MAIN
-            (slideInHorizontally(Motion.medium()) { if (deeper) it / 4 else -it / 4 } + fadeIn(Motion.medium()))
-                .togetherWith(slideOutHorizontally(Motion.medium()) { if (deeper) -it / 4 else it / 4 } + fadeOut(Motion.small()))
-        },
-        label = "entryMenu",
-    ) { p ->
-        CompositionLocalProvider(LocalPageShown provides (p == page), LocalOnGreySheet provides true) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (p) {
-                    EntryPage.MAIN -> EntryMain(b, held.entry, onDismiss) { page = it }
-                    EntryPage.SHARE -> {
-                        val e = held.entry
-                        val m = b.host.menu
-                        MenuPageHead(stringResource(R.string.share)) { page = EntryPage.MAIN }
-                        ShareWays(b.kind(e), { onDismiss(); m.share(e, it) }) { asPdf -> onDismiss(); if (asPdf) m.exportPdf(e) else m.saveCopy(e) }
-                    }
-                    // A colour shows on the folder beside the menu at once, so the menu waits for another try.
-                    EntryPage.COLOUR -> {
-                        val pick: (Rgba?) -> Unit = { c -> held.recolour(c); b.host.menu.color(held.entry, c) }
-                        MenuPageHead(stringResource(R.string.folder_colour)) { page = EntryPage.MAIN }
-                        PanelCard(padding = PaddingValues(8.dp)) { FolderColours(held.entry.color, 4, pick) }
-                        PanelCard(padding = NO_ROOM) { MoreColours(held.entry.color, pick) }
-                    }
+    BackHandler(enabled = page != EntryPage.MAIN) { page = EntryPage.MAIN }
+    CompositionLocalProvider(LocalOnGreySheet provides true) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (page) {
+                EntryPage.MAIN -> EntryMain(b, held.entry, onDismiss) { page = it }
+                EntryPage.SHARE -> {
+                    val e = held.entry
+                    val m = b.host.menu
+                    MenuPageHead(stringResource(R.string.share)) { page = EntryPage.MAIN }
+                    ShareWays(b.kind(e), { onDismiss(); m.share(e, it) }) { asPdf -> onDismiss(); if (asPdf) m.exportPdf(e) else m.saveCopy(e) }
+                }
+                // A colour shows on the folder beside the menu at once, so the menu waits for another try.
+                EntryPage.COLOUR -> {
+                    val pick: (Rgba?) -> Unit = { c -> held.recolour(c); b.host.menu.color(held.entry, c) }
+                    MenuPageHead(stringResource(R.string.folder_colour)) { page = EntryPage.MAIN }
+                    PanelCard(padding = PaddingValues(8.dp)) { FolderColours(held.entry.color, 4, pick) }
+                    PanelCard(padding = NO_ROOM) { MoreColours(held.entry.color, pick) }
                 }
             }
         }

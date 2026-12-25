@@ -1,7 +1,6 @@
 package com.xnotes.ui
 
 import android.content.Context
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -71,7 +69,6 @@ import com.xnotes.settings.Desk
 import com.xnotes.settings.Preferences
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.Palette
 import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.deskLayers
@@ -135,7 +132,7 @@ private fun DrawScope.drawOpenBook(palette: Palette, pages: ImageBitmap?, width:
 private const val BOOK_HIGH = 385f / 480f
 private const val BOOK_SHADE = 0.147f
 
-/** The surface of [desk] over this whole area; another one fades in once it is ready. */
+/** The surface of [desk] over this whole area; another one takes its place once it is ready. */
 @Composable
 private fun DeskSurface(desk: Desk, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -145,9 +142,8 @@ private fun DeskSurface(desk: Desk, modifier: Modifier = Modifier) {
     LaunchedEffect(desk) {
         if (shown.first != desk || (id != null && shown.second == null)) shown = desk to id?.let { DeskPictures.await(context, it) }?.asImageBitmap()
     }
-    Crossfade(shown, modifier, animationSpec = Motion.medium(), label = "desk") { (at, picture) ->
-        Box(Modifier.fillMaxSize().drawBehind { drawSurface(palette, at, picture) })
-    }
+    val (at, picture) = shown
+    Box(modifier.drawBehind { drawSurface(palette, at, picture) })
 }
 
 /** The writing screen as [p] has it, in small: the desk, the bar and an open book. */

@@ -1,10 +1,5 @@
 package com.xnotes.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,8 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,12 +44,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -73,7 +62,6 @@ import com.xnotes.ui.glass.drawGlassBead
 import com.xnotes.ui.glass.glass
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 
 /** How wide the side panel is, docked or floating. */
@@ -104,10 +92,7 @@ fun SidePanel(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    val picked = editor.sidePanelTab.let { if (it == SidePanelTab.ANNOTATIONS && !editor.hasPdf) SidePanelTab.PAGES else it }
-    val lastTab = remember { arrayOf(picked) }
-    // Closing search picks the tab before it again; the panel still leaves as the search it was.
-    val tab = if (LocalPanelLeaving.current) lastTab[0] else picked
+    val tab = editor.sidePanelTab.let { if (it == SidePanelTab.ANNOTATIONS && !editor.hasPdf) SidePanelTab.PAGES else it }
     var pickingCover by remember { mutableStateOf(false) }
     if (pickingCover) {
         val front by produceState<NoteFront?>(null) { value = editor.openFront() }
@@ -141,12 +126,8 @@ fun SidePanel(
                 .keepsTouches(),
         ) {
             if (tab == SidePanelTab.SEARCH) SearchHeader(editor) else PanelTabs(editor, tab)
-            // Search is no tab beside the others, and is typed into at once.
-            val swap = rememberSideSwap(tab.ordinal, atOnce = tab == SidePanelTab.SEARCH || lastTab[0] == SidePanelTab.SEARCH)
-            SideEffect { lastTab[0] = tab }
-            val on = SidePanelTab.entries[swap.shown].let { if (it == SidePanelTab.ANNOTATIONS && !editor.hasPdf) SidePanelTab.PAGES else it }
-            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().then(swap.slide)) {
-                when (on) {
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+                when (tab) {
                     SidePanelTab.PAGES -> PagesTab(editor, pageActions)
                     SidePanelTab.CONTENTS -> ContentsTab(editor)
                     SidePanelTab.BOOKMARKS -> BookmarksTab(editor)
@@ -158,20 +139,7 @@ fun SidePanel(
     }
 }
 
-/** Whether the side panel is on its way out. */
-private val LocalPanelLeaving = compositionLocalOf { false }
-
-/** The side panel's way in from its edge and back to it. [content] lies in the pane's box. */
-@Composable
-fun SidePanelSlide(open: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        open,
-        enter = slideInHorizontally(tween(320, easing = Motion.curve)) { -it },
-        exit = slideOutHorizontally(tween(220, easing = Motion.curve)) { -it },
-    ) { CompositionLocalProvider(LocalPanelLeaving provides !open, content = content) }
-}
-
-/** The tabs along the panel's top, each named under its icon; the chosen one sits in a wash that glides over to each new pick. */
+/** The tabs along the panel's top, each named under its icon; the chosen one sits in a wash. */
 @Composable
 private fun PanelTabs(editor: Editor, current: SidePanelTab) {
     val palette = LocalPalette.current
@@ -180,31 +148,16 @@ private fun PanelTabs(editor: Editor, current: SidePanelTab) {
     // Four names have no room to spare, so the longest takes a little from the others.
     val longest = names.indices.maxBy { names[it].length }
     val shares = tabs.indices.map { if (tabs.size > 3 && it == longest) 1.14f else 1f }
-    var room by remember { mutableStateOf(0f) }
-    val at = tabs.indexOf(current).coerceAtLeast(0)
-    val one = room / shares.sum()
-    val glide = rememberGlide(if (room > 0f) one * (shares.take(at).sum() + shares[at] / 2f) else null)
     val shape = MaterialTheme.shapes.medium
     val fill = softAccent()
     val bead = com.xnotes.ui.glass.glassHere()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(62.dp)
-            .padding(5.dp)
-            .onSizeChanged { room = it.width.toFloat() }
-            .drawBehind {
-                if (glide.visible == 0f) return@drawBehind
-                val w = one * shares[at] - 2.dp.toPx()
-                val faded = fill.copy(alpha = fill.alpha * glide.visible)
-                val x = glide.start(w).coerceIn(0f, (size.width - w - glide.stretch).coerceAtLeast(0f))
-                translate(x, 0f) {
-                    if (bead) drawGlassBead(Offset.Zero, Size(w + glide.stretch, size.height), faded, palette.isDark)
-                    else drawOutline(shape.createOutline(Size(w + glide.stretch, size.height), layoutDirection, this), faded)
-                }
-            },
-    ) {
-        tabs.forEachIndexed { i, tab -> PanelTab(editor, tab, names[i], shares[i], if (tabs.size > 3) 11f else 11.5f) }
+    Row(Modifier.fillMaxWidth().height(62.dp).padding(5.dp)) {
+        tabs.forEachIndexed { i, tab ->
+            val wash = if (tab != current) Modifier else Modifier.padding(horizontal = 1.dp).drawBehind {
+                if (bead) drawGlassBead(Offset.Zero, size, fill, palette.isDark) else drawOutline(shape.createOutline(size, layoutDirection, this), fill)
+            }
+            Box(Modifier.weight(shares[i]).fillMaxHeight().then(wash)) { PanelTab(editor, tab, names[i], if (tabs.size > 3) 11f else 11.5f) }
+        }
     }
 }
 
@@ -227,13 +180,13 @@ private val SidePanelTab.icon: ImageVector
     }
 
 @Composable
-private fun RowScope.PanelTab(editor: Editor, tab: SidePanelTab, name: String, share: Float, size: Float) {
+private fun PanelTab(editor: Editor, tab: SidePanelTab, name: String, size: Float) {
     val palette = LocalPalette.current
     val selected = editor.sidePanelTab == tab
-    val tint by animateColorAsState((if (selected) palette.accent else palette.textDim).toComposeColor(), tween(GLIDE_TINT_MS), label = "tabTint")
+    val tint = (if (selected) palette.accent else palette.textDim).toComposeColor()
     // No ripple: the wash is the feedback, as on the toolbar.
     Column(
-        Modifier.weight(share).fillMaxHeight()
+        Modifier.fillMaxSize()
             .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { editor.sidePanelTab = tab },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

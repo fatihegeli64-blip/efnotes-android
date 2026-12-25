@@ -85,14 +85,12 @@ internal class Held(entry: BrowseEntry, val frame: Rect?, val covers: Boolean, v
     var entry by mutableStateOf(entry)
         private set
 
-    /** Up until its menu is left; then it settles back. */
-    var up by mutableStateOf(true)
     var carried by mutableStateOf<List<BrowseEntry>>(emptyList())
     /** The finger's way since it took hold. */
     var shift by mutableStateOf(Offset.Zero)
     /** The folder it goes into, once let go over one. */
     var into by mutableStateOf<Rect?>(null)
-    val lift = Animatable(0f)
+    val lift = Animatable(1f)
     val carry = Animatable(0f)
     val sink = Animatable(0f)
 
@@ -134,14 +132,14 @@ private val HOLD_GAP = 22.dp
 private val HOLD_EDGE = 12.dp
 
 /**
- * Where the menu of a cover from [left] to [right] starts across a window [window] wide, and whether it hangs
- * to the right of it: on the side that has the room, the right first; over the cover's far half when neither has.
+ * Where the menu of a cover from [left] to [right] starts across a window [window] wide: on the side that has
+ * the room, the right first; over the cover's far half when neither has.
  */
-internal fun holdMenuX(left: Float, right: Float, width: Float, gap: Float, edge: Float, window: Float): Pair<Float, Boolean> = when {
-    right + gap + width <= window - edge -> right + gap to true
-    left - gap - width >= edge -> left - gap - width to false
-    left + right < window -> (window - edge - width).coerceAtLeast(edge) to true
-    else -> edge to false
+internal fun holdMenuX(left: Float, right: Float, width: Float, gap: Float, edge: Float, window: Float): Float = when {
+    right + gap + width <= window - edge -> right + gap
+    left - gap - width >= edge -> left - gap - width
+    left + right < window -> (window - edge - width).coerceAtLeast(edge)
+    else -> edge
 }
 
 /** The window's size in pixels; the screen's until the window says. */
@@ -164,51 +162,39 @@ internal fun Modifier.overWindow(width: Int, height: Int): Modifier = layout { m
 
 /** Draws [held] over the library: the dim, the cover off its shelf (or the pile being carried), and its menu. */
 @Composable
-internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: () -> Unit, onGone: () -> Unit) {
+internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: () -> Unit) {
     val window = windowSize()
     val density = LocalDensity.current
     val carrying = held.carried.isNotEmpty()
-    LaunchedEffect(held, held.up, carrying) {
-        when {
-            carrying -> { held.lift.snapTo(1f); held.carry.animateTo(1f, Motion.medium(out = true)) }
-            held.up -> held.lift.animateTo(1f, Motion.medium())
-            else -> {
-                held.lift.animateTo(0f, Motion.medium(out = true))
-                onGone()
-            }
-        }
-    }
-    BackHandler(enabled = held.menu && held.up && !carrying, onBack = onDismiss)
+    LaunchedEffect(held, carrying) { if (carrying) held.carry.animateTo(1f, Motion.medium(out = true)) }
+    val menu = held.menu && !carrying
+    BackHandler(enabled = menu, onBack = onDismiss)
     val hole = with(density) { 12.dp.toPx() }
     Box(Modifier.overWindow(window.width, window.height)) {
-        if (held.menu) Box(
+        if (menu) Box(
             Modifier.fillMaxSize()
                 .drawBehind {
-                    val a = held.lift.value * (1f - held.carry.value)
-                    if (a <= 0f) return@drawBehind
                     // A row has no cover to lift, so the dim leaves it bare instead.
                     val row = held.frame?.takeIf { !held.covers }
                     val veil = Path().apply {
                         addRect(Rect(Offset.Zero, size))
                         if (row != null) { addRoundRect(RoundRect(row, CornerRadius(hole))); fillType = PathFillType.EvenOdd }
                     }
-                    drawPath(veil, Color(0xFF261622).copy(alpha = 0.36f * a))
+                    drawPath(veil, Color(0xFF261622).copy(alpha = 0.36f))
                 }
-                .then(
-                    if (!held.up || carrying) Modifier else Modifier.pointerInput(held) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false).consume()
-                            onDismiss()
-                        }
-                    },
-                ),
+                .pointerInput(held) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false).consume()
+                        onDismiss()
+                    }
+                },
         )
         val cover = if (held.covers) held.frame else if (!carrying) null else with(density) {
             // A row has no cover of its own to carry, so a small one comes up under the finger.
             Rect(held.grab.x - 55.dp.toPx(), held.grab.y - 77.dp.toPx(), held.grab.x + 55.dp.toPx(), held.grab.y + 77.dp.toPx())
         }
         if (cover != null) LiftedCover(b, held, over, cover)
-        if (held.menu) HoldMenu(b, held, window.width.toFloat(), window.height.toFloat(), onDismiss)
+        if (menu) HoldMenu(b, held, window.width.toFloat(), window.height.toFloat(), onDismiss)
     }
 }
 
@@ -229,8 +215,7 @@ private fun LiftedCover(b: ExplorerBody, held: Held, over: Boolean, frame: Rect)
                 val lift = held.lift.value
                 val carry = held.carry.value
                 val sink = held.sink.value
-                val from = if (held.up) PRESSED else 1f
-                val still = from + (LIFTED - from) * lift
+                val still = 1f + (LIFTED - 1f) * lift
                 val away = 0.80f - 0.14f * near.value
                 val s = (still + (away - still) * carry) * (1f - 0.8f * sink)
                 scaleX = s
@@ -275,14 +260,11 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
     val shape = MaterialTheme.shapes.large
     val edge = with(density) { HOLD_EDGE.toPx() }
     val width = with(density) { minOf(HOLD_MENU.toPx(), windowW - 2 * edge) }
-    val (x, onRight) = remember(held, windowW) {
+    val x = remember(held, windowW) {
         val f = held.frame
-        if (f == null || f.width > windowW * 0.6f) (windowW - width) / 2f to true
+        if (f == null || f.width > windowW * 0.6f) (windowW - width) / 2f
         else holdMenuX(f.left, f.right, width, with(density) { HOLD_GAP.toPx() }, edge, windowW)
     }
-    val open = held.up && held.carried.isEmpty()
-    val show = remember(held) { Animatable(0f) }
-    LaunchedEffect(open) { show.animateTo(if (open) 1f else 0f, if (open) Motion.medium() else Motion.small()) }
     Column(
         Modifier
             .layout { measurable, constraints ->
@@ -298,13 +280,6 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     p.place(x.roundToInt(), top.coerceIn(edge, (windowH - edge - p.height).coerceAtLeast(edge)).roundToInt())
                 }
-            }
-            .graphicsLayer {
-                transformOrigin = TransformOrigin(if (onRight) 0f else 1f, 0.12f)
-                val s = 0.86f + 0.14f * show.value
-                scaleX = s
-                scaleY = s
-                alpha = (show.value * 1.6f).coerceAtMost(1f)
             }
             .shadow(14.dp, shape)
             .background(menuSheet(), shape)

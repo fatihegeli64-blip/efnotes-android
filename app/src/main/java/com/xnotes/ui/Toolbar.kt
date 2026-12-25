@@ -6,12 +6,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.xnotes.ui.glass.glassHere
 import com.xnotes.ui.glass.drawGlassBead
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -78,11 +71,6 @@ import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -312,79 +300,6 @@ internal fun RenameDialog(initial: String, onConfirm: (String) -> Unit, onDismis
     }
 }
 
-private const val SELECT_FADE_MS = 150
-
-/** One hop of the glide along the bar: where it set out from and is headed, and how far it may stretch. */
-internal class GlideTrip {
-    var from = 0f
-    var to = 0f
-    var stretch = 0f
-    /** Stretch left over from a hop cut short, let go of over the new one. */
-    var carry = 0f
-
-    /** Where the circle's centre is at [t] of the way: eased in and out along a half cosine. */
-    fun x(t: Float) = from + (to - from) * (1 - cos(PI * t).toFloat()) / 2
-
-    /** How drawn out it is at [t]: in step with its speed, so it swells and settles smoothly. */
-    fun drawnOut(t: Float) = stretch * sin(PI * t).toFloat() + carry * (1 + cos(PI * t).toFloat()) / 2
-}
-
-/** A mark gliding along one axis, read while drawing: how faded in, where its centre is and how drawn out. */
-internal class Glide internal constructor(
-    private val trip: GlideTrip,
-    private val progress: Animatable<Float, *>,
-    private val shown: Animatable<Float, *>,
-) {
-    val visible: Float get() = shown.value
-    val center: Float get() = trip.x(progress.value)
-    val stretch: Float get() = trip.drawnOut(progress.value)
-
-    /** Where the mark starts along the axis, [length] long before stretching; the leading side takes most of the stretch, so the tail trails. */
-    fun start(length: Float): Float {
-        val ahead = if (trip.to >= trip.from) GLIDE_LEAD else 1 - GLIDE_LEAD
-        return center - length / 2 - stretch * (1 - ahead)
-    }
-}
-
-/**
- * Glides to [along] (px) whenever it changes, drawn out in proportion to its speed: the stretch
- * builds slowly, peaks midway and gathers back as it lands. Null fades the mark out.
- */
-@Composable
-internal fun rememberGlide(along: Float?): Glide {
-    val density = LocalDensity.current
-    val trip = remember { GlideTrip() }
-    val progress = remember { Animatable(1f) }
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(along) {
-        if (along == null) {
-            shown.animateTo(0f, tween(SELECT_FADE_MS))
-            return@LaunchedEffect
-        }
-        val t = progress.value
-        trip.carry = if (shown.value == 0f) 0f else trip.drawnOut(t)
-        trip.from = if (shown.value == 0f) along else trip.x(t)
-        trip.to = along
-        val hopDp = abs(trip.to - trip.from) / density.density
-        // Longer hops stretch further, levelling off towards the cap rather than hitting it.
-        trip.stretch = with(density) { GLIDE_MAX_STRETCH.toPx() } * (1 - exp(-hopDp / GLIDE_REACH_DP))
-        launch { shown.animateTo(1f, tween(SELECT_FADE_MS)) }
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween((GLIDE_BASE_MS + hopDp * GLIDE_MS_PER_DP).toInt().coerceAtMost(GLIDE_MAX_MS), easing = LinearEasing))
-    }
-    return remember { Glide(trip, progress, shown) }
-}
-
-/** How long a gliding mark's icon takes to turn, so it changes with the mark's arrival rather than ahead of it. */
-internal const val GLIDE_TINT_MS = 2 * SELECT_FADE_MS
-
-private val GLIDE_MAX_STRETCH = 48.dp
-private const val GLIDE_REACH_DP = 120f
-private const val GLIDE_LEAD = 0.65f
-private const val GLIDE_MS_PER_DP = 0.6f
-private const val GLIDE_BASE_MS = 80f
-private const val GLIDE_MAX_MS = 300
-
 /**
  * A toolbar button, named by a tooltip when the pen hovers it. While [active] it sits in a circle,
  * which comes and goes at once.
@@ -419,12 +334,11 @@ internal fun ToolbarIcon(
         else -> palette.textDim.toComposeColor()
     }
     val circle = palette.selectionBackground.toComposeColor()
-    // As glass a button's own mark is the same bead the gliding one is.
     val bead = glassHere()
     // No ripple: the circle is the feedback, and a white flash over it reads as a glitch.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.85f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "toolPress")
+    val press = if (pressed) 0.85f else 1f
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
             Modifier.size(bar.button).marked(active).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
@@ -458,7 +372,7 @@ private val PEN_GAP = 10.dp
 
 /**
  * Efnotes pen: the picture lies across the bar with its tip toward the page, its back hidden past
- * the bar's own edge; the armed pen slides out so more of it shows. Each pen takes only its own
+ * the bar's own edge; the armed pen stands further out so more of it shows. Each pen takes only its own
  * width, so the gaps are even.
  */
 @Composable
@@ -470,11 +384,7 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
     val h = bar.button * 1.9f
     val w = h * (pen.w.toFloat() / pen.h)
     // How far the tip stays short of the page's side of the bar.
-    val back by androidx.compose.animation.core.animateDpAsState(
-        if (active) 0.5.dp else 0.5.dp + bar.button * 0.2f,
-        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-        label = "penLift",
-    )
+    val back = if (active) 0.5.dp else 0.5.dp + bar.button * 0.2f
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
             Modifier
@@ -526,7 +436,7 @@ private fun LabeledToolButton(icon: ImageVector, contentDescription: String, lab
     val tile = palette.selectionBackground.toComposeColor()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "labelPress")
+    val press = if (pressed) 0.9f else 1f
     val fontScale = LocalDensity.current.fontScale
     val fit = if (bar.vertical && fontScale > RAIL_FONT_SCALE) RAIL_FONT_SCALE / fontScale else 1f
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
