@@ -339,7 +339,8 @@ final class Raf extends Ortak {
         de("kaldigi-sayfa", Surucu.fark(kalinan, sonra) < 3.5, "fark", Surucu.fark(kalinan, sonra));
         kapat(); bekle(900);
         // Bez cilt ve renk.
-        pencereyiAc("Kucuk1"); pencerede("Bez cilt"); s.dokunAd("Yeşil", 1500); bekle(700); s.dok("kapak-bez-yesil");
+        pencereyiAc("Kucuk1"); pencerede("Bez cilt"); s.dokunAd("Yeşil", 1500);
+        de("kapak-rengi", secili("Yeşil")); s.dok("kapak-bez-yesil");
         s.dokunAd("Etiket", 1500); bekle(1200); s.dok("kapak-etiket");
         boolean etiket = s.var("Etiket boyu") && !s.var("Bez rengi");
         s.geri(); bekle(900);
