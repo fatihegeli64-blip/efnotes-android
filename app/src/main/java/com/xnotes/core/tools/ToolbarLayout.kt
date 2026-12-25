@@ -44,7 +44,10 @@ enum class ToolbarItem(val id: String) {
     SEARCH("search"),
 
     /** Efnotes: opens the sticker library straight from the bar. */
-    STICKER("sticker");
+    STICKER("sticker"),
+
+    /** Efnotes: opens the photos straight from the bar. Kept after the sticker, which it stands beside. */
+    PHOTO("photo");
 
     companion object {
         fun fromId(id: String?): ToolbarItem? = entries.firstOrNull { it.id == id }
@@ -116,13 +119,13 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
         return copy(sections = mutable.mapIndexed { idx, e -> sections[idx].copy(entries = e) })
     }
 
-    /** Efnotes: the sticker button gets a section of its own right after the one holding the eraser. */
+    /** Efnotes: the sticker button gets a section right after the one holding the eraser, the photo button with it. */
     fun withStickerAfterEraser(): ToolbarLayout {
-        val stripped = sections.map { s -> s.copy(entries = s.entries.filter { it.item != ToolbarItem.STICKER }) }
+        val stripped = sections.map { s -> s.copy(entries = s.entries.filter { it.item != ToolbarItem.STICKER && it.item != ToolbarItem.PHOTO }) }
             .filterIndexed { i, s -> s.entries.isNotEmpty() || sections[i].entries.isEmpty() }
         val at = stripped.indexOfFirst { s -> s.entries.any { it.item == ToolbarItem.ERASER } }
         if (at < 0) return this
-        return copy(sections = stripped.toMutableList().also { it.add(at + 1, ToolbarSection(listOf(ToolbarEntry(ToolbarItem.STICKER)))) })
+        return copy(sections = stripped.toMutableList().also { it.add(at + 1, ToolbarSection(listOf(ToolbarEntry(ToolbarItem.STICKER), ToolbarEntry(ToolbarItem.PHOTO)))) })
     }
 
     /** Add any of [among] missing from this layout, visible, so the bar never goes stale
@@ -140,8 +143,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
 
     private fun insertMissing(item: ToolbarItem): ToolbarLayout {
         if (item in OWN_SECTION) return copy(sections = sections + ToolbarSection(listOf(ToolbarEntry(item))))
-        val anchor = INSERT_AFTER[item]
-        if (anchor != null) {
+        for (anchor in INSERT_AFTER[item].orEmpty()) {
             sections.forEachIndexed { si, sec ->
                 val i = sec.entries.indexOfFirst { it.item == anchor }
                 if (i >= 0) {
@@ -155,14 +157,16 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
     }
 
     companion object {
-        /** Later-added items that belong beside an existing one in stored layouts. */
+        /** Later-added items that belong beside an existing one in stored layouts, the first of these that is there. */
         private val INSERT_AFTER = mapOf(
-            ToolbarItem.TEXT_BOX to ToolbarItem.TEXT,
-            ToolbarItem.WAND to ToolbarItem.LASSO,
-            ToolbarItem.TAPE to ToolbarItem.WAND,
-            ToolbarItem.INSERT_SPACE to ToolbarItem.LASSO,
-            ToolbarItem.MARKUP to ToolbarItem.TEXT_BOX,
-            ToolbarItem.STICKER to ToolbarItem.IMAGE,
+            ToolbarItem.TEXT_BOX to listOf(ToolbarItem.TEXT),
+            ToolbarItem.WAND to listOf(ToolbarItem.LASSO),
+            ToolbarItem.TAPE to listOf(ToolbarItem.WAND),
+            ToolbarItem.INSERT_SPACE to listOf(ToolbarItem.LASSO),
+            ToolbarItem.MARKUP to listOf(ToolbarItem.TEXT_BOX),
+            ToolbarItem.STICKER to listOf(ToolbarItem.IMAGE),
+            // A canvas has no stickers on its bar.
+            ToolbarItem.PHOTO to listOf(ToolbarItem.STICKER, ToolbarItem.IMAGE),
         )
 
         /** Later-added items that join a stored bar as a section of their own at its end. */
@@ -179,7 +183,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.WAND,
             ToolbarItem.TAPE, ToolbarItem.SHAPE,
-            ToolbarItem.IMAGE, ToolbarItem.COLORS, ToolbarItem.UNDO, ToolbarItem.REDO,
+            ToolbarItem.IMAGE, ToolbarItem.PHOTO, ToolbarItem.COLORS, ToolbarItem.UNDO, ToolbarItem.REDO,
         )
 
         /** Everything the paged bar can hold: the whole enum. Page, zoom and view settings live behind the gear on both bars. */
@@ -193,7 +197,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
                 ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
-            listOf(ToolbarItem.STICKER),
+            listOf(ToolbarItem.STICKER, ToolbarItem.PHOTO),
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
             listOf(ToolbarItem.IMAGE),
@@ -211,7 +215,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ),
             listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO),
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE),
-            listOf(ToolbarItem.IMAGE),
+            listOf(ToolbarItem.IMAGE, ToolbarItem.PHOTO),
             listOf(ToolbarItem.COLORS),
             listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
         )

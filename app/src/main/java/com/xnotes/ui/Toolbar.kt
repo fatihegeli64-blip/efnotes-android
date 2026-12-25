@@ -222,6 +222,7 @@ private fun ToolbarItemView(
             val lockState = stringResource(if (editing) R.string.lock_state_open else R.string.lock_state_locked)
             ToolbarIcon(if (editing) XnotesIcons.unlock else XnotesIcons.lock, lockState, label = stringResource(R.string.lbl_lock)) { editor.toggleLockEditing() }
         }
+        ToolbarItem.PHOTO -> ToolbarIcon(XnotesIcons.image, stringResource(R.string.insert_image), label = stringResource(R.string.photo)) { onInsertImage() }
         ToolbarItem.SEARCH ->
             ToolbarIcon(XnotesIcons.search, stringResource(R.string.search), active = editor.searchOpen, shortcut = Keys.SEARCH, label = stringResource(R.string.lbl_search)) { editor.toggleSearch() }
 

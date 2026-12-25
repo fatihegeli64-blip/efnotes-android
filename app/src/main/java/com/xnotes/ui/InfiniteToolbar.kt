@@ -141,6 +141,8 @@ fun InfiniteToolbar(
                         label = stringResource(R.string.lbl_wand),
                     ) { editor.toggleWand() }
 
+                    ToolbarItem.PHOTO -> ToolbarIcon(XnotesIcons.image, stringResource(R.string.insert_image), label = stringResource(R.string.photo)) { onInsertImage() }
+
                     ToolbarItem.IMAGE -> InsertButton(
                         owner = editor,
                         tiles = listOf(

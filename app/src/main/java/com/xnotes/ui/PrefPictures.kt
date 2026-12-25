@@ -70,6 +70,7 @@ internal val ToolbarItem.glyph: ImageVector?
         ToolbarItem.LASSO -> XnotesIcons.lasso
         ToolbarItem.ERASER -> XnotesIcons.eraser
         ToolbarItem.STICKER -> XnotesIcons.sticker
+        ToolbarItem.PHOTO -> XnotesIcons.image
         ToolbarItem.TAPE -> XnotesIcons.tape
         ToolbarItem.SHAPE -> XnotesIcons.shape
         ToolbarItem.RULER -> XnotesIcons.ruler
