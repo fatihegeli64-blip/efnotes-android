@@ -2,48 +2,23 @@
  "apk_calismasi": "51811845063",
  "isler": [
   {
-   "ad": "telefon-ek-3",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1080 2340 420"
+   "ad": "dev",
+   "is": "dev",
+   "sure": "9000"
   },
   {
-   "ad": "android-26-ek2",
-   "is": "ek",
-   "sure": "5400",
+   "ad": "dev-tamekran",
+   "is": "dev",
+   "sure": "9000",
    "ekran": "1200 1920 270",
-   "api": "26",
-   "emu": "-gpu swiftshader_indirect -cores 4"
+   "ek": "-e defterler Dev300"
   },
   {
-   "ad": "android-29-ek2",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "29",
-   "emu": "-gpu swiftshader_indirect -cores 4"
-  },
-  {
-   "ad": "android-31-ek2",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "31"
-  },
-  {
-   "ad": "android-26-yazi2",
-   "is": "yazi",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "26",
-   "emu": "-gpu swiftshader_indirect -cores 4"
-  },
-  {
-   "ad": "android-31-yazi2",
-   "is": "yazi",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "31"
+   "ad": "dev-4gb",
+   "is": "dev",
+   "sure": "9000",
+   "bellek": "4096",
+   "ek": "-e defterler Dev300"
   }
  ]
 }
