@@ -9,7 +9,7 @@ import java.io.Writer
  * byte-identical to one the old path wrote, without ever materializing the DOM
  * or the whole manifest string.
  */
-internal class JsonWrite(private val out: Writer) {
+internal open class JsonWrite(private val out: Writer) {
 
     private var first = BooleanArray(32)
     private var depth = 0
@@ -18,33 +18,33 @@ internal class JsonWrite(private val out: Writer) {
     /** Scratch for [samplePoint]; big enough for five numbers, their separators and the brackets. */
     private val buf = CharArray(128)
 
-    fun beginObject(): JsonWrite {
+    open fun beginObject(): JsonWrite {
         element()
         out.write("{")
         push()
         return this
     }
 
-    fun endObject(): JsonWrite {
+    open fun endObject(): JsonWrite {
         out.write("}")
         depth--
         return this
     }
 
-    fun beginArray(): JsonWrite {
+    open fun beginArray(): JsonWrite {
         element()
         out.write("[")
         push()
         return this
     }
 
-    fun endArray(): JsonWrite {
+    open fun endArray(): JsonWrite {
         out.write("]")
         depth--
         return this
     }
 
-    fun name(key: String): JsonWrite {
+    open fun name(key: String): JsonWrite {
         if (first[depth - 1]) first[depth - 1] = false else out.write(",")
         string(key)
         out.write(":")
@@ -52,31 +52,31 @@ internal class JsonWrite(private val out: Writer) {
         return this
     }
 
-    fun value(v: String): JsonWrite {
+    open fun value(v: String): JsonWrite {
         element()
         string(v)
         return this
     }
 
-    fun value(v: Double): JsonWrite {
+    open fun value(v: Double): JsonWrite {
         element()
         out.write(formatDouble(v))
         return this
     }
 
-    fun value(v: Int): JsonWrite {
+    open fun value(v: Int): JsonWrite {
         element()
         out.write(v.toString())
         return this
     }
 
-    fun value(v: Boolean): JsonWrite {
+    open fun value(v: Boolean): JsonWrite {
         element()
         out.write(if (v) "true" else "false")
         return this
     }
 
-    fun nullValue(): JsonWrite {
+    open fun nullValue(): JsonWrite {
         element()
         out.write("null")
         return this
@@ -93,7 +93,7 @@ internal class JsonWrite(private val out: Writer) {
      * fixed-point form cannot reproduce: a magnitude where [Double.toString] turns to scientific
      * notation, or a fractional time.
      */
-    fun samplePoint(x: Double, y: Double, pressure: Double, time: Double?, width: Double? = null): JsonWrite {
+    open fun samplePoint(x: Double, y: Double, pressure: Double, time: Double?, width: Double? = null): JsonWrite {
         val w = if (time != null) width else null
         var n = 0
         n = fixed(n, x, 100L)
@@ -183,6 +183,14 @@ internal class JsonWrite(private val out: Writer) {
     private fun round(v: Double, scale: Double): Double =
         if (v.isFinite()) Math.round(v * scale) / scale else v
 
+    /** Efnotes: takes up inside an array that is a field of the outermost object, before its first element or [after] one. */
+    internal fun inArray(after: Boolean): JsonWrite {
+        first[0] = false
+        first[1] = !after
+        depth = 2
+        return this
+    }
+
     private fun push() {
         if (depth == first.size) first = first.copyOf(depth * 2)
         first[depth] = true
@@ -228,5 +236,97 @@ internal class JsonWrite(private val out: Writer) {
             }
         }
         out.write("\"")
+    }
+}
+
+/**
+ * Efnotes: writes nothing, but keeps a mark of what it was given to write, by which two stretches of a manifest can be
+ * told to be the same without either being written out: 128 bits, over every name, value and bracket in its order.
+ */
+internal class JsonMark : JsonWrite(Nowhere) {
+
+    var a = 0L
+        private set
+    var b = 0L
+        private set
+
+    /** Starts over, with [kind] told apart from every other. */
+    fun start(kind: Int): JsonMark {
+        a = -0x61c8864680b583ebL
+        b = 0x5851f42d4c957f2dL
+        mix(kind.toLong())
+        return this
+    }
+
+    private fun mix(v: Long) {
+        a = (java.lang.Long.rotateLeft(a, 23) xor v) * -0x4b47d0c5a18a2adL
+        a = a xor (a ushr 29)
+        b = (b + v) * -0x3b314601e57a13adL
+        b = b xor (b ushr 32)
+    }
+
+    private fun mix(tag: Int, v: Double) {
+        mix(tag.toLong())
+        mix(java.lang.Double.doubleToRawLongBits(v))
+    }
+
+    private fun mix(tag: Int, s: String) {
+        mix(tag + (s.length.toLong() shl 8))
+        var four = 0L
+        for (i in s.indices) {
+            four = (four shl 16) or s[i].code.toLong()
+            if (i and 3 == 3) {
+                mix(four)
+                four = 0L
+            }
+        }
+        if (s.length and 3 != 0) mix(four)
+    }
+
+    override fun beginObject() = apply { mix(1L) }
+    override fun endObject() = apply { mix(2L) }
+    override fun beginArray() = apply { mix(3L) }
+    override fun endArray() = apply { mix(4L) }
+    override fun name(key: String) = apply { mix(5, key) }
+    override fun value(v: String) = apply { mix(6, v) }
+    override fun value(v: Double) = apply { mix(7, v) }
+    override fun value(v: Int) = apply { mix(8L + (v.toLong() shl 8)) }
+    override fun value(v: Boolean) = apply { mix(if (v) 9L else 10L) }
+    override fun nullValue() = apply { mix(11L) }
+
+    override fun samplePoint(x: Double, y: Double, pressure: Double, time: Double?, width: Double?) = apply {
+        mix(if (time == null) 12 else if (width == null) 13 else 14, x)
+        mix(java.lang.Double.doubleToRawLongBits(y))
+        mix(java.lang.Double.doubleToRawLongBits(pressure))
+        if (time != null) mix(java.lang.Double.doubleToRawLongBits(time))
+        if (time != null && width != null) mix(java.lang.Double.doubleToRawLongBits(width))
+    }
+
+    private object Nowhere : Writer() {
+        override fun write(c: CharArray, off: Int, len: Int) = Unit
+        override fun flush() = Unit
+        override fun close() = Unit
+    }
+}
+
+/**
+ * Efnotes: writes to [text], and has [mark] keep the mark of just what went there. What is being saved may still be
+ * edited, so a mark taken by going over it once more could be of something else than was written.
+ */
+internal class JsonMarked(private val text: JsonWrite, private val mark: JsonMark) : JsonWrite(java.io.StringWriter(0)) {
+    override fun beginObject() = apply { text.beginObject(); mark.beginObject() }
+    override fun endObject() = apply { text.endObject(); mark.endObject() }
+    override fun beginArray() = apply { text.beginArray(); mark.beginArray() }
+    override fun endArray() = apply { text.endArray(); mark.endArray() }
+    override fun name(key: String) = apply { text.name(key); mark.name(key) }
+    override fun value(v: String) = apply { text.value(v); mark.value(v) }
+    override fun value(v: Double) = apply { text.value(v); mark.value(v) }
+    override fun value(v: Int) = apply { text.value(v); mark.value(v) }
+    override fun value(v: Boolean) = apply { text.value(v); mark.value(v) }
+    override fun nullValue() = apply { text.nullValue(); mark.nullValue() }
+
+    override fun samplePoint(x: Double, y: Double, pressure: Double, time: Double?, width: Double?) = apply {
+        text.samplePoint(x, y, pressure, time, width)
+        mark.samplePoint(x, y, pressure, time, width)
     }
 }

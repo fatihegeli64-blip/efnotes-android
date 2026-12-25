@@ -62,6 +62,9 @@ class Document(
     /** Transient: set by the codec when legacy ink was compacted at load (debug overlay readout). */
     var compactedOnLoad = false
 
+    /** Efnotes, transient: which version of the app wrote the file this was read from, 0 when none says. */
+    var writer = 0
+
     /** Efnotes, transient: when [snapshot] took this copy (epoch ms), 0 for a document in use. */
     var takenAt = 0L
 

@@ -208,19 +208,7 @@ class DocumentCodec(
         timing: WriteTiming? = null,
         audio: List<Pair<String, File>> = audioAssets(doc),
     ) {
-        // The flow lives in its own ODF entry, written only when non-empty (or carrying
-        // custom defaults) so untouched notes stay byte-identical to old readers.
-        if (!doc.flow.isEmpty || !com.xnotes.core.text.FlowDefaults.of(doc.flow).isEmpty) {
-            zos.putDeflated(FlowXml.ENTRY_NAME, FlowXml.write(doc.flow))
-        }
-        // The templates the styles name ride along, so the note draws the same without them installed.
-        for ((key, text) in usedTemplates(doc)) {
-            zos.putDeflated("$TEMPLATE_DIR$key$TEMPLATE_EXT", text.toByteArray(Charsets.UTF_8))
-        }
-        // Text markups, in their own XFDF entry written only when there are any, like the flow.
-        if (doc.pages.any { it.markups.isNotEmpty() }) {
-            zos.putDeflated(MarkupsXfdf.ENTRY_NAME, MarkupsXfdf.write(doc.pages) { geometryOf(doc, doc.pages[it]) })
-        }
+        for ((name, bytes) in smallEntries(doc)) zos.putDeflated(name, bytes)
         // The manifest streams straight into the deflater: a dense note's JSON is never
         // materialized as an org.json DOM, a String, or a byte[] (three copies per save).
         zos.putNextEntry(ZipEntry("manifest.json").apply { method = ZipEntry.DEFLATED })
@@ -231,6 +219,48 @@ class DocumentCodec(
         zos.closeEntry()
         timing?.deflateMs = probe.nanos / 1_000_000L
         timing?.manifestBytes = probe.bytes
+    }
+
+    /** What goes between the stored assets and the manifest: the flow, the templates and the markups, those there are. */
+    internal fun smallEntries(doc: Document): List<Pair<String, ByteArray>> {
+        val out = ArrayList<Pair<String, ByteArray>>()
+        // The flow lives in its own ODF entry, written only when non-empty (or carrying
+        // custom defaults) so untouched notes stay byte-identical to old readers.
+        if (!doc.flow.isEmpty || !com.xnotes.core.text.FlowDefaults.of(doc.flow).isEmpty) out += FlowXml.ENTRY_NAME to FlowXml.write(doc.flow)
+        // The templates the styles name ride along, so the note draws the same without them installed.
+        for ((key, text) in usedTemplates(doc)) out += "$TEMPLATE_DIR$key$TEMPLATE_EXT" to text.toByteArray(Charsets.UTF_8)
+        // Text markups, in their own XFDF entry written only when there are any, like the flow.
+        if (doc.pages.any { it.markups.isNotEmpty() }) {
+            out += MarkupsXfdf.ENTRY_NAME to MarkupsXfdf.write(doc.pages) { geometryOf(doc, doc.pages[it]) }
+        }
+        return out
+    }
+
+    /**
+     * Efnotes: writes [doc] into [to] whole, as [write] does, but for its manifest being laid out page by page, so that
+     * the pages [old] has as they are now are taken from there and only the others are written out anew. Returns where
+     * the pages went, for the next save to do the same; null when the bundle is one only [write] can make.
+     */
+    internal fun writeFile(doc: Document, to: File, old: NoteTail.Old?, timing: WriteTiming? = null): NoteTail.Laid? {
+        val started = System.nanoTime()
+        val assets = imageAssets(doc)
+        val audio = audioAssets(doc)
+        val stored = storedEntries(doc, assets, audio)
+        java.io.RandomAccessFile(to, "rw").use { file ->
+            file.setLength(0L)
+            if (stored.isNotEmpty()) ZipOutputStream(StaysOpen(FileOutputStream(file.fd))).use { zos ->
+                for ((name, asset) in stored) zos.putStored(name, asset) { false }
+            }
+            val assetsDone = System.nanoTime()
+            val head = if (stored.isEmpty()) ZipTail.Directory(emptyList(), 0L) else ZipTail.read(file.channel)
+            val made = head?.let { NoteTail.write(file.channel, this, doc, assets, audio, it.entries, it.offset, old, inPlace = false) }
+            timing?.assetsMs = (assetsDone - started) / 1_000_000L
+            timing?.manifestMs = (System.nanoTime() - assetsDone) / 1_000_000L
+            timing?.manifestBytes = made?.raw ?: 0L
+            if (made != null) return made.laid
+        }
+        FileOutputStream(to).use { write(doc, it, timing) }
+        return null
     }
 
     /** [page]'s map into PDF user space: its source page's, else its own points with y up. */
@@ -258,7 +288,7 @@ class DocumentCodec(
         images: List<Pair<String, File>>,
         audio: List<Pair<String, File>> = audioAssets(doc),
     ): List<Pair<String, File>> {
-        val out = ArrayList(images)
+        val out = ArrayList(images.distinctBy { it.first })
         out.addAll(audio)
         for (key in usedTemplateKeys(doc)) doc.templatePackages[key]?.let { out.add("$TEMPLATE_ASSET$key$TEMPLATE_EXT" to it) }
         doc.pdfFile?.let { out.add("assets/source.pdf" to it) }
@@ -268,21 +298,10 @@ class DocumentCodec(
     /**
      * The image entries a document needs, named in the order the manifest mentions them. The
      * manifest walks the same pages and items and takes the names from this list positionally, so
-     * there is one naming walk rather than two that could drift apart.
+     * there is one naming walk rather than two that could drift apart. Efnotes: pictures whose files
+     * hold the same bytes, a sticker put down again and again, share one entry and so one name here.
      */
-    internal fun imageAssets(doc: Document): List<Pair<String, File>> {
-        val out = ArrayList<Pair<String, File>>()
-        for (page in doc.pages) {
-            for (item in page.items) {
-                if (item !is ImageItem) continue
-                // Readers match assets by manifest name (any extension); .svg keeps the bundle
-                // honest and older readers skip the item they can't decode.
-                val ext = if (Svg.isSvgFile(item.image.file)) "svg" else "png"
-                out.add("assets/image-%03d.%s".format(out.size, ext) to item.image.file)
-            }
-        }
-        return out
-    }
+    internal fun imageAssets(doc: Document): List<Pair<String, File>> = AssetNames.images(doc.pages.asSequence().flatMap { it.items })
 
     /**
      * The recordings' entries, walked and named like [imageAssets]': the manifest takes them
@@ -302,6 +321,37 @@ class DocumentCodec(
     // --- model -> streaming json ---
 
     private fun writeManifest(j: JsonWrite, doc: Document, assets: List<Pair<String, File>>, audio: List<Pair<String, File>>) {
+        for (part in manifestParts(doc, assets, audio)) part(j)
+    }
+
+    /** The manifest in the parts it is written in, one after the other: what comes ahead of the pages, each page, and the rest. */
+    internal fun manifestParts(
+        doc: Document,
+        assets: List<Pair<String, File>>,
+        audio: List<Pair<String, File>>,
+    ): List<(JsonWrite) -> Unit> {
+        val out = ArrayList<(JsonWrite) -> Unit>(doc.pages.size + 2)
+        out += { j -> writeManifestHead(j, doc) }
+        var image = 0
+        var sound = 0
+        for (page in doc.pages) {
+            val images = image
+            val sounds = sound
+            out += { j -> writePage(j, page, assets, intArrayOf(images), audio, intArrayOf(sounds)) }
+            image += page.items.count { it is ImageItem }
+            sound += page.items.count { it is AudioItem }
+        }
+        out += { j ->
+            j.endArray()
+            writeStyle(j, doc.style)
+            writeMargins(j, doc.margins)
+            doc.newPageSize?.let { writeNewPageSize(j, it) }
+            j.endObject()
+        }
+        return out
+    }
+
+    private fun writeManifestHead(j: JsonWrite, doc: Document) {
         j.beginObject()
         j.name("format").value(FORMAT)
         j.name("version").value(VERSION)
@@ -319,14 +369,6 @@ class DocumentCodec(
         }
         j.endArray()
         j.name("pages").beginArray()
-        val nextAsset = intArrayOf(0)
-        val nextAudio = intArrayOf(0)
-        for (page in doc.pages) writePage(j, page, assets, nextAsset, audio, nextAudio)
-        j.endArray()
-        writeStyle(j, doc.style)
-        writeMargins(j, doc.margins)
-        doc.newPageSize?.let { writeNewPageSize(j, it) }
-        j.endObject()
     }
 
     private fun writePage(
@@ -874,6 +916,7 @@ class DocumentCodec(
 
         val doc = Document(dpi = m.dpi)
         doc.created = m.created
+        doc.writer = m.writer
         doc.templates = templates
         doc.templatePackages = packages
         doc.style = m.style
@@ -2092,6 +2135,11 @@ private fun ZipOutputStream.putDeflated(name: String, data: ByteArray) {
     putNextEntry(entry)
     write(data)
     closeEntry()
+}
+
+/** Efnotes: [out], buffered, whose file goes on being written after this is closed. */
+private class StaysOpen(out: OutputStream) : java.io.BufferedOutputStream(out, 64 * 1024) {
+    override fun close() = flush()
 }
 
 /**

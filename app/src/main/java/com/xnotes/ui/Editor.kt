@@ -695,8 +695,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      *  large note into thousands of round trips through the provider; a megabyte at a time doesn't. */
     private val copyBuffer = 1024 * 1024
 
-    /** Below this much ahead of the manifest, a note is rebuilt whole rather than spliced: writing
-     *  in place is only worth its (brief) window of an invalid file when the assets are the save. */
+    /** Below this much ahead of what changed, a note is rebuilt whole rather than spliced: writing
+     *  in place is only worth its (brief) window of an invalid file when what stays is the save. */
     private val MIN_SPLICE_BYTES = 1024L * 1024L
 
     /** Efnotes: how often a save that failed is looked at again. */
@@ -4598,7 +4598,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             opened = true
             rememberOpened(uri, name)
             // Saved by a newer xnotes: it opens read-only, since writing it back could drop what this one cannot read.
-            if (newerFormat(uri, pdf)) {
+            if (doc.writer > DocumentCodec.WRITER) {
                 if (!readOnly) toggleReadOnly()
                 say(appContext.getString(R.string.newer_format_read_only))
             }
@@ -4629,13 +4629,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Aborts an in-flight open (the dialog's Cancel) so the loaded note is discarded, not shown. */
     fun cancelOpenInProgress() { openCancelled.set(true) }
-
-    /** Whether the note at [uri] was saved by a newer xnotes than this one. */
-    private suspend fun newerFormat(uri: String, pdf: Boolean): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val peek = if (pdf) runCatching { withNoteInside(android.net.Uri.parse(uri)) { codec.peek(it) } }.getOrNull()
-        else peekFile(uri, { codec.peek(it) }, { codec.peek(it) })
-        (peek?.writer ?: 0) > DocumentCodec.WRITER
-    }
 
     /** Whether the last open was cancelled rather than failing. */
     val openWasCancelled: Boolean get() = openCancelled.get()
@@ -6962,7 +6955,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             try {
                 val encodeStart = System.nanoTime()
                 val timing = com.xnotes.format.DocumentCodec.WriteTiming()
-                java.io.FileOutputStream(tmp).use { codec.write(doc, it, timing = timing) }
+                // The pages the file has already are taken from it, when it can still be read.
+                val laid = runCatching { withNoteTail(uri) { codec.writeFile(doc, tmp, it, timing) } }.getOrElse { codec.writeFile(doc, tmp, null, timing) }
                 val copyStart = System.nanoTime()
                 // Opening the note truncates it, so the temp is opened first; see [copyOver].
                 val entries = entriesIn(tmp)
@@ -6981,11 +6975,33 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 state.lastSaveBytes = tmp.length() // live file size for the debug overlay
                 // The stamp is read back from the provider; the directory is the temp's, whose bytes the file now is.
                 rememberStamp(uri, entries)
+                rememberLaid(uri, laid)
                 true
             } finally {
                 tmp.delete()
             }
         }.getOrDefault(false).let { return it }
+    }
+
+    /** Efnotes: where the last save of each note left its pages in the file, for the next to write only those that changed. */
+    private val laidNotes = object : LinkedHashMap<String, com.xnotes.format.NoteTail.Laid>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.xnotes.format.NoteTail.Laid>?) = size > 8
+    }
+
+    private fun rememberLaid(uri: String, laid: com.xnotes.format.NoteTail.Laid?) {
+        synchronized(laidNotes) { if (laid != null) laidNotes[uri] = laid else laidNotes.remove(uri) }
+    }
+
+    /** Hands [block] what a save can go by of the note [uri] holds now: null when this editor did not write it as it is. */
+    private fun <T> withNoteTail(uri: String, block: (com.xnotes.format.NoteTail.Old?) -> T): T {
+        val laid = synchronized(laidNotes) { laidNotes[uri] } ?: return block(null)
+        val pfd = runCatching { appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), "r") }.getOrNull() ?: return block(null)
+        return pfd.use {
+            // As in [entriesOf], the stream built on the descriptor is never closed.
+            val ch = java.io.FileInputStream(it.fileDescriptor).channel
+            val dir = runCatching { com.xnotes.format.ZipTail.read(ch) }.getOrNull()
+            block(dir?.let { d -> com.xnotes.format.NoteTail.Old.of(ch, d, laid) })
+        }
     }
 
     /** Elapsed milliseconds since a [System.nanoTime] mark, for the debug overlay's save timings. */
@@ -6994,45 +7010,39 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun msBetween(startNs: Long, endNs: Long): Long = (endNs - startNs) / 1_000_000L
 
     /**
-     * Save by replacing only the tail of the note already at [uri]: its manifest, and the flow
-     * entry with it. Everything ahead of them is left exactly where it lies, which for a note built
-     * from a PDF is nearly the whole file. See [com.xnotes.format.ZipTail].
+     * Save by replacing only the end of the note already at [uri], from the first page that is not as
+     * the file has it on. Everything ahead of that is left exactly where it lies, which for a note built
+     * from a PDF, or one of many written pages, is nearly the whole file. See [com.xnotes.format.NoteTail].
      *
      * Returns false, having written nothing, when this is not a bundle it can patch: a different
      * set of assets, a provider that will not hand out a writable handle, a zip with anything
-     * unexpected in it, or too little ahead of the manifest for the splice to be worth its risk.
+     * unexpected in it, or too little ahead of the change for writing in place to be worth its risk.
      */
     private fun writeNoteInPlace(uri: String, doc: Document): Boolean = runCatching {
         val assets = codec.imageAssets(doc)
         val audio = codec.audioAssets(doc)
         val expected = codec.storedEntries(doc, assets, audio).map { (name, file) -> name to file.length() }
-        if (expected.isEmpty()) return@runCatching false
 
         val target = android.net.Uri.parse(uri)
         val existing = entriesOf(uri) ?: return@runCatching false
         val (keep, tailStart) = splicePoint(existing, expected) ?: return@runCatching false
 
         val encodeStart = System.nanoTime()
-        val timing = com.xnotes.format.DocumentCodec.WriteTiming()
-        val tmp = tailZip(doc, assets, audio, timing)
         val end = java.io.File.createTempFile("end", ".tmp", saveTmpDir)
         try {
-            val spliceStart = System.nanoTime()
             var entries: com.xnotes.format.ZipTail.Directory? = null
             // The new end is made up whole in a file of ours, for the journal to hold while it goes over the old one.
-            val length = java.io.FileInputStream(tmp).use { tail ->
-                val tailDir = com.xnotes.format.ZipTail.read(tail.channel)
-                    ?: return@runCatching false
+            val made = withNoteTail(uri) { old ->
                 java.io.RandomAccessFile(end, "rw").use {
-                    com.xnotes.format.ZipTail.splice(it.channel, tailStart, keep, tail.channel, tailDir, ahead = tailStart)
+                    com.xnotes.format.NoteTail.write(it.channel, codec, doc, assets, audio, keep, tailStart, old, inPlace = true, min = MIN_SPLICE_BYTES)
                 }
-            }
-            if (length < 0L) return@runCatching false
+            } ?: return@runCatching false
+            val spliceStart = System.nanoTime()
             // As in [entriesOf], the streams built on the provider's descriptor are never closed.
             val written = appContext.contentResolver.openFileDescriptor(target, "rw")?.use { pfd ->
                 val out = java.io.FileOutputStream(pfd.fileDescriptor).channel
-                saveJournal.put(uri, end, doc.takenAt, at = tailStart, was = out.size()) { bytes ->
-                    java.io.FileInputStream(bytes).use { out.layDown(tailStart, it.channel) }
+                saveJournal.put(uri, end, doc.takenAt, at = made.at, was = out.size()) { bytes ->
+                    java.io.FileInputStream(bytes).use { out.layDown(made.at, it.channel) }
                     out.settle()
                     true
                 }.also {
@@ -7046,14 +7056,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             state.lastSaveEncodeMs = msBetween(encodeStart, spliceStart) // all six for the overlay
             state.lastSaveCopyMs = msSince(spliceStart)
             state.lastSaveManifestMs = msBetween(encodeStart, spliceStart)
-            state.lastSaveAssetsMs = 0L // the whole point: nothing ahead of the manifest is touched
-            state.lastSaveDeflateMs = timing.deflateMs
-            state.lastSaveManifestBytes = timing.manifestBytes
-            state.lastSaveBytes = length
+            state.lastSaveAssetsMs = 0L // the whole point: nothing ahead of the change is touched
+            state.lastSaveDeflateMs = 0L
+            state.lastSaveManifestBytes = made.length - made.at
+            state.lastSaveBytes = made.length
             rememberStamp(uri, entries) // the stamp is read back from the provider, not taken from what we wrote
+            rememberLaid(uri, made.laid)
             true
         } finally {
-            tmp.delete()
             end.delete()
         }
     }.getOrDefault(false)
@@ -7061,7 +7071,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /**
      * Where a save can splice into a bundle whose directory is [existing]: the entries it keeps,
      * and where its tail starts. Null when [expected], the assets the note holds now, are not what
-     * leads the bundle, or when too little leads it for a splice to be worth its risk.
+     * leads the bundle.
      */
     private fun splicePoint(
         existing: com.xnotes.format.ZipTail.Directory,
@@ -7076,9 +7086,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             if (e.name != expected[i].first || e.size != expected[i].second) return null
             if (e.method != java.util.zip.ZipEntry.STORED) return null
         }
-        val tailStart = ordered[expected.size].localOffset
-        if (tailStart < MIN_SPLICE_BYTES) return null
-        return ordered.subList(0, expected.size) to tailStart
+        return ordered.subList(0, expected.size) to ordered[expected.size].localOffset
     }
 
     /**
@@ -7203,6 +7211,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (expected.isEmpty()) return null
         val existing = com.xnotes.format.ZipTail.read(tail.window(ch)) ?: return null
         val (keep, tailStart) = splicePoint(existing, expected) ?: return null
+        if (tailStart < MIN_SPLICE_BYTES) return null
         val tmp = tailZip(doc, assets, audio, timing)
         try {
             return java.io.FileInputStream(tmp).use { zip ->

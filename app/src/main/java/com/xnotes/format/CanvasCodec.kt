@@ -92,7 +92,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
             // Assets first and the manifest LAST, matching [DocumentCodec.write]: nothing behind
             // the manifest means it can be replaced in place later without moving the assets.
             // Each image streams straight from its temp file into the bundle, never as a byte[].
-            for ((name, file) in assets + audio) zos.putStored(name, file, isCancelled)
+            for ((name, file) in assets.distinctBy { it.first } + audio) zos.putStored(name, file, isCancelled)
             // The manifest streams straight into the deflater, so a dense canvas's JSON is never
             // materialized as a DOM, a String, or a byte[].
             zos.putNextEntry(ZipEntry("manifest.json").apply { method = ZipEntry.DEFLATED })
@@ -108,19 +108,9 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
     /**
      * The image entries a canvas needs, named in the order the manifest mentions them. The manifest
      * walks the same items and takes the names from this list positionally, so there is one naming
-     * walk rather than two that could drift apart.
+     * walk rather than two that could drift apart. The same picture again shares its first one's entry.
      */
-    private fun imageAssets(doc: InfiniteDocument): List<Pair<String, File>> {
-        val out = ArrayList<Pair<String, File>>()
-        for (item in doc.items) {
-            if (item !is ImageItem) continue
-            // Readers match assets by manifest name (any extension); .svg keeps the bundle honest
-            // and older readers skip the item they can't decode.
-            val ext = if (Svg.isSvgFile(item.image.file)) "svg" else "png"
-            out.add("assets/image-%03d.%s".format(out.size, ext) to item.image.file)
-        }
-        return out
-    }
+    private fun imageAssets(doc: InfiniteDocument): List<Pair<String, File>> = AssetNames.images(doc.items.asSequence())
 
     /** The recordings' entries, walked and named like [imageAssets]', each with its own format's extension. */
     private fun audioAssets(doc: InfiniteDocument): List<Pair<String, File>> {
