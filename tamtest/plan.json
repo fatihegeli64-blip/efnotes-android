@@ -1,11 +1,23 @@
 {
-  "apk_calismasi": "51723898265",
+  "apk_calismasi": "51731531501",
   "isler": [
+    {"ad": "raf-renk", "is": "yeniraf", "sure": "3000", "ek": "-e bolum renk", "ekran": "1200 1920 270"},
     {"ad": "raf-nokta", "is": "yeniraf", "sure": "3000", "ek": "-e bolum nokta", "ekran": "1200 1920 270"},
+    {"ad": "raf-kapak", "is": "yeniraf", "sure": "3000", "ek": "-e bolum kapak", "ekran": "1200 1920 270"},
     {"ad": "onmadde", "is": "onmadde", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "kitaplik", "is": "kitaplik", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "menukitaplik", "is": "menukitaplik", "sure": "3000", "ekran": "1200 1920 270"},
     {"ad": "altdefter", "is": "altdefter", "sure": "3000", "ekran": "1200 1920 270"},
-    {"ad": "altdefter-2", "is": "altdefter", "sure": "3000", "ekran": "1200 1920 270"},
-    {"ad": "tasarim-bos", "is": "tasarim", "sure": "3000", "ek": "-e bolum bos", "ekran": "1200 1920 270"},
-    {"ad": "raf-kapak", "is": "yeniraf", "sure": "3000", "ek": "-e bolum kapak", "ekran": "1200 1920 270"}
+    {"ad": "altkitaplik", "is": "altkitaplik", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "menudefter", "is": "menudefter", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "sayfalar", "is": "sayfalar", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "duzeltme", "is": "duzeltme", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "temel", "is": "temel", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "tasarim-ayar", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ayar"},
+    {"ad": "tasarim-araclar", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum araclar"},
+    {"ad": "tasarim-tuval", "is": "tasarim", "sure": "3000", "ek": "-e bolum tuval", "ekran": "1200 1920 270"},
+    {"ad": "raf-menu", "is": "yeniraf", "sure": "3000", "ek": "-e bolum menu", "ekran": "1200 1920 270"},
+    {"ad": "rastgele-141", "is": "rastgele", "sure": "3000", "ek": "-e tohum 141 -e adim 500", "ekran": "1200 1920 270"},
+    {"ad": "navigasyon", "is": "navigasyon", "sure": "3000", "ekran": "1200 1920 270"}
   ]
 }
