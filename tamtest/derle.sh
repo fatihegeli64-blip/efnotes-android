@@ -6,7 +6,7 @@ BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 JAR=$(ls -d "$ANDROID_HOME"/platforms/android-3[4-6]/android.jar | sort -V | tail -1)
 D=$(mktemp -d)
 javac -Xlint:-options -encoding UTF-8 -source 11 -target 11 -cp "$JAR" -d "$D/sinif" $(find src -name '*.java')
-"$BT/d8" --min-api 30 --lib "$JAR" --output "$D" $(find "$D/sinif" -name '*.class')
+"$BT/d8" --min-api 26 --lib "$JAR" --output "$D" $(find "$D/sinif" -name '*.class')
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -o "$D/a.apk"
 (cd "$D" && zip -q a.apk classes.dex)
 "$BT/zipalign" -f 4 "$D/a.apk" "$D/b.apk"

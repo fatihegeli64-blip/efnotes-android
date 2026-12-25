@@ -41,11 +41,17 @@ for i in $(seq 1 180); do kill -0 $EMU 2>/dev/null || olmadi "süreç kapandı";
 [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || olmadi "açılış bitmedi"
 de "açıldı"
 adb root > /dev/null; sleep 3; adb wait-for-device
+# Android 12 ve öncesinde uygulamanın dili ayrı seçilemez: cihazın dili Türkçe yapılır, sistem yeniden başlar.
+if [ "$API" -lt 33 ]; then
+  adb shell "setprop persist.sys.locale tr-TR; setprop ctl.restart zygote"; sleep 20
+  for i in $(seq 1 90); do [ "$(SN=10 adb shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r')" = stopped ] && SN=10 adb shell pm path android > /dev/null 2>&1 && break; sleep 2; done
+  sleep 10; de "dil: $(adb shell getprop persist.sys.locale)"
+fi
 adb shell "settings put secure immersive_mode_confirmations confirmed; settings put system screen_off_timeout 1800000; svc power stayon true; settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1; settings put global hidden_api_policy 1; settings put secure stylus_handwriting_enabled 0; input keyevent 82; wm dismiss-keyguard"
 adb shell "device_config put activity_manager max_phantom_processes 2147483647" || true
 for a in "$APK" "$SURUCU"; do SN=240 adb install -r -g "$a" || { sleep 10; SN=240 adb install -r -g "$a"; } || exit 3; done
 de "kuruldu"
-adb shell cmd locale set-app-locales $PKT --user 0 --locales tr-TR
+[ "$API" -lt 33 ] || adb shell cmd locale set-app-locales $PKT --user 0 --locales tr-TR
 adb shell "wm size; wm density; getprop ro.build.version.release; dumpsys package $PKT | grep -E 'versionName|versionCode'" | tee "$C/cihaz.txt"
 lscpu | grep -m1 "Model name" | tee -a "$C/cihaz.txt"
 [ -d "$HERE/veri" ] && SN=300 adb push "$HERE/veri" /data/local/tmp/ > /dev/null
