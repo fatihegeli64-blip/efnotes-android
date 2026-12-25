@@ -89,6 +89,45 @@ final class Cekme extends Ortak {
 
     private void cam(boolean acik) { ayarYaz("liquid_glass", acik); s.baslat(true); kitaplikBekle(15000); s.durul(4000); }
 
+    /**
+     * Yeni defter'in uzun listesi üst üste dokuz hızlı hareketle kaydırılır; hiç oynamadıysa hareketin cihaza nasıl vardığı,
+     * arada kayıp başa dönüp dönmediği ve kaç ms sonra yeniden kaydığı yazılır. Turların yarısında önce tepeden aşağı çekilir,
+     * yarısında kaydırılırken sürekli resim alınır.
+     */
+    void hizli(int tur) {
+        hazirla(K, "Kucuk1");
+        cam(false);
+        int bos = 0;
+        for (int i = 0; i < tur; i++) {
+            kitapligaDon(); yeni("Yeni defter");
+            if (s.bekle("Oluştur", 9000) == null) { s.not("acilmadi", i); continue; }
+            bekle(1200); s.durul(5000);
+            boolean cekerek = i % 2 == 0, izle = i % 4 >= 2;
+            if (cekerek) cek(false, w / 2, null);
+            int[] bas = bak();
+            long t0 = android.os.SystemClock.uptimeMillis();
+            StringBuilder yol = new StringBuilder(), ara = new StringBuilder();
+            boolean[] dur = {false};
+            Thread bakan = new Thread(() -> { while (!dur[0]) { double f = Surucu.fark(bas, bak()); ara.append(android.os.SystemClock.uptimeMillis() - t0).append(':').append(String.format(java.util.Locale.US, "%.1f ", f)); android.os.SystemClock.sleep(60); } });
+            if (izle) bakan.start();
+            for (int k = 0; k < 9; k++) { s.kaydir(w / 2, h * .78f, w / 2, h * .3f, 160); yol.append(android.os.SystemClock.uptimeMillis() - t0).append(" (").append(s.sonYol).append(") "); bekle(160); }
+            if (izle) { dur[0] = true; try { bakan.join(4000); } catch (InterruptedException e) { return; } }
+            bekle(900); s.durul(4000);
+            double kaydi = Surucu.fark(bas, bak());
+            boolean oldu = kaydi >= AYNI;
+            StringBuilder sonra = new StringBuilder();
+            if (!oldu) {
+                bos++;
+                s.resim("bos-" + i);
+                for (int k = 0; k < 4; k++) { s.kaydir(w / 2, h * .78f, w / 2, h * .3f, 160); String y = s.sonYol; bekle(700); sonra.append("hizli ").append(iki(Surucu.fark(bas, bak()))).append(" (").append(y).append(") "); }
+                s.kaydir(w / 2, h * .72f, w / 2, h * .4f, 420); String y = s.sonYol; bekle(700); sonra.append("yavas ").append(iki(Surucu.fark(bas, bak()))).append(" (").append(y).append(")");
+            }
+            de("hizli-kaydirma-" + i, oldu, "cekerek", cekerek, "izle", izle, "fark", iki(kaydi), "yol", yol.toString(), "ara", ara.toString(), "sonra", sonra.toString());
+            s.geri(); bekle(900);
+        }
+        s.not("hizli-ozet", tur + " turda bos " + bos);
+    }
+
     void kos() {
         hazirla(K, "Kucuk1");
         // Kullanıcının tabletindeki gibi: cam kapalı. Açıkken Görünüm'e bir satır eklenir, sayfa o kadar uzar.
