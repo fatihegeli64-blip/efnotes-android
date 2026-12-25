@@ -1,5 +1,6 @@
 package com.xnotes.ui.theme
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -20,7 +21,9 @@ val LocalPalette = staticCompositionLocalOf { Palette.DEFAULT }
 @Composable
 fun XnotesTheme(palette: Palette, corners: CornerStyle = CornerStyle.ROUNDED, content: @Composable () -> Unit) {
     val shapes = remember(corners) { uiShapes(corners) }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    // A list or a page pulled past its end stands still. The system would stretch it after the finger and let it
+    // spring back, which looks like the app lagging behind.
+    CompositionLocalProvider(LocalPalette provides palette, LocalOverscrollFactory provides null) {
         MaterialTheme(colorScheme = palette.composeColorScheme(), shapes = shapes, content = content)
     }
 }
