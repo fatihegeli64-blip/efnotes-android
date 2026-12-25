@@ -547,10 +547,16 @@ object PdfExporter {
         if (paper != null) fillPaper(renderer, page, cover, paper)
         paintRuling(page, renderer) // page ruling sits behind the ink
         renderer.endMark()
+        val pencils = PdfItemRaster.PencilRun(cover) {
+            renderer.beginMark(Mark.Drawing)
+            renderer.drawItemBitmap(it.bmp, it.rect)
+            renderer.endMark()
+        }
         PageLayers.paint(page.items.forExport(), {
             flow.paint(page, renderer, cover, tagged = ctx.tags != null)
             for (link in flow.links(page)) renderer.addFlowLink(link)
         }) { item ->
+            if (pencils.takes(item)) return@paint
             renderer.beginMark(PdfTags.markOf(item))
             if (PdfItemRaster.needsRaster(item)) {
                 PdfItemRaster.item(item, cover)?.let { raster ->
@@ -564,6 +570,7 @@ object PdfExporter {
             }
             renderer.endMark()
         }
+        pencils.flush()
         renderer.endPage()
     }
 
@@ -654,7 +661,12 @@ object PdfExporter {
                     MarkupPainter.paint(renderer, page.markups, doc.dpi / 72.0) // on bare paper, beneath the ruling
                 }
                 paintRuling(page, renderer) // ruling behind ink
-                PageLayers.paint(page.items.forExport(), { flow.paint(page, renderer, cover) }) { it.paint(renderer) }
+                val pencils = PdfItemRaster.PencilRun(cover) {
+                    val at = it.rect
+                    canvas.drawBitmap(it.bmp, null, RectF(at.left.toFloat(), at.top.toFloat(), at.right.toFloat(), at.bottom.toFloat()), bitmapPaint)
+                }
+                PageLayers.paint(page.items.forExport(), { flow.paint(page, renderer, cover) }) { if (!pencils.takes(it)) it.paint(renderer) }
+                pencils.flush()
                 pdf.finishPage(pdfPage)
                 PdfItemRaster.releaseInkGeometry(page.items)
                 onProgress(index + 1, total)

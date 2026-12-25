@@ -1,19 +1,23 @@
 package com.xnotes.canvas
 
 import com.xnotes.core.FakeRenderer
-import com.xnotes.core.geometry.Rect
 import com.xnotes.core.FakeSurfaceFactory
+import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.Stroke
+import com.xnotes.core.pal.LivePencil
+import com.xnotes.core.pal.Renderer
+import com.xnotes.core.pal.SurfaceFactory
 import com.xnotes.core.stroke.Sample
+import com.xnotes.core.stroke.WetRibbon
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolDefaults
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.sin
 
 /**
  * What the raster half of the wet cache has to get right: it must stop redrawing ink it has
@@ -37,10 +41,11 @@ class WetInkCacheTest {
         )
     }
 
-    private fun liveStroke(tool: Tool, count: Int, neon: Boolean = false, taper: Boolean = false): Stroke {
+    private fun liveStroke(tool: Tool, count: Int, neon: Boolean = false, taper: Boolean = false, dashed: Boolean = false): Stroke {
         var config = ToolDefaults.configFor(tool)
         if (neon) config = config.copy(neon = true)
         if (taper) config = config.copy(taperEnabled = true)
+        if (dashed) config = config.copy(pencil = false)
         val s = Stroke(tool, config)
         s.finished = false
         for (i in 0 until count) s.addSample(sampleAt(i))
@@ -102,7 +107,7 @@ class WetInkCacheTest {
     }
 
     @Test fun theDashPatternCarriesAcrossTheSeam() {
-        val stroke = liveStroke(Tool.DASHED, 300)
+        val stroke = liveStroke(Tool.DASHED, 300, dashed = true)
         val (took, screen) = frame(stroke)
         assertTrue(took)
         val live = screen.dashRuns.single()
@@ -111,6 +116,25 @@ class WetInkCacheTest {
         var arc = 0.0
         for (k in 1..live.first) arc += hypot(ribbon.cx(k) - ribbon.cx(k - 1), ribbon.cy(k) - ribbon.cy(k - 1))
         assertEquals(arc, live.third, 1e-9)
+    }
+
+    /** Efnotes: a pencil's mark is no flat colour, so it goes to what keeps such ink and never into the flat raster. */
+    @Test fun aPencilIsKeptInItsOwnWay() {
+        val seen = ArrayList<Stroke>()
+        var cleared = 0
+        val own = WetInkCache(object : SurfaceFactory by factory {
+            override fun livePencil() = object : LivePencil {
+                override fun paint(r: Renderer, stroke: Stroke, ribbon: WetRibbon): Boolean = seen.add(stroke)
+                override fun clear() { cleared++ }
+            }
+        })
+        val stroke = liveStroke(Tool.DASHED, 300)
+        assertTrue(own.paint(FakeRenderer(), stroke, 1.0, cap))
+        assertEquals(listOf(stroke), seen)
+        own.clear()
+        assertEquals(1, cleared)
+        assertFalse("without one it is drawn whole", frame(stroke).first)
+        assertTrue(factory.created.isEmpty())
     }
 
     @Test fun neonAndTranslucentInkKeepThePlainRedraw() {

@@ -13,6 +13,8 @@ import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.TapeItem
 import com.xnotes.core.model.TapePattern
 import com.xnotes.core.pal.FontSpec
+import com.xnotes.core.pencil.PencilLead
+import com.xnotes.core.pencil.PencilMesher
 import com.xnotes.core.stroke.RibbonPoints
 import com.xnotes.core.tape.TapeGeometry
 import com.xnotes.core.tools.Tool
@@ -41,6 +43,9 @@ enum class InkPass {
 
     /** Blurred into a halo and composited under the item, which is what makes neon glow. */
     GLOW,
+
+    /** Efnotes: straight into the draw like [OPAQUE], but through the pencil's own shader: the vertices' alpha is the pressure. */
+    PENCIL,
 }
 
 /**
@@ -74,6 +79,8 @@ class MeshPart(
     val glow: GlowSpec? = null,
     /** Set on a covered tape's body: a highlight beneath it, composited last, has to be drawn round it. */
     val covers: Boolean = false,
+    /** Set on a [InkPass.PENCIL] part: how that pencil marks the paper. */
+    val lead: PencilLead? = null,
 )
 
 /** An item turned into triangles, with everything the renderer needs to draw it. */
@@ -171,7 +178,8 @@ object ItemMesher {
 
     private fun meshStroke(stroke: Stroke, tolerance: Double): MeshedItem? {
         if (stroke.isEmpty) return null
-        if (stroke.tool == Tool.DASHED) return meshDashed(stroke, tolerance)
+        if (stroke.isDashed) return meshDashed(stroke, tolerance)
+        if (stroke.isPencil) return meshPencil(stroke, tolerance)
         val mesh = MeshClip.clip(StrokeTessellator.tessellate(stroke.geometry(), tolerance), stroke.cuts)
         if (mesh.isEmpty) return null
         if (stroke.config.neon && stroke.tool != Tool.HIGHLIGHTER) {
@@ -200,7 +208,11 @@ object ItemMesher {
         tolerance: Double = StrokeTessellator.DEFAULT_TOLERANCE,
     ): MeshPart? {
         if (count <= 0) return null
-        val mesh = if (stroke.tool == Tool.DASHED) {
+        if (stroke.isPencil) {
+            val mesh = PencilMesher.mesh(ribbon, from, count, from + count == ribbon.pointCount, stroke.lead, stroke.renderColor, tolerance)
+            return if (mesh.isEmpty) null else MeshPart(mesh, stroke.renderColor, InkPass.PENCIL, lead = stroke.lead)
+        }
+        val mesh = if (stroke.isDashed) {
             StrokeTessellator.tessellateDashed(
                 ribbon, from, count,
                 stroke.config.dashLength, stroke.config.dashGap, stroke.config.baseWidth / 2.0,
@@ -232,6 +244,14 @@ object ItemMesher {
         )
         if (mesh.isEmpty) return null
         return MeshedItem(listOf(MeshPart(mesh, stroke.renderColor, passFor(stroke))), stroke.bounds(), half)
+    }
+
+    /** The pencil's ribbon, its pieces only meeting where flat ink's overlap: see [PencilMesher]. */
+    private fun meshPencil(stroke: Stroke, tolerance: Double): MeshedItem? {
+        val g = stroke.geometry()
+        val mesh = MeshClip.clip(PencilMesher.mesh(g, 0, g.pointCount, true, stroke.lead, stroke.renderColor, tolerance), stroke.cuts)
+        if (mesh.isEmpty) return null
+        return MeshedItem(listOf(MeshPart(mesh, stroke.renderColor, InkPass.PENCIL, lead = stroke.lead)), stroke.paintBounds(), narrowestHalfWidth(stroke))
     }
 
     /**
@@ -291,6 +311,7 @@ object ItemMesher {
 
     /** The pass a stroke has to take, from its tool and its resolved ink alpha. */
     fun passFor(stroke: Stroke): InkPass = when {
+        stroke.isPencil -> InkPass.PENCIL
         stroke.tool == Tool.HIGHLIGHTER ->
             if (stroke.config.highlighterInverse) InkPass.SCREEN else InkPass.MULTIPLY
         stroke.renderColor.a >= 255 -> InkPass.OPAQUE

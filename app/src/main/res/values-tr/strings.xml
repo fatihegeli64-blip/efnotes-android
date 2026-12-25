@@ -84,6 +84,7 @@
     <string name="caption_tip_width">Uç genişliği yüzdesi</string>
     <string name="caption_width">Kalınlık</string>
     <string name="caption_scale">Yakınlaşınca kalınlaşsın</string>
+    <string name="caption_dashed">Kesik çizgi</string>
     <string name="caption_dash">Çizgi</string>
     <string name="caption_gap">Boşluk</string>
     <string name="caption_intensity">Yoğunluk</string>

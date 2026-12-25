@@ -328,6 +328,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         zoom: Double,
         samples: Int,
         clip: com.xnotes.core.infinite.PixelRect? = null,
+        look: GlWetPadInk.Look = GlWetPadInk.Look.FLAT,
     ): Boolean {
         if (!frontBuffering || !ready) return false
         if (stalled) {
@@ -341,7 +342,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         if (width != surfaceW || height != surfaceH) return false
         // Nor is it turned again after a rotation, and this stroke waits for that the same way.
         if (turned()) return false
-        if (!ink.begin(scrollX, scrollY, zoom, width, height, clip)) return false
+        if (!ink.begin(scrollX, scrollY, zoom, width, height, clip, look)) return false
         // Read here, on the main thread, because the delay the handover needs is one of these and
         // the pad's own thread has no display.
         val hz = display?.refreshRate ?: 0f
@@ -376,13 +377,17 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         scrollY: Double,
         zoom: Double,
         clip: com.xnotes.core.infinite.PixelRect? = null,
+        look: GlWetPadInk.Look = GlWetPadInk.Look.FLAT,
     ): Boolean {
         if (!frontBuffering || !ready || covered || stalled) return false
-        if (!ink.extend(scrollX, scrollY, zoom, width, height, clip)) return false
+        if (!ink.extend(scrollX, scrollY, zoom, width, height, clip, look)) return false
         // Cancels a handover still waiting to wipe the pad this stroke has just taken over.
         post { releaseGen++ }
         return true
     }
+
+    /** Everything up to here is the strokes before; see [GlWetPadInk.nextStroke]. */
+    fun nextStroke() = ink.nextStroke()
 
     /** Ribbon that has stopped moving. */
     fun appendRun(parts: List<MeshPart>) {

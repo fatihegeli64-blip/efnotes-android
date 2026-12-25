@@ -708,6 +708,27 @@ class DocumentCodecTest {
         assertEquals(Rgba(4, 5, 6, 32), poly.fillRgba)
     }
 
+    @Test fun aPencilStrokeComesBackAPencilAndADashedOneStaysDashed() {
+        val pencil = com.xnotes.core.tools.ToolDefaults.configFor(Tool.DASHED)
+        val samples = { mutableListOf(Sample(0.0, 0.0, 0.2), Sample(10.0, 10.0, 0.9)) }
+        val doc = Document(dpi = 150)
+        doc.pages += Page(200.0, 200.0).apply {
+            items.add(Stroke(Tool.DASHED, pencil, samples()))
+            items.add(Stroke(Tool.DASHED, pencil.copy(pencil = false, dashLength = 14.0, dashGap = 6.0), samples()))
+        }
+        val back = roundTrip(doc).pages[0].items.map { it as Stroke }
+        assertTrue(back[0].isPencil && !back[0].isDashed)
+        assertEquals(pencil.baseWidth, back[0].config.baseWidth, 1e-9)
+        assertEquals(pencil.pressureMinFactor, back[0].config.pressureMinFactor, 1e-9)
+        assertEquals(0.9, back[0].samples[1].pressure, 1e-3)
+        assertTrue(back[1].isDashed && !back[1].isPencil)
+        assertEquals(14.0, back[1].config.dashLength, 1e-9)
+        assertEquals(6.0, back[1].config.dashGap, 1e-9)
+        // Only a pencil says so: a line without a word about it is what every earlier version saved, a dashed one.
+        val out = ByteArrayOutputStream().also { codec.write(doc, it) }
+        assertEquals(1, Regex("\"pencil\"").findAll(manifestOf(out.toByteArray())).count())
+    }
+
     @Test fun dashedShapeRoundTrip() {
         val doc = Document(dpi = 150)
         val page = Page(200.0, 200.0)

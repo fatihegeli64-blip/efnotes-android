@@ -79,6 +79,46 @@ internal object PdfItemRaster {
     }
 
     /**
+     * Efnotes: pencil strokes, whose grain no path could carry, gathered as a page's items go by and laid down
+     * together: a page of handwriting is one picture rather than hundreds, each with a header of its own.
+     * [place] puts a finished picture on the page.
+     */
+    class PencilRun(private val cover: Rect, private val place: (Raster) -> Unit) {
+        private val strokes = ArrayList<Stroke>()
+        private var box: Rect? = null
+
+        /** Whether [item] was a pencil stroke, and so is dealt with. Anything else lies over those before it, which are laid down first. */
+        fun takes(item: CanvasItem): Boolean {
+            if (item !is Stroke || !item.isPencil) {
+                flush()
+                return false
+            }
+            val its = item.paintBounds()
+            val both = box?.union(its) ?: its
+            // Kept as fine as a stroke by itself would be.
+            if (strokes.isNotEmpty() && maxOf(both.w, both.h) * ITEM_SCALE > MAX_DIM) {
+                flush()
+                box = its
+            } else {
+                box = both
+            }
+            strokes.add(item)
+            return true
+        }
+
+        fun flush() {
+            val want = box ?: return
+            region(want, cover) { r, _ -> for (s in strokes) s.paint(r) }?.let {
+                place(it)
+                it.bmp.recycle()
+            }
+            strokes.forEach(::releaseInkGeometry)
+            strokes.clear()
+            box = null
+        }
+    }
+
+    /**
      * Drop the ribbon geometry painting [items] just built. An export is a single pass that never
      * revisits an item, so holding every one's ribbons to the end would leave the whole document's
      * worth resident (~30 bytes per sample) exactly while the encoder wants the heap. The canvas

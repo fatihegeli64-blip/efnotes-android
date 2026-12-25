@@ -33,6 +33,17 @@ import kotlin.math.max
  */
 class GlWetPadInk {
 
+    /** What the ink of a stroke is made of; strokes only share the pad with their own kind. */
+    enum class Look {
+        FLAT,
+
+        /** Efnotes: pencil on a page, where a stroke is no darker for crossing itself and strokes darken each other. */
+        PENCIL,
+
+        /** Pencil on the infinite canvas, whose every triangle is laid over the ones before it. */
+        PENCIL_LAID,
+    }
+
     /** Everything a present needs from the main thread, baked at pen down and never revisited. */
     private class Session(
         /** Counts up per stroke, so a batch can say which view it was meshed through. */
@@ -44,13 +55,14 @@ class GlWetPadInk {
         val height: Int,
         /** Where the stroke is allowed to show, in view pixels: a page's paper, or the surface. */
         val clip: PixelRect,
+        val look: Look,
     )
 
     /** Triangles handed over, already meshed. A run is appended once; the tail replaces the last. */
-    private class Batch(val serial: Long, val parts: List<MeshPart>, val settled: Boolean)
+    private class Batch(val serial: Long, val stroke: Int, val parts: List<MeshPart>, val settled: Boolean)
 
     /** An uploaded slice with the pixels it can reach, so a present that misses it can skip it. */
-    private class Piece(val slice: BufferSlice, val bounds: PixelRect?)
+    private class Piece(val slice: BufferSlice, val bounds: PixelRect?, val stroke: Int, val part: MeshPart)
 
     private val pending = ConcurrentLinkedQueue<Batch>()
 
@@ -68,11 +80,16 @@ class GlWetPadInk {
     /** Serials handed out, read and written on the main thread only. */
     private var serials = 0L
 
+    /** Which of the strokes sharing the session what comes next belongs to. Main thread. */
+    private var stroke = 0
+
     // --- render thread ---
 
     private var current: Session? = null
     private var contextGen = -1
     private var ink: InkShader? = null
+    private var pencil: PencilShader? = null
+    private var laying: LayerShader? = null
 
     private val runs = GeometryStore()
     private var runPieces: List<Piece> = emptyList()
@@ -87,6 +104,10 @@ class GlWetPadInk {
     private var scratchW = 0
     private var scratchH = 0
     private var scratchSamples = 0
+
+    /** Where a pencil stroke is drawn by itself before it is laid over the strokes it joined; made when one first is. */
+    private var layerFbo = 0
+    private var layerTexture = 0
 
     /** Smallest scratch this stroke may use, and the largest bucket it has asked for, per axis. */
     private var floorW = SCRATCH_MIN
@@ -152,6 +173,7 @@ class GlWetPadInk {
         width: Int,
         height: Int,
         clip: PixelRect? = null,
+        look: Look = Look.FLAT,
     ): Boolean {
         if (width <= 0 || height <= 0 || !zoom.isFinite() || zoom <= 0.0) return false
         val box = PixelRect(0, 0, width, height)
@@ -161,7 +183,8 @@ class GlWetPadInk {
             if (box.isEmpty) return false
         }
         frozen = null
-        session = Session(++serials, scrollX, scrollY, zoom, width, height, box)
+        stroke = 0
+        session = Session(++serials, scrollX, scrollY, zoom, width, height, box, look)
         return true
     }
 
@@ -179,8 +202,10 @@ class GlWetPadInk {
         width: Int,
         height: Int,
         clip: PixelRect? = null,
+        look: Look = Look.FLAT,
     ): Boolean {
         val s = frozen ?: return false
+        if (s.look != look) return false
         if (s.width != width || s.height != height) return false
         if (s.scrollX != scrollX || s.scrollY != scrollY || s.zoom != zoom) return false
         val box = PixelRect(0, 0, width, height)
@@ -194,17 +219,22 @@ class GlWetPadInk {
         return true
     }
 
+    /** What was handed over so far is the strokes before; what follows is a stroke of its own. */
+    fun nextStroke() {
+        stroke++
+    }
+
     /** Ribbon that has stopped moving, added to what is already down. */
     fun appendRun(parts: List<MeshPart>) {
         if (parts.isEmpty()) return
         val s = session ?: return
-        pending.add(Batch(s.serial, parts, settled = true))
+        pending.add(Batch(s.serial, stroke, parts, settled = true))
     }
 
     /** The points still in play, replacing whatever was there. */
     fun setTail(parts: List<MeshPart>) {
         val s = session ?: return
-        pending.add(Batch(s.serial, parts, settled = false))
+        pending.add(Batch(s.serial, stroke, parts, settled = false))
     }
 
     fun end() {
@@ -238,6 +268,13 @@ class GlWetPadInk {
             Log.e(TAG, "wet pad ink shader unavailable", e)
             null
         }
+        try {
+            pencil = PencilShader(gen)
+            laying = LayerShader(gen)
+        } catch (e: GlShaderException) {
+            Log.e(TAG, "wet pad pencil unavailable", e)
+            pencil = null
+        }
         runs.onContextCreated(gen)
         tail.onContextCreated(gen)
         scratchFbo = 0
@@ -247,6 +284,8 @@ class GlWetPadInk {
         scratchW = 0
         scratchH = 0
         scratchSamples = 0
+        layerFbo = 0
+        layerTexture = 0
         current = null
     }
 
@@ -260,7 +299,7 @@ class GlWetPadInk {
         failed = false
         val s = session ?: run { why = "no session"; return false }
         failed = true
-        val program = ink ?: run { why = "no shader"; return false }
+        val program = (if (s.look == Look.FLAT) ink else pencil) ?: run { why = "no shader"; return false }
         if (program.contextGen != contextGen) { why = "stale shader"; return false }
         if (s !== current) startSession(s)
         // The view was baked at pen down. A surface that changed size under the stroke would put
@@ -284,7 +323,8 @@ class GlWetPadInk {
         peakH = max(peakH, bucket(dh))
         if (!ensureScratch(max(peakW, floorW), max(peakH, floorH), samples)) { why = "no scratch target"; return false }
 
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, scratchFbo)
+        // A pencil's sides fade within its own pixels, so it needs no samples and goes straight into the twin.
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, if (s.look == Look.FLAT) scratchFbo else resolveFbo)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
@@ -310,17 +350,21 @@ class GlWetPadInk {
             s.zoom, dw.toDouble(), dh.toDouble(),
             damage.left.toDouble(), damage.top.toDouble(),
         )
-        drawBuffer(program, runs, runPieces)
-        drawBuffer(program, tail, tailPieces)
+        if (program is PencilShader) drawPencil(program, s) else {
+            drawBuffer(program, runs, runPieces)
+            drawBuffer(program, tail, tailPieces)
+        }
         program.disableAttributes()
 
-        // Out of a multisampled read GLES3 allows one shape of blit: identical rectangles. So the
-        // resolve lands at the twin's origin, and the twin, which carries no such rule, goes to
-        // wherever on the surface the damage is.
-        GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, scratchFbo)
-        GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, resolveFbo)
-        GLES30.glBlitFramebuffer(0, 0, dw, dh, 0, 0, dw, dh, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
-        GLES30.glInvalidateFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 1, INVALIDATE_COLOR, 0)
+        if (s.look == Look.FLAT) {
+            // Out of a multisampled read GLES3 allows one shape of blit: identical rectangles. So the
+            // resolve lands at the twin's origin, and the twin, which carries no such rule, goes to
+            // wherever on the surface the damage is.
+            GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, scratchFbo)
+            GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, resolveFbo)
+            GLES30.glBlitFramebuffer(0, 0, dw, dh, 0, 0, dw, dh, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
+            GLES30.glInvalidateFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 1, INVALIDATE_COLOR, 0)
+        }
 
         // The surface counts up from the bottom and the damage counts down from the top.
         val bottom = surfaceH - damage.bottom
@@ -387,12 +431,12 @@ class GlWetPadInk {
             pending.poll()
             if (batch.serial < s.serial) continue
             if (batch.settled) {
-                val added = upload(batch.parts, runs, s)
+                val added = upload(batch, runs, s)
                 if (added.isNotEmpty()) runPieces = runPieces + added
                 for (piece in added) piece.bounds?.let { damage.union(it) }
             } else {
                 tail.clear()
-                tailPieces = upload(batch.parts, tail, s)
+                tailPieces = upload(batch, tail, s)
                 // The tail is rebuilt from scratch and can retract, so where it *was* has to be
                 // repainted as well as where it is.
                 damage.union(lastTail)
@@ -407,11 +451,13 @@ class GlWetPadInk {
     }
 
     /** Upload each part and record where it lands, which is both the damage and the cull's box. */
-    private fun upload(parts: List<MeshPart>, into: GeometryStore, s: Session): List<Piece> {
+    private fun upload(batch: Batch, into: GeometryStore, s: Session): List<Piece> {
+        val parts = batch.parts
+        val wanted = if (s.look == Look.FLAT) InkPass.OPAQUE else InkPass.PENCIL
         if (parts.isEmpty()) return emptyList()
         val built = ArrayList<Piece>(parts.size)
         for (part in parts) {
-            if (part.pass != InkPass.OPAQUE) continue
+            if (part.pass != wanted) continue
             val slice = into.put(part.mesh, part.color) ?: continue
             val pixels = PixelRect()
             val bounds = boundsOf(part.mesh.positions)
@@ -419,7 +465,7 @@ class GlWetPadInk {
             // present rather than dropped from all of them.
             val mapped = bounds != null &&
                 WetDamage.map(bounds, s.scrollX, s.scrollY, s.zoom, OUTSET, pixels)
-            built.add(Piece(slice, if (mapped) pixels else null))
+            built.add(Piece(slice, if (mapped) pixels else null, batch.stroke, part))
         }
         return built
     }
@@ -472,6 +518,81 @@ class GlWetPadInk {
             count = slice.indexCount
         }
         if (start >= 0) store.drawRange(start, count)
+    }
+
+    /**
+     * Efnotes: the pencil strokes that reach the damage. The runs of one stroke are kept at the darkest of them,
+     * which is how the page works a stroke out, so no run shows where it meets the next; each stroke after the
+     * first is drawn on a layer of its own and laid over the ones before it.
+     */
+    private fun drawPencil(program: PencilShader, s: Session) {
+        val laid = s.look == Look.PENCIL_LAID
+        var first = true
+        var at = 0
+        while (true) {
+            val stroke = nextStrokeFrom(at) ?: break
+            at = stroke + 1
+            val apart = !first && !laid
+            if (apart && !bindLayer()) return
+            GLES30.glEnable(GLES30.GL_BLEND)
+            if (laid) GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            else GLES30.glBlendEquation(GLES30.GL_MAX)
+            drawStroke(program, runs, runPieces, stroke, s)
+            drawStroke(program, tail, tailPieces, stroke, s)
+            GLES30.glBlendEquation(GLES30.GL_FUNC_ADD)
+            if (apart) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, resolveFbo)
+                GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+                laying?.draw(layerTexture)
+                program.resume()
+            }
+            first = false
+        }
+    }
+
+    /** The first stroke from [from] on with ink in the damage, or null past the last. */
+    private fun nextStrokeFrom(from: Int): Int? {
+        var next: Int? = null
+        for (pieces in arrayOf(runPieces, tailPieces)) for (piece in pieces) {
+            if (piece.stroke < from || (next != null && piece.stroke >= next)) continue
+            if (piece.bounds == null || piece.bounds.intersects(damage)) next = piece.stroke
+        }
+        return next
+    }
+
+    private fun drawStroke(program: PencilShader, store: GeometryStore, pieces: List<Piece>, stroke: Int, s: Session) {
+        val its = pieces.filter { it.stroke == stroke }
+        val part = its.firstOrNull()?.part ?: return
+        program.mark(part.lead ?: return, part.color, part.color.a / 255.0, s.zoom, premultiplied = true)
+        drawBuffer(program, store, its)
+    }
+
+    /** Bind the layer a stroke is drawn on by itself, as big as the scratch, wiped. */
+    private fun bindLayer(): Boolean {
+        if (layerFbo == 0) {
+            val fbo = IntArray(1)
+            val texture = IntArray(1)
+            GLES30.glGenFramebuffers(1, fbo, 0)
+            GLES30.glGenTextures(1, texture, 0)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture[0])
+            GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA8, scratchW, scratchH)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+            GLES30.glFramebufferTexture2D(
+                GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texture[0], 0,
+            )
+            layerFbo = fbo[0]
+            layerTexture = texture[0]
+            if (GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+                Log.e(TAG, "wet pad layer incomplete at ${scratchW}x$scratchH")
+                return false
+            }
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, layerFbo)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        return true
     }
 
     /**
@@ -542,6 +663,10 @@ class GlWetPadInk {
         if (resolveFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(resolveFbo), 0)
         if (scratchBuffer != 0) GLES30.glDeleteRenderbuffers(1, intArrayOf(scratchBuffer), 0)
         if (resolveBuffer != 0) GLES30.glDeleteRenderbuffers(1, intArrayOf(resolveBuffer), 0)
+        if (layerFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(layerFbo), 0)
+        if (layerTexture != 0) GLES30.glDeleteTextures(1, intArrayOf(layerTexture), 0)
+        layerFbo = 0
+        layerTexture = 0
         scratchFbo = 0
         resolveFbo = 0
         scratchBuffer = 0

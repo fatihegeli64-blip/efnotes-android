@@ -102,14 +102,27 @@ class ItemMesherTest {
     }
 
     @Test fun aDashedStrokeNeverGlows() {
-        val s = dashedStroke(ToolDefaults.configFor(Tool.DASHED).copy(neon = true))
+        val s = dashedStroke(broken.copy(neon = true))
         val m = ItemMesher.mesh(s)!!
         assertEquals(1, m.parts.size)
         assertEquals(InkPass.OPAQUE, m.parts[0].pass)
         assertNull(m.parts[0].glow)
     }
 
-    private fun dashedStroke(config: ToolConfig = ToolDefaults.configFor(Tool.DASHED)): Stroke =
+    /** Efnotes: a pencil comes marking as graphite does, and meshes with its pressure in every vertex. */
+    @Test fun aPencilStrokeHasAPassOfItsOwn() {
+        val s = dashedStroke(ToolDefaults.configFor(Tool.DASHED))
+        assertEquals(InkPass.PENCIL, ItemMesher.passFor(s))
+        val part = ItemMesher.mesh(s)!!.parts.single()
+        assertEquals(InkPass.PENCIL, part.pass)
+        assertEquals(s.lead, part.lead)
+        assertTrue(part.mesh.vertexCount > 0)
+    }
+
+    /** The pencil's tool drawing its broken line. */
+    private val broken = ToolDefaults.configFor(Tool.DASHED).copy(pencil = false)
+
+    private fun dashedStroke(config: ToolConfig = broken): Stroke =
         Stroke(Tool.DASHED, config, (0..30).map { Sample(it * 5.0, 0.0, 1.0) }.toMutableList())
 
     @Test fun anEmptyStrokeMeshesToNothing() {

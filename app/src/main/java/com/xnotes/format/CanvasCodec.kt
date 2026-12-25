@@ -245,7 +245,8 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
             j.name("neon").value(true)
             j.name("neon_strength").value(s.config.neonStrength)
         }
-        if (s.tool == Tool.DASHED) {
+        if (s.isPencil) j.name("pencil").value(true)
+        if (s.isDashed) {
             j.name("dash_length").value(s.config.dashLength)
             j.name("dash_gap").value(s.config.dashGap)
         }
@@ -809,6 +810,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         var neonStrength: Double? = null
         var dashLength: Double? = null
         var dashGap: Double? = null
+        var pencil: Boolean? = null
         var highlighterAlpha: Double? = null
         var highlighterInverse: Boolean? = null
         var opacity: Double? = null
@@ -940,6 +942,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
             neonStrength = c?.neonStrength ?: def.neonStrength,
             dashLength = c?.dashLength ?: def.dashLength,
             dashGap = c?.dashGap ?: def.dashGap,
+            pencil = c?.pencil ?: def.pencil,
             highlighterAlpha = c?.highlighterAlpha ?: def.highlighterAlpha,
             highlighterInverse = c?.highlighterInverse ?: def.highlighterInverse,
             opacityEnabled = c?.opacity != null,
@@ -1144,6 +1147,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                 "neon_strength" -> c.neonStrength = doubleOrNull(p)
                 "dash_length" -> c.dashLength = doubleOrNull(p)
                 "dash_gap" -> c.dashGap = doubleOrNull(p)
+                "pencil" -> c.pencil = boolOrNull(p)
                 "highlighter_alpha" -> c.highlighterAlpha = doubleOrNull(p)
                 "highlighter_inverse" -> c.highlighterInverse = boolOrNull(p)
                 "opacity" -> c.opacity = doubleOrNull(p)

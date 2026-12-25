@@ -66,6 +66,7 @@ import com.xnotes.core.tools.ToolConfig
 import com.xnotes.core.tools.ToolDefaults
 import com.xnotes.core.vector.VectorMesher
 import com.xnotes.gl.CanvasScene
+import com.xnotes.gl.GlWetPadInk
 import com.xnotes.gl.InfiniteCanvasView
 import com.xnotes.ui.theme.Palette
 
@@ -1291,6 +1292,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     /** Whether this stroke's route has been chosen; it needs one meshed tail to look at. */
     private var frontDecided = false
 
+    /** What the ink under the pen is made of, as the pad has to know it. */
+    private var frontLook = GlWetPadInk.Look.FLAT
+
     /**
      * Committed strokes whose triangles are waiting for the front buffer to go opaque.
      *
@@ -1398,7 +1402,12 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         frontDecided = true
         // Turned off for this device, so there is no pad to consult and nothing to time against it.
         if (!pad.frontBuffering) return
-        if (parts.isEmpty() || parts.any { it.pass != InkPass.OPAQUE }) return
+        frontLook = when {
+            parts.isEmpty() -> return
+            parts.all { it.pass == InkPass.OPAQUE } -> GlWetPadInk.Look.FLAT
+            parts.all { it.pass == InkPass.PENCIL } -> GlWetPadInk.Look.PENCIL_LAID
+            else -> return
+        }
         if (joinFrontInk()) return
         // Nothing joined, so the pad has to be wiped for this stroke, and whatever it was showing
         // has to be on the glass first. Being handed over is not that: the scene has the triangles,
@@ -1418,12 +1427,13 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
      */
     private fun joinFrontInk(): Boolean {
         if (heldItems.isEmpty() || !roomToJoin()) return false
-        if (!pad.extendStroke(viewport.scrollX, viewport.scrollY, viewport.zoom)) return false
+        if (!pad.extendStroke(viewport.scrollX, viewport.scrollY, viewport.zoom, look = frontLook)) return false
         // The capture the last stroke started is of a box this one is about to grow past.
         handoffGen++
         if (handoverTail.isNotEmpty()) pad.appendRun(handoverTail)
         handoverTail = emptyList()
         pad.setTail(emptyList())
+        pad.nextStroke()
         frontInk = true
         runPoints = FRONT_RUN_POINTS
         view.setUnbufferedStylus(true)
@@ -1509,7 +1519,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     private fun startFrontInk(): Boolean {
-        frontInk = pad.beginStroke(viewport.scrollX, viewport.scrollY, viewport.zoom, view.msaaSamples)
+        frontInk = pad.beginStroke(viewport.scrollX, viewport.scrollY, viewport.zoom, view.msaaSamples, look = frontLook)
         if (!frontInk) return false
         // A shorter run on the front buffer, because there the tail is what a present has to clear
         // and rebuild, and its extent is the size of everything that present does.

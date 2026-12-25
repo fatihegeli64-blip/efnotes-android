@@ -1841,7 +1841,7 @@ class InfiniteInteraction(
         val rec = ShapeRecognizer.recognize(path) ?: return
         val width = InteractionController.snappedShapeWidth(stroke)
         val color = stroke.config.rgba // the as-drawn colour, not the alpha-scaled render one
-        val dashed = stroke.tool == Tool.DASHED // a dashed pen snaps to a dashed shape
+        val dashed = stroke.isDashed // a dashed pen snaps to a dashed shape
         val shape: CanvasItem = if (stroke.tool == Tool.HIGHLIGHTER) HighlighterShape.trace(stroke, rec) ?: return
         else rec.toShape(
             color, width, shapeConfig().fillFor(rec.kind, color), stroke.config.neon, stroke.config.neonStrength,

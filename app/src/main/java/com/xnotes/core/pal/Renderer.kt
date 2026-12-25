@@ -6,6 +6,7 @@ import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.ImageData
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.pencil.PencilLead
 import com.xnotes.core.vector.PathFlattener
 import com.xnotes.core.vector.VectorContour
 
@@ -198,6 +199,13 @@ interface Renderer {
             if (radii[i] > 0f) fillCircle(Pt(centers[2 * i].toDouble(), centers[2 * i + 1].toDouble()), radii[i].toDouble(), color)
         }
     }
+
+    /**
+     * Efnotes: the same ribbon as a pencil leaves it: [lead] sets how dark, the paper's grain shows through, and
+     * where the stroke crosses itself it is no darker. The default lays it flat, for a backend without pixels.
+     */
+    fun fillPencilRibbon(centers: FloatArray, radii: FloatArray, count: Int, lead: PencilLead, color: Rgba) =
+        fillDiskRibbon(centers, radii, 0, count, color)
 
     // --- outlines (cosmetic for chrome, page-space for shapes) ---
     fun strokeRect(rect: Rect, pen: Pen)

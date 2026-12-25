@@ -1,6 +1,8 @@
 package com.xnotes.core.pal
 
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.model.Stroke
+import com.xnotes.core.stroke.WetRibbon
 
 /**
  * An off-screen ARGB pixel buffer (spec 01 §2): the per-page ink cache,
@@ -38,4 +40,19 @@ interface RasterSurface {
 /** Allocates [RasterSurface]s — the host-provided factory used by caches/thumbnails. */
 interface SurfaceFactory {
     fun create(widthPx: Int, heightPx: Int, devicePixelRatio: Double = 1.0): RasterSurface
+
+    /** Efnotes: what draws a pencil stroke still under the pen, or null where each frame has to draw it whole. */
+    fun livePencil(): LivePencil? = null
+}
+
+/**
+ * Efnotes: a pencil stroke still under the pen. The part that has stopped moving is worked out once and kept, so a
+ * frame costs what the moving tail does however long the stroke; the two together look as the finished stroke will.
+ */
+interface LivePencil {
+    /** Draw [stroke] as its live [ribbon] has it into [r], or return false when it has to be painted whole. */
+    fun paint(r: Renderer, stroke: Stroke, ribbon: WetRibbon): Boolean
+
+    /** Let everything kept go. */
+    fun clear()
 }

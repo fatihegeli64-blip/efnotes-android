@@ -13,6 +13,7 @@ import com.xnotes.core.infinite.MeshPart
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.pencil.PencilLead
 import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.floor
@@ -46,6 +47,8 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         val glow: GlowSpec? = null,
         /** A covered tape's body, which the highlights beneath it are drawn round. */
         val covers: Boolean = false,
+        /** How a pencil's part marks the paper. */
+        val lead: PencilLead? = null,
     )
 
     /** A highlight held back to composite last, and the bodies of the covered tape laid over it since. */
@@ -150,6 +153,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
     private var liftHaloAt = LiftTransform.NONE
 
     private var ink: InkShader? = null
+    private var pencil: PencilShader? = null
     private var cover: CoverShader? = null
     private var imageShader: ImageShader? = null
     private var minimapShader: MinimapShader? = null
@@ -288,6 +292,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
     override fun onContextCreated(contextGen: Int) {
         this.contextGen = contextGen
         ink = null
+        pencil = null
         cover = null
         imageShader = null
         minimapShader = null
@@ -301,6 +306,12 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             glowShader = GlowShader(contextGen)
         } catch (e: GlShaderException) {
             Log.e(TAG, "ink shaders unavailable", e)
+        }
+        pencil = try {
+            PencilShader(contextGen)
+        } catch (e: GlShaderException) {
+            Log.e(TAG, "pencil shader unavailable", e)
+            null
         }
         textures.onContextCreated(contextGen)
         // The mirrors survived, so the whole document re-uploads without re-tessellating anything.
@@ -358,6 +369,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         val fade = fade
         for (record in visible) {
             val faded = fade != null && fade.fades(record.item)
+            if (record.image != null || faded) flushPencil(program, frame, camChunkX, camChunkY)
             if (record.image != null) {
                 flushRun(runStart, runCount)
                 runStart = -1
@@ -373,6 +385,10 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
                 runStart = -1
                 runCount = 0
                 for (part in record.parts) {
+                    if (part.pass == InkPass.PENCIL) {
+                        drawPencil(program, store, part.slice.indexOffset, part.slice.indexCount, part, frame, camChunkX, camChunkY, alpha = com.xnotes.core.audio.InkFade.ALPHA)
+                        continue
+                    }
                     val pass = when (part.pass) {
                         InkPass.MULTIPLY, InkPass.SCREEN, InkPass.EVEN_ODD -> part.pass
                         else -> InkPass.TRANSLUCENT
@@ -383,6 +399,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
                 continue
             }
             for (part in record.parts) {
+                if (pencilled != null && (part.pass != InkPass.PENCIL || !part.marksLike(pencilled!!))) flushPencil(program, frame, camChunkX, camChunkY)
                 // Tape laid over a held-back highlight hides it, so the highlight will be drawn round it.
                 if (part.covers && deferred.isNotEmpty()) {
                     for (d in deferred) {
@@ -414,6 +431,19 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
                         drawMasked(record, part, frame, part.pass)
                         rebind(program, frame, camChunkX, camChunkY)
                     }
+                    InkPass.PENCIL -> {
+                        flushRun(runStart, runCount)
+                        runStart = -1
+                        runCount = 0
+                        if (pencilled != null && part.slice.indexOffset == pencilStart + pencilCount) {
+                            pencilCount += part.slice.indexCount
+                        } else {
+                            flushPencil(program, frame, camChunkX, camChunkY)
+                            pencilled = part
+                            pencilStart = part.slice.indexOffset
+                            pencilCount = part.slice.indexCount
+                        }
+                    }
                     InkPass.GLOW -> {
                         // The halo is already on screen from the cached layer; this draws the lit
                         // body and the white core over it, from the very same triangles.
@@ -426,6 +456,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             }
         }
         flushRun(runStart, runCount)
+        flushPencil(program, frame, camChunkX, camChunkY)
 
         for (d in deferred) {
             drawMasked(store, d.part.slice, d.record.bounds, d.part.coverColor, d.part.coverAlpha, frame, d.part.pass, d.under)
@@ -502,6 +533,9 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
                         store.drawRange(part.slice.indexOffset, part.slice.indexCount)
                         lastDrawCalls++
                     }
+                    InkPass.PENCIL -> drawPencil(
+                        program, store, part.slice.indexOffset, part.slice.indexCount, part, frame, camChunkX, camChunkY, liftAt,
+                    )
                     InkPass.TRANSLUCENT, InkPass.EVEN_ODD, InkPass.MULTIPLY, InkPass.SCREEN -> {
                         drawMasked(
                             store, part.slice, bounds, part.coverColor, part.coverAlpha,
@@ -631,20 +665,27 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         // whole stroke's worth of them collapses into one call rather than one per run.
         var runStart = -1
         var runCount = 0
+        var marks: Part? = null
         fun flush() {
             if (runStart >= 0 && runCount > 0) {
-                buffer.drawRange(runStart, runCount)
-                lastDrawCalls++
+                val by = marks
+                if (by != null) drawPencil(program, buffer, runStart, runCount, by, frame, camChunkX, camChunkY)
+                else {
+                    buffer.drawRange(runStart, runCount)
+                    lastDrawCalls++
+                }
             }
             runStart = -1
             runCount = 0
         }
         for (part in parts) {
-            if (part.pass == InkPass.OPAQUE) {
-                if (runStart >= 0 && part.slice.indexOffset == runStart + runCount) {
+            if (part.pass == InkPass.OPAQUE || part.pass == InkPass.PENCIL) {
+                val by = part.takeIf { it.pass == InkPass.PENCIL }
+                if (runStart >= 0 && part.slice.indexOffset == runStart + runCount && (marks == null) == (by == null)) {
                     runCount += part.slice.indexCount
                 } else {
                     flush()
+                    marks = by
                     runStart = part.slice.indexOffset
                     runCount = part.slice.indexCount
                 }
@@ -919,6 +960,49 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         lastDrawCalls++
     }
 
+    /** Efnotes: pencil strokes of one lead and colour lying back to back in the buffer, not drawn yet. */
+    private var pencilled: Part? = null
+    private var pencilStart = 0
+    private var pencilCount = 0
+
+    private fun Part.marksLike(o: Part) = lead == o.lead && coverColor == o.coverColor && coverAlpha == o.coverAlpha
+
+    private fun flushPencil(program: InkShader, frame: FrameState, camChunkX: Double, camChunkY: Double) {
+        val part = pencilled ?: return
+        pencilled = null
+        drawPencil(program, store, pencilStart, pencilCount, part, frame, camChunkX, camChunkY)
+    }
+
+    /**
+     * Draw a run of pencil from the buffer bound, all of it marking as [part] does, and leave [program] bound again as
+     * it was. Where the pencil's own shader is missing the line is left flat, as pale as it is pressed.
+     */
+    private fun drawPencil(
+        program: InkShader,
+        from: GeometryStore,
+        start: Int,
+        count: Int,
+        part: Part,
+        frame: FrameState,
+        camChunkX: Double,
+        camChunkY: Double,
+        lift: LiftTransform = LiftTransform.NONE,
+        alpha: Double = 1.0,
+    ) {
+        val lead = part.lead ?: return
+        val by = pencil
+        if (by != null) {
+            applyView(by, frame, camChunkX, camChunkY, lift)
+            by.mark(lead, part.coverColor, part.coverAlpha * alpha, frame.zoom * lift.linearScale, premultiplied = false)
+            from.bindAttributes(by)
+        }
+        from.drawRange(start, count)
+        lastDrawCalls++
+        if (by == null) return
+        applyView(program, frame, camChunkX, camChunkY, lift)
+        from.bindAttributes(program)
+    }
+
     /**
      * Stencil the stroke, then paint its colour through the mask exactly once. The cover zeroes the
      * stencil as it draws, so consecutive strokes need no clear between them.
@@ -1072,7 +1156,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             // which is what stops its own overlaps from compounding.
             val baked = if (part.pass == InkPass.OPAQUE) part.color else part.color.withAlpha(255)
             val slice = store.put(part.mesh, baked) ?: continue
-            parts.add(Part(slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow, part.covers))
+            parts.add(Part(slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow, part.covers, part.lead))
         }
         if (parts.isEmpty() && edit.image == null) return
         val record = Record(edit.item, parts, edit.bounds, previousZ ?: nextZ++, edit.image)
@@ -1111,7 +1195,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             // which is what stops its own overlaps from compounding.
             val baked = if (part.pass == InkPass.OPAQUE) part.color else part.color.withAlpha(255)
             val slice = into.put(part.mesh, baked) ?: continue
-            built.add(Part(slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow))
+            built.add(Part(slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow, lead = part.lead))
         }
         return built
     }

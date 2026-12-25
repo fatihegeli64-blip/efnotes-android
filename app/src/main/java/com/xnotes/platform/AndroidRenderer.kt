@@ -1,8 +1,10 @@
 package com.xnotes.platform
 
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -21,8 +23,12 @@ import com.xnotes.core.pal.Pen
 import com.xnotes.core.pal.RasterSurface
 import com.xnotes.core.pal.Renderer
 import com.xnotes.core.pal.TextFlags
+import com.xnotes.core.pencil.PencilLead
+import com.xnotes.core.pencil.PencilRaster
+import com.xnotes.core.pencil.PencilView
 import com.xnotes.core.vector.VectorContour
 import com.xnotes.core.vector.VectorSeg
+import java.nio.ByteBuffer
 import kotlin.math.atan2
 
 /**
@@ -192,6 +198,98 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
         }
         canvas.drawPath(path, fillPaint)
     }
+
+    // Efnotes: worked out in the pixels the canvas really has, so nothing is ever stretched: a finished square is laid
+    // pixel on pixel, whatever turn or zoom the canvas is under.
+    override fun fillPencilRibbon(centers: FloatArray, radii: FloatArray, count: Int, lead: PencilLead, color: Rgba) {
+        if (count <= 0) return
+        val view = pencilView() ?: return
+        val clip = pencilClip(view)
+        val raster = PENCILS.get()!!
+        raster.bands(view, ribbonBox(centers, radii, count), clip) { band ->
+            if (raster.begin(view, lead, band)) {
+                raster.add(centers, radii, 0, count)
+                onPixels(color) { paint ->
+                    if (keepsBitmaps) box(raster)?.let { (bmp, at) -> canvas.drawBitmap(bmp, at.x.toFloat(), at.y.toFloat(), paint) }
+                    else {
+                        val bmp = SQUARES.get()!!
+                        raster.resolve { x, y, _, _, alpha ->
+                            bmp.copyPixelsFromBuffer(ByteBuffer.wrap(alpha))
+                            canvas.drawBitmap(bmp, x.toFloat(), y.toFloat(), paint)
+                        }
+                    }
+                }
+            }
+        }
+        raster.trim()
+    }
+
+    private fun ribbonBox(centers: FloatArray, radii: FloatArray, count: Int): Rect {
+        var x0 = Float.MAX_VALUE
+        var y0 = Float.MAX_VALUE
+        var x1 = -Float.MAX_VALUE
+        var y1 = -Float.MAX_VALUE
+        for (i in 0 until count) {
+            val r = radii[i]
+            x0 = minOf(x0, centers[2 * i] - r)
+            y0 = minOf(y0, centers[2 * i + 1] - r)
+            x1 = maxOf(x1, centers[2 * i] + r)
+            y1 = maxOf(y1, centers[2 * i + 1] + r)
+        }
+        return Rect(x0.toDouble(), y0.toDouble(), (x1 - x0).toDouble(), (y1 - y0).toDouble())
+    }
+
+    /** Whether the canvas only notes down what it is given, and so holds on to a bitmap after the call that drew it. */
+    private val keepsBitmaps = canvas.isHardwareAccelerated || canvas.javaClass != Canvas::class.java
+
+    /** All of [raster]'s squares in one bitmap of its own, and the device pixel that goes at. */
+    private fun box(raster: PencilRaster): Pair<Bitmap, Pt>? {
+        val box = raster.reached() ?: return null
+        val w = box.w.toInt()
+        val h = box.h.toInt()
+        val all = ByteArray(w * h)
+        raster.resolve { x, y, sw, sh, alpha ->
+            val left = x - box.left.toInt()
+            val top = y - box.top.toInt()
+            for (row in 0 until sh) alpha.copyInto(all, (top + row) * w + left, row * PencilRaster.SQUARE, row * PencilRaster.SQUARE + sw)
+        }
+        return alphaBitmap(all, w, h) to Pt(box.left, box.top)
+    }
+
+    /** What the canvas maps a content pixel to, or null when it is flattened to nothing. */
+    internal fun pencilView(): PencilView? {
+        val v = FloatArray(9)
+        @Suppress("DEPRECATION") canvas.getMatrix(pencilMatrix)
+        pencilMatrix.getValues(v)
+        return PencilView(
+            v[Matrix.MSCALE_X].toDouble(), v[Matrix.MSKEW_Y].toDouble(), v[Matrix.MSKEW_X].toDouble(), v[Matrix.MSCALE_Y].toDouble(),
+            v[Matrix.MTRANS_X].toDouble(), v[Matrix.MTRANS_Y].toDouble(),
+        ).takeIf { it.scale > 0.0 && it.scale.isFinite() }
+    }
+
+    private val pencilMatrix by lazy { Matrix() }
+    private val pencilPaint by lazy { Paint() }
+
+    /** The clip in device pixels, as [view] has them; empty when nothing shows. */
+    private fun pencilClip(view: PencilView): Rect {
+        if (!canvas.getClipBounds(clipBounds)) return Rect(0.0, 0.0, 0.0, 0.0)
+        val c = clipBounds
+        return view.map(Rect(c.left.toDouble(), c.top.toDouble(), c.width().toDouble(), c.height().toDouble()))
+    }
+
+    /** Run [draw] with the canvas in the pixels [pencilView] last told of, and a paint that lays alpha down in [color]. */
+    internal fun onPixels(color: Rgba, draw: (Paint) -> Unit) {
+        val back = Matrix()
+        if (!pencilMatrix.invert(back)) return
+        canvas.save()
+        // A recording canvas cannot tell what lies above it, so its matrix is undone rather than thrown away.
+        if (keepsBitmaps) canvas.concat(back) else canvas.setMatrix(null)
+        draw(pencilPaint.apply { this.color = color.toArgb() })
+        canvas.restore()
+    }
+
+    /** The canvas a live pencil is drawn on, and its size. */
+    internal val target: Canvas get() = canvas
 
     private val tangents = DoubleArray(4) // scratch, so a dense page allocates nothing per point
     private val rimOval = RectF()
@@ -551,6 +649,22 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
     }
 
     companion object {
+        /** Efnotes: one for each thread that paints pages. */
+        private val PENCILS = ThreadLocal.withInitial { PencilRaster() }
+        private val SQUARES = ThreadLocal.withInitial { Bitmap.createBitmap(PencilRaster.SQUARE, PencilRaster.SQUARE, Bitmap.Config.ALPHA_8) }
+
+        /** A bitmap of its own holding [alpha], [w] by [h]. */
+        internal fun alphaBitmap(alpha: ByteArray, w: Int, h: Int): Bitmap {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+            val stride = bmp.rowBytes
+            if (stride == w) bmp.copyPixelsFromBuffer(ByteBuffer.wrap(alpha)) else {
+                val padded = ByteArray(stride * h)
+                for (row in 0 until h) alpha.copyInto(padded, row * stride, row * w, row * w + w)
+                bmp.copyPixelsFromBuffer(ByteBuffer.wrap(padded))
+            }
+            return bmp
+        }
+
         /** Long-edge cap (device px) for an on-screen image decode, so extreme zoom can't OOM. */
         private const val DECODE_CAP_PX = 4096
 

@@ -1803,7 +1803,7 @@ class InteractionController(
         if (stroke.tool == Tool.HIGHLIGHTER) return commitSnapped(stroke, pageIndex, HighlighterShape.trace(stroke, rec) ?: return)
         val strokeWidth = snappedShapeWidth(stroke)
         val color = stroke.config.rgba // the as-drawn ink colour (not renderColor's alpha-scaled one)
-        val dashed = stroke.tool == Tool.DASHED // a dashed pen snaps to a dashed shape
+        val dashed = stroke.isDashed // a dashed pen snaps to a dashed shape
         // A neon pen snaps to a neon shape.
         val shape = rec.toShape(
             color, strokeWidth, shapeConfig.fillFor(rec.kind, color), stroke.config.neon, stroke.config.neonStrength,

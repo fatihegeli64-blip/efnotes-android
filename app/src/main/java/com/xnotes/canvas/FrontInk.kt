@@ -16,6 +16,7 @@ import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.Page
 import com.xnotes.core.model.Stroke
 import com.xnotes.gl.GlWetPad
+import com.xnotes.gl.GlWetPadInk
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -76,6 +77,9 @@ class FrontInk(
 
     /** [tailPart] of the stroke just committed, waiting for a joiner or for the handover. */
     private var handoverTail: MeshPart? = null
+
+    /** What this stroke's ink is made of, as the pad has to know it. */
+    private var look = GlWetPadInk.Look.FLAT
 
     /** Whether this stroke's route has been chosen. */
     private var decided = false
@@ -225,7 +229,11 @@ class FrontInk(
         refused = null
         // Turned off for this device, so there is no pad to consult and nothing to time against it.
         if (!pad.frontBuffering) return
-        if (ItemMesher.passFor(stroke) != InkPass.OPAQUE) return
+        look = when (ItemMesher.passFor(stroke)) {
+            InkPass.OPAQUE -> GlWetPadInk.Look.FLAT
+            InkPass.PENCIL -> GlWetPadInk.Look.PENCIL
+            else -> return
+        }
         // A rotated view is a rotation, and the ink shader has room for a scroll and a zoom.
         if (state.rotationDeg != 0) return
         val page = state.document.pages.getOrNull(pageIndex) ?: return
@@ -262,12 +270,13 @@ class FrontInk(
      */
     private fun join(scrollX: Double, scrollY: Double, zoom: Double, clip: PixelRect): Boolean {
         if (holds.isEmpty() || !roomToJoin()) return false
-        if (!pad.extendStroke(scrollX, scrollY, zoom, clip)) return false
+        if (!pad.extendStroke(scrollX, scrollY, zoom, clip, look)) return false
         // The capture the last stroke started is of a box this one is about to grow past.
         handoffGen++
         handoverTail?.let { pad.appendRun(listOf(it)) }
         handoverTail = null
         pad.setTail(emptyList())
+        pad.nextStroke()
         live = true
         runPoints = FRONT_RUN_POINTS
         view.setUnbufferedStylus(true)
@@ -330,7 +339,7 @@ class FrontInk(
     }
 
     private fun start(scrollX: Double, scrollY: Double, zoom: Double, clip: PixelRect): Boolean {
-        live = pad.beginStroke(scrollX, scrollY, zoom, SAMPLES, clip)
+        live = pad.beginStroke(scrollX, scrollY, zoom, SAMPLES, clip, look)
         if (!live) return false
         // A shorter run on the front buffer, because there the tail is what a present has to clear
         // and rebuild, and its extent is the size of everything that present does.

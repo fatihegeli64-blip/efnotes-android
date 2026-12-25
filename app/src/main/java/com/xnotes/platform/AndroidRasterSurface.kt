@@ -3,9 +3,12 @@ package com.xnotes.platform
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.pal.LivePencil
 import com.xnotes.core.pal.RasterSurface
 import com.xnotes.core.pal.Renderer
 import com.xnotes.core.pal.SurfaceFactory
+import com.xnotes.core.pencil.PencilGrain
+import kotlin.concurrent.thread
 
 /** A [RasterSurface] backed by an ARGB_8888 [Bitmap]. */
 class AndroidRasterSurface(
@@ -46,6 +49,18 @@ class AndroidRasterSurface(
 
 /** Allocates [AndroidRasterSurface]s for the page cache, thumbnails and frames. */
 class AndroidSurfaceFactory : SurfaceFactory {
+
+    init {
+        // Efnotes: a moment's work, once, kept off the frame that would first need it.
+        GRAIN.value
+    }
+
+    private companion object {
+        val GRAIN = lazy { thread(name = "pencil-grain", isDaemon = true, priority = Thread.MIN_PRIORITY) { PencilGrain.levels } }
+    }
+
     override fun create(widthPx: Int, heightPx: Int, devicePixelRatio: Double): RasterSurface =
         AndroidRasterSurface.create(widthPx, heightPx, devicePixelRatio)
+
+    override fun livePencil(): LivePencil = AndroidLivePencil()
 }

@@ -34,6 +34,9 @@ class LiveStrokeRibbonTest {
     /** The felt-tip with its thinning towards the end switched on. */
     private val tapering = ToolDefaults.configFor(Tool.TAPER).copy(taperEnabled = true)
 
+    /** The pencil's broken line, as every one drawn before it was a pencil was saved. */
+    private val broken = ToolConfig(baseWidth = 3.0, pressureEnabled = false, pressureMinFactor = 1.0, dashLength = 10.0, dashGap = 8.0)
+
     private fun draw(tool: Tool, samples: List<Sample>, finish: Boolean = false, config: ToolConfig = ToolDefaults.configFor(tool)): Stroke {
         val s = Stroke(tool, config)
         s.finished = false
@@ -54,7 +57,7 @@ class LiveStrokeRibbonTest {
         stroke.config.taperMinFactor,
         stroke.speedScale,
         smooth = !stroke.straight,
-        holdEnds = stroke.tool == Tool.PEN || stroke.tool == Tool.HIGHLIGHTER,
+        holdEnds = stroke.tool == Tool.PEN || stroke.tool == Tool.HIGHLIGHTER || stroke.isPencil,
         finished = finished,
         smoothScale = stroke.smoothScale,
         speedTop = stroke.config.speedTop,
@@ -77,6 +80,7 @@ class LiveStrokeRibbonTest {
         for (tool in listOf(Tool.PEN, Tool.CALLIGRAPHY, Tool.SPEED, Tool.DASHED)) {
             assertSameInk(tool, finished = false)
         }
+        assertSameInk(Tool.DASHED, finished = false, config = broken)
     }
 
     @Test fun penUpGoesBackThroughTheEngine() {
@@ -85,6 +89,7 @@ class LiveStrokeRibbonTest {
         for (tool in listOf(Tool.PEN, Tool.CALLIGRAPHY, Tool.SPEED, Tool.DASHED)) {
             assertSameInk(tool, finished = true)
         }
+        assertSameInk(Tool.DASHED, finished = true, config = broken)
     }
 
     @Test fun aLiveStrokeHasARibbonAndAFinishedOneDoesNot() {

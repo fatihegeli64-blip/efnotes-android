@@ -294,7 +294,7 @@ class CanvasCodecTest {
             doc.add(
                 Stroke(
                     t,
-                    ToolDefaults.configFor(t).copy(taperEnabled = t == Tool.TAPER),
+                    ToolDefaults.configFor(t).copy(taperEnabled = t == Tool.TAPER, pencil = false),
                     mutableListOf(Sample(0.0, 0.0, 1.0, 0.0), Sample(10.0, 10.0, 0.5, 16.0)),
                     speedScale = 2.5,
                 ),
@@ -312,8 +312,25 @@ class CanvasCodecTest {
         val hl = back.items[5] as Stroke
         assertEquals(0.90, hl.config.highlighterAlpha, 1e-9)
         val dashed = back.items[1] as Stroke
+        assertTrue(dashed.isDashed)
         assertEquals(10.0, dashed.config.dashLength, 1e-9)
         assertEquals(8.0, dashed.config.dashGap, 1e-9)
+    }
+
+    @Test fun aPencilStrokeComesBackAPencilAndADashedOneStaysDashed() {
+        val doc = InfiniteDocument()
+        val samples = { mutableListOf(Sample(0.0, 0.0, 0.2), Sample(10.0, 10.0, 0.9)) }
+        val pencil = ToolDefaults.configFor(Tool.DASHED)
+        doc.add(Stroke(Tool.DASHED, pencil, samples()))
+        doc.add(Stroke(Tool.DASHED, pencil.copy(pencil = false), samples()))
+        val back = roundTrip(doc).items.map { it as Stroke }
+        assertTrue(back[0].isPencil && !back[0].isDashed)
+        assertEquals(pencil.baseWidth, back[0].config.baseWidth, 1e-9)
+        assertEquals(pencil.pressureMinFactor, back[0].config.pressureMinFactor, 1e-9)
+        assertEquals(0.2, back[0].samples[0].pressure, 1e-3)
+        assertTrue(back[1].isDashed && !back[1].isPencil)
+        // Only a pencil says so: a line without a word about it is what every earlier version saved, a dashed one.
+        assertEquals(1, Regex("\"pencil\"").findAll(manifestText(doc)).count())
     }
 
     @Test fun neonAndStraightSurvive() {

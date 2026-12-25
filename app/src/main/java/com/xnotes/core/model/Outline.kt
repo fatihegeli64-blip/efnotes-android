@@ -102,6 +102,7 @@ internal object Outline {
             rgba = pen.color,
             pressureEnabled = false,
             taperEnabled = false,
+            pencil = false,
             neon = neon,
             neonStrength = neonStrength,
             dashLength = dashes?.dashOn ?: pen.dashOn,

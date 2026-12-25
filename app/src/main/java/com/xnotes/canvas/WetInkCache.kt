@@ -51,6 +51,10 @@ class WetInkCache(private val surfaceFactory: SurfaceFactory) {
     /** Ribbon points already in the surface. */
     private var baked = 0
 
+    /** Efnotes: pencil ink is no flat colour, so it is not kept in [surface] but in its own way. */
+    private val pencils = lazy { surfaceFactory.livePencil() }
+    private val pencil by pencils
+
     /** Centreline arc those points spent, which is where the dashed pen's rhythm has got to. */
     private var bakedArc = 0.0
 
@@ -65,6 +69,7 @@ class WetInkCache(private val surfaceFactory: SurfaceFactory) {
     fun paint(r: Renderer, stroke: Stroke, res: Double, maxPixels: Long): Boolean {
         val ribbon = stroke.wetRibbon ?: return false
         if (!stroke.wetCacheable) return false
+        if (stroke.isPencil) return pencil?.paint(r, stroke, ribbon) ?: false
         if (owner !== stroke || abs(this.res - res) > 1e-9) {
             owner = stroke
             this.res = res
@@ -86,6 +91,7 @@ class WetInkCache(private val surfaceFactory: SurfaceFactory) {
 
     /** Let the surface go: a document closed, a memory trim, or the caches dropped wholesale. */
     fun clear() {
+        if (pencils.isInitialized()) pencil?.clear()
         surface?.recycle()
         surface = null
         into = null

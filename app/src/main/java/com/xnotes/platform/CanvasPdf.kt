@@ -113,8 +113,17 @@ object CanvasPdfExporter {
         r.beginMark(Mark.Decoration)
         paintRuling(doc, r, layout)
         r.endMark()
+        val pencils = PdfItemRaster.PencilRun(cover) {
+            r.beginMark(Mark.Drawing)
+            r.drawItemBitmap(it.bmp, it.rect)
+            r.endMark()
+        }
         items.forEachIndexed { index, item ->
             if (isCancelled()) return false
+            if (pencils.takes(item)) {
+                onProgress(index + 1, items.size)
+                return@forEachIndexed
+            }
             r.beginMark(PdfTags.markOf(item))
             if (PdfItemRaster.needsRaster(item)) {
                 PdfItemRaster.item(item, cover)?.let { raster ->
@@ -132,6 +141,7 @@ object CanvasPdfExporter {
             PdfItemRaster.releaseInkGeometry(item)
             onProgress(index + 1, items.size)
         }
+        pencils.flush()
         r.endPage()
         return !isCancelled()
     }

@@ -448,7 +448,7 @@ data class Settings(
             }
         }
 
-        /** Which set of pens a tool's config was saved by: 1 since the felt-tip was redone; absent before. */
+        /** Which set of pens a tool's config was saved by: 1 since the felt-tip and the pencil were redone; absent before. */
         private const val PEN_SET = 1
 
         private fun toolConfigJson(c: ToolConfig) = JSONObject()
@@ -469,6 +469,7 @@ data class Settings(
             .put("neon_strength", c.neonStrength)
             .put("dash_length", c.dashLength)
             .put("dash_gap", c.dashGap)
+            .put("pencil", c.pencil)
             .put("erase_mode", c.eraseMode.id)
             .put("switch_back_after_erase", c.switchBackAfterErase)
             .put("erase_markups", c.eraseMarkups)
@@ -507,6 +508,7 @@ data class Settings(
                 neonStrength = o.optDouble("neon_strength", d.neonStrength),
                 dashLength = o.optDouble("dash_length", d.dashLength),
                 dashGap = o.optDouble("dash_gap", d.dashGap),
+                pencil = o.optBoolean("pencil", d.pencil),
                 eraseMode = EraseMode.fromId(o.optString("erase_mode", d.eraseMode.id)),
                 switchBackAfterErase = o.optBoolean("switch_back_after_erase", d.switchBackAfterErase),
                 eraseMarkups = o.optBoolean("erase_markups", d.eraseMarkups),

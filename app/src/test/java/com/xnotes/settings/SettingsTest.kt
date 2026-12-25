@@ -68,6 +68,33 @@ class SettingsTest {
         assertEquals(4.0, since.baseWidth, 0.0)
     }
 
+    /** The pencil was a dashed line of one width: it becomes a pencil in the colour and width the hand had chosen for it. */
+    @Test fun aPencilSavedAsADashedLineBecomesAPencil() {
+        val red = Rgba(200, 30, 40, 255)
+        fun loaded(width: Double, colour: Rgba?, pencil: Boolean = false, stamped: Boolean = false): com.xnotes.core.tools.ToolConfig {
+            val saved = com.xnotes.core.tools.ToolConfig(
+                baseWidth = width, pressureEnabled = false, pressureMinFactor = 1.0, dashLength = 14.0, dashGap = 6.0,
+                colorOverride = colour, pencil = pencil,
+            )
+            val json = Settings(tools = mapOf(Tool.DASHED to saved)).toJson()
+            if (!stamped) json.getJSONObject("tools").getJSONObject("dashed").apply { remove("pen_set"); remove("pencil") }
+            return Settings.fromJson(json).configFor(Tool.DASHED)
+        }
+        val new = com.xnotes.core.tools.ToolDefaults.configFor(Tool.DASHED)
+        val chosen = loaded(8.0, red)
+        assertTrue(chosen.pencil && chosen.pressureEnabled)
+        assertEquals(new.pressureMinFactor, chosen.pressureMinFactor, 0.0)
+        assertEquals(8.0, chosen.baseWidth, 0.0)
+        assertEquals(red, chosen.colorOverride)
+        assertEquals("its rhythm is there when the line is broken again", 14.0, chosen.dashLength, 0.0)
+        val untouched = loaded(3.0, null)
+        assertEquals(new.baseWidth, untouched.baseWidth, 0.0)
+        assertEquals(new.colorOverride, untouched.colorOverride)
+        // Broken since, by the switch in its menu, it stays broken.
+        assertFalse(loaded(3.0, red, stamped = true).pencil)
+        assertTrue(loaded(3.0, red, pencil = true, stamped = true).pencil)
+    }
+
     @Test fun scrollMomentumIsOnUntilTurnedOff() {
         assertTrue(Settings.fromJson(JSONObject()).prefs.scrollMomentum)
         val off = Settings(prefs = Preferences(scrollMomentum = false))

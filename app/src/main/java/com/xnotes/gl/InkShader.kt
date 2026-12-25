@@ -14,9 +14,11 @@ import com.xnotes.core.model.Rgba
  * anything on screen, and the local offset is under one chunk, so the arithmetic is as exact a
  * hundred million pixels out as it is at the origin.
  */
-class InkShader(contextGen: Int) {
+open class InkShader protected constructor(contextGen: Int, vertexSrc: String, fragmentSrc: String) {
 
-    private val program = GlProgram.build(VERTEX_SRC, FRAGMENT_SRC, contextGen)
+    constructor(contextGen: Int) : this(contextGen, vertexSrc(), FRAGMENT_SRC)
+
+    protected val program = GlProgram.build(vertexSrc, fragmentSrc, contextGen)
 
     val contextGen: Int get() = program.contextGen
     val attribLocal = program.attrib("aLocal")
@@ -24,7 +26,7 @@ class InkShader(contextGen: Int) {
     val attribColor = program.attrib("aColor")
     val attribOffset = program.attrib("aOffset")
 
-    fun release() = program.release()
+    open fun release() = program.release()
 
     /**
      * Bind the program for a frame. [camChunkX]/[camChunkY] are the chunk the viewport's origin
@@ -123,7 +125,8 @@ class InkShader(contextGen: Int) {
          */
         val MIN_HALF_WIDTH_PX = CanvasProjection.MIN_HALF_WIDTH_PX.toFloat()
 
-        private val VERTEX_SRC = """#version 300 es
+        /** The vertex shader, with [declared] and the [last] steps of main added for a shader that needs more of it. */
+        internal fun vertexSrc(declared: String = "", last: String = ""): String = """#version 300 es
             in vec2 aLocal;
             in vec2 aChunk;
             in vec4 aColor;
@@ -147,6 +150,7 @@ class InkShader(contextGen: Int) {
             uniform float uOverrideMix;
 
             out vec4 vColor;
+            $declared
 
             void main() {
                 // Rebuild the position relative to the camera's own chunk, so nothing large is ever
@@ -198,6 +202,7 @@ class InkShader(contextGen: Int) {
                     0.0, 1.0);
                 vec4 base = mix(aColor, uOverride, uOverrideMix);
                 vColor = vec4(base.rgb, base.a * fade);
+                $last
             }
         """.trimIndent()
 

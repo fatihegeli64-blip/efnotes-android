@@ -59,6 +59,7 @@
     <string name="caption_tip_width">笔尖宽度百分比</string>
     <string name="caption_width">笔画宽度</string>
     <string name="caption_scale">放大时变粗</string>
+    <string name="caption_dashed">虚线笔迹</string>
     <string name="caption_dash">虚线</string>
     <string name="caption_gap">间隔</string>
     <string name="caption_intensity">强度</string>
