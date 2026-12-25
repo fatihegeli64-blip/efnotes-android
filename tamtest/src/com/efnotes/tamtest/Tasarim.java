@@ -741,7 +741,8 @@ final class Tasarim extends Ortak {
 
     // ---- 22: tuval ----
 
-    private void tuval() {
+    /** Yeni bir tuval oluşturup açar; adını, açılmazsa null verir. */
+    String tuvalAc() {
         kitapligaDon();
         yeni("Yeni tuval"); bekle(1500);
         TreeSet<String> once = dosyalar();
@@ -752,8 +753,13 @@ final class Tasarim extends Ortak {
         s.not("yeni-tuval", ad);
         // "Tuval ayarları" çubuğun sonundadır, dar ekranda kaydırınca görünür.
         for (int i = 0; i < 4 && ad != null && !defterde(); i++) { s.dokunAd(ad, 3000); s.bekle("Kement", 9000); }
-        de("tuval-acilir", defterde());
-        if (!defterde()) return;
+        return defterde() ? ad : null;
+    }
+
+    private void tuval() {
+        boolean acildi = tuvalAc() != null;
+        de("tuval-acilir", acildi);
+        if (!acildi) return;
         bekle(1500);
         Surucu.Dugum ta = s.cubukta("Tuval ayarları"); if (ta == null) { de("tuval-ayarlari", false); return; }
         olc("tuval-ayarlari", () -> s.dokun(ta.x(), ta.y()));

@@ -38,6 +38,7 @@ final class Senaryolar {
             case "resimsayfa": new ResimSayfa(s).kos(); break;
             case "onmadde": new OnMadde(s).kos(a.getString("bolum", "hepsi")); break;
             case "cekme": if (a.getString("bolum", "").equals("hizli")) new Cekme(s).hizli(Integer.parseInt(a.getString("adim", "16"))); else new Cekme(s).kos(); break;
+            case "kalemler": new Kalemler(s).kos(a.getString("bolum", "hepsi")); break;
             case "tasarim": new Tasarim(s).kos(a.getString("bolum", "hepsi")); break;
             case "fotoagir": new Foto(s).agir(); break;
             case "film": new Veri(s).film(); break;
