@@ -543,21 +543,19 @@ internal fun ToggleChip(icon: ImageVector, label: String, on: Boolean, enabled: 
     }
 }
 
-/** A section's name with its [tools] at the end of the line; without a name the tools have the line. */
+/** A section's name with its [tools] at the end of the line. */
 @Composable
-internal fun SectionTools(name: String?, tools: @Composable RowScope.() -> Unit) {
+internal fun SectionTools(name: String, tools: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp).height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (name != null) {
-            Text(
-                name, color = LocalPalette.current.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, modifier = Modifier.padding(start = 8.dp),
-            )
-            Spacer(Modifier.weight(1f))
-        }
+        Text(
+            name, color = LocalPalette.current.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, modifier = Modifier.padding(start = 8.dp),
+        )
+        Spacer(Modifier.weight(1f))
         tools()
     }
 }

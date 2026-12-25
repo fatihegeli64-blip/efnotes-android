@@ -427,22 +427,10 @@ internal fun NewNoteScreen(
         }
 
         @Composable
-        fun Tools(layout: CreateLayout) {
-            val named = layout.split || layout.roomy
-            SectionTools(if (named) stringResource(R.string.caption_template) else null) {
-                // Before the switch, so the switch stays put when the covers show without it.
-                if (named) TagFilter()
-                Box(Modifier.width(if (named) 184.dp else 168.dp)) {
-                    PanelSegmented(
-                        // In the first card's order.
-                        listOf(stringResource(R.string.cover), stringResource(R.string.pages)),
-                        if (face == Face.COVER) 0 else 1,
-                        { face = if (it == 0) Face.COVER else Face.PAGES },
-                        height = 28.dp,
-                    )
-                }
-                if (!named) Spacer(Modifier.weight(1f))
-                if (!named) TagFilter()
+        fun Tools() {
+            // Which of the two is being dressed is picked on the first card alone; here it is only said.
+            SectionTools(stringResource(if (face == Face.COVER) R.string.ai_cover_templates else R.string.ai_page_templates)) {
+                TagFilter()
                 Box {
                     var open by remember { mutableStateOf(false) }
                     val add = stringResource(R.string.add_template)
@@ -582,7 +570,7 @@ internal fun NewNoteScreen(
                 item("ai-head") { AiHeader() }
                 item("ai") { AiTemplateTab(wide = layout.split || layout.roomy, onImport = onImportTemplate, modifier = Modifier.padding(top = 12.dp)) }
             } else {
-                item("tools") { Tools(layout) }
+                item("tools") { Tools() }
                 tileCard(layout.columns, (pageMm.first / pageMm.second).toFloat(), groups, swap.slide)
             }
         }
