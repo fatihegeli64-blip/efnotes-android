@@ -1141,7 +1141,8 @@ private fun EditorScreen(
                 editor = editor,
                 view = backstageView,
                 onSelectView = { backstageView = it },
-                onExitApp = { (context as? android.app.Activity)?.finish() },
+                // Efnotes: with something still to be saved the app is only left, not ended, which would take it along.
+                onExitApp = { (context as? android.app.Activity)?.let { if (editor.unsaved.isEmpty()) it.finish() else it.moveTaskToBack(true) } },
                 onImportCodeTheme = importCodeTheme,
                 onImportFont = importFont,
                 onBackup = backup,
@@ -1313,6 +1314,7 @@ private fun EditorScreen(
                     )
                 }
             }
+            com.xnotes.ui.UnsavedNotice(editor)
         }
     }
     // A PDF another app has written to since xnotes last did: which version it opens as is asked first.
@@ -1402,7 +1404,8 @@ private fun EditorScreen(
                         val uri = guarded.currentUri
                         if (uri != null) {
                             // Off-thread: what the prompt was guarding runs once the bytes have landed.
-                            guarded.saveToThen(uri) { action() }
+                            // Efnotes: one that could not be written says so, and what was guarded waits.
+                            guarded.saveToThen(uri) { ok -> if (ok) action() }
                         } else {
                             pendingAfterSave = action
                             launchSaveAs(guarded)

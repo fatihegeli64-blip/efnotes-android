@@ -698,6 +698,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      *  in place is only worth its (brief) window of an invalid file when the assets are the save. */
     private val MIN_SPLICE_BYTES = 1024L * 1024L
 
+    /** Efnotes: how often a save that failed is looked at again. */
+    private val ROOM_CHECK_MS = 1_000L
+
     private val PDF_MIME = "application/pdf"
 
     var tool by mutableStateOf(Tool.DEFAULT)
@@ -1255,6 +1258,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         title: String,
         onDone: (() -> Unit)? = null,
     ) {
+        val host = app // asked for now: a pane given up on meanwhile no longer knows it
         val snapshot = doc.snapshotForWrite()
         canvasOut = snapshot.takenAt
         canvasPace.saved()
@@ -1269,10 +1273,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 if (infiniteOrNull?.document === doc) res.fork?.let { adoptCanvasFork(it) }
                 invalidateThumb(res.uri)
                 app.tabsOrNull?.saved(res.uri)
+                host.saveMade(doc)
                 listAfterSave()
             } else if (wasDirty) {
                 app.sentToFile -= uri
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
+                host.saveFailed(doc, title, uri)
             }
             onDone?.invoke()
         }
@@ -4908,6 +4914,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 }
                 invalidateThumb(uri)
                 saveLanded(doc, taken, uri)
+                app.saveMade(doc)
             } else {
                 if (wasDirty && state.document === doc) { doc.dirty = true; dirty = true }
                 message = appContext.getString(R.string.err_save_note)
@@ -4950,6 +4957,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun returnedToApp() {
         tabsOrNull?.foreground = true
         secondary?.returnedToApp()
+        retryUnsaved() // room may have been made while the app was away
         if (pane == Pane.PRIMARY) com.xnotes.platform.sync.SyncEngine.appReturned()
         warmPictures()
         val uri = state.document.path ?: return
@@ -7300,16 +7308,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * Write [snapshot] to [uri] off the main thread and do the bookkeeping after it, tracked as
      * [noteWriteJob]. Launched into [autosaveScope] rather than as a child of the caller, so that
      * cancelling a debounce (or a flush) can never cancel a write that is already going out.
-     * [startNs] is when the caller began the save, for the debug overlay's total.
+     * [startNs] is when the caller began the save, for the debug overlay's total. [doc] is what the
+     * snapshot was taken of, the note on screen unless a tab holds it.
      */
     private fun startNoteWrite(
         uri: String,
         snapshot: Document,
         title: String,
         startNs: Long,
+        doc: Document = state.document,
         onDone: (() -> Unit)? = null,
     ) {
-        val doc = state.document
+        val host = app // asked for now: a pane given up on meanwhile no longer knows it
         val taken = saveLedger.snapshot()
         noteOut = snapshot.takenAt
         notePace.saved()
@@ -7319,7 +7329,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // Clearing the flag afterwards instead would swallow that edit until something else set it.
         val wasDirty = doc.dirty
         doc.dirty = false
-        dirty = false
+        if (state.document === doc) dirty = false
         state.autosaveStatus = "in progress"
         noteWriteJob = autosaveScope.launch {
             val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -7331,12 +7341,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 if (state.document === doc) res.fork?.let { adoptNoteFork(it) }
                 invalidateThumb(res.uri) // file changed on disk; drop the stale tile so the grid re-renders it
                 saveLanded(doc, taken, res.uri)
+                host.saveMade(doc)
                 listAfterSave()
                 com.xnotes.platform.PdfExports.kick() // nothing to do while the note is on screen, which holds its file
             } else if (wasDirty) {
                 app.sentToFile -= uri
                 doc.dirty = true // nothing was written; the edits are still unsaved, on screen or set aside
                 if (state.document === doc) dirty = true
+                host.saveFailed(doc, title, uri)
             }
             state.autosaveStatus = if (res != null) "done" else "failed"
             state.lastSaveTotalMs = msSince(startNs)
@@ -7352,6 +7364,102 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             onDone?.invoke()
         }
     }
+
+    // --- saves that could not be made ---
+
+    /** Efnotes: a document whose edits its file could not take: what it is called, and whether the storage is full. */
+    class Unsaved internal constructor(internal val doc: Any, val name: String, val full: Boolean)
+
+    /**
+     * Efnotes: what is waiting to be saved because its last save failed, the last to fail at the end. It
+     * is told on screen for as long as it is so, and tried again until it lands. Held by the primary editor.
+     */
+    var unsaved by mutableStateOf<List<Unsaved>>(emptyList())
+        private set
+
+    private var unsavedJob: kotlinx.coroutines.Job? = null
+
+    private fun saveFailed(doc: Any, title: String, uri: String) {
+        autosaveScope.launch {
+            val full = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { !hasRoomFor(uri) }
+            val dirty = (doc as? Document)?.dirty ?: (doc as? com.xnotes.core.infinite.InfiniteDocument)?.dirty
+            if (dirty != true) return@launch // saved, or its file deleted, meanwhile
+            tabsOrNull?.holding(doc)?.failed = true
+            unsaved = unsaved.filter { it.doc !== doc } + Unsaved(doc, DocumentKind.stripSuffix(title), full)
+            if (unsavedJob?.isActive != true) unsavedJob = autosaveScope.launch { saveUnsaved() }
+        }
+    }
+
+    private fun saveMade(doc: Any) {
+        if (unsaved.none { it.doc === doc }) return
+        unsaved = unsaved.filter { it.doc !== doc }
+        tabsOrNull?.landed(doc)
+    }
+
+    /** Efnotes: [parked] came back to its tab with edits its file could not take. */
+    internal fun unsavedIn(parked: Parked) {
+        val doc: Any = when (parked) {
+            is ParkedNote -> parked.document
+            is ParkedCanvas -> parked.document
+        }
+        if (unsaved.none { it.doc === doc }) saveFailed(doc, parked.name.orEmpty(), parked.path.orEmpty())
+    }
+
+    /** Tries what is [unsaved] again until none is, as [com.xnotes.core.util.SaveRetry] has it. */
+    private suspend fun saveUnsaved() {
+        suspend fun room() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { saveTmpDir.usableSpace }
+        val retry = com.xnotes.core.util.SaveRetry(room())
+        while (unsaved.isNotEmpty()) {
+            kotlinx.coroutines.delay(ROOM_CHECK_MS)
+            if (retry.due(ROOM_CHECK_MS, room())) unsaved.forEach { saveAgain(it.doc) }
+        }
+    }
+
+    /** Efnotes: what is [unsaved] is tried again now, as its notice asks. */
+    fun retryUnsaved() {
+        if (unsaved.isEmpty()) return
+        unsavedJob?.cancel() // it is only ever waiting: a write it began is a job of its own
+        unsavedJob = autosaveScope.launch {
+            unsaved.forEach { saveAgain(it.doc) }
+            saveUnsaved()
+        }
+    }
+
+    /** One more save of [doc], waited out, whether it is on screen or set aside; one nothing holds any more is let go of. */
+    private suspend fun saveAgain(doc: Any) {
+        for (pane in listOfNotNull(this, secondary)) {
+            if (pane.noteOpen && !pane.canvasOpen && pane.state.document === doc) {
+                pane.noteWriteJob?.join()
+                if (pane.autosaveUri == null || !pane.state.document.dirty) return saveMade(doc)
+                pane.flushAutosave()
+                pane.noteWriteJob?.join()
+                return
+            }
+            if (pane.canvasOpen && pane.infiniteOrNull?.document === doc) {
+                pane.canvasWriteJob?.join()
+                if (pane.canvasAutosaveUri == null || pane.infiniteOrNull?.document?.dirty != true) return saveMade(doc)
+                pane.flushCanvasAutosave()
+                pane.canvasWriteJob?.join()
+                return
+            }
+        }
+        val parked = tabsOrNull?.holding(doc)
+        val uri = parked?.path
+        when {
+            uri == null || !parked.dirty -> saveMade(doc)
+            parked is ParkedNote -> {
+                startNoteWrite(uri, parked.document.snapshot(), parked.name ?: parked.document.title, System.nanoTime(), parked.document)
+                noteWriteJob?.join()
+            }
+            parked is ParkedCanvas -> {
+                startCanvasWrite(uri, parked.document, parked.name ?: parked.document.title)
+                canvasWriteJob?.join()
+            }
+        }
+    }
+
+    /** Whether the storage has room for a save of the file at [uri]. IO. */
+    private fun hasRoomFor(uri: String): Boolean = saveTmpDir.usableSpace >= com.xnotes.core.util.SaveRetry.roomFor(fileSizeOf(uri))
 
     /** Efnotes: a save that lands with Home already up moves its file in the shelf's order, which was listed before it. */
     private fun listAfterSave() {
@@ -7394,10 +7502,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val startNs = System.nanoTime()
             val snapshot = state.document.snapshot() // main thread: its own page lists over the live items
             state.lastSaveSnapshotMs = msSince(startNs)
-            startNoteWrite(uri, snapshot, state.document.displayName ?: state.document.title, startNs) {
+            startNoteWrite(uri, snapshot, state.document.displayName ?: state.document.title, startNs, onDone = {
                 savingNote = false
                 onDone()
-            }
+            })
         }
     }
 
@@ -11728,6 +11836,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             doc, history.take(), kept.zoom, kept.scrollX, kept.scrollY, zoomLocked, noteViewOverrides,
             readOnly, searchQuery, autosaveUri != null, recorder,
         )
+        parked.write = noteWriteJob?.takeIf { it.isActive }
+        parked.failed = app.unsaved.any { it.doc === doc }
         openPdfTemp = null // the tab keeps the file now, and holds its PDF until the tabs let it go
         autosaveUri = null
         endReadOnly()
@@ -11744,6 +11854,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val recorder = recorderFor(canvas)
         AudioRecording.handOver(canvas, recorder)
         val parked = ParkedCanvas(doc, canvas.history.take(), canvas.zoomLocked, canvasAutosaveUri != null, recorder)
+        parked.write = canvasWriteJob?.takeIf { it.isActive }
+        parked.failed = app.unsaved.any { it.doc === doc }
         canvas.replaceDocument(com.xnotes.core.infinite.InfiniteDocument()) // its GPU geometry goes with it
         canvasAutosaveUri = null
         canvasOpen = false
@@ -11836,6 +11948,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             if (ok) {
                 invalidateThumb(uri)
                 saveLanded(doc, taken, uri)
+                saveMade(doc)
             } else {
                 if (wasDirty) doc.dirty = true
                 message = appContext.getString(R.string.err_save_note)
@@ -11863,7 +11976,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Whether the document on screen holds edits no autosave carries, so only a session keeps them across a restart. */
     val holdsUnsaved: Boolean
-        get() = noteOpen && holding && if (canvasOpen) infiniteOrNull?.document?.dirty == true && canvasAutosaveUri == null else state.document.dirty && autosaveUri == null
+        get() = noteOpen && holding && if (canvasOpen) infiniteOrNull?.document?.let { it.dirty && (canvasAutosaveUri == null || saveFailing(it)) } == true
+        else state.document.dirty && (autosaveUri == null || saveFailing(state.document))
+
+    /** Efnotes: whether the last save of [doc] could not be made. */
+    private fun saveFailing(doc: Any): Boolean = app.unsaved.any { it.doc === doc }
 
     /** Writes [parked], or with none the document on screen, as tab [id]'s session; the bytes go out off the main thread. */
     fun saveTabSession(id: Long, parked: Parked?) {

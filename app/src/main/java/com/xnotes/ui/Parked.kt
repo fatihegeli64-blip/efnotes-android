@@ -1,5 +1,8 @@
 package com.xnotes.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.xnotes.core.history.History
 import com.xnotes.core.infinite.InfiniteDocument
 import com.xnotes.core.model.AudioData
@@ -26,14 +29,32 @@ sealed class Parked(
     /** Whether it autosaved to its file while on screen, so closing it never needs to ask. */
     abstract val autosaved: Boolean
 
+    /** Efnotes: whether its last save could not be written: it stays set aside, whatever closes its tab, until one is. */
+    internal var failed by mutableStateOf(false)
+
+    /** Efnotes: the save that was going out as it was set aside; what it holds is only [dirty] again if that one fails. */
+    internal var write: kotlinx.coroutines.Job? = null
+
+    /** Efnotes: whether its file may still lack something of it that a save under way, or one tried again, is to put there. */
+    internal val owed: Boolean get() = autosaved && path != null && (dirty || write?.isActive == true)
+
     /** Whether closing or unloading it would lose edits, so the user is asked first. */
-    val needsSaving: Boolean get() = dirty && !autosaved && this is ParkedNote
+    val needsSaving: Boolean get() = dirty && (failed || (!autosaved && this is ParkedNote))
 
     /** A rough count of the heap it holds, for the tab memory budget. */
     abstract val bytes: Long
 
     /** Whether its tab's session already holds it, so a pause need not write it again: nothing changes it while parked. */
     internal var inSession = false
+
+    /** Whether it is [document] that waits here. */
+    internal abstract fun holds(document: Any): Boolean
+
+    /** Its file was deleted: nothing of it is left to save. */
+    internal abstract fun forget()
+
+    /** Its file is at [new] now, called [name] when that changed. */
+    internal abstract fun moved(new: String, name: String?)
 
     /** Whether a recording still goes on in it. */
     val recording: Boolean get() = AudioRecording.session?.owner === recorder
@@ -57,6 +78,9 @@ class ParkedNote internal constructor(
     override val name: String? get() = document.displayName
     override val dirty: Boolean get() = document.dirty
     override val bytes: Long = Footprint.of(document, undo.size)
+    override fun holds(document: Any) = document === this.document
+    override fun forget() { document.dirty = false; document.path = null }
+    override fun moved(new: String, name: String?) { document.path = new; name?.let { document.displayName = it } }
 }
 
 /** An infinite canvas set aside; it carries its own last view. */
@@ -71,6 +95,9 @@ class ParkedCanvas internal constructor(
     override val name: String? get() = document.displayName
     override val dirty: Boolean get() = document.dirty
     override val bytes: Long = Footprint.of(document.items, undo.size)
+    override fun holds(document: Any) = document === this.document
+    override fun forget() { document.dirty = false; document.path = null }
+    override fun moved(new: String, name: String?) { document.path = new; name?.let { document.displayName = it } }
 }
 
 /**

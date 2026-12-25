@@ -426,7 +426,8 @@ class OpenTabs internal constructor(private val app: Editor) {
             lru,
             bytes = { tabs[it]?.parked?.bytes ?: 0L },
             budget = app.tabBudget(),
-            kept = { id -> val p = tabs[id]?.parked; p == null || p.recording || (p.dirty && !p.needsSaving) || id in spared },
+            // Efnotes: one whose save failed is not asked about either; it stays until its file takes it.
+            kept = { id -> val p = tabs[id]?.parked; p == null || p.recording || p.failed || (p.dirty && !p.needsSaving) || id in spared },
             asks = { id -> tabs[id]?.parked?.needsSaving == true },
         )
         pick.unload.forEach(::unload)
@@ -488,6 +489,8 @@ class OpenTabs internal constructor(private val app: Editor) {
     private suspend fun bring(pane: Editor, id: Long): Boolean? {
         if (inPane[pane.pane] == id) return true
         val tab = tabs[id] ?: return false
+        // Efnotes: closed a moment ago, its save may still fail, which gives this tab the document back.
+        if (tab.parked == null) tab.uri?.let { settleLeaving(it) }
         expecting[pane.pane] = id
         heldPdfs.remove(id) // on screen the pane holds its PDF
         val parked = tab.parked
@@ -545,9 +548,16 @@ class OpenTabs internal constructor(private val app: Editor) {
         for (id in tabs.keys.toList()) {
             if (id in strip || id in inPane.values) continue
             val tab = tabs.remove(id) ?: continue
-            tab.parked?.let { app.dropParked(it) }
-            heldPdfs.remove(id)?.let { pdfs += it }
-            heldDocs.remove(id)?.let { releaseDocs(listOf(it)) }
+            val parked = tab.parked
+            if (parked != null && parked.owed) {
+                heldPdfs.remove(id)
+                heldDocs.remove(id)
+                leave(parked)
+            } else {
+                parked?.let { app.dropParked(it) }
+                heldPdfs.remove(id)?.let { pdfs += it }
+                heldDocs.remove(id)?.let { releaseDocs(listOf(it)) }
+            }
             if (tab.session) app.dropTabSession(id)
         }
         letGo(pdfs)
@@ -561,11 +571,59 @@ class OpenTabs internal constructor(private val app: Editor) {
         parked.path?.let { holdDoc(tab.id, it) }
     }
 
-    /** A document set aside for no tab: it goes, and its PDF may export. */
+    /** A document set aside for no tab: it goes once its file has all of it, and its PDF may export. */
     private fun drop(parked: Parked) {
+        if (parked.owed) leave(parked) else letGoOf(parked)
+    }
+
+    private fun letGoOf(parked: Parked) {
         app.dropParked(parked)
         pdfOf(parked)?.let { letGo(listOf(it)) }
         parked.path?.let { releaseDocs(listOf(it)) }
+    }
+
+    // --- saves that fail ---
+    // Efnotes: closing a tab used to let its document go as its last save went out. With the storage
+    // full that save failed, and the edits went with the document, unsaid.
+
+    /** Documents whose tabs have closed, kept until the save going out as they did is in the file. */
+    private val leaving = ArrayList<Parked>()
+
+    private fun leave(parked: Parked) {
+        leaving += parked
+        scope.launch {
+            parked.write?.join()
+            left(parked)
+        }
+    }
+
+    /** The save [parked] was closed on is over: it goes, or, its edits still unsaved, is a tab again. */
+    private fun left(parked: Parked) {
+        if (!leaving.remove(parked)) return
+        if (!parked.dirty) return letGoOf(parked)
+        parked.failed = true
+        app.unsavedIn(parked)
+        val uri = parked.path ?: return
+        val tab = tabFor(uri)?.takeIf { it.parked == null && paneOf(it.id) == null }
+            ?: newTab(uri, parked.name ?: app.string(R.string.untitled)).also { strip = strip.copy(order = strip.order + it.id) }
+        keep(tab, parked)
+    }
+
+    /** Waits for the save the document at [uri] was closed on, when one is still going out. */
+    private suspend fun settleLeaving(uri: String) {
+        val parked = leaving.firstOrNull { p -> p.path?.let { app.isSameDocument(it, uri) } == true } ?: return
+        parked.write?.join()
+        left(parked)
+    }
+
+    /** What holds [document] off screen, a tab or one on its way out; null when nothing does. */
+    internal fun holding(document: Any): Parked? = (tabs.values.mapNotNull { it.parked } + leaving).firstOrNull { it.holds(document) }
+
+    /** A save of [document], after one that failed, is in its file: with tabs off, the tab that kept it closes. */
+    internal fun landed(document: Any) {
+        val parked = holding(document) ?: return
+        parked.failed = false
+        if (!enabled) closeHidden()
     }
 
     // --- PDF exports ---
@@ -648,6 +706,7 @@ class OpenTabs internal constructor(private val app: Editor) {
      * holds edits its file could not take.
      */
     internal suspend fun handOver(uri: String): Boolean = busy.withLock {
+        settleLeaving(uri)
         val tab = tabFor(uri) ?: return@withLock true
         if (paneOf(tab.id) != null) return@withLock false
         val parked = tab.parked
@@ -713,15 +772,12 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     /** Files [matches] picks were deleted: their tabs close, with nothing left to save. */
     internal fun deleted(matches: (String) -> Boolean) {
+        for (p in leaving) if (p.path?.let(matches) == true) p.forget()
         val ids = strip.order.filter { id -> tabs[id]?.uri?.let(matches) == true }
         if (ids.isEmpty()) return
         for (id in ids) {
             val tab = tabs[id] ?: continue
-            when (val p = tab.parked) {
-                is ParkedNote -> { p.document.dirty = false; p.document.path = null }
-                is ParkedCanvas -> { p.document.dirty = false; p.document.path = null }
-                null -> Unit
-            }
+            tab.parked?.forget()
             tab.uri = null
             tab.session = false
             app.dropTabSession(id)
@@ -731,6 +787,7 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     /** A file moved from [old] to [new], renamed [name] when it was: its tab and its document follow it. */
     internal fun moved(old: String, new: String, name: String?) {
+        for (p in leaving) if (p.path?.let { it == old || app.isSameDocument(it, old) } == true) p.moved(new, name)
         for (tab in tabs.values) {
             val uri = tab.uri ?: continue
             if (uri != old && !app.isSameDocument(uri, old)) continue
@@ -738,11 +795,7 @@ class OpenTabs internal constructor(private val app: Editor) {
             name?.let { tab.name = it }
             if (tab.id in heldPdfs) heldPdfs[tab.id] = new
             if (tab.id in heldDocs) holdDoc(tab.id, new)
-            when (val p = tab.parked) {
-                is ParkedNote -> { p.document.path = new; name?.let { p.document.displayName = it } }
-                is ParkedCanvas -> { p.document.path = new; name?.let { p.document.displayName = it } }
-                null -> paneOf(tab.id)?.followMove(uri, new, name)
-            }
+            tab.parked?.moved(new, name) ?: paneOf(tab.id)?.followMove(uri, new, name)
         }
     }
 
@@ -761,7 +814,7 @@ class OpenTabs internal constructor(private val app: Editor) {
             val parked = tab.parked
             val pane = paneOf(id)
             val needs = when {
-                parked != null -> parked.dirty && !parked.autosaved
+                parked != null -> parked.dirty && (!parked.autosaved || parked.failed)
                 pane != null -> pane.pane == Pane.SECONDARY && pane.holdsUnsaved
                 else -> tab.session
             }

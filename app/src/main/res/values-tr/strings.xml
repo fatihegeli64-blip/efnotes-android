@@ -623,6 +623,12 @@
     <string name="unsaved_changes">Kaydedilmemiş değişiklikler</string>
     <string name="discard">Kaydetme</string>
     <string name="err_save_note">Defter kaydedilemedi.</string>
+    <string name="unsaved_named">“%1$s” kaydedilemedi</string>
+    <string name="unsaved_full">Cihazda yer kalmadı. Yer açınca kendiliğinden kaydedilecek; o zamana kadar uygulamayı kapatma.</string>
+    <string name="unsaved_other">Yeniden deneniyor. Kaydedilene kadar uygulamayı kapatma.</string>
+    <string name="unsaved_short">Kaydedilemedi</string>
+    <string name="free_up_space">Yer aç</string>
+    <string name="try_again">Yeniden dene</string>
     <string name="exported_pdf">PDF olarak kaydedildi.</string>
     <string name="exported_some_pdfs">%2$d PDF\'nin %1$d tanesi kaydedildi.</string>
     <string name="no_notes_to_export">Kaydedilecek defter yok.</string>

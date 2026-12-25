@@ -661,6 +661,13 @@
     <string name="unsaved_changes">Unsaved changes</string>
     <string name="discard">Don\'t save</string>
     <string name="err_save_note">Could not save the note.</string>
+    <!-- A notice that stays up while a document cannot be saved: its name, why, and what its button does -->
+    <string name="unsaved_named">“%1$s” is not saved</string>
+    <string name="unsaved_full">There is no room left on the device. It will be saved by itself once there is; do not close the app until then.</string>
+    <string name="unsaved_other">It is being tried again. Do not close the app until it is saved.</string>
+    <string name="unsaved_short">Not saved</string>
+    <string name="free_up_space">Free up space</string>
+    <string name="try_again">Try again</string>
     <string name="exported_pdf">Exported to PDF.</string>
     <string name="exported_some_pdfs">Exported %1$d of %2$d PDFs.</string>
     <string name="no_notes_to_export">No notes to export.</string>
