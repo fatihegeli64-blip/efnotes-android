@@ -612,11 +612,9 @@ final class Tasarim extends Ortak {
         for (String k : new String[]{"Renk örnekleri", "Tayf", "Hex", "R", "G", "B", "Ekrandan renk seç"}) if (!s.var(k)) yok.append(k).append("; ");
         de("renk-iki-sekme", t != null && h1 != null && g == null && yok.length() == 0, "olmayan", yok.toString());
         if (t == null || h1 == null) { menuKapat(); return; }
-        // Karenin solu önceki rengin solu, eni 260 dp; altı Hex yazısının 28 dp üstünde.
-        Surucu.Dugum onceki = s.bul("Önceki renk");
-        if (onceki == null) { de("renk-onceki", false, "ekran", adlar()); menuKapat(); return; }
-        int sol = onceki.r.left;
-        float dp = 270 / 160f, en = 260 * dp, alt = h1.r.top - 28 * dp, ust = alt - en;
+        // Menüler ekranın beşte dördü boyda çizilir. Karenin solu Hex yazısının 59 dp solunda, altı 28 dp üstünde; eni 260 dp.
+        float dp = 270 / 160f * .8f, en = 260 * dp, alt = h1.r.top - 28 * dp, ust = alt - en;
+        int sol = Math.round(h1.r.left - 59 * dp);
         s.not("renk-kare", sol + "," + Math.round(ust) + " " + Math.round(sol + en) + "," + Math.round(alt));
         int[][] beklenen = {{0, 5, 255, 0, 0}, {8, 5, 0, 79, 255}, {4, 5, 39, 255, 0}, {12, 12, 0, 0, 0}, {0, 12, 255, 255, 255}};
         StringBuilder iz = new StringBuilder(); boolean hepsi = true;

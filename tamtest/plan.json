@@ -2,11 +2,6 @@
   "apk_calismasi": "51773092225",
   "isler": [
     {"ad": "renk-1", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum renk"},
-    {"ad": "renk-2", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum renk"},
-    {"ad": "tasarim-araclar", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum araclar"},
-    {"ad": "tasarim-secim", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum secim"},
-    {"ad": "raf-renk", "is": "yeniraf", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum renk"},
-    {"ad": "raf-kapak", "is": "yeniraf", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kapak"},
-    {"ad": "rastgele", "is": "rastgele", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e tohum 154 -e adim 500"}
+    {"ad": "renk-2", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum renk"}
   ]
 }
