@@ -224,7 +224,7 @@ final class Surucu {
 
     /** Çubuktaki düğmelerin altında yazan kısa adlar; ekranı okuyan servis yalnız bunları görür. */
     static final java.util.Map<String, String> KISA = new java.util.HashMap<>();
-    static { String[] k = {"Stickerlar", "Sticker", "Boşluk ekle", "Boşluk", "Alıntı al", "Alıntı", "Geçici kalem", "Geçici", "Metin kutusu", "Kutu", "Kilit açık", "Kilit", "Kilitli", "Kilit"}; for (int i = 0; i < k.length; i += 2) KISA.put(k[i], k[i + 1]); }
+    static { String[] k = {"Stickerlar", "Sticker", "Boşluk ekle", "Boşluk", "Alıntı al", "Alıntı", "Geçici kalem", "Geçici", "Metin kutusu", "Kutu", "Kilit açık", "Kilit", "Kilitli", "Kilit", "Yapışkan not", "Not"}; for (int i = 0; i < k.length; i += 2) KISA.put(k[i], k[i + 1]); }
     static final java.util.Set<String> CUBUK = new HashSet<>(Arrays.asList("Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Yapışkan not", "Kilit", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Ekle", "Resim", "Geri al", "Yinele", "Ara", "Defter ayarları", "Kütüphane", "Sayfalar"));
 
     /** Defterde çubuğun altında açık bir menü var mı: boş sayfada yazı taşıyan düğüm olmaz (yakınlık yüzdesi ve sayfa numarası dışında). */

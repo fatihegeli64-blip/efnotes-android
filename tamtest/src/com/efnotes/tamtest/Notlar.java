@@ -281,7 +281,7 @@ final class Notlar extends Ortak {
         int n = ek.sayfalar(K).length();
         s.cubukta("Defter ayarları"); s.dokunAd("Defter ayarları", 2000); s.bekle("Kâğıt", 4000); bekle(400);
         ustteki("Sayfa ekle"); s.bekle("Tüm şablonlar", 3000); ustteki("Tüm şablonlar"); s.bekle("Cornell", 5000); bekle(1500);
-        String[] yeni = {"Yıl planı", "Alışkanlık takibi", "Öğün planı", "Bütçe", "Okuma günlüğü", "Ruh hâli"};
+        String[] yeni = {"Yıl planı", "Alışkanlık", "Öğün planı", "Bütçe", "Okuma günlüğü", "Ruh hâli"};
         java.util.Set<String> gorulen = new java.util.TreeSet<>();
         Surucu.Dugum kor = s.sonuncu("Cornell");
         for (int i = 0; i < 6; i++) {
@@ -291,7 +291,7 @@ final class Notlar extends Ortak {
             s.kaydir(kor.x(), h * .62f, kor.x(), h * .44f, 300); bekle(900);
         }
         de("listede-alti-sablon", gorulen.size() == yeni.length, "gorulen", gorulen.toString());
-        boolean v = ustteki("Alışkanlık takibi"); bekle(2500); menuKapat(); s.resim("aliskanlik-sayfasi");
+        boolean v = ustteki("Alışkanlık"); bekle(2500); menuKapat(); s.resim("aliskanlik-sayfasi");
         int m = 0; for (int i = 0; i < 12 && m != n + 1; i++) { bekle(700); m = ek.sayfalar(K).length(); }
         de("sablonla-sayfa-eklenir", v && m == n + 1 && ek.dosyadaGecer(K, "com.efnotes.habit-tracker"), "once", n, "sonra", m);
         // Bu sayfa çizgice yoğundur: yazma, yakınlaştırma ve çevirme düz sayfadakine göre ne tutuyor.

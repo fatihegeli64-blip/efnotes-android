@@ -2,12 +2,7 @@
   "apk_calismasi": "51803143550",
   "isler": [
     {"ad": "not", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum not"},
-    {"ad": "not-gecici", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum gecici"},
     {"ad": "not-sablon", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum sablon"},
-    {"ad": "not-hiz", "is": "notlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e bolum hiz"},
-    {"ad": "kalem-tuval", "is": "kalemler", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum tuval"},
-    {"ad": "araclar", "is": "araclar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-    {"ad": "sticker", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-    {"ad": "rastgele-22", "is": "rastgele", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e tohum 22 -e adim 500"}
+    {"ad": "not-hiz", "is": "notlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e bolum hiz"}
   ]
 }
