@@ -59,6 +59,7 @@ final class Senaryolar {
             case "pencereyeri": pencereYeri(s); break;
             case "altayar": new Alt(s).ayarSayfalari(); break;
             case "deneme": deneme(s); break;
+            case "denetim": new Denetim(s).kos(a.getString("bolum", ""), a); break;
             default: throw new IllegalArgumentException("Bilinmeyen senaryo: " + is);
         }
     }

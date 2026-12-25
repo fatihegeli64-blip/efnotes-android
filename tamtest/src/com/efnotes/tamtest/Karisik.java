@@ -310,8 +310,13 @@ final class Karisik extends Ortak {
 
     /** Tohumu belli rastgele kullanıcı; her on adımda bir içerik dosyadan doğrulanır. */
     void rastgele(long tohum, int adimSayisi) {
-        r = new java.util.Random(tohum);
         hazirla(KITAP);
+        rastgeleHazir(tohum, adimSayisi);
+    }
+
+    /** [rastgele]'nin kendisi, kitaplık [KITAP] ile hazırken. */
+    void rastgeleHazir(long tohum, int adimSayisi) {
+        r = new java.util.Random(tohum);
         baslat(KITAP);
         s.not("bellek-bas", s.bellek());
         int dogru = 0, bakilan = 0;

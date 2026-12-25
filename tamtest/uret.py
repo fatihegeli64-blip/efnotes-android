@@ -80,3 +80,84 @@ if len(sys.argv) > 2 and sys.argv[2] == "fotoagir":
             lambda i, w, h: [30 + i * 30, 60 + i * 35, 1000, 1000 * h / w])
 if len(sys.argv) > 2 and sys.argv[2] in ("resimsayfa", "onmadde"):
     galeri(sys.argv[1])
+
+# ---- yayın denetimi: çizgi kademeleri, on defter, PDF'ler ve bozuk dosyalar ----
+
+def pdf_yaz(yol, sayfalar, resimler=None, sifre=None):
+    """Kütüphanesiz PDF: her sayfa bir içerik akışı, istenirse bir JPEG zemin."""
+    n = len(sayfalar)
+    nes = [b"", b""]
+    kids = []
+    for i, icerik in enumerate(sayfalar):
+        ic = icerik.encode("latin-1")
+        res = b"/Font << /F1 3 0 R >>"
+        if resimler:
+            j, w, h = resimler[i]
+            res += b" /XObject << /R %d 0 R >>" % (4 + len(nes) - 2)
+            nes.append(b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % (w, h, len(j)) + j + b"\nendstream")
+            ic = b"q 595 0 0 842 0 0 cm /R Do Q\n" + ic
+        nes.append(b"<< /Length %d >>\nstream\n" % len(ic) + ic + b"\nendstream")
+        kids.append(4 + len(nes) - 2)
+        nes.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << " + res + b" >> /Contents %d 0 R >>" % (4 + len(nes) - 3))
+    hep = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Count %d /Kids [" % n + b" ".join(b"%d 0 R" % k for k in kids) + b"] >>", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"] + nes[2:]
+    with open(yol, "wb") as f:
+        f.write(b"%PDF-1.5\n%\xe2\xe3\xcf\xd3\n")
+        yer = []
+        for i, x in enumerate(hep, 1):
+            yer.append(f.tell())
+            f.write(b"%d 0 obj\n" % i + x + b"\nendobj\n")
+        s = f.tell()
+        f.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(hep) + 1) + b"".join(b"%010d 00000 n \n" % y for y in yer))
+        f.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(hep) + 1, s))
+    print(yol, n, "sayfa", os.path.getsize(yol), "bayt")
+
+def metin(i, satir=34):
+    return "BT /F1 15 Tf 50 780 Td 21 TL " + " ".join("(Sayfa %d satir %d: deneme metni, uzunca bir cumle burada durur.) Tj T*" % (i, k) for k in range(satir)) + " ET"
+
+def denetim(d):
+    import io
+    import numpy as np
+    from PIL import Image
+    r = random.Random(11)
+    for n in (500, 2000, 6000, 10000, 20000):
+        defter(f"{d}/Cizgi{n}.efnotes", [yazi(r, 40), yazi(r, 40), yazi(r, n), yazi(r, 40), yazi(r, 40), yazi(r, 40)])
+    for i in range(10):
+        defter(f"{d}/On{i}.efnotes", [yazi(r, 120) for _ in range(30)])
+    pdf_yaz(f"{d}/CokSayfa.pdf", [metin(i) for i in range(1, 1001)])
+    g = np.random.default_rng(3)
+    res = []
+    for i in range(300):
+        kum = g.normal(0, 16, (438, 310, 3)).repeat(4, 0).repeat(4, 1)
+        a = np.clip(kum + np.array([205 + i % 40, 215, 225 - i % 50]), 0, 255).astype(np.uint8)
+        b = io.BytesIO()
+        Image.fromarray(a).save(b, "JPEG", quality=80)
+        res.append((b.getvalue(), a.shape[1], a.shape[0]))
+    pdf_yaz(f"{d}/BuyukBelge.pdf", [metin(i) for i in range(1, 301)], res)
+    b = f"{d}/bozuk"
+    os.makedirs(b, exist_ok=True)
+    pdf_yaz(f"{b}/Kesik.pdf", [metin(i) for i in range(1, 9)])
+    ham = open(f"{b}/Kesik.pdf", "rb").read()
+    open(f"{b}/Kesik.pdf", "wb").write(ham[: len(ham) // 3])
+    open(f"{b}/Bos.pdf", "wb").close()
+    open(f"{b}/Yalanci.pdf", "w").write("Bu bir PDF degil.\n" * 50)
+    from pypdf import PdfReader, PdfWriter
+    w = PdfWriter()
+    for p in PdfReader(io.BytesIO(ham)).pages:
+        w.add_page(p)
+    w.encrypt("parola", algorithm="RC4-128")
+    w.write(f"{b}/Parolali.pdf")
+    open(f"{b}/BosDefter.efnotes", "wb").close()
+    k = open(f"{d}/Kucuk0.efnotes", "rb").read()
+    open(f"{b}/KesikDefter.efnotes", "wb").write(k[: len(k) // 2])
+    open(f"{b}/YalanciDefter.efnotes", "w").write("Bu bir defter degil.\n" * 50)
+    m = json.loads(zipfile.ZipFile(f"{d}/Kucuk0.efnotes").read("manifest.json"))
+    def paket(ad, metin_):
+        with zipfile.ZipFile(f"{b}/{ad}.efnotes", "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.json", metin_)
+    paket("BozukIcerik", json.dumps(m)[: 20000])
+    paket("YeniSurum", json.dumps({**m, "version": 99, "gelecek": {"bilinmeyen": [1, 2, 3]}}))
+    m["pages"][0]["items"].append({"kind": "image", "asset": "assets/image-000.png", "rect": [100, 500, 400, 300], "src_w": 400, "src_h": 300})
+    paket("EksikResim", json.dumps(m))
+
+if len(sys.argv) > 2 and sys.argv[2] in ("denetim", "yeniden"):
+    denetim(sys.argv[1])

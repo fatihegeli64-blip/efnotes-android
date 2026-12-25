@@ -70,6 +70,7 @@ jobs:
           EMU_EK: ${{ matrix.is.emu || '-gpu guest -cores 4' }}
         run: |
           [[ "${{ matrix.is.is }}" = foto* || "${{ matrix.is.is }}" = resimsayfa || "${{ matrix.is.is }}" = onmadde ]] && { python3 -c "import PIL, numpy" 2>/dev/null || pip install -q --break-system-packages pillow numpy; }
+          [[ "${{ matrix.is.is }}" = denetim || "${{ matrix.is.is }}" = yeniden ]] && pip install -q --break-system-packages pillow numpy pypdf
           [ -f tamtest/uret.py ] && python3 tamtest/uret.py tamtest/veri "${{ matrix.is.is }}"
           tamtest/kos.sh "${{ matrix.is.is }}" "$(ls apk/*.apk)" "$PWD/surucu.apk" "$PWD/sonuc" "${{ matrix.is.sure }}"
       - name: Sonuçları günlüğe yaz

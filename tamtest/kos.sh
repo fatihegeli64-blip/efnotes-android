@@ -49,6 +49,9 @@ adb shell cmd locale set-app-locales $PKT --user 0 --locales tr-TR
 adb shell "wm size; wm density; getprop ro.build.version.release; dumpsys package $PKT | grep -E 'versionName|versionCode'" | tee "$C/cihaz.txt"
 lscpu | grep -m1 "Model name" | tee -a "$C/cihaz.txt"
 [ -d "$HERE/veri" ] && SN=300 adb push "$HERE/veri" /data/local/tmp/ > /dev/null
+# Üstüne güncelleme denemesi: yeni sürüm cihazda hazır bekler, sürücü kurar.
+A2=$(ls "$HERE"/../apk2/*.apk 2>/dev/null | head -1)
+[ -n "$A2" ] && SN=240 adb push "$A2" /data/local/tmp/apk2.apk > /dev/null
 sleep 8
 adb logcat -c; adb logcat -G 16M
 SN=21000 adb logcat -v time > "$C/logcat.txt" 2>&1 &
@@ -82,6 +85,29 @@ B=$(date +%s)
 if [ "$IS" = pencereolc ]; then
   A2=$(ls "$HERE"/../apk2/*.apk 2>/dev/null | head -1)
   KEZ=${KEZ:-4} HAL=${EK:-kur,gun,tam} timeout "$SURE" python3 "$HERE/olc_pencere.py" "$C" "$SURUCU" ${A2:+eski="$A2"} yeni="$APK" 2>&1 | tee "$C/sonuc.txt"
+elif [ "$IS" = yeniden ]; then
+  # Cihazın kendisi yeniden başlar: sürücü yazar ve kapatır, açılınca ikinci sürücü kalanı denetler. Nöbetçi araya girmesin.
+  kill $NOB 2>/dev/null
+  for t in 0 1 2 3 4 5 6 7; do
+    ON=$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
+    SN=420 adb shell am instrument -w -e is denetim -e bolum yeniden-yaz -e tur $t com.efnotes.tamtest/.Kosucu >> "$C/sonuc.txt" 2>&1
+    de "tur $t: kapandı"
+    for i in $(seq 1 150); do
+      sleep 2
+      if ! kill -0 $EMU 2>/dev/null; then
+        de "emülatör süreci bitti, aynı diskle yeniden açılıyor"
+        emulator -avd tam -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics $EMU_EK $KAMERA >> "$C/emulator.log" 2>&1 &
+        EMU=$!; sleep 8
+      fi
+      SIM=$(SN=10 adb shell cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r')
+      [ -n "$SIM" ] && [ "$SIM" != "$ON" ] && [ "$(SN=10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+    done
+    de "tur $t: açıldı ($i)"
+    adb root > /dev/null; sleep 4; adb wait-for-device; sleep 10
+    adb shell "input keyevent 82; wm dismiss-keyguard; settings put system screen_off_timeout 1800000; svc power stayon true"
+    SN=21000 adb logcat -v time >> "$C/logcat.txt" 2>&1 &
+    SN=420 adb shell am instrument -w -e is denetim -e bolum yeniden-bak -e tur $t com.efnotes.tamtest/.Kosucu >> "$C/sonuc.txt" 2>&1
+  done
 else
 SN="$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu > "$C/sonuc.txt" 2>&1
 fi

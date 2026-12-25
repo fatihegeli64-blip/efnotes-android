@@ -2,468 +2,158 @@
  "apk_calismasi": "51811845063",
  "isler": [
   {
-   "ad": "profil-7gun",
-   "is": "profil",
-   "sure": "19500",
-   "ek": "-e dakika 12"
+   "ad": "dolu",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum dolu"
   },
   {
-   "ad": "ackapa-1000",
-   "is": "ackapa",
-   "sure": "19500",
-   "ek": "-e tur 1000"
+   "ad": "yeniden",
+   "is": "yeniden",
+   "sure": "7200"
   },
   {
-   "ad": "rastgele-311",
-   "is": "rastgele",
-   "sure": "14400",
-   "ek": "-e tohum 311 -e adim 750"
+   "ad": "guncelleme",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum guncelleme",
+   "apk": "51779517542",
+   "apk2": "51811845063"
   },
   {
-   "ad": "rastgele-312",
-   "is": "rastgele",
-   "sure": "14400",
-   "ek": "-e tohum 312 -e adim 750"
+   "ad": "yazarken",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum yazarken"
   },
   {
-   "ad": "rastgele-313",
-   "is": "rastgele",
-   "sure": "14400",
-   "ek": "-e tohum 313 -e adim 750"
-  },
-  {
-   "ad": "rastgele-314",
-   "is": "rastgele",
-   "sure": "14400",
-   "ek": "-e tohum 314 -e adim 750"
-  },
-  {
-   "ad": "senaryo-1",
-   "is": "senaryo",
-   "sure": "14400",
-   "ek": "-e tur 25 -e tohum 17"
-  },
-  {
-   "ad": "senaryo-2",
-   "is": "senaryo",
-   "sure": "14400",
-   "ek": "-e tur 25 -e tohum 111"
-  },
-  {
-   "ad": "senaryo-3",
-   "is": "senaryo",
-   "sure": "14400",
-   "ek": "-e tur 25 -e tohum 222"
-  },
-  {
-   "ad": "senaryo-4",
-   "is": "senaryo",
-   "sure": "14400",
-   "ek": "-e tur 25 -e tohum 333"
-  },
-  {
-   "ad": "siki-15",
-   "is": "sikirastgele",
+   "ad": "disaaktar",
+   "is": "denetim",
    "sure": "7200",
-   "ek": "-e tohum 15 -e adim 200"
+   "ek": "-e bolum disaaktar"
   },
   {
-   "ad": "siki-87",
-   "is": "sikirastgele",
-   "sure": "7200",
-   "ek": "-e tohum 87 -e adim 200"
-  },
-  {
-   "ad": "buyuk",
-   "is": "buyuk",
+   "ad": "kademe-1",
+   "is": "denetim",
    "sure": "9000",
+   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000"
+  },
+  {
+   "ad": "kademe-2",
+   "is": "denetim",
+   "sure": "9000",
+   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000"
+  },
+  {
+   "ad": "kademe-tamekran",
+   "is": "denetim",
+   "sure": "9000",
+   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi10000",
    "ekran": "1200 1920 270"
   },
   {
-   "ad": "kayip",
-   "is": "kayip",
-   "sure": "5400"
+   "ad": "cevir100",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum cevir100"
   },
   {
-   "ad": "yarimkayit",
-   "is": "yarimkayit",
-   "sure": "5400"
+   "ad": "cizim",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum cizim"
   },
   {
-   "ad": "kesinti",
-   "is": "kesinti",
-   "sure": "5400"
+   "ad": "isabet",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum isabet"
   },
   {
-   "ad": "oturum",
-   "is": "oturum",
-   "sure": "5400"
+   "ad": "geriagir",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum geriagir"
   },
   {
-   "ad": "baskakitap",
-   "is": "baskakitap",
-   "sure": "5400"
+   "ad": "pdf",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum pdf"
   },
   {
-   "ad": "arkaplan",
+   "ad": "bozuk",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum bozuk"
+  },
+  {
+   "ad": "cevrimdisi",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum cevrimdisi"
+  },
+  {
+   "ad": "boyut",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum boyut"
+  },
+  {
+   "ad": "saat-60",
+   "is": "denetim",
+   "sure": "7200",
+   "ek": "-e bolum saat -e dakika 60"
+  },
+  {
+   "ad": "ondefter",
+   "is": "denetim",
+   "sure": "14400",
+   "ek": "-e bolum ondefter -e adim 400"
+  },
+  {
+   "ad": "maymun-1",
+   "is": "denetim",
+   "sure": "7200",
+   "ek": "-e bolum maymun -e tohum 1"
+  },
+  {
+   "ad": "maymun-2",
+   "is": "denetim",
+   "sure": "7200",
+   "ek": "-e bolum maymun -e tohum 2"
+  },
+  {
+   "ad": "maymun-3",
+   "is": "denetim",
+   "sure": "7200",
+   "ek": "-e bolum maymun -e tohum 3"
+  },
+  {
+   "ad": "azbellek-saat",
+   "is": "denetim",
+   "sure": "7200",
+   "ek": "-e bolum saat -e dakika 60",
+   "bellek": "2048"
+  },
+  {
+   "ad": "azbellek-pdf",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum pdf",
+   "bellek": "2048"
+  },
+  {
+   "ad": "azbellek-buyuk",
+   "is": "buyuk",
+   "sure": "5400",
+   "bellek": "2048"
+  },
+  {
+   "ad": "azbellek-arkaplan",
    "is": "arkaplan",
-   "sure": "5400"
-  },
-  {
-   "ad": "gerial",
-   "is": "gerial",
-   "sure": "5400"
-  },
-  {
-   "ad": "kanit",
-   "is": "kanit",
-   "sure": "5400"
-  },
-  {
-   "ad": "ek",
-   "is": "ek",
    "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "araclar",
-   "is": "araclar",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "sayfalar",
-   "is": "sayfalar",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "kitaplik",
-   "is": "kitaplik",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "menukitaplik",
-   "is": "menukitaplik",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "menudefter",
-   "is": "menudefter",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "altkitaplik",
-   "is": "altkitaplik",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "altayar",
-   "is": "altayar",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ayardayanik",
-   "is": "ayardayanik",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "navigasyon",
-   "is": "navigasyon",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "duzeltme",
-   "is": "duzeltme",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "etki",
-   "is": "etki",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "pencere",
-   "is": "pencere",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "masa",
-   "is": "masa",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "cekme",
-   "is": "cekme",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "onmadde",
-   "is": "onmadde",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "yazi",
-   "is": "yazi",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "resimsayfa",
-   "is": "resimsayfa",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "foto",
-   "is": "foto",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "fotoagir",
-   "is": "fotoagir",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "kesif",
-   "is": "kesif",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ekkanit",
-   "is": "ekkanit",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "altdefter",
-   "is": "altdefter",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
-  },
-  {
-   "ad": "solmenu",
-   "is": "solmenu",
-   "sure": "2700",
-   "ekran": "1200 1920 270",
-   "ek": "-e tur 100"
-  },
-  {
-   "ad": "acilis",
-   "is": "acilis",
-   "sure": "1800",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ayar-cubuk",
-   "is": "ayarlar",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e sayfa Araç_çubuğu,Kalem"
-  },
-  {
-   "ad": "ayar-dokunma",
-   "is": "ayarlar",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"
-  },
-  {
-   "ad": "ayar-gorunum",
-   "is": "ayarlar",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e sayfa Görünüm"
-  },
-  {
-   "ad": "ayar-dosya",
-   "is": "ayarlar",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"
-  },
-  {
-   "ad": "ayar-yeni",
-   "is": "ayarlar",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e sayfa Yeni_defterler,Metin_ve_kod"
-  },
-  {
-   "ad": "tasarim-bos",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum bos"
-  },
-  {
-   "ad": "tasarim-ayar",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum ayar"
-  },
-  {
-   "ad": "tasarim-panel",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum panel"
-  },
-  {
-   "ad": "tasarim-icindekiler",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum icindekiler"
-  },
-  {
-   "ad": "tasarim-ajanda",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum ajanda"
-  },
-  {
-   "ad": "tasarim-cetvel",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum cetvel"
-  },
-  {
-   "ad": "tasarim-araclar",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum araclar"
-  },
-  {
-   "ad": "tasarim-secim",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum secim"
-  },
-  {
-   "ad": "tasarim-tuval",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum tuval"
-  },
-  {
-   "ad": "tasarim-renk",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum renk"
-  },
-  {
-   "ad": "raf-menu",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum menu"
-  },
-  {
-   "ad": "raf-gorunum",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum gorunum"
-  },
-  {
-   "ad": "raf-klasor",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum klasor"
-  },
-  {
-   "ad": "raf-secim",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum secim"
-  },
-  {
-   "ad": "raf-kapak",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum kapak"
-  },
-  {
-   "ad": "raf-ajanda",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum ajanda"
-  },
-  {
-   "ad": "raf-renk",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum renk"
-  },
-  {
-   "ad": "raf-nokta",
-   "is": "yeniraf",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum nokta"
-  },
-  {
-   "ad": "telefon-kesif",
-   "is": "kesif",
-   "sure": "5400",
-   "ekran": "1080 2340 420"
-  },
-  {
-   "ad": "telefon-ek",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1080 2340 420"
-  },
-  {
-   "ad": "android-api29",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "29"
-  },
-  {
-   "ad": "android-api31",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "31"
-  },
-  {
-   "ad": "android-api35",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "35"
+   "bellek": "2048"
   }
  ]
 }
