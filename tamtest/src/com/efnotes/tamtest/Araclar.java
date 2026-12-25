@@ -240,7 +240,7 @@ final class Araclar extends Ortak {
         Surucu.Dugum etiket = null, enYakin = null;
         for (Surucu.Dugum d : l) if (Surucu.uyar(d, "Sayfa " + no) && d.sinif.endsWith("View") && d.r.height() > 120) { etiket = d; break; }
         // Listenin üstünde kalan satırın düğmesi sekmelerin altındadır: ona basmak sekme değiştirir.
-        for (Surucu.Dugum d : l) if (Surucu.uyar(d, "Sayfa seçenekleri") && d.r.top > 250) { if (etiket == null) { enYakin = d; break; } if (enYakin == null || Math.abs(d.y() - etiket.r.bottom) + Math.abs(d.x() - etiket.x()) < Math.abs(enYakin.y() - etiket.r.bottom) + Math.abs(enYakin.x() - etiket.x())) enYakin = d; }
+        for (Surucu.Dugum d : l) if (Surucu.uyar(d, "Sayfa seçenekleri") && d.r.top > 360) { if (etiket == null) { enYakin = d; break; } if (enYakin == null || Math.abs(d.y() - etiket.r.bottom) + Math.abs(d.x() - etiket.x()) < Math.abs(enYakin.y() - etiket.r.bottom) + Math.abs(enYakin.x() - etiket.x())) enYakin = d; }
         if (enYakin == null) { s.dok("sayfa-secenek-yok"); return false; }
         s.dokun(enYakin.x(), enYakin.y());
         bekle(450);
