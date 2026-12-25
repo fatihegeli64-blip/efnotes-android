@@ -1,13 +1,13 @@
 {
-  "apk_calismasi": "51793683382",
+  "apk_calismasi": "51803143550",
   "isler": [
-    {"ad": "kalem-iz", "is": "kalemler", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e bolum iz"},
-    {"ad": "kalem-kursun", "is": "kalemler", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kursun"},
+    {"ad": "not", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum not"},
+    {"ad": "not-gecici", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum gecici"},
+    {"ad": "not-sablon", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum sablon"},
+    {"ad": "not-hiz", "is": "notlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e bolum hiz"},
     {"ad": "kalem-tuval", "is": "kalemler", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum tuval"},
-    {"ad": "kalem-yukselt", "is": "kalemler", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum yukselt"},
-    {"ad": "ayar-cubuk", "is": "ayarlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e sayfa Araç_çubuğu,Kalem"},
     {"ad": "araclar", "is": "araclar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-    {"ad": "temel", "is": "temel", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-    {"ad": "rastgele-21", "is": "rastgele", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e tohum 21 -e adim 500"}
+    {"ad": "sticker", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
+    {"ad": "rastgele-22", "is": "rastgele", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e tohum 22 -e adim 500"}
   ]
 }

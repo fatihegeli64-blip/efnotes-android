@@ -22,6 +22,9 @@ final class Araclar extends Ortak {
         bekle(400);
         // Klavyesi de açık olan menüde ilk Geri yalnız klavyeyi indirir.
         for (int i = 0; i < 3 && menuAcik(); i++) { s.geri(); bekle(450); }
+        // Elde olan araca basmak menüsünü açar; meşgul emülatörde menü geç gelir ve ilk çizginin dokunuşu onu kapatmakla geçer.
+        bekle(700);
+        for (int i = 0; i < 3 && menuAcik(); i++) { s.geri(); bekle(450); }
         return d;
     }
 
