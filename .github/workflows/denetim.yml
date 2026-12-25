@@ -1,4 +1,4 @@
-# Yayın denetimi: lint, birim testleri, bağımlılıklar ve hazır APK'nın içi. Kod değiştirmez, APK yayımlamaz; sonuçlar günlükte.
+# Yayın denetimi: lint, birim testleri ve bağımlılıklar. Kod değiştirmez, APK yayımlamaz; sonuçlar günlükte.
 name: Denetim
 on:
   push:
@@ -6,7 +6,6 @@ on:
     paths: ['.github/workflows/denetim.yml', '.github/denetim/osv.py']
 permissions:
   contents: read
-  actions: read
 jobs:
   kod:
     runs-on: ubuntu-latest
@@ -28,6 +27,7 @@ jobs:
       - name: Lint
         if: matrix.is == 'lintRelease'
         run: |
+          set +e +o pipefail
           ./gradlew --no-daemon --continue lintRelease > lint.log 2>&1; echo "çıkış $?"; tail -15 lint.log
           ls app/build/reports
           python3 - <<'PY'
@@ -45,7 +45,8 @@ jobs:
       - name: Birim testleri
         if: matrix.is == 'testReleaseUnitTest'
         run: |
-          ./gradlew --no-daemon --continue testReleaseUnitTest > test.log 2>&1; echo "çıkış $?"; grep -E "FAILED|BUILD|tests completed" test.log | head -40
+          set +e +o pipefail
+          ./gradlew --no-daemon --continue testReleaseUnitTest > test.log 2>&1; echo "çıkış $?"; grep -E "^e: |FAILED|BUILD|tests completed" test.log | head -40
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as E
           t = [0, 0, 0, 0]
@@ -60,26 +61,3 @@ jobs:
           ./gradlew --no-daemon -q :app:dependencies --configuration releaseRuntimeClasspath > dep.txt; wc -l dep.txt
           python3 .github/denetim/osv.py dep.txt
           echo "--- yerel kütüphaneler"; ls -R app/src/main/cpp/THIRD_PARTY | head -60; git log -3 --format='%h %ad %s' --date=short -- app/src/main/cpp | cat
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    name: apk
-    steps:
-      - name: APK'nın içi
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          B=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1); echo "$B"
-          for r in 51811845063 51779517542; do
-            gh run download $r -R "$GITHUB_REPOSITORY" -n Efnotes-defter-apk -D a$r
-            f=$(ls a$r/*.apk); echo "=== $r"; ls -l "$f"; sha256sum "$f"
-            "$B/apksigner" verify --verbose --print-certs "$f" | sed -E 's/(DN: ).*/\1(gizlendi)/' | head -20
-            "$B/aapt2" dump badging "$f" | grep -vE "application-label-|application-icon" | head -40
-            "$B/aapt2" dump xmltree --file AndroidManifest.xml "$f" | grep -iE "debuggable|allowBackup|exported|usesCleartext|largeHeap|testOnly" | sort | uniq -c
-          done
-          f=a51811845063/Efnotes-defter.apk
-          echo "=== 16 KB sayfa"; "$B/zipalign" -c -P 16 -v 4 "$f" 2>&1 | grep -E "\.so|Verif" | head -40
-          mkdir -p ic; unzip -q -o "$f" -d ic; for s in $(find ic/lib -name '*.so'); do echo "$s $(readelf -lW "$s" | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' ')"; done
-          echo "=== boyut"; unzip -lv "$f" | awk 'NR>3{print $3, $1, $NF}' | sort -rn | head -25
-          echo "=== gizli kalıp (yalnız sayı)"; for k in 'GOCSPX-' 'apps.googleusercontent.com' 'AIza' 'BEGIN PRIVATE KEY' 'ghp_'; do n=0; for x in ic/*.dex ic/resources.arsc $(find ic/assets -type f); do c=$(strings -a "$x" | grep -cF -- "$k"); n=$((n + c)); done; echo "$k $n"; done
-          echo "=== http adresleri"; strings -a ic/*.dex | grep -oE "https?://[A-Za-z0-9./_-]+" | sort | uniq -c | sort -rn | head -40
