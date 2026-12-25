@@ -274,7 +274,7 @@
     <string name="close_pane">关闭此窗格</string>
     <string name="paste_image">粘贴图片</string>
     <string name="insert_image_ellipsis">插入图片…</string>
-    <string name="insert_picture_page">图片作为页面</string>
+    <string name="insert_picture_page">从照片创建页面</string>
     <string name="picture_whole">显示完整图片</string>
     <string name="picture_fill">铺满页面</string>
     <string name="take_photo">拍照</string>
