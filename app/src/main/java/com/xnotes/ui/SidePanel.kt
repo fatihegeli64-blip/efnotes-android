@@ -257,9 +257,8 @@ private fun BookmarksTab(editor: Editor) {
     val palette = LocalPalette.current
     var showAdd by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<com.xnotes.core.model.Bookmark?>(null) }
-    // Read the version so the list recomposes on add/remove.
-    val version = editor.bookmarkVersion
-    val bookmarks = remember(version) { editor.bookmarks }
+    // Read the versions so the list recomposes on add/remove, and when pages move under the marks.
+    val bookmarks = remember(editor.bookmarkVersion, editor.contentVersion) { editor.bookmarks }
 
     Column(Modifier.fillMaxSize()) {
         PanelAdd(stringResource(R.string.bookmark_this_page)) { showAdd = true }
@@ -268,7 +267,7 @@ private fun BookmarksTab(editor: Editor) {
         } else {
             LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp)) {
                 itemsIndexed(bookmarks) { i, bm ->
-                    BookmarkRow(editor, bm, here = bm.page == editor.pageIndex, cardPiece(i, bookmarks.size)) { renaming = bm }
+                    BookmarkRow(editor, bm, bm.label, bm.page, here = bm.page == editor.pageIndex, cardPiece(i, bookmarks.size)) { renaming = bm }
                 }
             }
         }
@@ -403,21 +402,21 @@ private fun AnnotationRow(mark: com.xnotes.core.model.TextMarkup, page: Int, her
 
 /** One bookmark: its ribbon, filled when it marks the page in view, its label and page, and its menu. */
 @Composable
-private fun BookmarkRow(editor: Editor, mark: com.xnotes.core.model.Bookmark, here: Boolean, ground: Modifier, onRename: () -> Unit) {
+private fun BookmarkRow(editor: Editor, mark: com.xnotes.core.model.Bookmark, label: String, page: Int, here: Boolean, ground: Modifier, onRename: () -> Unit) {
     val palette = LocalPalette.current
     val accent = palette.accent.toComposeColor()
     Row(
-        ground.fillMaxWidth().height(46.dp).clickable { editor.goToPage(mark.page) }.padding(start = 12.dp, end = 2.dp),
+        ground.fillMaxWidth().height(46.dp).clickable { editor.goToPage(page) }.padding(start = 12.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (here) XnotesIcons.bookmarkFilled else XnotesIcons.bookmark, null, tint = accent, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(12.dp))
         PanelText(
-            mark.label, Modifier.weight(1f), size = 14f,
+            label, Modifier.weight(1f), size = 14f,
             color = if (here) accent else palette.text.toComposeColor(), weight = if (here) FontWeight.SemiBold else FontWeight.Normal,
         )
         PanelText(
-            "${mark.page + 1}", Modifier.padding(start = 8.dp), size = 13f,
+            "${page + 1}", Modifier.padding(start = 8.dp), size = 13f,
             color = if (here) accent else palette.textDim.toComposeColor(), weight = if (here) FontWeight.SemiBold else FontWeight.Medium,
         )
         BookmarkMenu(editor, mark, onRename)

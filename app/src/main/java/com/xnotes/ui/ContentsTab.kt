@@ -71,7 +71,8 @@ internal fun ContentsTab(editor: Editor) {
     var open by remember { mutableIntStateOf(month) }
     // The month being read opens; another one opened stays until the reading moves on.
     LaunchedEffect(month) { open = month }
-    val lines = remember(headings, planner, outline, targets, folded, here, open) {
+    // A renamed heading is the same mark in the same list, so the versions say what the list alone would not.
+    val lines = remember(editor.bookmarkVersion, editor.contentVersion, headings, planner, outline, targets, folded, here, open) {
         buildList {
             addAll(headingLines(headings, here))
             if (planner != null) addAll(plannerLines(planner, month, open)) else addAll(outlineLines(outline, targets, folded, here))
