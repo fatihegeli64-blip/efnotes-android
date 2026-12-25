@@ -1220,7 +1220,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     java.io.FileOutputStream(tmp).use { canvasCodec.write(doc, it) }
                     // Opening the canvas truncates it, so the temp is opened first; see [copyOver].
                     val entries = entriesIn(tmp)
-                    val copied = saveJournal.put(uri, tmp, doc.takenAt) { bytes ->
+                    val copied = saveJournal.put(uri, tmp, doc.takenAt, over = lookOf(uri)) { bytes ->
                         com.xnotes.core.util.copyOver(bytes, copyBuffer) {
                             appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
                         }
@@ -6702,6 +6702,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }.getOrNull()
 
+    /** Efnotes: the look of the document at [uri] as a save is about to replace it, for [saveJournal] to know it by; null when it cannot be read. */
+    private fun lookOf(uri: String): String? = runCatching {
+        // As in [entriesOf], the stream built on the descriptor is never closed.
+        appContext.contentResolver.openFileDescriptor(android.net.Uri.parse(uri), "r")?.use { pfd ->
+            com.xnotes.core.util.SaveJournal.look(java.io.FileInputStream(pfd.fileDescriptor).channel)
+        }
+    }.getOrNull()
+
     /** The zip directory of [temp], the file a save was just copied from, or null when it cannot be read. */
     private fun entriesIn(temp: java.io.File): com.xnotes.format.ZipTail.Directory? =
         runCatching { java.io.FileInputStream(temp).use { com.xnotes.format.ZipTail.read(it.channel) } }.getOrNull()
@@ -6963,7 +6971,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val copyStart = System.nanoTime()
                 // Opening the note truncates it, so the temp is opened first; see [copyOver].
                 val entries = entriesIn(tmp)
-                val copied = saveJournal.put(uri, tmp, doc.takenAt) { bytes ->
+                val copied = saveJournal.put(uri, tmp, doc.takenAt, over = lookOf(uri)) { bytes ->
                     com.xnotes.core.util.copyOver(bytes, copyBuffer) {
                         appContext.contentResolver.openOutputStream(android.net.Uri.parse(uri), "wt")
                     }

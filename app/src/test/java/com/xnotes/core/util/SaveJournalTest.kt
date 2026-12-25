@@ -31,9 +31,9 @@ class SaveJournalTest {
     private class AppEnds : Error()
 
     /** A save of [bytes] from [at] on that the app does not live to see the end of: only [reached] of them go in. */
-    private fun cutSave(bytes: ByteArray, reached: Int, at: Long = 0L, empties: Boolean = at == 0L, asOf: Long = 5L) {
+    private fun cutSave(bytes: ByteArray, reached: Int, at: Long = 0L, empties: Boolean = at == 0L, asOf: Long = 5L, over: String? = null) {
         try {
-            SaveJournal(kept).put("content://note", temp(bytes), asOf, at, note.length()) {
+            SaveJournal(kept).put("content://note", temp(bytes), asOf, at, note.length(), over) {
                 RandomAccessFile(note, "rw").use { f ->
                     if (empties) f.setLength(0L)
                     f.seek(at)
@@ -92,6 +92,53 @@ class SaveJournalTest {
         assertEquals(listOf(false), nextLaunch())
         assertArrayEquals(old, note.readBytes())
         assertNull(SaveJournal(kept).landed("content://note"))
+    }
+
+    private fun look(file: File = note): String = RandomAccessFile(file, "r").use { SaveJournal.look(it.channel) }
+
+    @Test fun theVeryFileASaveWasToReplaceGetsIt() {
+        for (length in intArrayOf(0, 10, 90_000, 180_000)) {
+            note.writeBytes(old)
+            val bytes = new.copyOf(length) // shorter than what is there, and longer
+            cutSave(bytes, reached = 0, empties = false, over = look())
+            assertEquals("$length", listOf(true), nextLaunch())
+            assertArrayEquals("$length", bytes, note.readBytes())
+            assertEquals(5L, SaveJournal(kept).landed("content://note"))
+            assertTrue("once only", nextLaunch().isEmpty())
+        }
+    }
+
+    @Test fun aFileThatOnlyLooksLikeItIsNotTouched() {
+        // As long as it was, but for its end; as it was, but for its length.
+        for (theirs in listOf(old.copyOf().also { it[it.size - 1]++ }, old + 0, old.copyOf(100_000), old.copyOfRange(1, old.size))) {
+            note.writeBytes(old)
+            val over = look()
+            cutSave(new, reached = 0, empties = false, over = over)
+            note.writeBytes(theirs)
+            assertEquals(listOf(false), nextLaunch())
+            assertArrayEquals(theirs, note.readBytes())
+            assertNull(SaveJournal(kept).landed("content://note"))
+        }
+    }
+
+    @Test fun aSaveThatReachedItIsFinishedAsBefore() {
+        for (reached in intArrayOf(0, 1, 100_000, new.size)) {
+            note.writeBytes(old)
+            cutSave(new, reached, over = look())
+            assertEquals("$reached", listOf(true), nextLaunch())
+            assertArrayEquals("$reached", new, note.readBytes())
+        }
+    }
+
+    @Test fun aLaunchThatEndsWhilePuttingItInLeavesItToTheNext() {
+        for (reached in intArrayOf(0, 70_000)) {
+            note.writeBytes(old)
+            cutSave(new, reached = 0, empties = false, over = look())
+            // The first launch emptied the file, put in this much, and ended there.
+            note.writeBytes(new.copyOf(reached))
+            assertEquals("$reached", listOf(true), nextLaunch())
+            assertArrayEquals("$reached", new, note.readBytes())
+        }
     }
 
     @Test fun aFileWrittenBySomethingElseSinceStays() {
