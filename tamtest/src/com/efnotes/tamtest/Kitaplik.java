@@ -99,7 +99,7 @@ final class Kitaplik extends Ortak {
             t = simdi();
             menude(tur);
             bekle(900);
-            if (s.bekle("Oluştur", 2500) != null) {
+            if (s.bekle("Oluştur", 15000) != null) {
                 t = simdi();
                 onay("Oluştur");
                 bekle(1500);

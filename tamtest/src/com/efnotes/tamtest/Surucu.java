@@ -460,10 +460,11 @@ final class Surucu {
 
     void dokun(float x, float y) { basKaldir(x, y, 45, PARMAK); }
 
+    /** Parmak, uygulama meşgul olsa da [ms] sonra kalkar: basışın işlenmesi beklenseydi kısa dokunuş uzun basmaya dönerdi. */
     void basKaldir(float x, float y, long ms, int arac) {
         long t = SystemClock.uptimeMillis();
         float[][] p = {{x, y}};
-        ver(t, MotionEvent.ACTION_DOWN, p, arac, 0.6f, true);
+        ver(t, MotionEvent.ACTION_DOWN, p, arac, 0.6f, false);
         SystemClock.sleep(ms);
         ver(t, MotionEvent.ACTION_UP, p, arac, 0f, true);
         sonDokunus = SystemClock.uptimeMillis();
