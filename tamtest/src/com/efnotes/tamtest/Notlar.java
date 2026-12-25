@@ -400,14 +400,18 @@ final class Notlar extends Ortak {
         Durum ilk = durum();
         String[] kagit = {"Düz", "Çizgili", "Kareli", "Noktalı", "Yapılacaklar"};
         if (!notEkle("Klasik", "Düz")) { de("hiz-not-eklenir", false); return; }
-        Rect o = null; for (int i = 0; i < 12 && o == null; i++) { bekle(400); o = sariYer(); }
-        if (o == null) { de("hiz-not-eklenir", false); return; }
+        // Menüdeki örnekler de sarıdır: menü kapanıp art arda iki ölçüm aynı çıkmadan notun yeri okunmuş sayılmaz.
+        for (int i = 0; i < 20 && s.var("Bantlı"); i++) bekle(300);
+        Rect o = null; for (int i = 0; i < 16; i++) { bekle(400); Rect q = sariYer(); if (q != null && q.equals(o)) break; o = q; }
+        if (!de("hiz-not-eklenir", o != null && Math.abs(o.width() - o.height()) < 14 && s.var("Kilitle"), "ekranda", String.valueOf(o), "secili", s.var("Kilitle"), "menu", s.var("Bantlı"))) return;
         float ox = o.exactCenterX(), oy = o.exactCenterY();
+        int secili = 0;
         int kac = 20;
         for (int i = 0; i < kac; i++) {
             if (i > 0) { if (!notEkle(BICIM[i % 7], kagit[i % 5])) { s.not("not-eklenemedi", i); continue; } bekle(1400); }
             // Kulba değmesin diye ortanın biraz altından tutulur.
             float gx = w * (.12f + .19f * (i % 5)), gy = h * (.36f + .115f * (i / 5));
+            if (s.var("Kilitle")) secili++; else s.not("eklenen-not-secili-degil", i);
             s.kaydir(ox, oy + 14, gx, gy + 14, 420); bekle(500);
             bosaDokun();
         }
@@ -419,6 +423,11 @@ final class Notlar extends Ortak {
         }
         Durum d = durum();
         s.resim("yirmi-not-yazili");
+        // Eklenen her not parmakla bırakıldığı yere gitmiştir: yirmi ayrı yer, hepsi aynı açıklıkta.
+        java.util.Set<String> yerler = new java.util.TreeSet<>();
+        java.util.Set<Integer> sayfalar = new java.util.TreeSet<>();
+        for (double[] q : ek.resimler()) { yerler.add(Math.round(q[0] / 8) + "," + Math.round(q[1] / 8) + "," + (int) q[6]); sayfalar.add((int) q[6]); }
+        de("eklenen-not-parmakla-tasinir", secili == kac && yerler.size() == kac && sayfalar.size() <= 2, "secili", secili, "ayri-yer", yerler.size(), "sayfa", sayfalar.toString());
         de("yirmi-not", d.resim == ilk.resim + kac && d.cizgi >= ilk.cizgi + kac * 4, "resim", d.resim - ilk.resim, "cizgi", d.cizgi - ilk.cizgi, "dosya", d.dosya - ilk.dosya);
         olcumler("notlu");
         for (int i = 0; i < 4; i++) {
