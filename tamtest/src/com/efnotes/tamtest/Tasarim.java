@@ -672,10 +672,13 @@ final class Tasarim extends Ortak {
         bek(() -> dosyalar().size() > once.size(), 9000);
         String ad = null; for (String x : dosyalar()) if (!once.contains(x)) ad = x.substring(0, x.lastIndexOf('.'));
         s.not("yeni-tuval", ad);
-        for (int i = 0; i < 4 && ad != null && !s.var("Tuval ayarları"); i++) { s.dokunAd(ad, 3000); s.bekle("Tuval ayarları", 6000); }
-        if (s.bekle("Tuval ayarları", 15000) == null) { de("tuval-acilir", false); return; }
+        // "Tuval ayarları" çubuğun sonundadır, dar ekranda kaydırınca görünür.
+        for (int i = 0; i < 4 && ad != null && !defterde(); i++) { s.dokunAd(ad, 3000); s.bekle("Kement", 9000); }
+        de("tuval-acilir", defterde());
+        if (!defterde()) return;
         bekle(1500);
-        olc("tuval-ayarlari", () -> s.dokunAd("Tuval ayarları", 1500));
+        Surucu.Dugum ta = s.cubukta("Tuval ayarları"); if (ta == null) { de("tuval-ayarlari", false); return; }
+        olc("tuval-ayarlari", () -> s.dokun(ta.x(), ta.y()));
         de("tuval-ayarlari", s.var("Zemin") && s.var("Kayıtlı görünümler") && s.var("Hepsini sığdır"));
         olc("tuval-zemin", () -> dokun("Zemin"));
         int[] r = null;

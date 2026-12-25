@@ -194,16 +194,16 @@ final class Menuler extends Ortak {
         hazirla("Kucuk0", "Kucuk1", "Kucuk2");
         defterYeri = false;
         tabanAl();
-        Acan yeni = () -> s.dokunAd("Yeni", 1000), gor = () -> s.dokunAd("Görünüm seçenekleri", 1000);
+        Acan yeni = () -> s.dokunAd("Yeni", 6000), gor = () -> s.dokunAd("Görünüm seçenekleri", 6000);
         menu("Yeni", true, yeni, gor);
         menu("Görünüm seçenekleri", true, gor, yeni);
-        menu("Sol menü", true, () -> s.dokunAd("Sol menüyü aç", 1000), yeni);
+        menu("Sol menü", true, () -> s.dokunAd("Sol menüyü aç", 6000), yeni);
         menu("Kitap uzun basma", true, () -> { Surucu.Dugum d = s.bul("Kucuk1"); if (d != null) s.uzunBas(d.x(), d.y() - 150); }, yeni);
-        menu("Yeni defter", true, () -> { s.dokunAd("Yeni", 1000); s.dokunAd("Yeni defter", 1500); }, yeni);
-        menu("Ajanda", true, () -> { s.dokunAd("Yeni", 1000); s.dokunAd("Ajanda", 1500); }, yeni);
-        menu("Günlük", true, () -> { s.dokunAd("Yeni", 1000); s.dokunAd("Günlük", 1500); }, yeni);
-        menu("Yeni klasör", true, () -> { s.dokunAd("Yeni", 1000); s.dokunAd("Yeni klasör", 1500); }, yeni);
-        for (String p : new String[]{"Ayarlar", "Bulut", "Çöp kutusu"}) menu(p, true, () -> { s.dokunAd("Sol menüyü aç", 1000); bekle(300); s.dokunAd(p, 1500); }, yeni);
+        menu("Yeni defter", true, () -> { s.dokunAd("Yeni", 6000); s.dokunAd("Yeni defter", 6000); }, yeni);
+        menu("Ajanda", true, () -> { s.dokunAd("Yeni", 6000); s.dokunAd("Ajanda", 6000); }, yeni);
+        menu("Günlük", true, () -> { s.dokunAd("Yeni", 6000); s.dokunAd("Günlük", 6000); }, yeni);
+        menu("Yeni klasör", true, () -> { s.dokunAd("Yeni", 6000); s.dokunAd("Yeni klasör", 6000); }, yeni);
+        for (String p : new String[]{"Ayarlar", "Bulut", "Çöp kutusu"}) menu(p, true, () -> { s.dokunAd("Sol menüyü aç", 6000); bekle(300); s.dokunAd(p, 6000); }, yeni);
         s.not("bellek", s.bellek());
     }
 

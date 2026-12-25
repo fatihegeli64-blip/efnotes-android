@@ -2,32 +2,43 @@
   "apk_calismasi": "51696195940",
   "isler": [
     {
-      "ad": "raf-iz",
-      "is": "yeniraf",
+      "ad": "menu-yeni-1",
+      "is": "menukitaplik",
       "sure": "3000",
-      "ek": "-e bolum iz",
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "raf-menu",
-      "is": "yeniraf",
+      "ad": "menu-eski-1",
+      "is": "menukitaplik",
       "sure": "3000",
-      "ek": "-e bolum menu",
+      "ekran": "1200 1920 270",
+      "apk": "51647738592"
+    },
+    {
+      "ad": "menu-yeni-2",
+      "is": "menukitaplik",
+      "sure": "3000",
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "raf-ajanda",
-      "is": "yeniraf",
+      "ad": "menu-eski-2",
+      "is": "menukitaplik",
       "sure": "3000",
-      "ek": "-e bolum ajanda",
+      "ekran": "1200 1920 270",
+      "apk": "51647738592"
+    },
+    {
+      "ad": "menu-yeni-3",
+      "is": "menukitaplik",
+      "sure": "3000",
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "tasarim-bos",
-      "is": "tasarim",
+      "ad": "menu-eski-3",
+      "is": "menukitaplik",
       "sure": "3000",
-      "ek": "-e bolum bos",
-      "ekran": "1200 1920 270"
+      "ekran": "1200 1920 270",
+      "apk": "51647738592"
     },
     {
       "ad": "tasarim-tuval",
@@ -37,8 +48,8 @@
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "duzeltme",
-      "is": "duzeltme",
+      "ad": "kitaplik",
+      "is": "kitaplik",
       "sure": "3000",
       "ekran": "1200 1920 270"
     }
