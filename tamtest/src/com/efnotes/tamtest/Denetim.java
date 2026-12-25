@@ -42,6 +42,7 @@ final class Denetim extends Ortak {
             case "pdfkal": pdfKal(); break;
             case "dev": for (String k : a.getString("defterler", "Dev30,Dev300").split(",")) dev(k); break;
             case "onaysifir": onaySifir(); break;
+            case "onaydegisen": onayDegisen(); break;
             case "dolu2": doluKapat(); break;
             case "bozuk": bozuk(); break;
             case "saat": saat(Integer.parseInt(a.getString("dakika", "60"))); break;
@@ -1101,6 +1102,46 @@ final class Denetim extends Ortak {
             }
             s.yaz(Surucu.j("tur", "onay-sifir", "sayfa", ad, "deneme", n, "yutulan", yutulan, "ikincideKapanan", ikinci, "dugmesiz", dugmesiz, "acilmayan", acilmayan, "ortanca", yuzde(kapanma, .5), "enCok", yuzde(kapanma, 1)));
             de("ilk-onay-kapanir-" + ad, yutulan == 0 && n >= 10, "deneme", n, "yutulan", yutulan, "dugmesiz", dugmesiz, "acilmayan", acilmayan, "enCok", yuzde(kapanma, 1));
+        }
+    }
+
+    /** Aynı onay, sayfadaki ayarlar gerçekten değiştirilmişken: pencere kapanmalı ve ayarlar dosyada ilk hâline dönmeli. */
+    private void onayDegisen() {
+        hazirla("Kucuk0");
+        Ayarlar ay = new Ayarlar(s);
+        Object[][] degisen = {
+            {"new_note_name_template", "Defter YYYY-MM-DD HH-mm", "default_page_size", "Custom", "custom_page_width_mm", 200, "custom_page_height_mm", 200},
+            {"markdown_input", false, "slash_commands", false, "default_code_language", "javascript"}};
+        String[] sayfa = {"Yeni defterler", "Metin ve kod"};
+        for (int k = 0; k < sayfa.length; k++) {
+            int n = 0, acik = 0, donmeyen = 0, dugmesiz = 0, ikinci = 0, acilmayan = 0;
+            for (int i = 0; i < 12; i++) {
+                if (!ayarYaz(degisen[k])) { acilmayan++; continue; }
+                s.baslat(true); kitaplikBekle(15000); bekle(1200);
+                if (!ay.sayfaAc(sayfa[k])) { acilmayan++; continue; }
+                bekle(500); s.durul(2000);
+                java.util.TreeMap<String, String> once = ay.oku();
+                s.dokunAd("Sıfırla", 1000); bekle(1500); s.durul(2000);
+                Surucu.Dugum on = null, vaz = s.bekle("Vazgeç", 4000);
+                if (vaz != null) for (Surucu.Dugum x : s.ekran()) if (x.isim().equals("Sıfırla") && Math.abs(x.y() - vaz.y()) < 40) on = x;
+                if (on == null) { dugmesiz++; s.resim("dugmesiz-" + k + i); s.dok("dugmesiz-" + k + i); continue; }
+                n++;
+                if (i == 0) s.resim("onay-" + k);
+                long t0 = simdi();
+                s.dokun(on.x(), on.y());
+                boolean kapandi = false;
+                while (simdi() - t0 < 6000 && !(kapandi = !s.var("Vazgeç"))) bekle(60);
+                long ms = simdi() - t0;
+                bekle(1500);
+                boolean dondu = !Ayarlar.farklar(once, ay.oku()).isEmpty();
+                if (!kapandi) {
+                    acik++; s.resim("acik-kaldi-" + k + i); s.dok("acik-kaldi-" + k + i);
+                    s.dokun(on.x(), on.y()); bekle(2500);
+                    if (!s.var("Vazgeç")) ikinci++;
+                } else if (!dondu) { donmeyen++; s.resim("donmedi-" + k + i); }
+                s.yaz(Surucu.j("tur", "onay-degisen", "sayfa", sayfa[k], "i", i, "kapandi", kapandi, "dondu", dondu, "ms", ms, "dugme", on.r.toShortString()));
+            }
+            de("degisen-ayar-sifirlanir-" + sayfa[k], acik == 0 && donmeyen == 0 && n >= 10, "deneme", n, "acikKalan", acik, "ikincideKapanan", ikinci, "donmeyen", donmeyen, "dugmesiz", dugmesiz, "acilmayan", acilmayan);
         }
     }
 
