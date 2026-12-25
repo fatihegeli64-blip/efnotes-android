@@ -20,7 +20,7 @@ final class Raf extends Ortak {
 
     void kos(String bolum) {
         hazirla("Kucuk0", "Kucuk1", "Kucuk2", "Kucuk3");
-        if (bolum.contains("copgeri")) bolum("copgeri", this::copTekrar);
+        if (bolum.contains("copgeri")) { bolum("copgeri", this::copTekrar); bolum("copsoz", this::copSoz); }
         if (bolum.contains("menu")) bolum("menu", this::menu);
         if (bolum.contains("gorunum")) bolum("gorunum", this::gorunum);
         if (bolum.contains("klasor")) bolum("klasor", this::klasor);
@@ -247,6 +247,21 @@ final class Raf extends Ortak {
         }
         de("cope-atip-geri-alinca-hepsi-doner", n == 15 && eksikTur == 0, "tur", n, "eksikTur", eksikTur, "sure", seri(sure));
         de("geri-gelenlerin-ici-ayni", n == 15 && farkliTur == 0, "farkliTur", farkliTur);
+    }
+
+    /** Çöpteki defterlerden ikisi geri gelemez (klasörleri altlarından alınır): kalanlar döner, dönmeyen söylenir. */
+    private void copSoz() {
+        tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); dokun("Çöp kutusu"); bekle(600);
+        if (s.var("Vazgeç")) kit.onay("Çöp kutusuna taşı", "Taşı", "Sil");
+        for (long son = simdi() + 15000; defterSayisi() > 0 && simdi() < son; ) bekle(150);
+        int n = 0;
+        for (String y : s.sh("su 0 find " + Defter.KLASOR + " -mindepth 3 -name Kucuk*.efnotes").split("\n")) if (n < 2 && !y.trim().isEmpty()) { s.sh("su 0 rm -f " + y.trim()); n++; }
+        s.dokunAd("Geri al", 4000);
+        Surucu.Dugum d = s.bekle(l -> { for (Surucu.Dugum x : l) if ((x.yazi + x.ad).contains("geri yüklenemedi")) return x; return null; }, 9000);
+        s.resim("cop-geri-gelemeyen");
+        de("geri-gelemeyen-soylenir", n == 2 && d != null, "alinan", n, "yazi", d == null ? "" : d.isim());
+        for (long son = simdi() + 8000; defterSayisi() < 2 && simdi() < son; ) bekle(150);
+        de("otekiler-geri-gelir", defterSayisi() == 2, "sayi", defterSayisi());
     }
 
     // ---- birden çok seçme ----

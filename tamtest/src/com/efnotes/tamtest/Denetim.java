@@ -45,6 +45,8 @@ final class Denetim extends Ortak {
             case "onaysifir": onaySifir(); break;
             case "onaydegisen": onayDegisen(); break;
             case "dolu2": doluKapat(); break;
+            case "yeniayar": yeniAyar(); break;
+            case "yedek": androidYedek(); break;
             case "bozuk": bozuk(); break;
             case "saat": saat(Integer.parseInt(a.getString("dakika", "60"))); break;
             case "ondefter": onDefter(Integer.parseInt(a.getString("adim", "400"))); break;
@@ -1213,6 +1215,89 @@ final class Denetim extends Ortak {
         }
     }
 
+    private boolean yaziyor(String parca) { return s.bul(d -> d.yazi.contains(parca) || d.ad.contains(parca)) != null; }
+
+    /** Ayar sayfasında aşağı çekerek [ad]ı arar. */
+    private boolean kaydirBul(String ad) {
+        for (int i = 0; i < 8 && !s.var(ad); i++) { s.kaydirTut(w * .5f, h * .7f, w * .5f, h * .4f, 350); s.durul(1500); }
+        return s.var(ad);
+    }
+
+    /** Defterlerin yeri ve silinme uyarısı, Gizlilik, Lisanslar. */
+    private void yeniAyar() {
+        s.sh("pm clear " + Surucu.PKT);
+        s.sh("cmd locale set-app-locales " + Surucu.PKT + " --user 0 --locales tr-TR");
+        s.baslat(true);
+        s.bekle("Uygulama depolamasını kullan", 15000); s.durul(2000);
+        s.resim("ilk-ekran");
+        de("ilk-ekran-silinme-uyarisi", yaziyor("kaldırılınca silinir"));
+        hazirla("Kucuk0");
+        Ayarlar ay = new Ayarlar(s);
+        de("kutuphane-ve-dosyalar-acilir", ay.sayfaAc("Kütüphane ve dosyalar"));
+        s.resim("defterlerin-yeri");
+        de("defterlerin-yeri", s.var("Defterlerin yeri") && yaziyor("Uygulama depolaması") && yaziyor("önce Google Drive'ı bağla"));
+        kitapligaDon();
+        de("cihaz-acilir", ay.sayfaAc("Cihaz"));
+        de("hakkinda-satirlari", kaydirBul("Lisanslar") && s.var("Gizlilik"));
+        s.resim("cihaz-hakkinda");
+        s.dokunAd("Gizlilik", 3000); bekle(700); s.durul(2000);
+        s.resim("gizlilik");
+        de("gizlilik-acilir", yaziyor("hesap, reklam ve izleme yok") && yaziyor("Efnotes Notları"));
+        s.geri(); bekle(700); s.durul(2000);
+        de("gizlilikten-cihaza-doner", kaydirBul("Lisanslar"));
+        s.dokunAd("Lisanslar", 3000); bekle(700); s.durul(2000);
+        s.resim("lisanslar");
+        de("lisanslar-acilir", s.var("Bouncy Castle") && s.var("AndroidSVG"));
+        de("pdfium-bulunur", kaydirBul("PDFium"));
+        s.kareSifirla();
+        s.dokunAd("PDFium", 3000); bekle(1200); s.durul(2000);
+        s.resim("lisans-pdfium");
+        de("lisans-metni-okunur", yaziyor("Redistribution and use") || yaziyor("Copyright"));
+        for (int i = 0; i < 12; i++) s.kaydir(w * .5f, h * .8f, w * .5f, h * .25f, 160);
+        s.durul(2500);
+        s.yaz(Surucu.j("tur", "lisans-kaydirma", "deger", s.kareOku().json()));
+        s.resim("lisans-pdfium-asagi");
+        s.geri(); bekle(700); s.durul(2000);
+        de("lisanstan-listeye-doner", kaydirBul("PDFium"));
+        s.geri(); bekle(700); s.durul(2000);
+        de("listeden-cihaza-doner", kaydirBul("Gizlilik"));
+        kitapligaDon();
+    }
+
+    /** Android'in kendi yedeği: neler giriyor, silinip geri yüklenince defter ve ayarlar geliyor mu? Yalnız emülatörün yerel yedeği. */
+    private void androidYedek() {
+        hazirla("Kucuk0", "Kucuk1");
+        ac("Kucuk1"); bekle(2000); panel(false); ileri(); bekle(1500); kalem();
+        yaz(3, w * .56f, h * .4f);
+        kapat(); bekle(4000);
+        Defter once = Defter.oku(s, "Kucuk1");
+        String eski = s.sh("su 0 cat " + Ayarlar.DOSYA);
+        s.not("yedek-ac", s.sh("bmgr enable true") + s.sh("bmgr transport com.android.localtransport/.LocalTransport"));
+        String r = s.sh("bmgr backupnow " + Surucu.PKT);
+        s.not("yedek", r);
+        String yol = s.sh("su 0 find /data/data/com.android.localtransport /data/user_de/0/com.android.localtransport -name " + Surucu.PKT).trim().split("\n")[0];
+        String icerik = yol.isEmpty() ? "" : s.sh("su 0 tar -tf " + yol);
+        s.dosya("yedek-icerik.txt", (yol + "\n" + icerik).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        de("yedek-alinir", r.contains("Success") && !icerik.isEmpty(), "sonuc", r);
+        de("yedekte-defter-ve-ayar-var", icerik.contains("Kucuk1.efnotes") && icerik.contains("/config/"));
+        List<String> fazla = new ArrayList<>();
+        for (String x : new String[]{"note_thumbs", "note_covers", "savejournal", "savetmp", "f/session", "tab-sessions", "tabs.json", "pdfsrc", "noteimg"}) if (icerik.contains(x)) fazla.add(x);
+        de("yedekte-gecici-dosya-yok", !icerik.isEmpty() && fazla.isEmpty(), "fazla", fazla.toString());
+        s.sh("am force-stop " + Surucu.PKT); s.sh("pm clear " + Surucu.PKT); bekle(1500);
+        String g = s.sh("bmgr restore 1 " + Surucu.PKT); s.not("geri-yukle", g); bekle(4000);
+        Defter sonra = Defter.oku(s, "Kucuk1");
+        String yeni = s.sh("su 0 cat " + Ayarlar.DOSYA);
+        de("geri-yuklenen-defter-ayni", sonra.hata == null && sonra.oge() == once.oge() && once.oge() > 0, "once", once.oge(), "sonra", sonra.toString());
+        de("geri-yuklenen-ayar-ayni", !eski.isEmpty() && eski.equals(yeni));
+        s.sh("cmd locale set-app-locales " + Surucu.PKT + " --user 0 --locales tr-TR");
+        s.baslat(true);
+        de("geri-yukleme-sonrasi-acilir", kitaplikBekle(20000)); bekle(2000);
+        s.resim("geri-yukleme-sonrasi");
+        de("defter-kutuphanede", s.var("Kucuk1"));
+        ac("Kucuk1"); bekle(3000); s.resim("geri-yukleme-defter");
+        kapat();
+    }
+
     /** Dolu diskte kapatılan defter, uygulama yaşarken yeniden açılınca yazılanı gösteriyor mu; yer açılınca kurtuluyor mu? */
     private void doluKapat() {
         hazirla("Kucuk0", "Kucuk1");
@@ -1220,8 +1305,11 @@ final class Denetim extends Ortak {
         yaz(3, w * .56f, h * .4f);
         Defter saglam = dosya("Kucuk1", 4000);
         doldur(0);
+        s.durul(2000); int[] once = sayfaResmi();
         yaz(4, w * .56f, h * .5f); bekle(4000); s.durul(2000);
         int[] g = sayfaResmi(); Bitmap r1 = s.tamResim();
+        // Sınır, bu dört çizginin kendi izidir: çizgiler yoksa fark onların izi kadar olur.
+        double iz = Surucu.fark(once, g);
         kapat(); String m = mesaj(KAYIT_HATASI, 3000);
         long a = ac("Kucuk1"); bekle(3000); panel(false); s.durul(2500);
         double f = Surucu.fark(g, sayfaResmi()); Bitmap r2 = s.tamResim();
@@ -1236,9 +1324,9 @@ final class Denetim extends Ortak {
         if (r1 != null) s.resimYaz("dolu2-yazinca", r1);
         if (r2 != null) s.resimYaz("dolu2-yeniden", r2);
         if (r3 != null) s.resimYaz("dolu2-baska-defterden-sonra", r3);
-        s.yaz(Surucu.j("tur", "dolu2", "mesaj", String.valueOf(m), "yenidenFark", f, "baskaDefterdenSonraFark", f2, "yerAcilinca", bekleyince.oge() - saglam.oge(), "kapaninca", kapaninca.oge() - saglam.oge()));
-        de("dolu-kapat-yeniden-ac-yazi-duruyor", a >= 0 && f < 1.5, "fark", f);
-        de("dolu-baska-defter-acilsa-da-duruyor", f2 < 1.5, "fark", f2);
+        s.yaz(Surucu.j("tur", "dolu2", "mesaj", String.valueOf(m), "iz", iz, "yenidenFark", f, "baskaDefterdenSonraFark", f2, "yerAcilinca", bekleyince.oge() - saglam.oge(), "kapaninca", kapaninca.oge() - saglam.oge()));
+        de("dolu-kapat-yeniden-ac-yazi-duruyor", a >= 0 && f < 1.5 && f < iz * .4, "fark", f, "iz", iz);
+        de("dolu-baska-defter-acilsa-da-duruyor", f2 < 1.5 && f2 < iz * .4, "fark", f2, "iz", iz);
         de("yer-acilip-kapaninca-kaydolur", kapaninca.hata == null && kapaninca.oge() - saglam.oge() == 4, "yeni", kapaninca.oge() - saglam.oge(), "mesaj", String.valueOf(m));
     }
 
