@@ -141,7 +141,7 @@ private const val KEPT_PICTURES = 60
  * The Pages tab: the notebook's pages two to a line, as they lie open when the note shows two at a time and
  * apart when it shows one, a cover in the middle of its own line. A tap turns to a page. A page held is picked
  * up and carried where it should go; let go where it lay, it is selected, and further taps select more.
- * With pages put by, every gap offers to take them.
+ * With pages put by, every gap offers to take them. The button over them adds one after those being read.
  */
 @Composable
 internal fun PagesTab(editor: Editor, actions: PageActions) {
@@ -233,127 +233,140 @@ internal fun PagesTab(editor: Editor, actions: PageActions) {
             delay(16L)
         }
     }
+    // A page added from here is brought into view once it is on the list.
+    val added = remember { booleanArrayOf(false) }
+    LaunchedEffect(pages) {
+        if (added[0]) listState.scrollToItem((pageLineOf(editor.pageIndex, coverAlone) - 1).coerceAtLeast(0))
+        added[0] = false
+    }
     val holds = !reading && pasting == null
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clipToBounds()
-            .onSizeChanged { boxSize = it }
-            // Long-presses live on the panel, not the pages, so a drag keeps running while the list
-            // scrolls its pressed line away. Taps stay with the pages.
-            .pointerInput(editor, holds) {
-                if (!holds) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    // Only a held, near-still single finger qualifies; a lift, a scroll or a second finger ends the wait first.
-                    var tapped = false
-                    val longPress = try {
-                        withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                            while (true) {
-                                val e = awaitPointerEvent()
-                                val c = e.changes.firstOrNull { it.id == down.id }
-                                if (c == null || c.isConsumed) return@withTimeout false
-                                if (!c.pressed) {
-                                    tapped = true
-                                    return@withTimeout false
+    Column(Modifier.fillMaxSize()) {
+        if (!reading) PanelAdd(stringResource(R.string.add_page)) {
+            added[0] = true
+            editor.addPage()
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clipToBounds()
+                .onSizeChanged { boxSize = it }
+                // Long-presses live on the panel, not the pages, so a drag keeps running while the list
+                // scrolls its pressed line away. Taps stay with the pages.
+                .pointerInput(editor, holds) {
+                    if (!holds) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // Only a held, near-still single finger qualifies; a lift, a scroll or a second finger ends the wait first.
+                        var tapped = false
+                        val longPress = try {
+                            withTimeout(viewConfiguration.longPressTimeoutMillis) {
+                                while (true) {
+                                    val e = awaitPointerEvent()
+                                    val c = e.changes.firstOrNull { it.id == down.id }
+                                    if (c == null || c.isConsumed) return@withTimeout false
+                                    if (!c.pressed) {
+                                        tapped = true
+                                        return@withTimeout false
+                                    }
+                                    if (e.changes.any { it.id != down.id && it.pressed }) return@withTimeout false
+                                    if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeout false
                                 }
-                                if (e.changes.any { it.id != down.id && it.pressed }) return@withTimeout false
-                                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeout false
+                                @Suppress("UNREACHABLE_CODE") false
                             }
-                            @Suppress("UNREACHABLE_CODE") false
+                        } catch (_: PointerEventTimeoutCancellationException) {
+                            true
                         }
-                    } catch (_: PointerEventTimeoutCancellationException) {
-                        true
-                    }
-                    if (!longPress) {
-                        // A tap no page took landed on the panel's empty space, which lets the selection go.
-                        if (tapped && editor.inPageSelectionMode) editor.clearPageSelection()
-                        return@awaitEachGesture
-                    }
-                    // A scroll begun while the app was busy must not carry a page off.
-                    var lifted = false
-                    if (!liesStill(down) { lifted = true }) return@awaitEachGesture
-                    val (index, lies) = pageAt(down.position) ?: return@awaitEachGesture
-                    val page = lay.value.pages.getOrNull(index) ?: return@awaitEachGesture
-                    // Claim the gesture to the up, ahead of the page, so its click can't undo what the press did.
-                    suspend fun AwaitPointerEventScope.holdToUp() {
-                        do {
-                            val e = awaitPointerEvent(PointerEventPass.Initial)
-                            e.changes.forEach { it.consume() }
-                        } while (e.changes.any { it.id == down.id && it.pressed })
-                    }
-                    val chosen = editor.isPageSelected(page)
-                    val carried = (if (chosen) editor.selectedPagesInOrder() else listOf(page)).filter { !it.cover }
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    // A cover is never carried, only selected.
-                    if (page.cover || carried.isEmpty()) {
-                        if (!chosen) editor.togglePageSelection(index)
-                        if (!lifted) holdToUp()
-                        return@awaitEachGesture
-                    }
-                    if (lifted) {
-                        if (!chosen) editor.togglePageSelection(index)
-                        return@awaitEachGesture
-                    }
-                    finger = down.position
-                    drop = null
-                    drag = PageDrag(carried, lies, editor.cachedPageThumbnail(page) ?: pictures[page.uid])
-                    // Let go where it lay, the page goes back and is selected instead.
-                    var travelled = false
-                    var let = false
-                    try {
-                        while (true) {
-                            val e = awaitPointerEvent(PointerEventPass.Initial)
-                            val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!c.pressed) {
-                                // A cancelled gesture lifts the finger already consumed; only a real lift drops.
-                                let = !c.isConsumed
-                                c.consume()
-                                break
-                            }
-                            // Read the move before consuming it: a consumed change reports none.
-                            finger += c.positionChange()
-                            c.consume()
-                            if ((finger - down.position).getDistance() > viewConfiguration.touchSlop) travelled = true
-                            if (travelled) drop = dropAt(finger)
+                        if (!longPress) {
+                            // A tap no page took landed on the panel's empty space, which lets the selection go.
+                            if (tapped && editor.inPageSelectionMode) editor.clearPageSelection()
+                            return@awaitEachGesture
                         }
-                    } finally {
-                        val to = drop
-                        val moved = let && travelled && to != null && editor.movePages(carried, to.gap)
-                        drag = null
+                        // A scroll begun while the app was busy must not carry a page off.
+                        var lifted = false
+                        if (!liesStill(down) { lifted = true }) return@awaitEachGesture
+                        val (index, lies) = pageAt(down.position) ?: return@awaitEachGesture
+                        val page = lay.value.pages.getOrNull(index) ?: return@awaitEachGesture
+                        // Claim the gesture to the up, ahead of the page, so its click can't undo what the press did.
+                        suspend fun AwaitPointerEventScope.holdToUp() {
+                            do {
+                                val e = awaitPointerEvent(PointerEventPass.Initial)
+                                e.changes.forEach { it.consume() }
+                            } while (e.changes.any { it.id == down.id && it.pressed })
+                        }
+                        val chosen = editor.isPageSelected(page)
+                        val carried = (if (chosen) editor.selectedPagesInOrder() else listOf(page)).filter { !it.cover }
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        // A cover is never carried, only selected.
+                        if (page.cover || carried.isEmpty()) {
+                            if (!chosen) editor.togglePageSelection(index)
+                            if (!lifted) holdToUp()
+                            return@awaitEachGesture
+                        }
+                        if (lifted) {
+                            if (!chosen) editor.togglePageSelection(index)
+                            return@awaitEachGesture
+                        }
+                        finger = down.position
                         drop = null
-                        if (moved && chosen) editor.clearPageSelection()
-                        if (let && !travelled && !chosen) editor.togglePageSelection(index)
+                        drag = PageDrag(carried, lies, editor.cachedPageThumbnail(page) ?: pictures[page.uid])
+                        // Let go where it lay, the page goes back and is selected instead.
+                        var travelled = false
+                        var let = false
+                        try {
+                            while (true) {
+                                val e = awaitPointerEvent(PointerEventPass.Initial)
+                                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!c.pressed) {
+                                    // A cancelled gesture lifts the finger already consumed; only a real lift drops.
+                                    let = !c.isConsumed
+                                    c.consume()
+                                    break
+                                }
+                                // Read the move before consuming it: a consumed change reports none.
+                                finger += c.positionChange()
+                                c.consume()
+                                if ((finger - down.position).getDistance() > viewConfiguration.touchSlop) travelled = true
+                                if (travelled) drop = dropAt(finger)
+                            }
+                        } finally {
+                            val to = drop
+                            val moved = let && travelled && to != null && editor.movePages(carried, to.gap)
+                            drag = null
+                            drop = null
+                            if (moved && chosen) editor.clearPageSelection()
+                            if (let && !travelled && !chosen) editor.togglePageSelection(index)
+                        }
                     }
-                }
-            },
-    ) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            state = listState,
-            // Room under the last page so it can scroll clear of what floats over the list's foot.
-            contentPadding = PaddingValues(
-                start = LIST_PAD, end = LIST_PAD, top = LIST_PAD,
-                bottom = when { selecting -> SELECTION_BAR_ROOM; pasting != null -> PASTE_CARD_ROOM; else -> 8.dp },
-            ),
-            verticalArrangement = Arrangement.spacedBy(LINE_GAP),
+                },
         ) {
-            itemsIndexed(lines) { at, line ->
-                if (line.last > pages.lastIndex) return@itemsIndexed
-                Column(verticalArrangement = Arrangement.spacedBy(LINE_GAP)) {
-                    if (pasting != null && at == 0 && !hasCover) PasteStrip { editor.pastePagesAfter(-1) }
-                    PageLineRow(
-                        editor, line, pages, pictures, facing, selecting, settled, reading, pasting != null,
-                        lifted = drag?.pages, gap = drop?.takeIf { it.line == at }?.gap, actions,
-                    )
-                    if (pasting != null) PasteStrip { editor.pastePagesAfter(line.last) }
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = listState,
+                // Room under the last page so it can scroll clear of what floats over the list's foot.
+                contentPadding = PaddingValues(
+                    start = LIST_PAD, end = LIST_PAD, top = LIST_PAD,
+                    bottom = when { selecting -> SELECTION_BAR_ROOM; pasting != null -> PASTE_CARD_ROOM; else -> 8.dp },
+                ),
+                verticalArrangement = Arrangement.spacedBy(LINE_GAP),
+            ) {
+                itemsIndexed(lines) { at, line ->
+                    if (line.last > pages.lastIndex) return@itemsIndexed
+                    Column(verticalArrangement = Arrangement.spacedBy(LINE_GAP)) {
+                        if (pasting != null && at == 0 && !hasCover) PasteStrip { editor.pastePagesAfter(-1) }
+                        PageLineRow(
+                            editor, line, pages, pictures, facing, selecting, settled, reading, pasting != null,
+                            lifted = drag?.pages, gap = drop?.takeIf { it.line == at }?.gap, actions,
+                        )
+                        if (pasting != null) PasteStrip { editor.pastePagesAfter(line.last) }
+                    }
                 }
             }
+            drag?.let { DragStack(it, finger, boxSize) }
+            VerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd))
+            if (selecting) PageSelectionBar(editor, actions, Modifier.align(Alignment.BottomCenter))
+            else pasting?.let { PasteCard(it, Modifier.align(Alignment.BottomCenter)) { editor.stopPastingPages() } }
         }
-        drag?.let { DragStack(it, finger, boxSize) }
-        VerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd))
-        if (selecting) PageSelectionBar(editor, actions, Modifier.align(Alignment.BottomCenter))
-        else pasting?.let { PasteCard(it, Modifier.align(Alignment.BottomCenter)) { editor.stopPastingPages() } }
     }
 }
 

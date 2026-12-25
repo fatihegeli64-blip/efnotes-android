@@ -688,6 +688,7 @@
     <string name="previous_colour">之前的颜色</string>
 
     <!-- Canvas and storage -->
+    <string name="add_page">添加页面</string>
     <string name="pull_to_add_page">拉动以添加页面</string>
     <string name="release_to_add_page">松开以添加页面</string>
     <string name="app_storage">应用存储</string>

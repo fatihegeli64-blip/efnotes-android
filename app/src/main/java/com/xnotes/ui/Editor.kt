@@ -8914,12 +8914,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         view.requestRender()
     }
 
-    /** Toolbar "Add page": insert a blank page right after the current one (sized from it) and go to it. */
-    fun addPage() {
-        val current = state.currentPageIndex()
-        val at = insertBlankPageAt(current + 1, current)
-        goToPage(at)
-    }
+    /** Insert a blank page after the one being read, or after both of an open pair, and go to it. */
+    fun addPage() = insertPageAfter(state.pageToFollow())
 
     /**
      * Append a blank page at the very end — used by the pull-past-the-end gesture. Stays at the

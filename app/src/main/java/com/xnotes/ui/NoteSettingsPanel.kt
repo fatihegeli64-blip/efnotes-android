@@ -169,6 +169,16 @@ private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFu
         }
     }
     PanelGap()
+    if (!editor.readOnly) {
+        // The panel shuts, so the new page is in view.
+        PanelCard(padding = PaddingValues(0.dp)) {
+            CardRow(stringResource(R.string.add_page), XnotesIcons.plus) {
+                close()
+                editor.addPage()
+            }
+        }
+        PanelGap()
+    }
     PanelCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Column(Modifier.weight(1f)) {

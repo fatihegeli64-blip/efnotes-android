@@ -940,6 +940,7 @@
     <string name="eyedropper_hint">Touch a colour to pick it</string>
 
     <!-- Canvas and storage -->
+    <string name="add_page">Add page</string>
     <string name="pull_to_add_page">Pull to add page</string>
     <string name="release_to_add_page">Release to add page</string>
     <string name="app_storage">App storage</string>

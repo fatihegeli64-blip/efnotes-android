@@ -855,6 +855,7 @@
     <string name="eyedropper">Ekrandan renk seç</string>
     <string name="previous_colour">Önceki renk</string>
     <string name="eyedropper_hint">Seçmek için bir renge dokun</string>
+    <string name="add_page">Sayfa ekle</string>
     <string name="pull_to_add_page">Sayfa eklemek için çek</string>
     <string name="release_to_add_page">Sayfa eklemek için bırak</string>
     <string name="app_storage">Uygulama depolaması</string>
