@@ -1,11 +1,13 @@
 {
-  "apk_calismasi": "51807266723",
+  "apk_calismasi": "51811845063",
   "isler": [
+    {"ad": "not-ustune", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ustune"},
     {"ad": "not", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum not"},
     {"ad": "not-hiz", "is": "notlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e bolum hiz"},
     {"ad": "sticker", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-    {"ad": "araclar", "is": "araclar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-    {"ad": "temel", "is": "temel", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-    {"ad": "kalem", "is": "kalemler", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"}
+    {"ad": "kalem-kursun", "is": "kalemler", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kursun"},
+    {"ad": "kalem", "is": "kalemler", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
+    {"ad": "temel-1", "is": "temel", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
+    {"ad": "temel-2", "is": "temel", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"}
   ]
 }
