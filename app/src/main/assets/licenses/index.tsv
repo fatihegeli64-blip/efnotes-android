@@ -1,0 +1,40 @@
+xnotes	MIT	licenses/xnotes.txt
+AndroidX, Jetpack Compose	Apache 2.0	licenses/apache-2.0.txt
+AndroidSVG	Apache 2.0	licenses/apache-2.0.txt
+Base2Tone	MIT	licenses/base2tone.txt
+Bouncy Castle	MIT	licenses/bouncycastle.txt
+commonmark-java	BSD 2-Clause	licenses/commonmark.txt
+gemoji	MIT	licenses/gemoji.txt
+Kotlin, kotlinx.coroutines	Apache 2.0	licenses/apache-2.0.txt
+latex	MIT	licenses/latex.txt
+Lucide	ISC, MIT	licenses/lucide.txt
+Material Color Utilities	Apache 2.0	licenses/material-color-utilities.txt
+PdfBox-Android	Apache 2.0	licenses/apache-2.0.txt
+PDFium	BSD 3-Clause, Apache 2.0	licenses/pdfium.txt
+tree-sitter	MIT	licenses/tree-sitter.txt
+Amatic SC	OFL 1.1	fonts/amatic-sc/LICENSE.txt
+Caveat	OFL 1.1	fonts/caveat/LICENSE.txt
+Comfortaa	OFL 1.1	fonts/comfortaa/LICENSE.txt
+Courier Prime	OFL 1.1	fonts/courier-prime/LICENSE.txt
+Dancing Script	OFL 1.1	fonts/dancing-script/LICENSE.txt
+Fira Code	OFL 1.1	fonts/fira-code/LICENSE.txt
+Fira Sans	OFL 1.1	fonts/fira-sans/LICENSE.txt
+IBM Plex Mono	OFL 1.1	fonts/ibm-plex-mono/LICENSE.txt
+Inter	OFL 1.1	fonts/inter/LICENSE.txt
+JetBrains Mono	OFL 1.1	fonts/jetbrains-mono/LICENSE.txt
+Lato	OFL 1.1	fonts/lato/LICENSE.txt
+Lora	OFL 1.1	fonts/lora/LICENSE.txt
+Montserrat	OFL 1.1	fonts/montserrat/LICENSE.txt
+Nunito	OFL 1.1	fonts/nunito/LICENSE.txt
+Open Sans	OFL 1.1	fonts/open-sans/LICENSE.txt
+Pacifico	OFL 1.1	fonts/pacifico/LICENSE.txt
+Patrick Hand	OFL 1.1	fonts/patrick-hand/LICENSE.txt
+Playfair Display	OFL 1.1	fonts/playfair-display/LICENSE.txt
+Poppins	OFL 1.1	fonts/poppins/LICENSE.txt
+Raleway	OFL 1.1	fonts/raleway/LICENSE.txt
+Roboto	OFL 1.1	fonts/roboto/LICENSE.txt
+Roboto Mono	OFL 1.1	fonts/roboto-mono/LICENSE.txt
+Source Code Pro	OFL 1.1	fonts/source-code-pro/LICENSE.txt
+Source Sans 3	OFL 1.1	fonts/source-sans-3/LICENSE.txt
+Ubuntu	Ubuntu Font Licence	fonts/ubuntu/LICENSE.txt
+Ubuntu Mono	Ubuntu Font Licence	fonts/ubuntu-mono/LICENSE.txt

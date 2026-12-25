@@ -5483,6 +5483,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         updateBrowseRoot(com.xnotes.platform.AppStorageDocumentsProvider.treeUri(appContext).toString())
     }
 
+    /** Whether [root] is the app's own storage, which goes when the app is uninstalled. */
+    fun inAppStorage(root: String): Boolean = root == com.xnotes.platform.AppStorageDocumentsProvider.treeUri(appContext).toString()
+
     /** The pins under the current explorer root; the rest wait for their folder to be the root again. */
     val sidebarPins: List<com.xnotes.settings.PinnedFolder>
         get() = browseRoot?.let { root -> pinnedFolders.filter { isUnderTree(it.uri, root) } }.orEmpty()
@@ -8289,8 +8292,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Takes [items] back out of Trash, off the screen that trashed them, and has the explorer list again. */
     fun undoTrash(treeUri: String, items: List<TrashItem>) {
         autosaveScope.launch {
-            withContext(Dispatchers.IO) { items.forEach { restoreTrash(treeUri, it) } }
+            val left = withContext(Dispatchers.IO) { items.filterNot { restoreTrash(treeUri, it) } }
             treeVersion++
+            // Efnotes: what could not come back is said, or it would look lost while it waits in Trash.
+            if (left.isNotEmpty()) say(
+                if (left.size == 1) appContext.getString(R.string.err_restore_item, DocumentKind.stripSuffix(left[0].entry.name))
+                else appContext.resources.getQuantityString(R.plurals.err_restore_items, left.size, left.size),
+            )
         }
     }
 

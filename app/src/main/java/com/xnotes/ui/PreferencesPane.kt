@@ -111,7 +111,7 @@ private val PREF_PARTS = listOf(
 )
 
 /** A page a category's row opens, one level under the category's own. */
-internal enum class PrefSub { NOTE_TOOLBAR, CANVAS_TOOLBAR }
+internal enum class PrefSub { NOTE_TOOLBAR, CANVAS_TOOLBAR, PRIVACY, LICENCES }
 
 /** The preferences being edited, and how a page reaches the editor and the rest of the pane. */
 @Stable

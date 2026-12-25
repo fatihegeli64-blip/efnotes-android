@@ -553,7 +553,7 @@
     <string name="new_canvas_menu">New Canvas</string>
     <string name="import_pdf">Import PDF</string>
     <string name="create_new">New</string>
-    <string name="choose_folder_hint">Choose a folder to keep and browse your notes in.</string>
+    <string name="choose_folder_hint">Choose a folder to keep and browse your notes in. Notes in App storage are deleted when Efnotes is uninstalled.</string>
     <string name="choose_folder">Choose folder</string>
     <string name="use_app_storage">Use App Storage</string>
     <string name="new_folder">New folder</string>
@@ -1115,6 +1115,10 @@
     <string name="the_top_folder">the top folder</string>
     <string name="restored_item">Restored “%1$s”</string>
     <string name="err_restore_item">Couldn’t restore “%1$s”</string>
+    <plurals name="err_restore_items">
+        <item quantity="one">Couldn’t restore %d item. It is still in Trash.</item>
+        <item quantity="other">Couldn’t restore %d items. They are still in Trash.</item>
+    </plurals>
     <string name="restore_hint">Restoring puts an item back in the folder it came from, or in %1$s if that folder is gone.</string>
     <string name="delete_permanently_body">“%1$s” will be permanently deleted. This can’t be undone.</string>
     <string name="trash_row_sub">%1$s · from %2$s · %3$s</string>
@@ -1131,6 +1135,22 @@
     <!-- Preferences: home and explorer -->
     <string name="pref_switcher_layouts">Quick layout buttons</string>
     <string name="pref_sidebar_sections">Shown in the left menu</string>
+    <string name="pref_notes_place">Where your notes are</string>
+    <string name="pref_notes_place_app">Uninstalling Efnotes deletes these notes too. Connect Google Drive first to keep them.</string>
+    <string name="privacy">Privacy</string>
+    <string name="licences">Licences</string>
+    <string name="privacy_lead">Efnotes has no account, no ads and no tracking. Whoever makes Efnotes collects no data from it.</string>
+    <string name="privacy_notes_title">Your notes</string>
+    <string name="privacy_notes">They stay on your device, in the folder the library shows. Notes in App storage are deleted when Efnotes is uninstalled.</string>
+    <string name="privacy_mic_title">Microphone</string>
+    <string name="privacy_mic">Used only while you record. The recording is kept inside your note.</string>
+    <string name="privacy_drive_title">Google Drive</string>
+    <string name="privacy_drive">If you connect it, Efnotes copies the notes in your folder, with a small picture of each one’s first page, to the Efnotes Notları folder on your own Drive, and brings back what changed on your other devices. It sees only the files it put there itself. Your sign-in stays on your device and is sent only to Google. Your device’s name is noted with each upload.</string>
+    <string name="privacy_drive_limits">Efnotes’ use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</string>
+    <string name="privacy_cut_title">Sticker from photo</string>
+    <string name="privacy_cut">The background is removed on your device by Google Play services. Efnotes sends your photo nowhere. Google may collect technical data about how this part is used.</string>
+    <string name="privacy_backup_title">Android’s backup</string>
+    <string name="privacy_backup">If Google backup is on for your device, Android may keep your settings, stickers and notes in your Google account. It keeps none of them once they pass 25 MB together.</string>
     <string name="pref_home_opens_to">When the library opens</string>
     <string name="last_folder">Last folder</string>
     <string name="recent_and_pinned">Recent &amp; pinned folders</string>
@@ -1211,7 +1231,7 @@
     <string name="sync_point_upload">A note uploads when you leave it, and every 15 minutes while you write in it. Set to Manual only, nothing moves until you tap Sync.</string>
     <string name="sync_point_cloud">Notes that are only on Drive show dimmed. Tap one to download it.</string>
     <string name="sync_point_conflict">A note changed on two devices is never overwritten: you choose which version to keep.</string>
-    <string name="sync_point_scope">Efnotes sees only the files it puts on Drive, in a folder named xnotes.</string>
+    <string name="sync_point_scope">Efnotes sees only the files it puts on Drive, in a folder named Efnotes Notları.</string>
     <string name="sync_connect_drive">Connect Google Drive</string>
     <string name="sync_connect_hint">Sign-in opens in your browser.</string>
     <string name="sync_no_client">This build of Efnotes has no Google Drive client set up.</string>

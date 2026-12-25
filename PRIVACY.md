@@ -1,15 +1,33 @@
-# xnotes privacy policy
+# Efnotes gizlilik metni
 
-xnotes has no account, no ads, no analytics and no tracking. Its developer collects no data from it.
+Efnotes'ta hesap, reklam ve izleme yok. Efnotes'u yapan kişi uygulamadan hiçbir veri toplamaz.
 
-**Your notes** stay in the folder you choose on your device. xnotes reads and writes only there.
+**Defterlerin** cihazında, kütüphanenin gösterdiği klasörde durur. Uygulama depolamasındaki defterler Efnotes kaldırılınca silinir.
 
-**Microphone.** xnotes uses the microphone only while you record, and the recording is saved inside your note.
+**Google Drive (isteğe bağlı).** Bağlarsan Efnotes, klasöründeki defterleri ve ilk sayfalarının küçük resimlerini kendi Drive'ındaki "Efnotes Notları" klasörüne kopyalar, öteki cihazlarında değişenleri de getirir. Yalnızca oraya kendi koyduğu dosyaları görür (drive.file izni). Oturumun cihazında kalır ve yalnızca Google'a gönderilir. Her yüklemeye cihazının adı yazılır. Bağlantıyı kesmek Drive'ındaki dosyalara dokunmaz.
 
-**Google Drive sync (optional).** If you connect Google Drive, xnotes copies the notes in your chosen folder to a folder named xnotes in your own Google Drive, with a small picture of each note's first page, and brings back changes made on your other devices. It asks Google only for access to the files it creates (the drive.file scope), so it cannot see anything else in your Drive. Your sign-in stays on your device and is sent only to Google. Each upload records your device's name, so a note changed on two devices can be told apart. Disconnecting signs xnotes out and leaves your Drive as it is.
+Efnotes, Google API'lerinden aldığı bilgileri Sınırlı Kullanım koşulları dahil Google API Hizmetleri Kullanıcı Verileri Politikası'na uygun kullanır.
 
-xnotes' use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.
+**Mikrofon** yalnızca sen ses kaydederken kullanılır. Kayıt, defterinin içinde kalır.
 
-Questions: https://github.com/shardulvs/xnotes-android/issues
+**Fotoğraftan sticker.** Arka planı cihazında Google Play hizmetleri siler. Efnotes fotoğrafını hiçbir yere göndermez. Google, bu parçanın kullanımıyla ilgili teknik bilgi toplayabilir.
 
-Last updated: 5 December 2026
+**Android yedeği.** Cihazında Google yedeklemesi açıksa Android; ayarlarını, stickerlarını ve defterlerini Google hesabında saklayabilir. Toplamları 25 MB'ı geçerse hiçbirini saklamaz.
+
+# Efnotes privacy policy
+
+Efnotes has no account, no ads and no tracking. Whoever makes Efnotes collects no data from it.
+
+**Your notes** stay on your device, in the folder the library shows. Notes in App storage are deleted when Efnotes is uninstalled.
+
+**Google Drive (optional).** If you connect it, Efnotes copies the notes in your folder, with a small picture of each one's first page, to the "Efnotes Notları" folder on your own Drive, and brings back what changed on your other devices. It sees only the files it put there itself (the drive.file scope). Your sign-in stays on your device and is sent only to Google. Your device's name is noted with each upload. Disconnecting leaves the files on your Drive as they are.
+
+Efnotes' use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.
+
+**Microphone.** Used only while you record. The recording is kept inside your note.
+
+**Sticker from photo.** The background is removed on your device by Google Play services. Efnotes sends your photo nowhere. Google may collect technical data about how this part is used.
+
+**Android's backup.** If Google backup is on for your device, Android may keep your settings, stickers and notes in your Google account. It keeps none of them once they pass 25 MB together.
+
+25 Aralık 2026

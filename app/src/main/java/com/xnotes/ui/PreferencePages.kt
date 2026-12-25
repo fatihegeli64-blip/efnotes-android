@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +109,8 @@ internal fun SubPage(s: PrefsState, sub: PrefSub, onBack: () -> Unit) {
     when (sub) {
         PrefSub.NOTE_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = false, onBack)
         PrefSub.CANVAS_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = true, onBack)
+        PrefSub.PRIVACY -> PrivacyPage(onBack)
+        PrefSub.LICENCES -> LicencesPage(onBack)
     }
 }
 
@@ -1108,10 +1111,18 @@ private fun homeGroups(s: PrefsState): List<PrefGroup> {
         "pdf" to stringResource(R.string.import_as_pdf),
         "note" to stringResource(R.string.import_as_note),
     )
-    val icons = listOf(XnotesIcons.pin, XnotesIcons.palette, XnotesIcons.cloud)
+    val icons = listOf(XnotesIcons.pin, XnotesIcons.cloud)
     return listOf(
         PrefGroup(
-            listOf(
+            listOfNotNull(
+                e.browseRoot?.let { root ->
+                    // Efnotes: notes in the app's own storage go with the app, which nothing else says.
+                    val own = e.inAppStorage(root)
+                    val name = if (own) stringResource(R.string.app_storage) else e.cachedRootName(root).orEmpty()
+                    controlItem(stringResource(R.string.pref_notes_place), if (own) stringResource(R.string.pref_notes_place_app) else null, icon = XnotesIcons.database) {
+                        Text(name, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
+                    }
+                },
                 choiceItem(stringResource(R.string.pref_home_opens_to), opens, p.homeOpensTo, stringResource(R.string.pref_home_opens_to_desc), icon = XnotesIcons.home) { s.updateHome(p.copy(homeOpensTo = it)) },
                 blockItem(stringResource(R.string.pref_sidebar_sections), icon = XnotesIcons.sidebar, words = sections.joinToString(" ") { it.first }, beside = true) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1208,6 +1219,7 @@ private fun memoryItem(title: String, info: String, mb: Int, min: Int, step: Int
 private fun deviceGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val e = s.editor
+    val context = LocalContext.current
     val danger = LocalPalette.current.danger.toComposeColor()
     return listOf(
         PrefGroup(
@@ -1265,6 +1277,14 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
                 },
             ),
             caption = stringResource(R.string.reset),
+        ),
+        PrefGroup(
+            listOf(
+                navItem(stringResource(R.string.privacy), icon = XnotesIcons.lock) { s.open(PrefCategory.DEVICE, PrefSub.PRIVACY) },
+                navItem(stringResource(R.string.licences), icon = XnotesIcons.info) { s.open(PrefCategory.DEVICE, PrefSub.LICENCES) },
+            ),
+            caption = stringResource(R.string.about),
+            hint = remember { appVersion(context) },
         ),
     )
 }
