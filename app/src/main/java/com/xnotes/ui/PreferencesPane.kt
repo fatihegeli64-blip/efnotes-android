@@ -280,7 +280,7 @@ private fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
                 // Ending at the keyboard's edge scrolls a focused field up out from under it.
                 Modifier.fillMaxWidth().imePadding().verticalScroll(scroll),
             ) {
-                Column(Modifier.widthIn(max = PAGE_MAX).fillMaxWidth().padding(bottom = 24.dp), content = content)
+                Column(Modifier.widthIn(max = PAGE_MAX).fillMaxWidth().padding(bottom = 12.dp), content = content)
             }
         }
     }
