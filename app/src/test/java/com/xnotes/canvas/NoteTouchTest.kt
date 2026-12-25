@@ -1,5 +1,6 @@
 package com.xnotes.canvas
 
+import com.xnotes.core.note.StickyNotes
 import com.xnotes.core.FakeSurfaceFactory
 import com.xnotes.core.FakeTextMeasurer
 import com.xnotes.core.geometry.Pt
@@ -134,6 +135,79 @@ class NoteTouchTest {
     }
 
     @Test
+    fun aStickerThereBeforeTheNoteLiesOnTopOfItWhenLetGoOnIt() {
+        val sticker = image(png, Rect(700.0, 900.0, 80.0, 80.0))
+        page.items.add(0, sticker)
+        ctrl.selectPlaced(0, listOf(sticker))
+        touch.press(0, at(Pt(740.0, 940.0))).drag(0 to at(Pt(540.0, 640.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(listOf(note, word, beside, sticker), page.items.toList())
+        // It is the note's from now on.
+        ctrl.selectPlaced(0, listOf(note))
+        assertSelected(note, word, sticker)
+        ctrl.clearSelection()
+        history.undo()
+        assertEquals(listOf(sticker, note, word, beside), page.items.toList())
+        assertEquals(700.0, sticker.rect.left, 1e-9)
+    }
+
+    @Test
+    fun aStickerLargerThanTheNoteOrOverItsCornerLiesOnTopToo() {
+        for (size in listOf(80.0, 320.0)) {
+            val sticker = image(png, Rect(700.0, 900.0, size, size))
+            page.items.clear()
+            page.items.addAll(listOf(sticker, note, word))
+            ctrl.selectPlaced(0, listOf(sticker))
+            // Its top left corner ends up inside the note's lower right one.
+            touch.press(0, at(Pt(720.0, 920.0))).drag(0 to at(Pt(600.0, 700.0))).lift(0)
+            ctrl.clearSelection()
+            assertEquals("$size", listOf(note, word, sticker), page.items.toList())
+        }
+    }
+
+    @Test
+    fun aPhotoMovedUnderTheNoteStuckOnItStaysUnderIt() {
+        val photo = image(png, Rect(200.0, 300.0, 600.0, 600.0))
+        page.items.add(0, photo)
+        ctrl.selectPlaced(0, listOf(photo))
+        touch.press(0, at(Pt(260.0, 360.0))).drag(0 to at(Pt(300.0, 400.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(240.0, photo.rect.left, 1e-9)
+        assertEquals(listOf(photo, note, word, beside), page.items.toList())
+    }
+
+    @Test
+    fun aPhotoTheNoteOnlyLapsOverTheEdgeOfStaysUnderItToo() {
+        val photo = image(png, Rect(550.0, 300.0, 600.0, 600.0))
+        page.items.add(0, photo)
+        ctrl.selectPlaced(0, listOf(photo))
+        touch.press(0, at(Pt(1000.0, 800.0))).drag(0 to at(Pt(1020.0, 820.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(570.0, photo.rect.left, 1e-9)
+        assertEquals(listOf(photo, note, word, beside), page.items.toList())
+    }
+
+    @Test
+    fun aStickerLeftHalfUnderTheNoteComesUpOnItAsSoonAsItIsMoved() {
+        val sticker = image(png, Rect(560.0, 660.0, 80.0, 80.0))
+        page.items.add(0, sticker)
+        ctrl.selectPlaced(0, listOf(sticker))
+        touch.press(0, at(Pt(620.0, 720.0))).drag(0 to at(Pt(640.0, 720.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(listOf(note, word, beside, sticker), page.items.toList())
+    }
+
+    @Test
+    fun aStickerLetGoAwayFromEveryNoteKeepsItsPlaceInTheOrder() {
+        val sticker = image(png, Rect(700.0, 900.0, 80.0, 80.0))
+        page.items.add(0, sticker)
+        ctrl.selectPlaced(0, listOf(sticker))
+        touch.press(0, at(Pt(740.0, 940.0))).drag(0 to at(Pt(640.0, 960.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(listOf(sticker, note, word, beside), page.items.toList())
+    }
+
+    @Test
     fun itsBarOffersNoInkColourThoughTheWritingAloneDoes() {
         ctrl.selectPlaced(0, listOf(note))
         assertTrue(ctrl.noteAlone() && ctrl.selectionStyles().isEmpty())
@@ -254,5 +328,20 @@ class NoteTouchTest {
         val took = (1..9).map { n -> System.nanoTime().let { t -> ctrl.selectPlaced(0, listOf(notes[n])); (System.nanoTime() - t) / 1e6 } }.sorted()[4]
         println("60 not, 6000 çizgi: nota dokunmak ${"%.1f".format(took)} ms")
         assertTrue("took $took ms", took < 60.0)
+        // Everything on it picked and moved: what lies on what is asked at the press and at the lift, once each.
+        ctrl.selectAll()
+        val moved = (1..9).map { n ->
+            val from = at(Pt(500.0, 400.0))
+            System.nanoTime().let { t -> touch.wait(2_000).press(0, from).drag(0 to from + Pt(if (n % 2 == 0) 6.0 else -6.0, 9.0), steps = 2).lift(0); (System.nanoTime() - t) / 1e6 }
+        }.sorted()[4]
+        println("60 not, 6000 çizgi: hepsini taşımak ${"%.1f".format(moved)} ms")
+        assertTrue("took $moved ms", moved < 120.0)
+        // The writing alone, among notes that stay: each line is held against each note, at the press and at the lift.
+        val lines = page.items.filterTo(HashSet<CanvasItem>()) { it is Stroke }
+        val asked = (1..9).map {
+            System.nanoTime().let { t -> StickyNotes.raised(lines, page.items, StickyNotes.bearing(lines, page.items)); (System.nanoTime() - t) / 1e6 }
+        }.sorted()[4]
+        println("60 not, 6000 çizgi: yalnız yazıyı taşırken sıra sorusu ${"%.1f".format(asked)} ms")
+        assertTrue("took $asked ms", asked < 60.0)
     }
 }

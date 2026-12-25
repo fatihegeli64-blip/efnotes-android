@@ -3745,6 +3745,12 @@ class InteractionController(
      * until [endFollow]. [rigid] for a move, turn or resize; [pin] unless a lone connector lets go.
      */
     private fun beginFollow(rigid: Boolean, pin: Boolean) {
+        bore = HashMap<CanvasItem, List<CanvasItem>>().apply {
+            for ((pi, sels) in selection.groupBy { it.pageIndex }) {
+                val page = state.document.pages.getOrNull(pi) ?: continue
+                putAll(com.xnotes.core.note.StickyNotes.bearing(sels.mapTo(HashSet()) { it.item }, page.items))
+            }
+        }
         val out = ArrayList<Pair<Int, GlueFollow>>()
         for ((pi, sels) in selection.groupBy { it.pageIndex }) {
             val page = state.document.pages.getOrNull(pi) ?: continue
@@ -4427,16 +4433,18 @@ class InteractionController(
         return cmd
     }
 
+    /** Efnotes: the sticky notes that lay on the larger ones of the selection when the gesture began. */
+    private var bore: Map<CanvasItem, List<CanvasItem>> = emptyMap()
+
     /**
-     * Efnotes: the picked ones on top of their page when a sticky note among them was let go under something. They
-     * are lifted, so no cache holds them and nothing is painted for it.
+     * Efnotes: the picked ones on top of their page when a sticky note among them was let go under something, or
+     * something was let go under a sticky note. They are lifted, so no cache holds them and nothing is painted for it.
      */
     private fun notesOnTop(): List<Command> {
-        if (selection.none { com.xnotes.core.note.StickyNotes.isNote(it.item) }) return emptyList()
         return selection.groupBy { it.pageIndex }.mapNotNull { (pageIndex, sels) ->
             val page = state.document.pages.getOrNull(pageIndex) ?: return@mapNotNull null
             val old = page.items.toList()
-            val new = com.xnotes.core.note.StickyNotes.raised(sels.mapTo(HashSet()) { it.item }, old) ?: return@mapNotNull null
+            val new = com.xnotes.core.note.StickyNotes.raised(sels.mapTo(HashSet()) { it.item }, old, bore) ?: return@mapNotNull null
             ReorderItems(page, old, new, moved = sels.map { it.item }).also { it.redo() }
         }
     }

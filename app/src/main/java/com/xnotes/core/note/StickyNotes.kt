@@ -41,20 +41,42 @@ object StickyNotes {
         return out
     }
 
-    /**
-     * [items] with [picked] on top, in the order they were in, when a note among them lies under something it now
-     * meets; null when none does. A note put down lies on what it came down on, as one of paper does: what stood
-     * higher on the page would show through it, and pass for its own.
-     */
-    fun raised(picked: Set<CanvasItem>, items: List<CanvasItem>): List<CanvasItem>? {
-        val below = ArrayList<Rect>(0)
-        val covered = items.any { item ->
-            if (item in picked) {
-                if (isNote(item)) below.add(item.bounds())
-                false
-            } else below.isNotEmpty() && item.bounds().let { b -> below.any { it.intersects(b) } }
+    /** For each of [picked] that notes standing higher among [items] lie over and are smaller than, as on a photo, those notes. */
+    fun bearing(picked: Set<CanvasItem>, items: List<CanvasItem>): Map<CanvasItem, List<CanvasItem>> {
+        if (items.none(::isNote)) return emptyMap()
+        val out = HashMap<CanvasItem, ArrayList<CanvasItem>>()
+        val under = ArrayList<CanvasItem>()
+        for (item in items) {
+            if (item in picked) { if (!isNote(item)) under.add(item) } else if (under.isNotEmpty() && isNote(item)) {
+                val n = item.bounds()
+                for (u in under) u.bounds().let { b -> if (b.w * b.h > n.w * n.h && b.intersects(n)) out.getOrPut(u) { ArrayList() }.add(item) }
+            }
         }
-        return if (covered) items.filter { it !in picked } + items.filter { it in picked } else null
+        return out
+    }
+
+    /**
+     * [items] with [picked], just let go, brought to the top in the order they were in; null when they lie right as
+     * they are. A note put down lies on whatever it came down on, as one of paper does: what stood higher on the page
+     * would show through it, and pass for its own. And whatever is put down on a note lies on that note, unless the
+     * note lay on it already and is the smaller, by [bore]: a photo moved a little stays under the notes stuck on it.
+     */
+    fun raised(picked: Set<CanvasItem>, items: List<CanvasItem>, bore: Map<CanvasItem, List<CanvasItem>> = emptyMap()): List<CanvasItem>? {
+        if (items.none(::isNote)) return null
+        val notes = ArrayList<Pair<Int, Rect>>(0)
+        val others = ArrayList<Pair<Int, CanvasItem>>()
+        var lowest = Int.MAX_VALUE
+        items.forEachIndexed { at, item ->
+            if (item in picked) {
+                if (isNote(item)) notes.add(at to item.bounds()) else others.add(at to item)
+            } else if (notes.isNotEmpty() || others.isNotEmpty()) {
+                val b = item.bounds()
+                notes.firstOrNull { it.second.intersects(b) }?.let { lowest = minOf(lowest, it.first) }
+                if (isNote(item)) others.firstOrNull { (_, o) -> o.bounds().intersects(b) && bore[o]?.any { it === item } != true }?.let { lowest = minOf(lowest, it.first) }
+            }
+        }
+        if (lowest == Int.MAX_VALUE) return null
+        return items.filterIndexed { at, item -> at < lowest || item !in picked } + items.filterIndexed { at, item -> at >= lowest && item in picked }
     }
 
     /** Notes lie side by side, never on each other, and a recording's pill, which cannot turn, stays with the page. */
