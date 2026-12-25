@@ -1,0 +1,28 @@
+# Yayın denetimi: hazır APK'nın içinde kalmış gizli değer ve ağ adresi var mı? Değerleri yazmaz, yalnız sayar. Kod değiştirmez.
+name: Denetim APK
+on:
+  push:
+    branches: [claude/akici-gecisler]
+    paths: ['.github/workflows/denetim-apk.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Gizli değer ve ağ adresi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e +o pipefail
+          gh run download 51811845063 -R "$GITHUB_REPOSITORY" -n Efnotes-defter-apk -D a
+          mkdir ic; unzip -q -o a/*.apk -d ic
+          echo "=== gizli kalıp (yalnız sayı)"
+          for k in 'GOCSPX-' 'apps.googleusercontent.com' 'AIza' 'BEGIN PRIVATE KEY' 'BEGIN RSA PRIVATE' 'ghp_' 'aws_secret' 'xoxb-'; do
+            n=0; for x in ic/*.dex ic/resources.arsc ic/lib/arm64-v8a/*.so $(find ic/assets -type f); do c=$(strings -a "$x" | grep -cF -- "$k"); n=$((n + c)); done; echo "$k $n"
+          done
+          echo "=== http adresleri"; cat ic/*.dex | strings -a | grep -oE "https?://[A-Za-z0-9./_-]+" | sort | uniq -c | sort -rn | head -60
+          echo "=== hata ayıklama izleri"; ls ic/META-INF | head -20; find ic -name '*.map' -o -name '*.kt' | head
+          exit 0
