@@ -237,6 +237,27 @@ class DocumentCodec(
     }
 
     /**
+     * Efnotes: writes [doc] into [to] whole, by [writeFile] when the saves after it gain by that, else by [write]: laying
+     * the pages out for the next save makes the first one after a launch a quarter longer, and the app may be ended in
+     * the middle of it, while a note with little ink is written out anew in no time.
+     */
+    internal fun save(doc: Document, to: File, old: NoteTail.Old?, timing: WriteTiming? = null): NoteTail.Laid? {
+        if (old != null || !isLight(doc)) return writeFile(doc, to, old, timing)
+        FileOutputStream(to).use { write(doc, it, timing) }
+        return null
+    }
+
+    /** Whether so little is written in [doc] that its manifest is a megabyte at most. */
+    internal fun isLight(doc: Document): Boolean {
+        var samples = 0
+        for (page in doc.pages) for (item in page.items) {
+            if (item is Stroke) samples += item.sampleCount
+            if (samples > LIGHT_SAMPLES) return false
+        }
+        return true
+    }
+
+    /**
      * Efnotes: writes [doc] into [to] whole, as [write] does, but for its manifest being laid out page by page, so that
      * the pages [old] has as they are now are taken from there and only the others are written out anew. Returns where
      * the pages went, for the next save to do the same; null when the bundle is one only [write] can make.
@@ -2068,6 +2089,9 @@ class DocumentCodec(
         /** The com.xnotes versionCode stamped into manifests this build writes ("writer"), kept
          *  in step with the release that carries it. Old readers ignore the unknown key. */
         const val WRITER = 67
+
+        /** See [isLight]: a sample is some 24 bytes of a manifest. */
+        private const val LIGHT_SAMPLES = 40_000
 
         /** Writers at/after this versionCode reduce ink samples at pen-up; ink from older
          *  writers (or files with no "writer" at all) is compacted once at load instead. */

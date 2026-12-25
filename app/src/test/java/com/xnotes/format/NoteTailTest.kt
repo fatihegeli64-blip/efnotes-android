@@ -134,6 +134,29 @@ class NoteTailTest {
         }
     }
 
+    @Test fun onlyANoteWithMuchInkIsLaidOutForTheNextSave() {
+        val file = File(dir, "l.efnotes")
+        val doc = note(10, 100) // 24.000 samples
+        assertTrue(codec.isLight(doc))
+        assertNull(codec.save(doc, file, null))
+        assertHolds("light", file, doc)
+        assertTrue(plain(doc).length() == file.length())
+
+        repeat(10) { doc.pages.add(page(100)) }
+        assertFalse(codec.isLight(doc))
+        laid = codec.save(doc, file, null)
+        assertNotNull(laid)
+        assertHolds("heavy", file, doc)
+
+        // What is known of a note is gone by however little is left in it.
+        doc.pages.subList(1, 20).clear()
+        assertTrue(codec.isLight(doc))
+        val tmp = File.createTempFile("save", null, dir)
+        assertNotNull(old(file) { codec.save(doc, tmp, it) })
+        assertHolds("light again", tmp, doc)
+        assertTrue(codec.isLight(Document.blank(count = 3)))
+    }
+
     @Test fun aStrokeOnTheLastWrittenPageWritesThatPageAlone() {
         val doc = note(60, 120)
         repeat(20) { doc.pages.add(page(0)) }

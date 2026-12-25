@@ -6967,7 +6967,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 val encodeStart = System.nanoTime()
                 val timing = com.xnotes.format.DocumentCodec.WriteTiming()
                 // The pages the file has already are taken from it, when it can still be read.
-                val laid = runCatching { withNoteTail(uri) { codec.writeFile(doc, tmp, it, timing) } }.getOrElse { codec.writeFile(doc, tmp, null, timing) }
+                val laid = runCatching { withNoteTail(uri) { codec.save(doc, tmp, it, timing) } }.getOrElse { codec.save(doc, tmp, null, timing) }
                 val copyStart = System.nanoTime()
                 // Opening the note truncates it, so the temp is opened first; see [copyOver].
                 val entries = entriesIn(tmp)
