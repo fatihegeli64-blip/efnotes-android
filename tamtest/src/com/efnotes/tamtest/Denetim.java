@@ -39,6 +39,8 @@ final class Denetim extends Ortak {
             case "disaaktar": disaAktar(); break;
             case "guncelleme": guncelleme(); break;
             case "pdf": pdf(); break;
+            case "pdfkal": pdfKal(); break;
+            case "dolu2": doluKapat(); break;
             case "bozuk": bozuk(); break;
             case "saat": saat(Integer.parseInt(a.getString("dakika", "60"))); break;
             case "ondefter": onDefter(Integer.parseInt(a.getString("adim", "400"))); break;
@@ -929,6 +931,67 @@ final class Denetim extends Ortak {
             s.not("bellek-sonra-" + p, s.bellek());
             de(p + "-ayakta", s.ayakta(p));
         }
+    }
+
+    /** PDF'in üstüne yazılan ve kalınan sayfa: defteri kapatıp açınca, arka planda öldürülünce, açıkken zorla durdurulunca. */
+    private void pdfKal() {
+        hazirla("Kucuk0");
+        for (String p : new String[]{"BuyukBelge", "CokSayfa"}) s.sh("cp /data/local/tmp/veri/" + p + ".pdf " + Defter.KLASOR + p + ".pdf");
+        s.baslat(true); kitaplikBekle(15000); bekle(4000);
+        for (String p : new String[]{"BuyukBelge", "CokSayfa"}) {
+            if (pdfAc(p) < 0) { de(p + "-acilir", false); continue; }
+            bekle(3000); panel(false);
+            for (int i = 0; i < 8; i++) { ileri(); bekle(1200); }
+            kalem();
+            String[] yol = {"kapat-ac", "arkada-oldur", "zorla-durdur"};
+            for (int i = 0; i < yol.length; i++) {
+                yaz(4, w * .08f, h * (.4f + .055f * i));
+                bekle(5000); s.durul(3000);
+                int[] g = sayfaResmi();
+                s.resim(p + "-" + yol[i] + "-once");
+                if (i == 0) { kapat(); bekle(5000); }
+                else {
+                    if (i == 1) { s.sh("input keyevent 3"); bekle(2500); s.sh("am kill " + Surucu.PKT); bekle(500); }
+                    s.sh("am force-stop " + Surucu.PKT); bekle(600);
+                    acik = null; s.baslat(true); kitaplikBekle(15000); bekle(2500);
+                }
+                long a = pdfAc(p); bekle(4000); panel(false); s.durul(3000);
+                double f = Surucu.fark(g, sayfaResmi());
+                s.resim(p + "-" + yol[i] + "-sonra");
+                de(p + "-" + yol[i] + "-ayni-sayfa-ayni-yazi", a >= 0 && f < 2.5, "fark", f, "acilmaMs", a);
+                kalem();
+            }
+            kapat(); bekle(5000);
+        }
+    }
+
+    /** Dolu diskte kapatılan defter, uygulama yaşarken yeniden açılınca yazılanı gösteriyor mu; yer açılınca kurtuluyor mu? */
+    private void doluKapat() {
+        hazirla("Kucuk0", "Kucuk1");
+        ac("Kucuk1"); bekle(2000); panel(false); ileri(); bekle(1500); kalem();
+        yaz(3, w * .56f, h * .4f);
+        Defter saglam = dosya("Kucuk1", 4000);
+        doldur(0);
+        yaz(4, w * .56f, h * .5f); bekle(4000); s.durul(2000);
+        int[] g = sayfaResmi(); Bitmap r1 = s.tamResim();
+        kapat(); String m = mesaj(KAYIT_HATASI, 3000);
+        long a = ac("Kucuk1"); bekle(3000); panel(false); s.durul(2500);
+        double f = Surucu.fark(g, sayfaResmi()); Bitmap r2 = s.tamResim();
+        kapat(); bekle(1500);
+        ac("Kucuk0"); bekle(2500); kapat(); bekle(1500);
+        ac("Kucuk1"); bekle(3000); s.durul(2500);
+        double f2 = Surucu.fark(g, sayfaResmi()); Bitmap r3 = s.tamResim();
+        bosalt(); bekle(3000);
+        Defter bekleyince = Defter.oku(s, "Kucuk1");
+        kapat(); bekle(4000);
+        Defter kapaninca = Defter.oku(s, "Kucuk1");
+        if (r1 != null) s.resimYaz("dolu2-yazinca", r1);
+        if (r2 != null) s.resimYaz("dolu2-yeniden", r2);
+        if (r3 != null) s.resimYaz("dolu2-baska-defterden-sonra", r3);
+        s.yaz(Surucu.j("tur", "dolu2", "mesaj", String.valueOf(m), "yenidenFark", f, "baskaDefterdenSonraFark", f2, "yerAcilinca", bekleyince.oge() - saglam.oge(), "kapaninca", kapaninca.oge() - saglam.oge()));
+        de("dolu-kapat-yeniden-ac-yazi-duruyor", a >= 0 && f < 1.5, "fark", f);
+        de("dolu-baska-defter-acilsa-da-duruyor", f2 < 1.5, "fark", f2);
+        de("yer-acilip-kapaninca-kaydolur", kapaninca.hata == null && kapaninca.oge() - saglam.oge() == 4, "yeni", kapaninca.oge() - saglam.oge(), "mesaj", String.valueOf(m));
     }
 
     /** Bozuk, boş, parolalı PDF ve bozuk defter dosyaları: uygulama çökmez, dosyaya dokunmaz, nedenini söyler. */
