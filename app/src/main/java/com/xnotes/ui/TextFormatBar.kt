@@ -59,8 +59,9 @@ import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
 /**
- * The bottom text-format strip, shown while the inline text tool is armed, and for a
- * text box being typed in or selected with its tool (and no label edit is open). It runs along the bottom as the toolbar does: a
+ * The bottom text-format strip, shown while text is being typed on the page, and for a
+ * text box being typed in or selected with its tool (and no label edit is open); picking
+ * the text tool alone does not bring it up. It runs along the bottom as the toolbar does: a
  * docked strip, or a pill floating over the page, and over the toolbar when that is at the bottom too. The adjustResize window lifts
  * it over the soft keyboard. Controls, in
  * order: checkbox item, font colour, highlight, font face, size, bold/italic/
@@ -75,7 +76,7 @@ fun TextFormatBar(editor: Editor) {
     editor.contentVersion
     // A text box gets the same strip, less what a box does not hold.
     val box = editor.boxBar
-    if ((editor.tool != Tool.TEXT && !box) || editor.editingField != null) return
+    if (!(editor.tool == Tool.TEXT && editor.flowEditingActive) && !box || editor.editingField != null) return
     val palette = LocalPalette.current
     val style = editor.flowCaretStyle()
     val para = editor.flowCaretParagraph()
