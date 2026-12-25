@@ -22,6 +22,9 @@ final class Temel extends Ortak {
     /** Yalnız yöntem izleri: ölçüm yapmaz, birkaç dakikada biter. */
     boolean yalnizIz;
 
+    /** Yalnız defter açma: uygulama her seferinde kapatılıp yeniden başlatılır, ardından bir de sıcakken açılır. */
+    boolean yalnizAcma;
+
     Temel(Surucu s) { super(s); ek = new Ek(s); }
 
     void kos(boolean hepsi) {
@@ -54,7 +57,24 @@ final class Temel extends Ortak {
 
     private TreeSet<String> dosyalar() { TreeSet<String> t = new TreeSet<>(); for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.contains(".")) t.add(x.trim()); return t; }
 
+    /** Emülatöre verilmeyen işlemci süresi (ms): açılış sırasında artıyorsa duran uygulama değil makinedir. */
+    private long calinan() { String[] a = s.sh("su 0 head -1 /proc/stat").trim().split("\\s+"); return a.length > 8 ? Long.parseLong(a[8]) * 10 : -1; }
+
+    private void acmalar() {
+        for (int i = 0; i < 10; i++) for (int sicak = 0; sicak < 2; sicak++) {
+            if (sicak == 0) { s.baslat(true); kitaplikBekle(20000); bekle(4000); }
+            Surucu.Dugum k = kapak(defter);
+            if (k == null) { s.not("kapak-yok", defter); continue; }
+            bekle(1500);
+            long c = calinan();
+            olc(sicak == 0 ? "ilk-acma" : "sicak-acma", i, () -> { s.dokun(k.x(), k.y() - (k.r.height() < 120 ? 150 : 0)); bekle(6500); });
+            s.not("calinan-" + (sicak == 0 ? "ilk" : "sicak") + "-" + i, calinan() - c);
+            kitapligaDon(); bekle(1500);
+        }
+    }
+
     private void tur() {
+        if (yalnizAcma) { acmalar(); return; }
         if (yalnizIz) { ac(defter); bekle(2000); panel(false); izler(); kitapligaDon(); bekle(2500); return; }
         if (yalnizSticker) {
             if (ac(defter) < 0) return;
@@ -205,7 +225,7 @@ final class Temel extends Ortak {
     /** Tek hareketi çekirdek iziyle ölçer; kare ve kare dışı işler ayrı yazılır. */
     void olc(String ne, int i, Runnable is) {
         if (kisa && i > 0) return;
-        boolean izlek = ne.equals("acma") || ne.equals("kaydederken");
+        boolean izlek = ne.endsWith("acma") || ne.equals("kaydederken");
         Cekirdek.basla(s);
         bekle(150);
         String an = String.format(java.util.Locale.ROOT, "%.3f", System.currentTimeMillis() / 1000.0);

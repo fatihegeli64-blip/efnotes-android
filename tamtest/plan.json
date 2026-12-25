@@ -1,7 +1,9 @@
 {
   "apk_calismasi": "51811845063",
   "isler": [
-    {"ad": "not-hiz-1", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum hiz"},
-    {"ad": "not-hiz-2", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum hiz"}
+    {"ad": "acma-yeni-1", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"},
+    {"ad": "acma-yeni-2", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"},
+    {"ad": "acma-main-1", "is": "temel", "apk": "51779517542", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"},
+    {"ad": "acma-main-2", "is": "temel", "apk": "51779517542", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"}
   ]
 }
