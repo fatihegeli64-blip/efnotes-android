@@ -247,6 +247,10 @@ class InteractionController(
      *  tap-gesture toggles. Ruler/wand are never Tools, so they can't land here. Not persisted. */
     var previousTool: Tool? = null
         private set
+
+    /** Efnotes: the pen last in hand, which the disappearing ink takes up when something else is. */
+    var lastPen: Tool = Tool.PEN
+        private set
     var inkColor: Rgba = InkPalette.DEFAULT
 
     /** Whether a finger draws (true) or pans (false). The stylus always uses the armed tool. */
@@ -741,6 +745,7 @@ class InteractionController(
         onToolChanged(t)
         requestRender()
     }
+        if (t.isStroke) lastPen = t
 
     fun rulerVisible(): Boolean = ruler.visible
 

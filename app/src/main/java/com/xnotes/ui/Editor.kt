@@ -8771,6 +8771,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val page = Page(w, h, style = PageStyle(template = template))
         controller.clearSelection() // inserting shifts later page indices; drop any stale item selection
         history.push(AddPage(state.document, page, at).also { it.redo() })
+        // Efnotes: it is ink that disappears, so it comes with a pen: with the eraser in hand it went on erasing.
+        if (wandEnabled && !tool.isStroke) selectTool(controller.lastPen)
         bookmarkVersion++
         state.document.dirty = true
         state.relayout()

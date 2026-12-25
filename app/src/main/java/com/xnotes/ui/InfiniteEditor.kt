@@ -230,6 +230,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         wandEnabled = !wandEnabled
         interaction.wandEnabled = wandEnabled
         if (!wandEnabled) clearFading()
+        if (wandEnabled && !tool.isStroke) armTool(lastPen)
     }
 
     /** Saved views, mirrored into Compose so the chrome can list them. */
@@ -423,6 +424,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     /** The single tool armed before this one, for the tap-gesture toggles; null until a switch. */
     private var previousTool: Tool? = null
 
+    /** Efnotes: the pen last in hand, which the disappearing ink takes up when something else is. */
+    private var lastPen: Tool = Tool.PEN
+
     /** The tools the eraser and the select tool replaced, for their "switch back" options. */
     private var toolBeforeEraser: Tool? = null
     private var toolBeforeSelect: Tool? = null
@@ -481,6 +485,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         val marked = interaction.connecting
         tool = next
         interaction.tool = next
+        if (next.isStroke) lastPen = next
         if (marked != interaction.connecting) publishOverlay()
     }
 
