@@ -20,6 +20,7 @@ final class Raf extends Ortak {
 
     void kos(String bolum) {
         hazirla("Kucuk0", "Kucuk1", "Kucuk2", "Kucuk3");
+        if (bolum.contains("copgeri")) bolum("copgeri", this::copTekrar);
         if (bolum.contains("menu")) bolum("menu", this::menu);
         if (bolum.contains("gorunum")) bolum("gorunum", this::gorunum);
         if (bolum.contains("klasor")) bolum("klasor", this::klasor);
@@ -213,6 +214,39 @@ final class Raf extends Ortak {
         de("kes-yapistir", cubuk && s.sh("ls " + Defter.KLASOR + "Dersler").contains("Kucuk2") && !s.sh("ls " + Defter.KLASOR).contains("Kucuk2"));
         s.geri(); bekle(900);
         if (!kitaplikta()) kitapligaDon();
+    }
+
+    // ---- hepsini çöpe atıp geri alma, on beş kez ----
+
+    private int defterSayisi() { int n = 0; for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.contains(".efnotes")) n++; return n; }
+
+    /** Bütün defterler çöpe gider ve "Geri al" ile döner: hepsi dönmeli, içleri değişmemeli. Kaç ms sürdüğü de yazılır. */
+    private void copTekrar() {
+        String[] ad = {"Kucuk0", "Kucuk1", "Kucuk2", "Kucuk3"};
+        long[] iz = new long[ad.length];
+        for (int i = 0; i < ad.length; i++) iz[i] = Defter.oku(s, ad[i]).parmakIzi();
+        int hep = defterSayisi(), eksikTur = 0, farkliTur = 0, n = 0;
+        List<Double> sure = new java.util.ArrayList<>();
+        for (int t = 0; t < 15; t++) {
+            tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); dokun("Çöp kutusu"); bekle(600);
+            if (s.var("Vazgeç")) kit.onay("Çöp kutusuna taşı", "Taşı", "Sil");
+            for (long son = simdi() + 15000; defterSayisi() > 0 && simdi() < son; ) bekle(150);
+            int kalan = defterSayisi();
+            long t0 = simdi();
+            if (kalan > 0 || !s.dokunAd("Geri al", 4000)) { s.yaz(Surucu.j("tur", "cop-atlandi", "t", t, "kalan", kalan)); s.resim("cop-atlandi-" + t); break; }
+            int donen = 0;
+            for (long son = simdi() + 20000; simdi() < son; bekle(120)) if ((donen = defterSayisi()) == hep) break;
+            sure.add((double) (simdi() - t0));
+            n++;
+            boolean ayni = true;
+            for (int i = 0; i < ad.length; i++) { Defter d = Defter.oku(s, ad[i]); if (d.hata != null || d.parmakIzi() != iz[i]) ayni = false; }
+            if (donen != hep) eksikTur++;
+            if (!ayni) farkliTur++;
+            s.yaz(Surucu.j("tur", "cop-geri", "t", t, "donen", donen, "beklenen", hep, "ms", simdi() - t0, "ayni", ayni));
+            bekle(1500);
+        }
+        de("cope-atip-geri-alinca-hepsi-doner", n == 15 && eksikTur == 0, "tur", n, "eksikTur", eksikTur, "sure", seri(sure));
+        de("geri-gelenlerin-ici-ayni", n == 15 && farkliTur == 0, "farkliTur", farkliTur);
     }
 
     // ---- birden çok seçme ----
