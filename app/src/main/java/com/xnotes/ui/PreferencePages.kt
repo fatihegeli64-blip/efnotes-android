@@ -707,7 +707,7 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
             caption = stringResource(R.string.pref_when_opened),
         ),
         PrefGroup(
-            listOf(sliderItem(margin, marginText, p.sideMargin.toFloat(), 0f..64f, info = marginInfo, onChange = ::setMargin), borders, paper),
+            listOf(sliderItem(margin, marginText, p.sideMargin.toFloat(), 0f..64f, info = marginInfo, onChange = { setMargin(it) }), borders, paper),
             caption = stringResource(R.string.pref_pages),
             // The page shows the margin on an open book as it is dragged.
             body = {
@@ -718,7 +718,7 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
                             PrefLabel(margin, info = marginInfo, modifier = Modifier.weight(1f))
                             Text(marginText, color = LocalPalette.current.accent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
-                        Slider(value = p.sideMargin.toFloat().coerceIn(0f, 64f), onValueChange = ::setMargin, valueRange = 0f..64f, modifier = Modifier.fillMaxWidth().height(36.dp).semanticsLabel(margin))
+                        Slider(value = p.sideMargin.toFloat().coerceIn(0f, 64f), onValueChange = { setMargin(it) }, valueRange = 0f..64f, modifier = Modifier.fillMaxWidth().height(36.dp).semanticsLabel(margin))
                     }
                     CardDivider()
                     borders.row()

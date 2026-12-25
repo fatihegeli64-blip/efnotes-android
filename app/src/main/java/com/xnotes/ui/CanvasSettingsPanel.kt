@@ -318,10 +318,10 @@ private fun WaypointsPage(editor: InfiniteEditor, onJumped: () -> Unit, onBack: 
                 contentAlignment = Alignment.CenterStart,
             ) {
                 key(saves) {
-                    NativeField(value = name, onText = { name = it }, modifier = Modifier.fillMaxWidth(), maxLen = Waypoint.MAX_NAME_LENGTH, textSp = 14f, onDone = ::save)
+                    NativeField(value = name, onText = { name = it }, modifier = Modifier.fillMaxWidth(), maxLen = Waypoint.MAX_NAME_LENGTH, textSp = 14f, onDone = { save() })
                 }
             }
-            PanelChip(stringResource(R.string.save), enabled = name.isNotBlank(), onClick = ::save)
+            PanelChip(stringResource(R.string.save), enabled = name.isNotBlank(), onClick = { save() })
         }
     }
 }

@@ -115,7 +115,7 @@ internal fun NoteSettingsButton(
         onOpenChange(open)
         onDispose { if (open) onOpenChange(false) }
     }
-    SettingsButton(stringResource(R.string.note_settings), open, ::show, pinned, labelled) {
+    SettingsButton(stringResource(R.string.note_settings), open, { show(it) }, pinned, labelled) {
         NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
     }
 }
@@ -142,7 +142,7 @@ private fun NotePanel(
     }
     PanelPages(page) { p ->
         when (p) {
-            NotePage.HOME -> HomePage(editor, fullscreen, onToggleFullscreen, ::go, close)
+            NotePage.HOME -> HomePage(editor, fullscreen, onToggleFullscreen, { go(it) }, close)
             NotePage.STYLES -> StylesPage(editor, styles, onImportTemplate, onBack = { page = NotePage.HOME }, onCustomize = { page = NotePage.CUSTOMIZE })
             NotePage.CUSTOMIZE -> CustomizePage(editor, styles) { page = NotePage.STYLES }
             NotePage.MARGINS -> MarginsPage(editor, margins) { page = NotePage.HOME }
@@ -261,11 +261,11 @@ private fun PageStepper(editor: Editor) {
         ) {
             NativeField(
                 value = text, onText = { text = it }, modifier = Modifier.weight(1f).padding(start = 8.dp),
-                numeric = true, maxLen = 5, endAlign = true, autoFocus = true, textSp = 16f, onDone = ::jump,
+                numeric = true, maxLen = 5, endAlign = true, autoFocus = true, textSp = 16f, onDone = { jump() },
             )
             PanelText(" / ${editor.pageCount}", Modifier.weight(1f), size = 15f, color = dim)
             Box(
-                Modifier.fillMaxHeight().background(palette.accent.toComposeColor()).clickable(role = Role.Button, onClick = ::jump).padding(horizontal = 14.dp),
+                Modifier.fillMaxHeight().background(palette.accent.toComposeColor()).clickable(role = Role.Button, onClick = { jump() }).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { PanelText(stringResource(R.string.go), color = palette.onAccent.toComposeColor(), weight = FontWeight.Medium) }
         }
@@ -479,7 +479,7 @@ private fun StylesPage(editor: Editor, s: StylesState, onImportTemplate: () -> U
             inheritedKey = s.docStyle.template ?: PageTemplates.NONE,
             paper = v.look.paper,
             pageMm = editor.currentPageMm,
-            drawing = ::drawing,
+            drawing = { drawing(it) },
             onSelect = { s.pick(editor, it) },
             onImport = onImportTemplate,
             onRemove = { editor.removeTemplate(it) },
@@ -600,7 +600,7 @@ private fun CustomizePage(editor: Editor, s: StylesState, onBack: () -> Unit) {
     )
     Spacer(Modifier.height(12.dp))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TemplateCards(t, style, v.lower, look, dpi, editor, withPaper = false, withInk = true, apply = ::apply)
+        TemplateCards(t, style, v.lower, look, dpi, editor, withPaper = false, withInk = true, apply = { apply(it) })
     }
 }
 

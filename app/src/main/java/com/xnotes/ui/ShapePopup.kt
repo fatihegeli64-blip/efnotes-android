@@ -74,7 +74,7 @@ fun ShapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
     val line = ink.withAlpha(255).toComposeColor()
 
     ToolMenu(stringResource(R.string.title_shape), onDismiss, width = MENU_WIDTH.dp) {
-        PanelCard(padding = PaddingValues(top = 8.dp, bottom = INSET.dp)) { ChipTabs(config, ::emit) }
+        PanelCard(padding = PaddingValues(top = 8.dp, bottom = INSET.dp)) { ChipTabs(config) { emit(it) } }
         PanelCard(padding = PaddingValues(0.dp)) {
             WidthDots(stringResource(R.string.caption_width), config.strokeWidth, ToolConversions.widthStops(1.0..20.0), 2.dp, 11.dp, LocalPalette.current.textDim.toComposeColor()) {
                 emit(config.copy(strokeWidth = it))

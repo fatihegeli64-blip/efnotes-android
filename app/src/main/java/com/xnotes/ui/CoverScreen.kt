@@ -186,7 +186,7 @@ internal fun CoverScreen(
             }
         }
 
-        val groups = if (front == null) emptyList() else tiles(front, covers, worn, tweaks, paper = palette.paper, editor, ::wear) { if (ready) worn = it }
+        val groups = if (front == null) emptyList() else tiles(front, covers, worn, tweaks, paper = palette.paper, editor, { wear(it) }) { if (ready) worn = it }
         val snackbar = rememberMessages(editor)
         CreatePage(
             title = stringResource(R.string.edit_cover),
@@ -217,7 +217,7 @@ internal fun CoverScreen(
                     fields = {
                         PanelText(name, size = 19f, weight = FontWeight.SemiBold)
                         Spacer(Modifier.height(14.dp))
-                        CoverDots(dyed, enabled = clothKey != null, onPick = ::dye)
+                        CoverDots(dyed, enabled = clothKey != null, onPick = { dye(it) })
                         Spacer(Modifier.height(14.dp))
                         CompositionLocalProvider(LocalOnGreySheet provides false) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

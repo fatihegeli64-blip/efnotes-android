@@ -326,7 +326,7 @@ private fun BoxScope.BottomIsland(
         Island(Modifier.align(Alignment.BottomCenter).padding(ISLAND_MARGIN).widthIn(max = BOTTOM_MAX).fillMaxWidth().then(modifier)) {
             ToolbarIcon(XnotesIcons.prev, stringResource(R.string.previous_page), enabled = index > 0, shortcut = Keys.PREV_PAGE) { editor.prevPage() }
             if (typing) {
-                PageField(text, { text = it }, count, ::jump) { chrome.typing = false }
+                PageField(text, { text = it }, count, { jump() }) { chrome.typing = false }
             } else {
                 PageNumber(index, count) {
                     text = "${editor.pageIndex + 1}"
@@ -346,7 +346,7 @@ private fun BoxScope.BottomIsland(
                 },
                 modifier = Modifier.weight(1f).padding(horizontal = TRACK_GAP - TRACK_INSET).onGloballyPositioned(onTrack),
             )
-            if (typing) GoButton(::jump)
+            if (typing) GoButton { jump() }
             else ToolbarIcon(XnotesIcons.next, stringResource(R.string.next_page), enabled = index < last, shortcut = Keys.NEXT_PAGE) { editor.nextPage() }
         }
     }
