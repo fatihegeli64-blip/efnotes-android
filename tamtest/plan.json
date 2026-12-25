@@ -1,6 +1,78 @@
 {
-  "apk_calismasi": "51718679415",
+  "apk_calismasi": "51723898265",
   "isler": [
+    {
+      "ad": "onmadde",
+      "is": "onmadde",
+      "sure": "3000",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "onmadde-hareket-eski",
+      "is": "onmadde",
+      "sure": "3000",
+      "ek": "-e bolum hareket",
+      "ekran": "1200 1920 270",
+      "apk": "51718679415"
+    },
+    {
+      "ad": "raf-renk",
+      "is": "yeniraf",
+      "sure": "3000",
+      "ek": "-e bolum renk",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "altdefter",
+      "is": "altdefter",
+      "sure": "3000",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "altayar",
+      "is": "altayar",
+      "sure": "3000",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "menudefter",
+      "is": "menudefter",
+      "sure": "3000",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "navigasyon",
+      "is": "navigasyon",
+      "sure": "3000",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "pencere",
+      "is": "pencere",
+      "sure": "3000",
+      "ekran": "1200 1920 270"
+    },
+    {
+      "ad": "tasarim-araclar",
+      "is": "tasarim",
+      "sure": "3000",
+      "ekran": "1200 1920 270",
+      "ek": "-e bolum araclar"
+    },
+    {
+      "ad": "tasarim-panel",
+      "is": "tasarim",
+      "sure": "3000",
+      "ekran": "1200 1920 270",
+      "ek": "-e bolum panel"
+    },
+    {
+      "ad": "tasarim-ayar",
+      "is": "tasarim",
+      "sure": "3000",
+      "ekran": "1200 1920 270",
+      "ek": "-e bolum ayar"
+    },
     {
       "ad": "raf-menu",
       "is": "yeniraf",

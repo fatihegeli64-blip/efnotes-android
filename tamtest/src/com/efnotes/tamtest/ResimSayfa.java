@@ -99,6 +99,11 @@ final class ResimSayfa extends Ortak {
     private boolean galeriden(String satir, int n) {
         s.cubukta("Ekle"); s.dokunAd("Ekle", 1500); bekle(800);
         if (!s.dokunAd(satir, 2500)) { s.dok("satir-yok"); return false; }
+        return secilir(n);
+    }
+
+    /** Açılan galeriden ilk [n] resim; uygulamaya dönülür. */
+    boolean secilir(int n) {
         for (int i = 0; i < 40 && bizde(); i++) bekle(200);
         List<Surucu.Dugum> l = new ArrayList<>();
         for (int i = 0; i < 12 && l.size() < n; i++) { bekle(1000); l = galeri(); }
@@ -114,13 +119,22 @@ final class ResimSayfa extends Ortak {
 
     void kos() {
         hazirla(K, "Kucuk1");
+        galeriyiDoldur();
+        defterAc();
+        asil();
+    }
+
+    /** Aygıtın galerisine üç fotoğraf koyar. */
+    void galeriyiDoldur() {
         String galeri = "/data/media/0/Pictures/";
         s.sh("mkdir -p /sdcard/Pictures");
         s.sh("su 0 cp /data/local/tmp/veri/galeri0.jpg /data/local/tmp/veri/galeri1.jpg /data/local/tmp/veri/galeri2.jpg " + galeri);
         s.sh("su 0 chown -R media_rw:media_rw " + galeri);
         s.sh("content call --uri content://media --method scan_volume --arg external_primary");
         bekle(2500);
-        defterAc();
+    }
+
+    private void asil() {
         new Araclar(s).sec("Kalem");
         int once = ek.sayfalar(K).length();
         if (once == 0) { de("defter-okunur", false); return; }

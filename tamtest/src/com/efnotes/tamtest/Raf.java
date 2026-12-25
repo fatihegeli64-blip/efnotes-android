@@ -25,6 +25,7 @@ final class Raf extends Ortak {
         if (bolum.contains("klasor")) bolum("klasor", this::klasor);
         if (bolum.contains("secim")) bolum("secim", this::secim);
         if (bolum.contains("kapak")) bolum("kapak", this::kapakDuzenle);
+        if (bolum.contains("renk")) bolum("renk", this::renk);
         if (bolum.contains("ajanda")) bolum("ajanda", this::ajanda);
         if (bolum.contains("iz")) bolum("iz", this::iz);
         s.not("bellek", s.bellek());
@@ -133,10 +134,10 @@ final class Raf extends Ortak {
 
     private void gorunum() {
         olc("gorunum", this::gorunumAc);
-        String yok = olmayan("Izgara", "Galeri", "Liste", "Sütun", "Zaman", "Sırala", "Değiştirme", "Oluşturma", "Ad", "Boyut", "Grupla", "Klasörler", "Her klasörde bu görünüm", "Tümünü seç", "Ana klasör");
-        de("gorunum-menusu", yok.isEmpty(), "olmayan", yok);
+        String yok = olmayan("Galeri", "Liste", "Sütun", "Zaman", "Sırala", "Değiştirme", "Oluşturma", "Ad", "Boyut", "Grupla", "Klasörler", "Her klasörde bu görünüm", "Tümünü seç", "Ana klasör");
+        de("gorunum-menusu", yok.isEmpty() && !s.var("Izgara"), "olmayan", yok);
         // Menü açıkken arkadaki kitaplık seçilen düzene geçer.
-        for (String a : new String[]{"Izgara", "Liste", "Sütun", "Zaman", "Galeri"}) {
+        for (String a : new String[]{"Liste", "Sütun", "Zaman", "Galeri"}) {
             gorunumAcikKalsin();
             boolean v = dokun(a); bekle(900);
             s.dok("duzen-" + a);
@@ -167,7 +168,7 @@ final class Raf extends Ortak {
         de("arama-kapanir", geldi && s.var("Kucuk0") && s.var("Kucuk2") && kitaplikta());
     }
 
-    private void gorunumAcikKalsin() { if (!s.var("Sırala") && !(s.var("Izgara") && s.var("Galeri"))) gorunumAc(); }
+    private void gorunumAcikKalsin() { if (!s.var("Sırala") && !(s.var("Liste") && s.var("Galeri"))) gorunumAc(); }
 
     // ---- klasör, renk, taşı ----
 
@@ -260,6 +261,23 @@ final class Raf extends Ortak {
         s.bekle("Bitti", 5000);
         // Defter okununca düğmeler açılır, kapaklar gelir.
         bek(() -> s.var("Kapaklar") && s.var("Kanagawa"), 20000); bekle(700);
+    }
+
+    /** Kapak değişince hemen basılan renk: her basış tutmalı. */
+    private void renk() {
+        pencereyiAc("Kucuk1");
+        String[] renk = {"Yeşil", "Turuncu", "Pembe"};
+        int kacan = 0, n = 40; StringBuilder iz = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            String r = renk[i % 3];
+            pencerede("Badem çiçeği"); pencerede("Bez cilt");
+            boolean bas = s.dokunAd(r, 2500);
+            boolean oldu = bek(() -> s.bul(d -> d.sinif.endsWith("RadioButton") && d.ad.equals(r) && d.isaretli) != null, 5000);
+            if (!oldu) { kacan++; iz.append(i).append(' ').append(r).append(bas ? "" : " (düğme yok)").append("; "); if (kacan < 4) s.dok("renk-kacti-" + i); }
+        }
+        s.dok("renk-son");
+        de("kapak-rengi-her-basista", kacan == 0, "deneme", n, "kacan", kacan, "hangileri", iz.toString());
+        s.geri(); bekle(1200);
     }
 
     private boolean bitti() { pencerede("Bitti"); boolean k = bek(() -> kitaplikta() && !s.var("Kapaklar"), 20000); bekle(900); return k; }
