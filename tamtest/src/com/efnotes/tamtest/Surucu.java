@@ -452,8 +452,10 @@ final class Surucu {
         return MotionEvent.obtain(bas, an, eylem, p.length, pp, pc, 0, 0, 1f, 1f, 0, 0, kaynak, 0);
     }
 
-    private boolean ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) {
-        MotionEvent e = olay(bas, eylem, p, arac, basinc);
+    private boolean ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) { return ver(bas, SystemClock.uptimeMillis(), eylem, p, arac, basinc, bekle); }
+
+    private boolean ver(long bas, long an, int eylem, float[][] p, int arac, float basinc, boolean bekle) {
+        MotionEvent e = olay(bas, an, eylem, p, arac, basinc);
         boolean oldu = ui.injectInputEvent(e, bekle);
         e.recycle();
         return oldu;
@@ -513,12 +515,15 @@ final class Surucu {
             long hedef = t + i * ms / adim;
             long kal = hedef - SystemClock.uptimeMillis();
             if (kal > 0) SystemClock.sleep(kal);
-            if (!ver(t, MotionEvent.ACTION_MOVE, p, arac, 0.35f + 0.4f * (float) Math.sin(Math.PI * i / adim), false)) red++;
+            // Geç kalınsa da olay, parmağın orada olduğu anı taşır; ekranın kendisi de böyle damgalar. "Şimdi" yazılsaydı tıkanan
+            // cihazda bütün yol birkaç ms'ye sıkışır, bırakılan sayfa ters yöne bile fırlardı.
+            if (!ver(t, hedef, MotionEvent.ACTION_MOVE, p, arac, 0.35f + 0.4f * (float) Math.sin(Math.PI * i / adim), false)) red++;
         }
+        boolean durdu = tut > 0 || kalkmadan != null;
         long gitti = SystemClock.uptimeMillis() - t;
         if (tut > 0) SystemClock.sleep(tut);
         if (kalkmadan != null) { Runnable r = kalkmadan; kalkmadan = null; r.run(); }
-        if (!ver(t, MotionEvent.ACTION_UP, new float[][]{n[n.length - 1]}, arac, 0f, true)) red++;
+        if (!ver(t, durdu ? SystemClock.uptimeMillis() : t + ms + 4, MotionEvent.ACTION_UP, new float[][]{n[n.length - 1]}, arac, 0f, true)) red++;
         sonYol = "indi " + indi + " gitti " + gitti + " kalkti " + (SystemClock.uptimeMillis() - t) + " red " + red;
     }
 
