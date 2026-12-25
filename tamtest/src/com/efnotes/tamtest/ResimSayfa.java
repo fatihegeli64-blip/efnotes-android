@@ -140,7 +140,7 @@ final class ResimSayfa extends Ortak {
         if (once == 0) { de("defter-okunur", false); return; }
 
         // Bir resim: sayfası gelir, defter ona gider, 3'e 4 fotoğraf A4'ün bütününü kaplar.
-        boolean kondu = galeriden("Resmi sayfa yap", 1);
+        boolean kondu = galeriden("Fotoğraftan sayfa", 1);
         if (!kondu) { de("galeriden-secilir", false); return; }
         Surucu.Dugum dugme = s.bekle("Tamamını göster", 12000);
         s.dok("resim-sayfa-geldi");
@@ -200,7 +200,7 @@ final class ResimSayfa extends Ortak {
 
         // Üç resim birden: üç sayfa, tek adımda geri alınır.
         new Araclar(s).sec("Kalem");
-        if (galeriden("Resmi sayfa yap", 3)) {
+        if (galeriden("Fotoğraftan sayfa", 3)) {
             boolean soz = s.bekle("3 sayfa eklendi", 25000) != null;
             p = sayfalar(once + 4);
             l = resimli(p);

@@ -43,6 +43,7 @@ final class OnMadde extends Ortak {
     }
 
     void kos(String bolum) {
+        if (bolum.equals("klavye")) { bolum("klavye", this::klavye); return; }
         if (bolum.equals("hareket")) { hazirla(K, "Kucuk1"); bolum("hareket", this::hareket); return; }
         ResimSayfa galeri = new ResimSayfa(s);
         hazirla(K, "Kucuk1");
@@ -51,7 +52,8 @@ final class OnMadde extends Ortak {
         bolum("ayarlar", this::ayarlar);
         bolum("metin", this::metin);
         bolum("fotograf", () -> fotograf(galeri));
-        bolum("sayfa-ekle", this::sayfaEkle);
+        bolum("sayfa-ekle", () -> sayfaEkle(galeri));
+        bolum("klavye", this::klavye);
         bolum("son-sayfa", this::sonSayfa);
         bolum("hareket", this::hareket);
         s.not("bellek", s.bellek());
@@ -180,30 +182,106 @@ final class OnMadde extends Ortak {
         return n;
     }
 
-    // 7, 9: sayfa ekle
+    // 7, 9: sayfa ekle: şablonu seçilir
 
-    private void sayfaEkle() {
+    /** [i] sırasındaki sayfanın kendi şablonu; defterinkini izliyorsa boş. */
+    private String sablon(int i) {
+        org.json.JSONObject p = ek.sayfalar(K).optJSONObject(i), st = p == null ? null : p.optJSONObject("style");
+        return st == null ? "" : st.optString("template", st.optString("pattern", ""));
+    }
+
+    private boolean geriAl(int beklenen) { s.dokunAd("Geri al", 2000); return sayfaSayisi(beklenen) == beklenen; }
+
+    private void sayfaEkle(ResimSayfa galeri) {
+        Araclar arac = new Araclar(s);
         defterAc();
         int n = ek.sayfalar(K).length();
-        List<Defter.Sayfa> eski = Defter.oku(s, K).sayfalar;
-        defterAyarlari(); s.dok("defter-ayarlari");
-        boolean v = ustteki("Sayfa ekle"); bekle(1500); s.resim("ayardan-eklendi");
+        // Defter ayarları > Sayfa ekle > şablon
+        defterAyarlari();
+        boolean v = ustteki("Sayfa ekle"); s.bekle("Tüm şablonlar", 3000); bekle(500); s.dok("ayar-sayfa-ekle");
+        de("ayarda-sablon-secilir", v && s.var("Tüm şablonlar") && s.var("Fotoğraftan sayfa") && s.var("PDF ekle") && s.var("Kareli"));
+        v = ustteki("Kareli"); bekle(1500); s.resim("ayardan-eklendi");
         int n1 = sayfaSayisi(n + 1);
-        List<Defter.Sayfa> yeni = Defter.oku(s, K).sayfalar;
-        int yer = -1; for (int i = 0; i < yeni.size() && yer < 0; i++) if (yeni.get(i).iz.isEmpty() && (i >= eski.size() || !eski.get(i).iz.isEmpty())) yer = i;
-        de("ayardan-sayfa-ekler", v && n1 == n + 1 && !s.menuAcik(), "once", n, "sonra", n1, "yer", yer);
-        s.dokunAd("Geri al", 2000);
-        int n2 = sayfaSayisi(n);
-        de("ayardan-ekleme-geri-alinir", n2 == n, "sayfa", n2);
+        de("ayardan-sayfa-ekler", v && n1 == n + 1 && !s.menuAcik(), "once", n, "sonra", n1);
+        int yer = -1; for (int i = 0; i < n1; i++) if (sablon(i).contains("grid")) { yer = i; break; }
+        de("secilen-sablon-konur", yer >= 0, "yer", yer, "sablon", yer < 0 ? "-" : sablon(yer));
+        de("ayardan-ekleme-geri-alinir", geriAl(n));
+        // Geri, bir sayfa üste çıkar.
+        defterAyarlari(); ustteki("Sayfa ekle"); s.bekle("Tüm şablonlar", 3000); ustteki("Tüm şablonlar"); s.bekle("Cornell", 4000); bekle(600); s.dok("ayar-tum-sablonlar");
+        boolean hep = s.var("Cornell") && s.var("Düz");
+        s.geri(); bekle(600); boolean bir = s.var("PDF ekle") && !s.var("Cornell");
+        s.geri(); bekle(600); boolean iki = s.var("Kâğıt") && !s.var("PDF ekle");
+        de("geri-bir-ust-sayfaya", hep && bir && iki, "tum", hep, "bir", bir, "iki", iki);
+        menuKapat();
+        // Sayfalar: büyük düğme yok, üç noktadaki "Ekle" aynı seçimi açar
         panel(true); ustteki("Sayfalar"); bekle(900); s.dok("sayfalar-paneli");
-        v = ustteki("Sayfa ekle"); bekle(1500); s.dok("panelden-eklendi");
+        de("buyuk-dugme-yok", s.var("Sayfa seçenekleri") && !s.var("Sayfa ekle"));
+        v = arac.sayfaIsi(1, "Ekle"); s.bekle("Tüm şablonlar", 3000); bekle(500); s.dok("panel-sayfa-ekle");
+        de("menude-sablon-secilir", v && s.var("Tüm şablonlar") && s.var("Fotoğraftan sayfa") && s.var("PDF ekle"));
+        v = ustteki("Noktalı"); bekle(1500); s.dok("panelden-eklendi");
         n1 = sayfaSayisi(n + 1);
-        de("panelden-sayfa-ekler", v && n1 == n + 1 && panelAcik(), "once", n, "sonra", n1);
-        v = ustteki("Sayfa ekle"); n1 = sayfaSayisi(n + 2);
-        de("ust-uste-ekler", v && n1 == n + 2, "sonra", n1);
-        for (int i = 0; i < 2; i++) { s.dokunAd("Geri al", 2000); bekle(600); }
-        de("panelden-ekleme-geri-alinir", sayfaSayisi(n) == n);
+        String kondu = sablon(1);
+        de("panelden-sayfa-ekler", v && n1 == n + 1 && kondu.contains("dot") && panelAcik() && !s.menuAcik(), "once", n, "sonra", n1, "sablon", kondu);
+        v = arac.sayfaIsi(1, "Ekle", "Tüm şablonlar"); s.bekle("Cornell", 4000); bekle(700); s.dok("panel-tum-sablonlar");
+        v &= ustteki("Cornell"); bekle(1500); n1 = sayfaSayisi(n + 2); kondu = sablon(1);
+        de("tum-sablonlardan-ekler", v && n1 == n + 2 && kondu.contains("cornell"), "sonra", n1, "sablon", kondu);
+        // Tüm şablonların sonu kaydırılarak görünür.
+        v = arac.sayfaIsi(1, "Ekle", "Tüm şablonlar"); s.bekle("Cornell", 4000); bekle(500);
+        Surucu.Dugum kor = s.sonuncu("Cornell");
+        for (int i = 0; kor != null && i < 6 && !s.var("Storyboard"); i++) { s.kaydir(kor.x(), h * .62f, kor.x(), h * .44f, 300); bekle(500); }
+        s.dok("panel-tum-sablonlar-sonu");
+        de("tum-sablonlar-kayar", v && s.var("Storyboard"));
+        menuKapat();
+        de("panelden-ekleme-geri-alinir", geriAl(n + 1) & geriAl(n));
+        // Fotoğraftan sayfa, bastığın sayfanın arkasına
+        long resim = resimSayisi();
+        v = arac.sayfaIsi(1, "Ekle", "Fotoğraftan sayfa") && galeri.secilir(1);
+        n1 = sayfaSayisi(n + 1); bekle(800); s.resim("fotograftan-sayfa");
+        org.json.JSONObject p = ek.sayfalar(K).optJSONObject(1); org.json.JSONArray oge = p == null ? null : p.optJSONArray("items");
+        de("fotograftan-sayfa", v && n1 == n + 1 && resimSayisi() == resim + 1 && oge != null && oge.length() == 1, "sonra", n1, "resim", resimSayisi() - resim);
+        de("fotograftan-sayfa-geri-alinir", geriAl(n));
         panel(false);
+    }
+
+    // Klavye inerken altta kalan yer temanın renginde olmalı, siyah değil
+
+    /** Ekranın alt yarısında baştan sona simsiyah satırların payı. */
+    private static float siyah(Bitmap b) {
+        int en = b.getWidth(), boy = b.getHeight(), say = 0, hepsi = 0;
+        for (int y = boy / 2; y < boy - 50; y += 6) {
+            int k = 0, t = 0;
+            for (int x = 20; x < en - 20; x += 24) { int c = b.getPixel(x, y); t++; if (Color.red(c) < 26 && Color.green(c) < 26 && Color.blue(c) < 26) k++; }
+            hepsi++; if (k > t * .92f) say++;
+        }
+        return say / (float) hepsi;
+    }
+
+    private boolean klavyeVar() { for (Surucu.Dugum d : s.ekran()) if (d.klavye) return true; return false; }
+
+    /** Klavye açıkken Geri'ye basılır, inene dek ekrana bakılır: en siyah karenin payı. */
+    private float klavyeyiIndir(String ad) {
+        float en = 0; Bitmap kotu = null; int kare = 0;
+        s.geri();
+        for (long son = simdi() + 2600; simdi() < son; kare++) {
+            Bitmap b = s.tamResim(); if (b == null) continue;
+            float p = siyah(b);
+            if (p > en) { if (kotu != null) kotu.recycle(); en = p; kotu = b; } else b.recycle();
+        }
+        s.not("klavye-" + ad, "kare " + kare + ", en siyah " + Math.round(en * 100) + "%");
+        if (kotu != null) { if (en > .03f) s.resimYaz("klavye-siyah-" + ad, kotu); kotu.recycle(); }
+        return en;
+    }
+
+    private void klavye() {
+        float en = 0; int kez = 0;
+        for (int i = 0; i < 5; i++) {
+            kitapligaDon(); yeni("Yeni klasör");
+            if (!bek(this::klavyeVar, 7000)) { s.dok("klavye-cikmadi-" + i); s.geri(); bekle(600); continue; }
+            s.klavyeOtursun(); kez++;
+            en = Math.max(en, klavyeyiIndir("klasor-" + i));
+            for (int g = 0; g < 2 && !s.var("Yeni"); g++) { s.geri(); bekle(700); }
+        }
+        de("klavye-inerken-siyah-yok", kez >= 3 && en < .03f, "kez", kez, "siyah", en);
     }
 
     // 2: son sayfada cilt

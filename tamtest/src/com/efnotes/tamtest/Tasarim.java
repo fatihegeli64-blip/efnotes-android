@@ -576,7 +576,7 @@ final class Tasarim extends Ortak {
         menuKapat(); s.cubukta("Ekle");
         olc("ekle", () -> s.dokunAd("Ekle", 1500));
         StringBuilder yok = new StringBuilder();
-        for (String k : new String[]{"Resim", "Fotoğraf çek", "Resmi sayfa yap", "Ses kaydet", "Dosyadan ses"}) if (!s.var(k)) yok.append(k).append("; ");
+        for (String k : new String[]{"Resim", "Fotoğraf çek", "Fotoğraftan sayfa", "Ses kaydet", "Dosyadan ses"}) if (!s.var(k)) yok.append(k).append("; ");
         de("ekle-menusu", yok.length() == 0, "olmayan", yok.toString());
         menuKapat();
     }

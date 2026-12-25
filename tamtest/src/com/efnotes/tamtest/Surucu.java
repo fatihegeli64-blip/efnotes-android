@@ -382,16 +382,22 @@ final class Surucu {
     void dosya(String ad, byte[] b) { try (FileOutputStream o = new FileOutputStream(new File(cikti, ad))) { o.write(b); } catch (Exception ignored) { } }
 
     String resim(String ad) {
-        String f = String.format(Locale.ROOT, "%03d-%s.jpg", resimNo++, temiz(ad));
         Bitmap b = ui.takeScreenshot();
         if (b == null) return "";
+        String f = resimYaz(ad, b);
+        b.recycle();
+        return f;
+    }
+
+    /** [b]'yi küçültüp [ad]'la saklar. */
+    String resimYaz(String ad, Bitmap b) {
+        String f = String.format(Locale.ROOT, "%03d-%s.jpg", resimNo++, temiz(ad));
         try (FileOutputStream o = new FileOutputStream(new File(cikti, f))) {
             Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false), k = Bitmap.createScaledBitmap(y, 600, 600 * y.getHeight() / y.getWidth(), true);
             k.compress(Bitmap.CompressFormat.JPEG, 66, o);
             if (k != y) k.recycle();
             y.recycle();
         } catch (Exception ignored) { }
-        b.recycle();
         return f;
     }
 

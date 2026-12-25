@@ -293,7 +293,7 @@ final class Araclar extends Ortak {
             String ad = (String) x[0];
             Defter o = dosya(K, 2000);
             s.kareSifirla();
-            if (!s.denetle("sayfa", ad + "-menuden-" + no, sayfaIsi(no, ad))) continue;
+            if (!s.denetle("sayfa", ad + "-menuden-" + no, ad.equals("Ekle") ? sayfaIsi(no, ad, "Düz") : sayfaIsi(no, ad))) continue;
             Surucu.Kare k = s.kareOku();
             Defter d = dosya(K, 3200);
             int fark = d.sayfalar.size() - o.sayfalar.size();
