@@ -585,7 +585,23 @@ final class Surucu {
         Bundle b = new Bundle();
         b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, metin);
         d.n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-        return d.n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        boolean oldu = d.n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        klavyeOtursun();
+        return oldu;
+    }
+
+    /** Klavye çıkarken pencere yukarı kayar: çıkana, sonra her şey yerinde durana dek beklenir, yoksa basılan yerde düğme kalmaz. */
+    void klavyeOtursun() {
+        long son = SystemClock.uptimeMillis() + 7000;
+        String once = "";
+        boolean cikti = false;
+        while (SystemClock.uptimeMillis() < son) {
+            StringBuilder y = new StringBuilder();
+            for (Dugum x : ekran()) if (x.klavye) cikti = true; else y.append(x.r.toShortString());
+            if (cikti && y.toString().equals(once)) return;
+            once = y.toString();
+            SystemClock.sleep(350);
+        }
     }
 
     // ---- kare, bellek, süreç ----
