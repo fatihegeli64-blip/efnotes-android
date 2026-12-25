@@ -109,6 +109,7 @@ import com.xnotes.ui.Editor
 import com.xnotes.ui.Toolbar
 import com.xnotes.ui.ReadingIslands
 import com.xnotes.ui.ToolbarAround
+import com.xnotes.ui.UnsavedNotice
 import com.xnotes.ui.ZoomPill
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -1316,7 +1317,7 @@ private fun EditorScreen(
                     )
                 }
             }
-            com.xnotes.ui.UnsavedNotice(editor)
+            UnsavedNotice(editor)
         }
     }
     // A PDF another app has written to since xnotes last did: which version it opens as is asked first.
