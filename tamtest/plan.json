@@ -1,9 +1,469 @@
 {
-  "apk_calismasi": "51811845063",
-  "isler": [
-    {"ad": "acma-yeni-1", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"},
-    {"ad": "acma-yeni-2", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"},
-    {"ad": "acma-main-1", "is": "temel", "apk": "51779517542", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"},
-    {"ad": "acma-main-2", "is": "temel", "apk": "51779517542", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e yalniz acma"}
-  ]
+ "apk_calismasi": "51811845063",
+ "isler": [
+  {
+   "ad": "profil-7gun",
+   "is": "profil",
+   "sure": "19500",
+   "ek": "-e dakika 12"
+  },
+  {
+   "ad": "ackapa-1000",
+   "is": "ackapa",
+   "sure": "19500",
+   "ek": "-e tur 1000"
+  },
+  {
+   "ad": "rastgele-311",
+   "is": "rastgele",
+   "sure": "14400",
+   "ek": "-e tohum 311 -e adim 750"
+  },
+  {
+   "ad": "rastgele-312",
+   "is": "rastgele",
+   "sure": "14400",
+   "ek": "-e tohum 312 -e adim 750"
+  },
+  {
+   "ad": "rastgele-313",
+   "is": "rastgele",
+   "sure": "14400",
+   "ek": "-e tohum 313 -e adim 750"
+  },
+  {
+   "ad": "rastgele-314",
+   "is": "rastgele",
+   "sure": "14400",
+   "ek": "-e tohum 314 -e adim 750"
+  },
+  {
+   "ad": "senaryo-1",
+   "is": "senaryo",
+   "sure": "14400",
+   "ek": "-e tur 25 -e tohum 17"
+  },
+  {
+   "ad": "senaryo-2",
+   "is": "senaryo",
+   "sure": "14400",
+   "ek": "-e tur 25 -e tohum 111"
+  },
+  {
+   "ad": "senaryo-3",
+   "is": "senaryo",
+   "sure": "14400",
+   "ek": "-e tur 25 -e tohum 222"
+  },
+  {
+   "ad": "senaryo-4",
+   "is": "senaryo",
+   "sure": "14400",
+   "ek": "-e tur 25 -e tohum 333"
+  },
+  {
+   "ad": "siki-15",
+   "is": "sikirastgele",
+   "sure": "7200",
+   "ek": "-e tohum 15 -e adim 200"
+  },
+  {
+   "ad": "siki-87",
+   "is": "sikirastgele",
+   "sure": "7200",
+   "ek": "-e tohum 87 -e adim 200"
+  },
+  {
+   "ad": "buyuk",
+   "is": "buyuk",
+   "sure": "9000",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "kayip",
+   "is": "kayip",
+   "sure": "5400"
+  },
+  {
+   "ad": "yarimkayit",
+   "is": "yarimkayit",
+   "sure": "5400"
+  },
+  {
+   "ad": "kesinti",
+   "is": "kesinti",
+   "sure": "5400"
+  },
+  {
+   "ad": "oturum",
+   "is": "oturum",
+   "sure": "5400"
+  },
+  {
+   "ad": "baskakitap",
+   "is": "baskakitap",
+   "sure": "5400"
+  },
+  {
+   "ad": "arkaplan",
+   "is": "arkaplan",
+   "sure": "5400"
+  },
+  {
+   "ad": "gerial",
+   "is": "gerial",
+   "sure": "5400"
+  },
+  {
+   "ad": "kanit",
+   "is": "kanit",
+   "sure": "5400"
+  },
+  {
+   "ad": "ek",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "araclar",
+   "is": "araclar",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "sayfalar",
+   "is": "sayfalar",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "kitaplik",
+   "is": "kitaplik",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "menukitaplik",
+   "is": "menukitaplik",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "menudefter",
+   "is": "menudefter",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "altkitaplik",
+   "is": "altkitaplik",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "altayar",
+   "is": "altayar",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "ayardayanik",
+   "is": "ayardayanik",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "navigasyon",
+   "is": "navigasyon",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "duzeltme",
+   "is": "duzeltme",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "etki",
+   "is": "etki",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "pencere",
+   "is": "pencere",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "masa",
+   "is": "masa",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "cekme",
+   "is": "cekme",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "onmadde",
+   "is": "onmadde",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "yazi",
+   "is": "yazi",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "resimsayfa",
+   "is": "resimsayfa",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "foto",
+   "is": "foto",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "fotoagir",
+   "is": "fotoagir",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "kesif",
+   "is": "kesif",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "ekkanit",
+   "is": "ekkanit",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "altdefter",
+   "is": "altdefter",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "emu": "-gpu guest -cores 4 -camera-back emulated -camera-front none"
+  },
+  {
+   "ad": "solmenu",
+   "is": "solmenu",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e tur 100"
+  },
+  {
+   "ad": "acilis",
+   "is": "acilis",
+   "sure": "1800",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "ayar-cubuk",
+   "is": "ayarlar",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Araç_çubuğu,Kalem"
+  },
+  {
+   "ad": "ayar-dokunma",
+   "is": "ayarlar",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"
+  },
+  {
+   "ad": "ayar-gorunum",
+   "is": "ayarlar",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Görünüm"
+  },
+  {
+   "ad": "ayar-dosya",
+   "is": "ayarlar",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"
+  },
+  {
+   "ad": "ayar-yeni",
+   "is": "ayarlar",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Yeni_defterler,Metin_ve_kod"
+  },
+  {
+   "ad": "tasarim-bos",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum bos"
+  },
+  {
+   "ad": "tasarim-ayar",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ayar"
+  },
+  {
+   "ad": "tasarim-panel",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum panel"
+  },
+  {
+   "ad": "tasarim-icindekiler",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum icindekiler"
+  },
+  {
+   "ad": "tasarim-ajanda",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ajanda"
+  },
+  {
+   "ad": "tasarim-cetvel",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum cetvel"
+  },
+  {
+   "ad": "tasarim-araclar",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum araclar"
+  },
+  {
+   "ad": "tasarim-secim",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum secim"
+  },
+  {
+   "ad": "tasarim-tuval",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum tuval"
+  },
+  {
+   "ad": "tasarim-renk",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum renk"
+  },
+  {
+   "ad": "raf-menu",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum menu"
+  },
+  {
+   "ad": "raf-gorunum",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum gorunum"
+  },
+  {
+   "ad": "raf-klasor",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum klasor"
+  },
+  {
+   "ad": "raf-secim",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum secim"
+  },
+  {
+   "ad": "raf-kapak",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum kapak"
+  },
+  {
+   "ad": "raf-ajanda",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ajanda"
+  },
+  {
+   "ad": "raf-renk",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum renk"
+  },
+  {
+   "ad": "raf-nokta",
+   "is": "yeniraf",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum nokta"
+  },
+  {
+   "ad": "telefon-kesif",
+   "is": "kesif",
+   "sure": "5400",
+   "ekran": "1080 2340 420"
+  },
+  {
+   "ad": "telefon-ek",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1080 2340 420"
+  },
+  {
+   "ad": "android-api29",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "api": "29"
+  },
+  {
+   "ad": "android-api31",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "api": "31"
+  },
+  {
+   "ad": "android-api35",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "api": "35"
+  }
+ ]
 }
