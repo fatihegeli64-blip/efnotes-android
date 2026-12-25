@@ -2,24 +2,10 @@
  "apk_calismasi": "51811845063",
  "isler": [
   {
-   "ad": "onaydegisen-1",
-   "is": "denetim",
-   "ek": "-e bolum onaydegisen",
-   "sure": "3000",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "onaydegisen-2",
-   "is": "denetim",
-   "ek": "-e bolum onaydegisen",
-   "sure": "3000",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "onaydegisen-kucuk",
-   "is": "denetim",
-   "ek": "-e bolum onaydegisen",
-   "sure": "3000"
+   "ad": "telefon-ek-4",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1080 2340 420"
   }
  ]
 }

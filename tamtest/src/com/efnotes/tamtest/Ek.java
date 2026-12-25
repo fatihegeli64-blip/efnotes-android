@@ -379,7 +379,7 @@ final class Ek extends Ortak {
     }
 
     private Surucu.Dugum hucre(int i) {
-        List<Surucu.Dugum> l = s.hepsi(x -> x.tik && x.r.top > 125 && x.r.width() > 80 && x.r.width() < 125 && Math.abs(x.r.width() - x.r.height()) < 14);
+        List<Surucu.Dugum> l = s.hepsi(x -> x.tik && x.r.top > 125 && x.r.width() > 80 && x.r.width() < 200 && Math.abs(x.r.width() - x.r.height()) < 14);
         return i < l.size() ? l.get(i) : null;
     }
 
