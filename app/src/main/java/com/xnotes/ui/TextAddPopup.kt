@@ -41,22 +41,20 @@ import com.xnotes.core.pal.FontFace
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlin.math.roundToInt
 
-/** What the Metin menu holds: the words, and the look they go on the page with. */
-internal data class TextDraft(val text: String = "", val face: FontFace = FontFace.SANS, val color: Rgba = TEXT_INKS.first(), val size: Int = DEFAULT_SIZE) {
+/**
+ * What the Metin menu holds: the words, and the look they go on the page with. They come as large as they are
+ * written in the menu, [SIZE] on the screen, and are sized on the page, by two fingers or a corner.
+ */
+internal data class TextDraft(val text: String = "", val face: FontFace = FontFace.SANS, val color: Rgba = TEXT_INKS.first()) {
     /** The look alone, as the settings keep it. */
-    val look: BoxDefaults get() = BoxDefaults(face, size.toDouble(), color)
+    val look: BoxDefaults get() = BoxDefaults(face, SIZE.toDouble(), color)
 
     companion object {
-        const val DEFAULT_SIZE = 22
-        const val LEAST_SIZE = 12
-        const val MOST_SIZE = 72
+        const val SIZE = 28
 
         /** An empty draft in [look], the one last written with; as it first comes when null. */
-        fun of(look: BoxDefaults?): TextDraft = if (look == null) TextDraft() else TextDraft(
-            face = look.face, color = look.color ?: TEXT_INKS.first(), size = look.sizePt.roundToInt().coerceIn(LEAST_SIZE, MOST_SIZE),
-        )
+        fun of(look: BoxDefaults?): TextDraft = if (look == null) TextDraft() else TextDraft(face = look.face, color = look.color ?: TEXT_INKS.first())
     }
 }
 
@@ -90,7 +88,7 @@ internal fun TextToolPopup(editor: Editor, onDismiss: () -> Unit) {
     )
 }
 
-/** Metin, as in the first Efnotes: write, choose the hand, the ink and the size, and put it on the page. */
+/** Metin, as in the first Efnotes: write, choose the hand and the ink, and put it on the page. */
 @Composable
 internal fun TextAddMenu(draft: TextDraft, recents: List<Rgba>, onDraft: (TextDraft) -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
     ToolMenu(stringResource(R.string.tool_text), onDismiss, action = { SettingsChip(open = false, onSettings) }) {
@@ -108,25 +106,20 @@ internal fun TextAddMenu(draft: TextDraft, recents: List<Rgba>, onDraft: (TextDr
                 }
             }
         }
-        MenuCard(buildList<MenuGroup> {
-            add {
-                Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 8.dp)) {
-                    PanelCaption(stringResource(R.string.colour), Modifier.padding(horizontal = 6.dp))
-                    EfnotesInkGrid(draft.color, recents, TEXT_INKS) { onDraft(draft.copy(color = it)) }
-                }
-            }
-            add { MenuSlider(stringResource(R.string.caption_size), draft.size.toFloat(), TextDraft.LEAST_SIZE.toFloat()..TextDraft.MOST_SIZE.toFloat(), step = 1f) { onDraft(draft.copy(size = it.toInt())) } }
-        })
+        PanelCard(padding = PaddingValues(start = 4.dp, top = 10.dp, end = 4.dp, bottom = 8.dp)) {
+            PanelCaption(stringResource(R.string.colour), Modifier.padding(horizontal = 6.dp))
+            EfnotesInkGrid(draft.color, recents, TEXT_INKS) { onDraft(draft.copy(color = it)) }
+        }
         SheetButton(stringResource(R.string.text_add), Modifier.fillMaxWidth(), ButtonKind.CONFIRM, enabled = draft.text.isNotBlank(), onClick = onAdd)
     }
 }
 
-/** The words as they will look: their own hand and ink, at their own size up to what the field holds. */
+/** The words as they will look: in their own hand and ink, as large as they come on the page. */
 @Composable
 private fun TextAddField(draft: TextDraft, onText: (String) -> Unit) {
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.medium
-    val points = draft.size.coerceIn(16, 34).sp
+    val points = TextDraft.SIZE.sp
     val family = draft.face.toComposeFamily()
     // Ink as light as the card would vanish while it is written, so the card goes dark under it.
     val pale = draft.color.r + draft.color.g + draft.color.b > 690
@@ -149,7 +142,7 @@ private fun TextAddField(draft: TextDraft, onText: (String) -> Unit) {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 contentAlignment = Alignment.TopStart,
             ) {
-                if (draft.text.isEmpty()) Text(stringResource(R.string.text_add_hint), color = palette.textDim.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family, maxLines = 1)
+                if (draft.text.isEmpty()) Text(stringResource(R.string.text_add_hint), color = palette.textDim.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family, maxLines = 2)
                 inner()
             }
         },
