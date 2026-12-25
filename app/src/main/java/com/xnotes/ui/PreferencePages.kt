@@ -1290,6 +1290,7 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
             ),
             caption = stringResource(R.string.about),
             hint = remember { appVersion(context) },
+            hintFits = true,
         ),
     )
 }

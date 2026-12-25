@@ -113,6 +113,8 @@ internal class PrefGroup(
     val caption: String? = null,
     val info: String? = null,
     val hint: String? = null,
+    /** Whether [hint] is short enough to stand beside the caption on a narrow page too. */
+    val hintFits: Boolean = false,
     val head: (@Composable () -> Unit)? = null,
     val bare: Boolean = false,
     /** How far it stands from the group over it. */
@@ -156,7 +158,7 @@ internal fun PrefGroups(groups: List<PrefGroup>) {
 
 @Composable
 private fun GroupCard(g: PrefGroup, first: Boolean) {
-    if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { !LocalPrefNarrow.current }, top = if (first) 6.dp else 20.dp)
+    if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { g.hintFits || !LocalPrefNarrow.current }, top = if (first) 6.dp else 20.dp)
     else Spacer(Modifier.height(if (first) 6.dp else g.top))
     when {
         g.body == null -> PrefCard(g.items, g.head)
