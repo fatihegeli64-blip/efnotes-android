@@ -300,7 +300,7 @@ final class Ek extends Ortak {
     }
 
     /** Defterdeki resimler: x, y, w, h, açı, kilit, sayfa. */
-    private List<double[]> resimler() {
+    List<double[]> resimler() {
         bekle(2600);
         List<double[]> l = new ArrayList<>();
         JSONArray p = sayfalar(K);
@@ -316,12 +316,12 @@ final class Ek extends Ortak {
         return l;
     }
 
-    private static String yaz(double[] r) { return r == null ? "-" : String.format(java.util.Locale.US, "x%.0f y%.0f w%.0f h%.0f a%.2f k%.0f s%.0f", r[0], r[1], r[2], r[3], r[4], r[5], r[6]); }
+    static String yaz(double[] r) { return r == null ? "-" : String.format(java.util.Locale.US, "x%.0f y%.0f w%.0f h%.0f a%.2f k%.0f s%.0f", r[0], r[1], r[2], r[3], r[4], r[5], r[6]); }
 
     private double[] son() { List<double[]> l = resimler(); return l.isEmpty() ? null : l.get(l.size() - 1); }
 
     /** Ekrandaki magenta alanın çerçevesi (sürücü birimiyle); yoksa null. */
-    private Rect magenta() {
+    Rect magenta() {
         Bitmap b = s.tamResim();
         if (b == null) return null;
         int en = b.getWidth(), boy = b.getHeight(), x0 = en, x1 = -1, y0 = boy, y1 = -1;
@@ -341,7 +341,7 @@ final class Ek extends Ortak {
     }
 
     /** Stickerlar › Benimkiler › Deneme › ilk sticker. */
-    private boolean stickerKoy() {
+    boolean stickerKoy() {
         Surucu.Dugum d = stickerAra();
         if (d == null) return false;
         s.dokun(d.x(), d.y());
@@ -483,7 +483,7 @@ final class Ek extends Ortak {
     }
 
     /** Sticker'ı kalemle seçer, sonra [arac] eldeyken seçili bırakır; araç değişince seçim düşerse uzun basarak yeniden seçer. */
-    private void sec(Rect m, String arac) {
+    void sec(Rect m, String arac) {
         if (new Araclar(s).sec(arac) == null) s.not("arac-yok", arac);
         bekle(400);
         if (s.var("Kilitle")) return;

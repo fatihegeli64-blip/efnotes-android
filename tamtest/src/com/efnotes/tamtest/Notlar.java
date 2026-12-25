@@ -35,6 +35,7 @@ final class Notlar extends Ortak {
         hazirla(K, "Kucuk1");
         boolean hepsi = bolum.equals("hepsi");
         if (hepsi || bolum.contains("not")) bolum("not", this::not);
+        if (hepsi || bolum.contains("ustune")) bolum("ustune", this::ustune);
         if (hepsi || bolum.contains("gecici")) bolum("gecici", this::gecici);
         if (hepsi || bolum.contains("sablon")) bolum("sablon", this::sablonlar);
         if (hepsi || bolum.contains("soguk")) bolum("soguk", this::soguk);
@@ -245,6 +246,61 @@ final class Notlar extends Ortak {
         de("ikinci-ayni-not", c.resim == b2.resim + 1 && c.dosya == b2.dosya + 1 && c.cizgi == b2.cizgi && c.yer.isEmpty(), "once", b2.toString(), "sonra", c.toString());
         s.dokunAd("Geri al", 1500); bekle(600);
     }
+
+    /** Sayfada nottan önce duran sticker notun üstüne bırakılır: üstte kalır, notla gider; Geri al eski yerine ve sırasına döndürür. */
+    private void ustune() {
+        ek.stickerKur();
+        acik = null;
+        defterAc(); ileri(); bekle(1800);
+        arac.sec("Kalem"); bekle(500);
+        tabanAl();
+        int n = ek.resimler().size();
+        if (!de("sticker-kondu", ek.stickerKoy())) return;
+        // Notun yarısından küçük kalsın, notun geleceği orta boşalsın.
+        Rect m = ek.durgunMagenta(4000);
+        if (m == null) { de("sticker-ekranda", false); return; }
+        if (m.width() > 80) { float o = 80f / m.width(); s.kaydir(m.right, m.bottom, m.left + m.width() * o, m.top + m.height() * o, 600); bekle(900); m = ek.durgunMagenta(4000); }
+        if (m == null) { de("sticker-ekranda", false); return; }
+        s.kaydir(m.centerX(), m.centerY(), w * .3f, 1290, 700); bekle(900);
+        m = ek.durgunMagenta(4000);
+        bosaDokun();
+        boolean not = notEkle("Klasik", "Düz"); bekle(1500);
+        Rect y = null; for (int i = 0; i < 12 && y == null; i++) { bekle(400); y = sariYer(); }
+        bosaDokun();
+        List<double[]> a = ek.resimler();
+        s.resim("sticker-once-not-sonra");
+        if (!de("not-sonradan-geldi", not && y != null && m != null && a.size() == n + 2 && a.get(n + 1)[2] == a.get(n + 1)[3] && a.get(n)[2] > a.get(n)[3] * 1.2, "not", String.valueOf(y), "sticker", String.valueOf(m), "dosyada", yaz(a))) return;
+        ek.sec(m, "Seç");
+        boolean secili = s.var("Kilitle");
+        Rect m0 = m, y0 = y;
+        t.defter = "ustune";
+        t.olc("sticker-nota-birakma", 0, () -> { s.kaydir(m0.centerX(), m0.centerY(), y0.exactCenterX() - 20, y0.exactCenterY() - 20, 700); bekle(900); });
+        bosaDokun();
+        Rect m1 = ek.durgunMagenta(4000);
+        List<double[]> b = ek.resimler();
+        s.resim("sticker-notun-ustunde");
+        boolean ustte = b.size() == n + 2 && b.get(n + 1)[2] > b.get(n + 1)[3] * 1.2 && b.get(n)[2] == b.get(n)[3];
+        de("birakilan-sticker-ustte", secili && ustte && m1 != null && y0.contains(m1) && Math.abs(m1.width() - m0.width()) < 6 && Math.abs(m1.height() - m0.height()) < 6, "secildi", secili, "ekranda", m0 + " → " + m1, "dosyada", yaz(b));
+        if (!ustte || m1 == null) return;
+        // Nota boş yerinden dokunup taşı: sticker da gelir.
+        float nx = y0.left + y0.width() * .85f, ny = y0.top + y0.height() * .85f;
+        arac.sec("Seç"); bekle(400);
+        s.basKaldir(nx, ny, 45, Surucu.KALEM); bekle(900);
+        boolean sec = s.var("Kilitle");
+        s.kaydir(nx, ny, nx - 60, ny + 110, 700); bekle(900);
+        bosaDokun();
+        Rect m2 = ek.durgunMagenta(4000);
+        List<double[]> c = ek.resimler();
+        s.resim("not-stickeriyla-tasindi");
+        double nd = c.size() > n + 1 ? c.get(n)[1] - b.get(n)[1] : 0, sd = c.size() > n + 1 ? c.get(n + 1)[1] - b.get(n + 1)[1] : 0;
+        de("not-stickeriyla-gider", sec && nd > 100 && Math.abs(nd - sd) < 1 && m2 != null && Math.abs(m2.centerY() - m1.centerY() - 110) < 25, "secildi", sec, "not", nd, "sticker", sd, "ekranda", m1 + " → " + m2);
+        s.dokunAd("Geri al", 1500); bekle(500); s.dokunAd("Geri al", 1500); bekle(700);
+        List<double[]> g = ek.resimler();
+        s.resim("geri-alindi");
+        de("geri-al-eski-sirasi", yaz(g).equals(yaz(a)), "once", yaz(a), "sonra", yaz(g));
+    }
+
+    private static String yaz(List<double[]> l) { StringBuilder b = new StringBuilder(); for (double[] r : l) b.append(Ek.yaz(r)).append(" | "); return b.toString(); }
 
     /** Silgi eldeyken Geçici kalem: silmez, kaybolan çizgi çizer. Defterde ve tuvalde. */
     private void gecici() {
