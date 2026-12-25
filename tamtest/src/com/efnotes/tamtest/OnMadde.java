@@ -43,7 +43,7 @@ final class OnMadde extends Ortak {
     }
 
     void kos(String bolum) {
-        if (bolum.equals("klavye")) { bolum("klavye", this::klavye); return; }
+        if (bolum.equals("klavye")) { hazirla(K, "Kucuk1"); bolum("klavye", this::klavye); return; }
         if (bolum.equals("hareket")) { hazirla(K, "Kucuk1"); bolum("hareket", this::hareket); return; }
         ResimSayfa galeri = new ResimSayfa(s);
         hazirla(K, "Kucuk1");
@@ -224,7 +224,9 @@ final class OnMadde extends Ortak {
         de("panelden-sayfa-ekler", v && n1 == n + 1 && kondu.contains("dot") && panelAcik() && !s.menuAcik(), "once", n, "sonra", n1, "sablon", kondu);
         v = arac.sayfaIsi(1, "Ekle", "Tüm şablonlar"); s.bekle("Cornell", 4000); bekle(700); s.dok("panel-tum-sablonlar");
         v &= ustteki("Cornell"); bekle(1500); n1 = sayfaSayisi(n + 2); kondu = sablon(1);
-        de("tum-sablonlardan-ekler", v && n1 == n + 2 && kondu.contains("cornell"), "sonra", n1, "sablon", kondu);
+        // Hazır örnek, deftere içeriğinin özetiyle adlanıp gömülür.
+        boolean gomulu = ek.dosyadaGecer(K, "xtemplate.examples.cornell");
+        de("tum-sablonlardan-ekler", v && n1 == n + 2 && kondu.matches("[0-9a-f]{16}") && gomulu, "sonra", n1, "sablon", kondu, "gomulu", gomulu);
         // Tüm şablonların sonu kaydırılarak görünür.
         v = arac.sayfaIsi(1, "Ekle", "Tüm şablonlar"); s.bekle("Cornell", 4000); bekle(500);
         Surucu.Dugum kor = s.sonuncu("Cornell");

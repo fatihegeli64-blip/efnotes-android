@@ -286,6 +286,19 @@ final class Ek extends Ortak {
         return new JSONArray();
     }
 
+    /** [ad] defterinin dosyasında [soz] geçiyor mu: deftere gömülen şablon kendi adını taşır. */
+    boolean dosyadaGecer(String ad, String soz) {
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(s.shHam("cat " + Defter.KLASOR + ad + ".efnotes")))) {
+            while (z.getNextEntry() != null) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] t = new byte[65536];
+                for (int n; (n = z.read(t)) > 0; ) o.write(t, 0, n);
+                if (o.toString("UTF-8").contains(soz)) return true;
+            }
+        } catch (Exception e) { s.not("dosya-okunamadi", e.toString()); }
+        return false;
+    }
+
     /** Defterdeki resimler: x, y, w, h, açı, kilit, sayfa. */
     private List<double[]> resimler() {
         bekle(2600);
