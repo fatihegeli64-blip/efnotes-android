@@ -28,12 +28,14 @@ jobs:
         if: matrix.is == 'lintRelease'
         run: |
           set +e +o pipefail
-          ./gradlew --no-daemon --continue lintRelease > lint.log 2>&1; echo "çıkış $?"; tail -15 lint.log
+          ./gradlew --no-daemon --continue lintRelease > lint.log 2>&1; echo "çıkış $?"; grep "^e: " lint.log | head -40; tail -15 lint.log
           ls app/build/reports
           python3 - <<'PY'
           import collections, glob, xml.etree.ElementTree as E
+          hata = None
           for f in glob.glob("app/build/reports/lint-results-*.xml") + glob.glob("app/build/intermediates/**/lint-results*.xml", recursive=True):
               k = list(E.parse(f).getroot())
+              hata = sum(x.get("severity") in ("Error", "Fatal") for x in k)
               print(f, len(k), "bulgu", collections.Counter(x.get("severity") for x in k))
               for (s, i), n in collections.Counter((x.get("severity"), x.get("id")) for x in k).most_common():
                   print("  ", s, i, n)
@@ -41,6 +43,7 @@ jobs:
                   if x.get("severity") in ("Error", "Fatal") or x.get("category") in ("Security", "Correctness", "Performance"):
                       y = x.find("location")
                       print(" •", x.get("severity"), x.get("id"), (y.get("file") or "").split("/app/")[-1] + ":" + str(y.get("line")), "|", x.get("message")[:200].replace("\n", " "))
+          raise SystemExit(hata != 0)
           PY
       - name: Birim testleri
         if: matrix.is == 'testReleaseUnitTest'
@@ -54,6 +57,7 @@ jobs:
               r = E.parse(f).getroot()
               for i, a in enumerate(("tests", "failures", "errors", "skipped")): t[i] += int(r.get(a, 0))
           print("toplam %d, başarısız %d, hata %d, atlanan %d" % tuple(t))
+          raise SystemExit(t[0] < 3000 or t[1] or t[2])
           PY
       - name: Bağımlılıklar
         if: matrix.is == 'bagimlilik'
