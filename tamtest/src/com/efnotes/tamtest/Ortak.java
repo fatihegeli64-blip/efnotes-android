@@ -122,6 +122,8 @@ class Ortak {
         if (!defterBekle(20000)) {
             // Basış boşa gitti: ne göründüğü yazılır, kitaplık hâlâ duruyorsa bir kez daha basılır.
             s.not("acilmadi", ad); s.resim("acilmadi-" + ad);
+            // Emülatör basış sürerken bir saniye kare atlarsa basış uzun sayılır ve defterin menüsü açılır.
+            if (s.var("Birden çok seç")) { s.not("basis-uzun-sayildi", ad); s.geri(); bekle(900); }
             if (!kitaplikMi(s.ekran()) || (d = kapak(ad)) == null) return -1;
             t = simdi();
             s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
