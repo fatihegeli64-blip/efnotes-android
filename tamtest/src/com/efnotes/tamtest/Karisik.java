@@ -93,7 +93,8 @@ final class Karisik extends Ortak {
     /** Defter kapanınca geri alma geçmişi biter; model de unutur. */
     @Override long kapat() { Beklenen b = b(); long t = super.kapat(); if (b != null) b.unut(); yakinlik = 0; return t; }
 
-    void normalZum() { if (yakinlik != 0) { sigdir(); yakinlik = 0; } }
+    /** Uzaklaştırılmış sayfa önce bir kez yaklaştırılır: sığmış hale yakın duran sayfada çift dokunuş çıkmaz, 2,5 kat yaklaşır. */
+    void normalZum() { if (yakinlik < 0) { yakin(); bekle(600); } if (yakinlik != 0) { sigdir(); yakinlik = 0; } }
 
     /** Tek işlem. Kitaplıktaysak bir defter açar. */
     void adim(String is) {

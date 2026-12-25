@@ -1,11 +1,7 @@
 {
   "apk_calismasi": "51757431767",
   "isler": [
-    {"ad": "cekme", "is": "cekme", "sure": "4500", "ekran": "1200 1920 270"},
-    {"ad": "pencere", "is": "pencere", "sure": "4500", "ekran": "1200 1920 270"},
-    {"ad": "menukitaplik", "is": "menukitaplik", "sure": "4500", "ekran": "1200 1920 270"},
-    {"ad": "tasarim-ayar", "is": "tasarim", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e bolum ayar"},
-    {"ad": "ayar-cubuk", "is": "ayarlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e sayfa Araç_çubuğu,Kalem"},
-    {"ad": "temel", "is": "temel", "sure": "4500", "ekran": "1200 1920 270"}
+    {"ad": "rastgele-152", "is": "rastgele", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e tohum 152 -e adim 500"},
+    {"ad": "rastgele-153", "is": "rastgele", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e tohum 153 -e adim 500"}
   ]
 }
