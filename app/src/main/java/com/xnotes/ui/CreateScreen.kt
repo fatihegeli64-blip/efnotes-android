@@ -1,12 +1,17 @@
 package com.xnotes.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -24,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
@@ -46,28 +52,36 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -80,6 +94,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
@@ -102,9 +117,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.model.TemplateSettings
+import com.xnotes.core.template.Template
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
@@ -266,9 +284,9 @@ internal fun HeroCard(roomy: Boolean, sheets: @Composable RowScope.() -> Unit, f
     }
 }
 
-/** A picture on the [HeroCard] over its [label], ringed while it is the one being styled. The room it takes stays the same whatever its shape. */
+/** A picture on the [HeroCard] over its [label], if it has one, ringed while it is the one being styled. The room it takes stays the same whatever its shape. */
 @Composable
-internal fun HeroSheet(layout: CreateLayout, label: String, selected: Boolean = false, onClick: (() -> Unit)? = null, picture: @Composable () -> Unit) {
+internal fun HeroSheet(layout: CreateLayout, label: String?, selected: Boolean = false, onClick: (() -> Unit)? = null, picture: @Composable () -> Unit) {
     val palette = LocalPalette.current
     val accent = palette.accent.toComposeColor()
     Column(
@@ -282,7 +300,7 @@ internal fun HeroSheet(layout: CreateLayout, label: String, selected: Boolean = 
         Box(Modifier.size(layout.sheetW + 12.dp, layout.sheetH + 12.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.border(2.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(8.dp)).padding(6.dp)) { picture() }
         }
-        Text(label, color = if (selected) accent else palette.textDim.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        if (label != null) Text(label, color = if (selected) accent else palette.textDim.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -661,4 +679,101 @@ private fun Tile(t: PageTile, aspect: Float, modifier: Modifier) {
             MenuItem(stringResource(R.string.remove_template), XnotesIcons.trash, danger = true, onClick = { menu = false; t.onRemove?.invoke() })
         }
     }
+}
+
+// --- cover and page designs ---
+
+/** Book Cloth's colour parameter, which the cover's colour dots set. */
+internal const val CLOTH_DYE = "cloth"
+
+/** New notes are made at the default resolution, so lengths turn into px at it. */
+internal const val CREATE_DPI = com.xnotes.core.model.PageSize.DEFAULT_DPI
+
+/**
+ * [t] drawn with [own] settings on [paper], for a page of [pageMm]. A [tile] shows the ruling plainly;
+ * [keep] holds on to the picture.
+ */
+@Composable
+internal fun TemplateSheet(t: Template?, key: String, own: TemplateSettings, paper: Rgba, pageMm: Pair<Double, Double>, w: Dp, h: Dp, keep: Boolean, tile: Boolean = keep) {
+    Box(Modifier.size(w, h).background(paper.toComposeColor())) {
+        if (t != null) {
+            val d = TemplateDrawing.of(t, own, null, paper, CREATE_DPI)
+            val spec = if (tile) {
+                TemplateThumbs.spec(key, pageMm, d, thumbPx(w))
+            } else {
+                TemplateThumbs.Spec(key, pageMm, d.look.ink, d.look.accent, paper, d.values.numbers, d.values.colors, thumbPx(w))
+            }
+            val bmp = rememberTemplateThumb(t, spec, keep)
+            // A picture drawn just now fades in; one drawn before shows at once.
+            val shown by animateFloatAsState(if (bmp != null) 1f else 0f, tween(180), label = "thumb")
+            // Cropping, not fitting: a pixel of rounding between the bitmap and its box never shows as a band.
+            if (bmp != null) Image(bmp, contentDescription = templateName(t), Modifier.size(w, h), contentScale = ContentScale.Crop, alpha = shown)
+        }
+    }
+}
+
+/** The settings of the design in hand, over a [CreatePage] where its first card stays in view. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BoxScope.CreateCustomize(layout: CreateLayout, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = CompositionLocalProvider(LocalOnDesk provides false) {
+    val palette = LocalPalette.current
+    val panel = panelColors()
+    // Beside the first card on a screen lying flat; a tap elsewhere or Back puts it away.
+    if (layout.split) {
+        BackHandler(onBack = onClose)
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } })
+        val shape = MaterialTheme.shapes.large
+        val top = SCREEN_HEADER + 12.dp
+        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+            Column(
+                Modifier
+                    .padding(start = layout.gutter + CREATE_PANE + layout.gutter, top = top)
+                    .width(PANEL_WIDTH + 24.dp)
+                    .heightIn(max = layout.height - top - 16.dp)
+                    .shadow(6.dp, shape)
+                    .background(panel.sheet, shape)
+                    .border(1.dp, palette.border.toComposeColor(), shape)
+                    .clip(shape)
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content,
+            )
+        }
+    } else {
+        // Otherwise it rises from the bottom only as far as the first card, which stays in view above it, hardly dimmed.
+        ModalBottomSheet(
+            onDismissRequest = onClose,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
+            containerColor = panel.sheet,
+            scrimColor = Color.Black.copy(alpha = 0.12f),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = palette.textDim.toComposeColor().copy(alpha = 0.4f)) },
+        ) {
+            ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = layout.height * 0.6f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+/** The editor's messages while a [CreatePage] is up: the main screen's snackbar would lie beneath it. */
+@Composable
+internal fun rememberMessages(editor: Editor): SnackbarHostState {
+    val snackbar = remember { SnackbarHostState() }
+    DisposableEffect(editor) {
+        editor.messageHosts++
+        onDispose { editor.messageHosts-- }
+    }
+    LaunchedEffect(editor.message) { editor.showMessage(snackbar) }
+    return snackbar
 }

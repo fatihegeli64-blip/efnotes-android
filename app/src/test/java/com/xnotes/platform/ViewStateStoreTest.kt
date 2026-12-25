@@ -111,4 +111,20 @@ class ViewStateStoreTest {
         val entry = json.read().getJSONObject("auth|doc")
         assertEquals(setOf("zoom", "scrollX", "scrollY"), entry.keys().asSequence().toSet())
     }
+
+    @Test fun aCoverPutOnOrTakenOffMovesTheRememberedRow() {
+        val json = store()
+        ViewStateStore(json).put("auth|doc", 1.5, 12.0, 34.0, NoteViewOverrides())
+        ViewStateStore(json).shift("auth|doc", 1)
+        assertEquals(1, ViewStateStore(json).get("auth|doc")!!.rows)
+        assertEquals(34.0, ViewStateStore(json).get("auth|doc")!!.scrollY, 1e-9)
+        ViewStateStore(json).shift("auth|doc", -1)
+        assertFalse(json.read().getJSONObject("auth|doc").has("rows"))
+        ViewStateStore(json).shift("auth|none", 1)
+        assertNull(ViewStateStore(json).get("auth|none"))
+        // Left somewhere since, it is there that it opens.
+        ViewStateStore(json).shift("auth|doc", 1)
+        ViewStateStore(json).put("auth|doc", 1.0, 0.0, 0.0, NoteViewOverrides())
+        assertEquals(0, ViewStateStore(json).get("auth|doc")!!.rows)
+    }
 }

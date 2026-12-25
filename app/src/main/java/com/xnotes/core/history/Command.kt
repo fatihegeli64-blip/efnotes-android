@@ -11,6 +11,7 @@ import com.xnotes.core.model.ImageData
 import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.Labelled
 import com.xnotes.core.model.Page
+import com.xnotes.core.model.PageDress
 import com.xnotes.core.model.PageMarks
 import com.xnotes.core.model.PageShape
 import com.xnotes.core.model.Resizable
@@ -491,6 +492,16 @@ class ReshapePages(
     override fun touched(locate: (CanvasItem) -> Page?): List<Pair<Page, CanvasItem>> = emptyList()
 
     override fun reshaped(): List<Page> = pages
+}
+
+/** What a page shows behind its items changed from [before] to [after], as a new cover does. The view repaints it whole. */
+class DressPage(private val page: Page, private val before: PageDress, private val after: PageDress) : Command {
+    override fun redo() = after.put(page)
+    override fun undo() = before.put(page)
+
+    override fun touched(locate: (CanvasItem) -> Page?): List<Pair<Page, CanvasItem>> = emptyList()
+
+    override fun reshaped(): List<Page> = listOf(page)
 }
 
 /** Delete a page and its bookmarks (reversible by re-inserting both at the original index). */

@@ -1,7 +1,5 @@
 package com.xnotes.ui
 
-import com.xnotes.ui.theme.audioLook
-import com.xnotes.core.model.forExport
 import android.content.Context
 import android.util.LruCache
 import androidx.compose.runtime.Stable
@@ -28,43 +26,57 @@ import com.xnotes.core.fill.FillGrid
 import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.history.AddItem
+import com.xnotes.core.history.AddMarkups
 import com.xnotes.core.history.AddPage
 import com.xnotes.core.history.Command
-import com.xnotes.core.history.AddMarkups
-import com.xnotes.core.history.RemoveMarkup
-import com.xnotes.core.history.ReplaceMarkup
 import com.xnotes.core.history.CompositeCommand
 import com.xnotes.core.history.DeletePage
 import com.xnotes.core.history.EraseItems
 import com.xnotes.core.history.History
 import com.xnotes.core.history.InsertItem
 import com.xnotes.core.history.MovePages
-import com.xnotes.core.history.ReshapePages
 import com.xnotes.core.history.RefillShapes
+import com.xnotes.core.history.RemoveMarkup
+import com.xnotes.core.history.ReplaceMarkup
+import com.xnotes.core.history.ReshapePages
 import com.xnotes.core.history.RestyleItems
 import com.xnotes.core.model.Bookmark
 import com.xnotes.core.model.CanvasItem
+import com.xnotes.core.model.CoverChange
 import com.xnotes.core.model.Document
 import com.xnotes.core.model.DrawStyle
 import com.xnotes.core.model.ImageData
 import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.MarkupType
+import com.xnotes.core.model.NoteCover
 import com.xnotes.core.model.Orientation
 import com.xnotes.core.model.Page
+import com.xnotes.core.model.PageDress
 import com.xnotes.core.model.PageLayers
 import com.xnotes.core.model.PageMargins
-import com.xnotes.core.model.PageShape
-import com.xnotes.core.model.PageTurn
-import com.xnotes.core.model.PageSizeChoice
 import com.xnotes.core.model.PagePattern
+import com.xnotes.core.model.PageShape
 import com.xnotes.core.model.PageSize
+import com.xnotes.core.model.PageSizeChoice
 import com.xnotes.core.model.PageStyle
 import com.xnotes.core.model.PageTemplates
-import com.xnotes.core.model.TemplateMemory
+import com.xnotes.core.model.PageTurn
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.model.TemplateMemory
 import com.xnotes.core.model.TextItem
 import com.xnotes.core.model.TextMarkup
 import com.xnotes.core.model.TextStyle
+import com.xnotes.core.model.deepCopy
+import com.xnotes.core.model.displayRects
+import com.xnotes.core.model.forExport
+import com.xnotes.core.model.insets
+import com.xnotes.core.model.paintPaperStrips
+import com.xnotes.core.model.paperStrips
+import com.xnotes.core.model.resolvedPageColor
+import com.xnotes.core.model.snapshot
+import com.xnotes.core.model.sourceHeight
+import com.xnotes.core.model.sourcePoint
+import com.xnotes.core.model.sourceWidth
 import com.xnotes.core.pal.FontFace
 import com.xnotes.core.pal.Renderer
 import com.xnotes.core.pal.TextMeasurer
@@ -77,14 +89,6 @@ import com.xnotes.core.search.SearchSession
 import com.xnotes.core.search.SearchText
 import com.xnotes.core.search.TypedText
 import com.xnotes.core.search.TypedTexts
-import com.xnotes.core.model.deepCopy
-import com.xnotes.core.model.snapshot
-import com.xnotes.core.model.insets
-import com.xnotes.core.model.sourceHeight
-import com.xnotes.core.model.sourceWidth
-import com.xnotes.core.model.paintPaperStrips
-import com.xnotes.core.model.paperStrips
-import com.xnotes.core.model.resolvedPageColor
 import com.xnotes.core.text.CellIndex
 import com.xnotes.core.text.CharStyle
 import com.xnotes.core.text.DeadKeyLatch
@@ -94,24 +98,22 @@ import com.xnotes.core.text.FlowFrame
 import com.xnotes.core.text.FlowLayout
 import com.xnotes.core.text.FlowMargins
 import com.xnotes.core.text.FlowPainter
-import com.xnotes.platform.TemplateLibrary
-import com.xnotes.platform.picture
 import com.xnotes.core.text.FlowPos
 import com.xnotes.core.text.FlowRange
+import com.xnotes.core.text.FlowTable
 import com.xnotes.core.text.InputRules
 import com.xnotes.core.text.ListKind
+import com.xnotes.core.text.MathCaret
 import com.xnotes.core.text.PageBox
 import com.xnotes.core.text.ParaAlign
 import com.xnotes.core.text.Paragraph
 import com.xnotes.core.text.SlashCommands
-import com.xnotes.core.text.FlowTable
 import com.xnotes.core.text.TableDefaults
 import com.xnotes.core.text.TableEditor
 import com.xnotes.core.text.TableSnapshot
 import com.xnotes.core.text.TableStyle
 import com.xnotes.core.text.withTableSeparators
 import com.xnotes.core.text.wordBoundary
-import com.xnotes.core.text.MathCaret
 import com.xnotes.core.tools.InkPalette
 import com.xnotes.core.tools.ShapeConfig
 import com.xnotes.core.tools.Tool
@@ -129,17 +131,20 @@ import com.xnotes.format.XnotesPdf
 import com.xnotes.platform.AndroidImageCodec
 import com.xnotes.platform.AndroidSurfaceFactory
 import com.xnotes.platform.AndroidTextMeasurer
+import com.xnotes.platform.TemplateLibrary
+import com.xnotes.platform.picture
+import com.xnotes.settings.CornerStyle
 import com.xnotes.settings.ExplorerView
 import com.xnotes.settings.LiveSettings
-import com.xnotes.settings.SwatchRole
-import com.xnotes.settings.Preferences
-import com.xnotes.settings.CornerStyle
-import com.xnotes.settings.ToolbarLook
 import com.xnotes.settings.MaterialColourMode
+import com.xnotes.settings.Preferences
 import com.xnotes.settings.Settings
 import com.xnotes.settings.SettingsRepository
+import com.xnotes.settings.SwatchRole
+import com.xnotes.settings.ToolbarLook
 import com.xnotes.ui.theme.MaterialColors
 import com.xnotes.ui.theme.Palette
+import com.xnotes.ui.theme.audioLook
 import com.xnotes.ui.theme.deskGround
 import com.xnotes.ui.theme.dynamicMaterialColors
 import java.io.InputStream
@@ -147,13 +152,12 @@ import java.io.OutputStream
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import com.xnotes.core.model.sourcePoint
-import com.xnotes.core.model.displayRects
 
 /**
  * The app-side glue between the imperative canvas (CanvasView + CanvasState +
@@ -7565,7 +7569,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val saved = viewKey(path)?.let { viewStates.get(it) }
         installViewOverrides(saved?.overrides ?: com.xnotes.canvas.NoteViewOverrides())
         state.pendingInitialView =
-            if (saved != null) InitialView.Restore(saved.zoom, saved.scrollX, saved.scrollY) else InitialView.FitWidth
+            if (saved != null) InitialView.Restore(saved.zoom, saved.scrollX, saved.scrollY, saved.rows) else InitialView.FitWidth
         state.openWithCover = true
         state.didInitialFit = false
         if (state.viewportW > 0) state.establishInitialView()
@@ -8779,45 +8783,124 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Whether the note starts with a cover. */
     val hasCover: Boolean get() = state.document.pages.firstOrNull()?.cover == true
 
-    /** The cover's style, null without one. */
-    val coverStyle: PageStyle? get() = state.document.pages.firstOrNull()?.takeIf { it.cover }?.style
-
     /** Whether the page in view is the cover. */
     val currentPageIsCover: Boolean get() = state.document.pages.getOrNull(state.currentPageIndex())?.cover == true
 
-    /** The first page's size in mm, which a cover takes. */
-    val firstPageMm: Pair<Double, Double>
-        get() {
-            val p = state.document.pages.firstOrNull() ?: return 210.0 to 297.0
-            val k = 25.4 / state.document.dpi
-            return p.width * k to p.height * k
-        }
-
-    /** Give the note a cover of [style], or restyle the one it has. Adding one is undoable like adding a page. */
-    fun setCover(style: PageStyle) {
-        val pages = state.document.pages
-        TemplateLibrary.embed(state.document, style.template, imageDir)
-        val current = pages.firstOrNull()?.takeIf { it.cover }
-        if (current != null) {
-            val prev = current.style
-            if (prev == style) return
-            current.style = style
-            applyStyleChange(prev, style, listOf(current))
+    /** Efnotes: change the open note's cover, as one undo step. What is written on it, and every page after it, stays. */
+    fun changeCover(change: CoverChange) {
+        val doc = state.document
+        if (change is CoverChange.Wear) TemplateLibrary.embed(doc, change.style.template, imageDir)
+        val was = NoteCover.of(doc)
+        val command = NoteCover.command(doc, change)
+        if (command == null) {
+            if (change == CoverChange.None && was != null) message = appContext.getString(R.string.err_keep_one_page)
             return
         }
-        val ref = pages.firstOrNull()
-        val (w, h) = if (ref != null) ref.width to ref.height else PageSize.A4.pixels(Orientation.PORTRAIT, state.document.dpi)
-        // The cover's design runs to the paper's edge, whatever margins the pages have.
-        val page = Page(w, h, style = style, margins = PageMargins(0.0, 0.0, 0.0, 0.0)).also { it.cover = true }
         controller.clearSelection()
-        history.push(AddPage(state.document, page, 0).also { it.redo() })
+        command.redo()
+        history.push(command)
+        val now = NoteCover.of(doc)
+        if (was != null && was === now) {
+            pdfText.clear()
+            afterReshape(listOf(now))
+            bookmarkVersion++
+            return
+        }
+        was?.let { state.invalidatePage(it) }
+        clearPageSelection()
         afterPageEdit()
-        goToPage(0)
+        if (now != null) goToPage(0)
     }
 
     /** Take the cover away, as deleting its page would. */
-    fun removeCover() {
-        if (hasCover) deletePages(listOf(0))
+    fun removeCover() = changeCover(CoverChange.None)
+
+    /** What stands on the open note's front, for its cover window. */
+    internal suspend fun openFront(): NoteFront {
+        val doc = state.document
+        val cover = NoteCover.of(doc)
+        val now = cover?.takeIf { needsPicture(it) }?.let { pageThumbnail(it, pageThumbPx) }
+        val filter = pdfPageFilter()
+        return withContext(Dispatchers.IO) { frontOf(doc, now, filter) }
+    }
+
+    /** What stands on the front of the note at [uri], read from its file; null when that cannot be read. */
+    internal suspend fun storedFront(uri: String, name: String): NoteFront? = withContext(Dispatchers.IO) {
+        val doc = runCatching { readStoredNote(uri, name) }.getOrNull() ?: return@withContext null
+        try {
+            val vs = viewSettingsFor(uri)
+            val filter = pdfPageFilterFor(vs)
+            val now = NoteCover.of(doc)?.takeIf { needsPicture(it) }?.let { runCatching { renderDocPage(doc, 0, pageThumbPx, filter) }.getOrNull()?.asImageBitmap() }
+            frontOf(doc, now, filter)
+        } finally {
+            doc.pdfFile?.delete()
+            deleteImageTemps(doc)
+        }
+    }
+
+    /** Whether [cover] is no design of the library's, so only a picture of it can show it. */
+    private fun needsPicture(cover: Page): Boolean =
+        cover.pdfPage != PageDress.OWN && (cover.pdfPage != null || cover.style.template?.let { TemplateLibrary.entry(it) } == null)
+
+    private fun frontOf(doc: Document, now: ImageBitmap?, filter: com.xnotes.canvas.PdfPageFilter): NoteFront {
+        val first = doc.pages.firstOrNull()
+        val cover = NoteCover.of(doc)
+        val (w, h) = first?.let { it.width to it.height } ?: PageSize.A4.pixels(Orientation.PORTRAIT, doc.dpi)
+        val k = 25.4 / doc.dpi
+        // The cover a planner was made with is drawn from its PDF, whatever it wears now.
+        val madeWith = doc.pdfFile?.takeIf { NoteCover.hasOwn(doc) }?.let { pdf ->
+            val alone = Document(mutableListOf(Page(w, h, pdfPage = PageDress.OWN)), doc.dpi, pdfFile = pdf)
+            runCatching { renderDocPage(alone, 0, pageThumbPx, filter) }.getOrNull()?.asImageBitmap()
+        }
+        return NoteFront(w * k to h * k, cover?.takeIf { it.pdfPage == null }?.style, now, madeWith, NoteCover.wearsOwn(doc), cover?.items?.isNotEmpty() == true)
+    }
+
+    /**
+     * Efnotes: change the cover of the closed note at [uri] in its file, from the library. A tab holding it set aside
+     * lets go of it first, its edits in the file, and opens from there again. False when it could not be done, said why.
+     */
+    internal suspend fun changeStoredCover(uri: String, name: String, change: CoverChange): Boolean =
+        autosaveScope.async { coverStored(uri, name, change) }.await() // seen through whatever becomes of the window
+
+    private suspend fun coverStored(uri: String, name: String, change: CoverChange): Boolean {
+        if (!tabs.handOver(uri)) {
+            message = appContext.getString(R.string.err_cover_in_use)
+            return false
+        }
+        val generation = thumbnailGeneration
+        var picture: android.graphics.Bitmap? = null
+        val moved = withContext(Dispatchers.IO) {
+            val doc = runCatching { readStoredNote(uri, name) }.getOrNull() ?: return@withContext null
+            try {
+                if (change is CoverChange.Wear) TemplateLibrary.embed(doc, change.style.template, imageDir)
+                val pages = doc.pages.size
+                val command = NoteCover.command(doc, change) ?: return@withContext 0
+                command.redo()
+                doc.takenAt = System.currentTimeMillis()
+                if (!writeNoteSafely(uri, doc)) return@withContext null
+                val vs = viewSettingsFor(uri)
+                picture = runCatching { renderDocPage(doc, 0, pageThumbPx, pdfPageFilterFor(vs), vs.rotation) }.getOrNull()
+                doc.pages.size - pages
+            } finally {
+                doc.pdfFile?.delete()
+                deleteImageTemps(doc)
+            }
+        }
+        if (moved == null) {
+            message = appContext.getString(R.string.err_change_cover)
+            return false
+        }
+        if (moved != 0) viewStates.shift(documentKey(uri), moved)
+        invalidateThumb(uri)
+        val key = pageThumbKey(thumbKey(uri, name, -1L))
+        picture?.let { bmp ->
+            withContext(Dispatchers.IO) {
+                thumbCache.store(key, bmp, generation)
+                publishThumbnail(key, bmp, generation)?.let { keepCover(uri, it, drawn = true) }
+            }
+        }
+        listAgain()
+        return true
     }
 
     /** Common tail for a side-panel page edit: re-layout, refresh the chrome, repaint. */
@@ -11736,6 +11819,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             }
             onDone(ok)
         }
+    }
+
+    /** Efnotes: waits for the saves under way, then writes what [parked] still holds past them; whether its file has it all. */
+    internal suspend fun landParked(parked: Parked): Boolean {
+        listOfNotNull(noteWriteJob, secondary?.noteWriteJob, sibling?.noteWriteJob).forEach { it.join() }
+        if (!parked.dirty) return true
+        if (parked !is ParkedNote) return false
+        val landed = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        saveParked(parked) { landed.complete(it) }
+        return landed.await()
     }
 
     // --- tab sessions: the edits a tab holds that its file does not, kept across a restart ---

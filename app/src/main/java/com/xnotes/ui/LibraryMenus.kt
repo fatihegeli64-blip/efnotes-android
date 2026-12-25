@@ -134,8 +134,8 @@ internal fun MoreColours(chosen: Rgba?, onPick: (Rgba) -> Unit) {
 
 /** One of a library menu's quick actions: its [icon] in the theme colour, or in [tint], over its [label]. */
 @Composable
-internal fun RowScope.QuickTile(label: String, icon: ImageVector, tint: Color? = null, enabled: Boolean = true, onClick: () -> Unit) =
-    ActionTile(label, onClick, enabled, height = 58.dp, gap = 5.dp) {
+internal fun RowScope.QuickTile(label: String, icon: ImageVector, tint: Color? = null, enabled: Boolean = true, fill: Color? = null, onClick: () -> Unit) =
+    ActionTile(label, onClick, enabled, height = 58.dp, gap = 5.dp, fill = fill) {
         val palette = LocalPalette.current
         Icon(icon, null, tint = if (!enabled) palette.disabled.toComposeColor() else tint ?: palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
     }

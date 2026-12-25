@@ -131,7 +131,7 @@ sealed class InitialView {
     object FitWidth : InitialView()
 
     /** Reapply a remembered zoom + scroll. */
-    class Restore(val zoom: Double, val scrollX: Double, val scrollY: Double) : InitialView()
+    class Restore(val zoom: Double, val scrollX: Double, val scrollY: Double, val rows: Int = 0) : InitialView()
 }
 
 /**
@@ -1605,7 +1605,14 @@ class CanvasState(
         openRow = null
         val restored = pendingInitialView is InitialView.Restore
         when (val v = pendingInitialView) {
-            is InitialView.Restore -> setView(v.zoom, v.scrollX, v.scrollY)
+            is InitialView.Restore -> {
+                setView(v.zoom, v.scrollX, v.scrollY)
+                // Efnotes: a cover put on or taken off since has moved the pages by that many rows.
+                if (v.rows != 0) {
+                    val row = (if (verticalScroll) rowIndexOf(currentPageIndex()) else currentRow) + v.rows
+                    rowRanges().let { rows -> rows.getOrNull(row.coerceIn(0, rows.lastIndex.coerceAtLeast(0))) }?.let { goToPage(it.first) }
+                }
+            }
             else -> resetViewToFitWidth()
         }
         pendingInitialView = null

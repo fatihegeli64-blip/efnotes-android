@@ -513,8 +513,6 @@
     <string name="no_cover">No cover</string>
     <string name="add_cover">Add cover</string>
     <string name="add_cover_ellipsis">Add cover…</string>
-    <string name="change_cover">Change cover…</string>
-    <string name="change_cover_title">Change cover</string>
     <string name="remove_cover">Remove cover</string>
     <string name="templates_imported">Imported</string>
     <string name="import_template_file">Import template</string>
@@ -1921,4 +1919,12 @@
     <string name="sieve_canvases">Canvas</string>
     <string name="kind_no_favourites">No favourites here.</string>
     <string name="show_kind_mark">Kind mark</string>
+    <string name="photo">Photo</string>
+    <string name="cover_label">Label</string>
+    <string name="covers">Covers</string>
+    <string name="own_cover">Its own</string>
+    <string name="current_cover">As it is now</string>
+    <string name="remove_written_cover">What is written or stuck on the cover goes with it.</string>
+    <string name="err_cover_in_use">This notebook is in use. Open and close it once, then try again.</string>
+    <string name="err_change_cover">The cover could not be changed.</string>
 </resources>

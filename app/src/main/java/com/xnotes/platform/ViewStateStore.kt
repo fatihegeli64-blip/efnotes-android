@@ -12,7 +12,8 @@ import org.json.JSONObject
  */
 class ViewStateStore(private val store: JsonStore) {
 
-    class View(val zoom: Double, val scrollX: Double, val scrollY: Double, val overrides: NoteViewOverrides)
+    /** [rows]: how many rows the pages have moved down since, by a cover put on or taken off with the note closed. */
+    class View(val zoom: Double, val scrollX: Double, val scrollY: Double, val overrides: NoteViewOverrides, val rows: Int = 0)
 
     private val views: MutableMap<String, View> = load()
 
@@ -26,6 +27,7 @@ class ViewStateStore(private val store: JsonStore) {
                 e.optDouble("scrollX", 0.0),
                 e.optDouble("scrollY", 0.0),
                 ViewOverridesJson.readNote(e),
+                e.optInt("rows", 0),
             )
         }
         return out
@@ -37,6 +39,14 @@ class ViewStateStore(private val store: JsonStore) {
     @Synchronized
     fun put(key: String, zoom: Double, scrollX: Double, scrollY: Double, overrides: NoteViewOverrides) {
         views[key] = View(zoom, scrollX, scrollY, overrides)
+        store.write(toJson())
+    }
+
+    /** The pages of the note [key] moved down [by] rows while it was closed: it opens where it was left all the same. */
+    @Synchronized
+    fun shift(key: String, by: Int) {
+        val v = views[key] ?: return
+        views[key] = View(v.zoom, v.scrollX, v.scrollY, v.overrides, v.rows + by)
         store.write(toJson())
     }
 
@@ -73,6 +83,7 @@ class ViewStateStore(private val store: JsonStore) {
         val o = JSONObject()
         for ((k, v) in views) {
             val e = JSONObject().put("zoom", v.zoom).put("scrollX", v.scrollX).put("scrollY", v.scrollY)
+            if (v.rows != 0) e.put("rows", v.rows)
             o.put(k, ViewOverridesJson.writeNote(e, v.overrides))
         }
         return o

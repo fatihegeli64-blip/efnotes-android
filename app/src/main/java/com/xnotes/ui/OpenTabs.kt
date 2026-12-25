@@ -642,6 +642,29 @@ class OpenTabs internal constructor(private val app: Editor) {
         }
     }
 
+    /**
+     * Efnotes: the library is about to change the file at [uri]: a document set aside from it writes what it holds
+     * first, and its tab opens from the file again. False when it cannot let go now: it is on screen, recording, or
+     * holds edits its file could not take.
+     */
+    internal suspend fun handOver(uri: String): Boolean = busy.withLock {
+        val tab = tabFor(uri) ?: return@withLock true
+        if (paneOf(tab.id) != null) return@withLock false
+        val parked = tab.parked
+        if (parked != null) {
+            if (parked.recording || !app.landParked(parked)) return@withLock false
+            tab.parked = null
+            app.dropParked(parked)
+        } else if (tab.session && !app.tabSessionOutdated(tab.id, uri)) {
+            return@withLock false
+        }
+        if (tab.session) {
+            tab.session = false
+            app.dropTabSession(tab.id)
+        }
+        true
+    }
+
     // --- what the panes report ---
 
     /** A touch gave [pane] the focus: the strip's focused half follows. */

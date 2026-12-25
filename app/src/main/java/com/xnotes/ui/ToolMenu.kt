@@ -148,10 +148,10 @@ internal fun TileRow(content: @Composable RowScope.() -> Unit) = Row(Modifier.fi
 
 /** An action as a card: its [picture] over its [label]. */
 @Composable
-internal fun RowScope.ActionTile(label: String, onClick: () -> Unit, enabled: Boolean = true, height: Dp = 62.dp, gap: Dp = 6.dp, picture: @Composable () -> Unit) {
+internal fun RowScope.ActionTile(label: String, onClick: () -> Unit, enabled: Boolean = true, height: Dp = 62.dp, gap: Dp = 6.dp, fill: Color? = null, picture: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(
-        Modifier.weight(1f).height(height).clip(MaterialTheme.shapes.small).background(cardFill()).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        Modifier.weight(1f).height(height).clip(MaterialTheme.shapes.small).background(fill ?: cardFill()).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -235,6 +235,7 @@ internal fun SideField(label: String, mm: Double, modifier: Modifier, onChange: 
  * The cards that set [t] on a page-style level: its colours (the paper when [withPaper], the
  * template's ink and accent when [withInk], then its colour parameters), then its lengths and
  * numbers. Each falls back to [lower] (the level below, when its values apply) and then the template.
+ * The colour called [set] is one already set elsewhere.
  */
 @Composable
 internal fun TemplateCards(
@@ -246,6 +247,7 @@ internal fun TemplateCards(
     store: SwatchStore,
     withPaper: Boolean,
     withInk: Boolean,
+    set: String? = null,
     apply: (PageStyle) -> Unit,
 ) {
     MenuCard(buildList<MenuGroup> {
@@ -268,7 +270,7 @@ internal fun TemplateCards(
             }
         }
         for (p in t?.params.orEmpty()) {
-            if (p.type != com.xnotes.core.template.ParamType.COLOR) continue
+            if (p.type != com.xnotes.core.template.ParamType.COLOR || p.name == set) continue
             add {
                 val suggested = lower?.colors?.get(p.name) ?: p.defaultColor ?: look.ink.copy(a = 255)
                 ColourRow(paramName(p), style.colors?.get(p.name), suggested, store, SwatchRole.TEMPLATE) { c ->

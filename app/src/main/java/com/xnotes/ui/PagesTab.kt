@@ -765,8 +765,7 @@ private fun PageMenu(editor: Editor, index: Int, page: Page, onDismiss: () -> Un
         }
         // The cover is only ever the first page, so only it offers these.
         if (page.cover) PanelCard(padding = PaddingValues(0.dp)) {
-            // A planner's cover is a page of its PDF, which no cover design can take the place of.
-            if (!isPdf) CardRow(stringResource(R.string.change_cover), XnotesIcons.palette) { onDismiss(); actions.pickCover() }
+            CardRow(stringResource(R.string.edit_cover), XnotesIcons.palette) { onDismiss(); actions.pickCover() }
             CardRow(stringResource(R.string.remove_cover), XnotesIcons.trash, danger = true) { onDismiss(); editor.removeCover() }
         } else if (index == 0) PanelCard(padding = PaddingValues(0.dp)) {
             CardRow(stringResource(R.string.add_cover_ellipsis), XnotesIcons.palette) { onDismiss(); actions.pickCover() }

@@ -1,16 +1,10 @@
 package com.xnotes.ui
 
-import com.xnotes.ui.glass.GlassSides
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.graphics.RectangleShape
-import com.xnotes.ui.glass.drawGlassBead
-import com.xnotes.ui.glass.glass
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,11 +12,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,9 +28,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -44,8 +38,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +53,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -68,8 +66,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xnotes.settings.ToolbarPosition
 import com.xnotes.R
+import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.glass.GlassSides
+import com.xnotes.ui.glass.drawGlassBead
+import com.xnotes.ui.glass.glass
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
@@ -99,7 +100,6 @@ fun SidePanel(
     onInsertPdf: (after: Int) -> Unit = {},
     /** Efnotes: pictures picked become pages of their own after that page. */
     onInsertPicturePages: (after: Int) -> Unit = {},
-    onImportTemplate: () -> Unit = {},
     onTemplateFromImage: (com.xnotes.core.template.TemplateKind) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -110,19 +110,15 @@ fun SidePanel(
     val tab = if (LocalPanelLeaving.current) lastTab[0] else picked
     var pickingCover by remember { mutableStateOf(false) }
     if (pickingCover) {
-        NewNoteScreen(
+        val front by produceState<NoteFront?>(null) { value = editor.openFront() }
+        CoverScreen(
             editor = editor,
-            initialName = "",
-            error = null,
-            busy = false,
-            onImportTemplate = onImportTemplate,
-            onTemplateFromImage = onTemplateFromImage,
-            onCreate = { _, _ -> },
+            name = editor.title,
+            picture = null,
+            front = front,
+            onPhoto = { onTemplateFromImage(com.xnotes.core.template.TemplateKind.COVER) },
+            onDone = { editor.changeCover(it); true },
             onClose = { pickingCover = false },
-            coverEdit = CoverEdit(editor.firstPageMm, editor.coverStyle) { style ->
-                editor.setCover(style)
-                pickingCover = false
-            },
         )
     }
     // The panel follows the toolbar: a sheet floating over the page beside a floating bar, a strip

@@ -501,8 +501,6 @@
     <string name="no_cover">Kapaksız</string>
     <string name="add_cover">Kapak ekle</string>
     <string name="add_cover_ellipsis">Kapak ekle…</string>
-    <string name="change_cover">Kapağı değiştir…</string>
-    <string name="change_cover_title">Kapağı değiştir</string>
     <string name="remove_cover">Kapağı kaldır</string>
     <string name="templates_imported">İçe aktarılanlar</string>
     <string name="import_template_file">Şablon içe aktar</string>
@@ -1878,4 +1876,12 @@
     <string name="sieve_canvases">Tuval</string>
     <string name="kind_no_favourites">Burada favori yok.</string>
     <string name="show_kind_mark">Tür simgesi</string>
+    <string name="photo">Fotoğraf</string>
+    <string name="cover_label">Etiket</string>
+    <string name="covers">Kapaklar</string>
+    <string name="own_cover">Kendi kapağı</string>
+    <string name="current_cover">Şimdiki kapak</string>
+    <string name="remove_written_cover">Kapağın üstündeki yazılar ve resimler de silinir.</string>
+    <string name="err_cover_in_use">Bu defter şu an kullanımda. Bir kez açıp kapatın, sonra yeniden deneyin.</string>
+    <string name="err_change_cover">Kapak değiştirilemedi.</string>
 </resources>

@@ -2364,6 +2364,25 @@ private fun ExplorerSection(
 
     previewing?.let { e -> FilePreviewDialog(body, e, pathText.takeIf { !flat }, previewActions(e)) { previewing = null } }
 
+    covering?.let { e ->
+        val front by produceState<NoteFront?>(null, e.documentUri) {
+            value = editor.storedFront(e.documentUri, e.name)
+            if (value == null) {
+                editor.message = context.getString(R.string.err_change_cover)
+                covering = null
+            }
+        }
+        CoverScreen(
+            editor = editor,
+            name = entryLabel(e),
+            picture = remember(e.documentUri) { editor.cachedPageThumb(e.documentUri, e.name, e.modified) ?: editor.lastCover(e.documentUri) },
+            front = front,
+            onPhoto = { callsNow.value.templateFromImage(com.xnotes.core.template.TemplateKind.COVER) },
+            onDone = { change -> editor.changeStoredCover(e.documentUri, e.name, change) },
+            onClose = { covering = null },
+        )
+    }
+
     pendingDelete?.let { targets ->
         SheetDialog(
             title = stringResource(R.string.delete_confirm_title),

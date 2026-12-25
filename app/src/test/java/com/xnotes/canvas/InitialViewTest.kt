@@ -54,6 +54,32 @@ class InitialViewTest {
         assertEquals(1.7, st.zoom, 1e-9)
     }
 
+    /** The page a note of eight was left at, and the pages in view when it opens with a [cover] put on, or taken off, since. */
+    private fun openedAfter(cover: Boolean, vertical: Boolean, mode: ViewingMode): Pair<Int, IntRange> {
+        fun shown(pages: Int, covered: Boolean) = state(pages).apply {
+            if (covered) document.pages[0].cover = true
+            viewingMode = mode
+            verticalScroll = vertical
+            relayout()
+        }
+        val was = shown(if (cover) 8 else 9, covered = !cover)
+        was.goToPage(5)
+        val v = was.viewToKeep()
+        val now = shown(if (cover) 9 else 8, covered = cover)
+        now.pendingInitialView = InitialView.Restore(v.zoom, v.scrollX, v.scrollY, rows = if (cover) 1 else -1)
+        now.establishInitialView()
+        return was.currentPageIndex() to now.rowRanges().first { now.currentPageIndex() in it }
+    }
+
+    @Test fun aCoverChangedInTheLibraryKeepsThePageLeftAt() {
+        for (vertical in listOf(false, true)) for (mode in listOf(ViewingMode.SINGLE, ViewingMode.DOUBLE)) {
+            val (left, on) = openedAfter(cover = true, vertical, mode)
+            assertTrue("put on, $mode vertical $vertical: $left, $on", left + 1 in on)
+            val (before, off) = openedAfter(cover = false, vertical, mode)
+            assertTrue("taken off, $mode vertical $vertical: $before, $off", before - 1 in off)
+        }
+    }
+
     /** A book of spreads behind a cover, just opened where [zoom] times the fit left it. */
     private fun openedBook(zoom: Double): Pair<CanvasState, InitialView.Restore> {
         val st = state(pages = 7)

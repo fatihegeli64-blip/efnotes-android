@@ -1899,7 +1899,6 @@ private fun EditorPane(
                             onSavePagesAsImages = { pages -> actions.onSavePagesAsImages(editor, pages) },
                             onInsertPdf = { after -> actions.onInsertPdf(editor, after) },
                             onInsertPicturePages = { after -> actions.onInsertPicturePages(editor, after) },
-                            onImportTemplate = actions.onImportTemplate,
                             onTemplateFromImage = actions.onTemplateFromImage,
                             modifier = m,
                         )

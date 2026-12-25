@@ -56,11 +56,11 @@ private val COVER_PROMPTS = listOf(R.string.ai_prompt_cover_photo, R.string.ai_p
 
 /**
  * New note's Generate using AI tab, in three steps: copy the guide for an AI assistant, ask it for
- * a template (with prompts to try), and import the `.xtemplate` file it made. [coversOnly] keeps
- * to covers, for the cover picker of an open note; [wide] sets the example prompts in two columns.
+ * a template (with prompts to try), and import the `.xtemplate` file it made. [wide]
+ * sets the example prompts in two columns.
  */
 @Composable
-internal fun AiTemplateTab(coversOnly: Boolean, wide: Boolean, onImport: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AiTemplateTab(wide: Boolean, onImport: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val text = palette.text.toComposeColor()
@@ -150,10 +150,8 @@ internal fun AiTemplateTab(coversOnly: Boolean, wide: Boolean, onImport: () -> U
                 Text(stringResource(R.string.ai_examples), color = text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text(stringResource(R.string.ai_examples_about), color = dim, fontSize = 12.sp, lineHeight = 17.sp)
             }
-            if (!coversOnly) {
-                Text(stringResource(R.string.ai_page_templates), color = dim, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
-                Prompts(PAGE_PROMPTS)
-            }
+            Text(stringResource(R.string.ai_page_templates), color = dim, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+            Prompts(PAGE_PROMPTS)
             Text(stringResource(R.string.ai_cover_templates), color = dim, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             Prompts(COVER_PROMPTS)
         }
