@@ -10,8 +10,6 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -74,38 +70,6 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlin.math.roundToInt
-
-// --- The 13×13 swatch matrix --------------------------------------------------------------------
-// 13 hues across; 12 hue×shade rows that ramp from a pale tint at the top, through the pure hue,
-// down to near-black at the bottom; then a 13th greyscale row (white → black). The deep bottom
-// rows are the ones the old 7-row grid lacked (it stopped at value 0.42).
-
-private val SWATCH_HUES: List<Double> = (0 until 13).map { it * 360.0 / 13.0 }
-
-/** (saturation, value) per row, top → bottom. */
-private val SWATCH_SHADES: List<Pair<Double, Double>> = listOf(
-    0.18 to 1.00, // pale tint
-    0.34 to 1.00,
-    0.52 to 1.00,
-    0.72 to 1.00,
-    0.88 to 1.00,
-    1.00 to 1.00, // pure hue
-    1.00 to 0.86,
-    1.00 to 0.72,
-    1.00 to 0.58,
-    1.00 to 0.44,
-    1.00 to 0.30,
-    1.00 to 0.18, // near-black
-)
-
-private const val CELL = 18 // swatch cell size outside the picker, dp
-private const val COLUMNS = 13
-
-/** The matrix's colours row by row: the twelve shades of each hue, then the greys. */
-private val SWATCHES: List<List<Rgba>> =
-    SWATCH_SHADES.map { (s, v) -> SWATCH_HUES.map { ColorMath.hsvToRgb(it, s, v) } } +
-        listOf((0 until COLUMNS).map { val g = ((1.0 - it / 12.0) * 255).roundToInt(); Rgba(g, g, g) })
 
 private val DIALOG_WIDTH = 300.dp
 
@@ -228,97 +192,6 @@ private fun RecentDot(color: Rgba, selected: Boolean, onClick: () -> Unit) {
     Box(
         if (selected) base.border(2.dp, palette.text.toComposeColor(), CircleShape).padding(5.dp).background(color.toComposeColor(), CircleShape)
         else base.background(color.toComposeColor()).border(1.dp, palette.border.toComposeColor(), CircleShape),
-    )
-}
-
-/** How far off the matrix a finger may slide before lifting it picks nothing. */
-private val SLIDE_OFF = 24.dp
-
-/** The colour of [SWATCHES] at [at] in a matrix [size] large, the nearest one to a point just off it; null further out. */
-internal fun swatchAt(at: Offset, size: Size, off: Float): Rgba? {
-    if (size.width <= 0f || size.height <= 0f) return null
-    if (at.x < -off || at.y < -off || at.x > size.width + off || at.y > size.height + off) return null
-    val col = (at.x * COLUMNS / size.width).toInt().coerceIn(0, COLUMNS - 1)
-    val row = (at.y * SWATCHES.size / size.height).toInt().coerceIn(0, SWATCHES.size - 1)
-    return SWATCHES[row][col]
-}
-
-/**
- * The matrix's cells are half a fingertip wide, so the finger need not land right: while it stays down the
- * colour under it stands large above it and follows as it slides, and lifting picks that one, or nothing off the matrix.
- */
-@Composable
-private fun Modifier.picksSwatches(onPick: (Rgba) -> Unit): Modifier {
-    val pick = rememberUpdatedState(onPick)
-    var at by remember { mutableStateOf<Offset?>(null) }
-    var last by remember { mutableStateOf(Offset.Zero) }
-    // Late enough that a quick tap never sees it.
-    val shown = animateFloatAsState(if (at != null) 1f else 0f, if (at != null) tween(90, delayMillis = 110) else tween(70), label = "loupe")
-    return pointerInput(Unit) {
-        val whole = Size(size.width.toFloat(), size.height.toFloat())
-        val off = SLIDE_OFF.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown()
-            down.consume()
-            last = down.position
-            at = last
-            try {
-                while (true) {
-                    val now = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    if (now.isConsumed) break
-                    now.consume()
-                    if (!now.pressed) {
-                        swatchAt(now.position, whole, off)?.let { pick.value(it) }
-                        break
-                    }
-                    last = now.position
-                    at = last
-                }
-            } finally {
-                at = null
-            }
-        }
-    }.drawWithContent {
-        drawContent()
-        val k = shown.value
-        val c = if (k > 0f) swatchAt(last, size, SLIDE_OFF.toPx()) else null
-        if (c != null) {
-            val r = 19.dp.toPx() * (0.6f + 0.4f * k)
-            val on = Offset(last.x.coerceIn(r, size.width - r), last.y - 40.dp.toPx())
-            drawCircle(Color.Black.copy(alpha = 0.22f * k), r + 4.dp.toPx(), on)
-            drawCircle(Color.White.copy(alpha = k), r + 3.dp.toPx(), on)
-            drawCircle(c.toComposeColor().copy(alpha = k), r, on)
-        }
-    }
-}
-
-/** The full hue×shade matrix plus the greyscale row at fixed cell size, for menus outside the picker. */
-@Composable
-internal fun FullSwatchGrid(onPick: (Rgba) -> Unit) {
-    val words = rememberExplorerWords()
-    Column(Modifier.picksSwatches(onPick), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SWATCHES.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                row.forEach { c -> SwatchCell(c, hueName(words, c), Modifier.size(CELL.dp)) { onPick(c) } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SwatchCell(color: Rgba, word: String, modifier: Modifier, pick: () -> Unit) {
-    val palette = LocalPalette.current
-    Box(
-        modifier
-            .clip(RoundedCornerShape(2.dp))
-            .background(color.toComposeColor())
-            .border(0.5.dp, palette.border.toComposeColor(), RoundedCornerShape(2.dp))
-            // The whole matrix takes the touches ([picksSwatches]); this is for a screen reader's.
-            .semantics {
-                contentDescription = word
-                role = Role.Button
-                onClick { pick(); true }
-            },
     )
 }
 

@@ -420,7 +420,6 @@ private fun EditorScreen(
     // Backstage is the root of the stack; the editor is pushed on top only when a note is open
     // (editor.noteOpen). Every launch starts on backstage.
     var backstageView by remember { mutableStateOf(com.xnotes.ui.BackstageView.HOME) }
-    var showShareChooser by remember { mutableStateOf(false) }
     var guardAction by remember { mutableStateOf<GuardRequest?>(null) }
     var pendingAfterSave by remember { mutableStateOf<(() -> Unit)?>(null) }
     // The pane an image was picked for, and where a long-press menu asked it to land. Held together
@@ -430,7 +429,6 @@ private fun EditorScreen(
     var pendingCanvasInsert by remember { mutableStateOf<PendingInsert?>(null) }
     // The pane and page a side-panel "Insert PDF" picked a file for.
     var pendingPdfInsert by remember { mutableStateOf<PendingPdfInsert?>(null) }
-    var pendingShareUri by remember { mutableStateOf<String?>(null) }
     var pendingSaveCopyUri by remember { mutableStateOf<String?>(null) }
     // A finished PDF render awaiting a SAF "Save as" destination (open-note / file / pages export).
     var pendingExportTemp by remember { mutableStateOf<java.io.File?>(null) }
@@ -1147,14 +1145,7 @@ private fun EditorScreen(
                 onOpenFile = { uri -> openTreeFile(uri) },
                 onPickRoot = { pickRootLauncher.launch(null) },
                 // A PDF is shared as the file it is; only a note or a canvas has a second form to offer.
-                onShareFile = { uri ->
-                    if (kindOf(uri) == com.xnotes.core.util.DocumentKind.PDF) {
-                        shareFile(uri, asPdf = false)
-                    } else {
-                        pendingShareUri = uri
-                        showShareChooser = true
-                    }
-                },
+                onShareFile = { uri, asPdf -> shareFile(uri, asPdf) },
                 onSaveCopyFile = { uri -> pendingSaveCopyUri = uri; saveCopyLauncher.launch("${stemOf(uri)}${kindOf(uri).suffix}") },
                 onExportFilePdf = { uri ->
                     runPdfExport(stemOf(uri), shareDir = false, counting = countingOf(uri),
@@ -1357,26 +1348,6 @@ private fun EditorScreen(
                 }
             }
         }
-    }
-    if (showShareChooser) {
-        val shareUri = pendingShareUri
-        // Remembered because resolving the kind is a SAF query, and this is composition.
-        val shareSuffix = remember(shareUri) {
-            shareUri?.let { kindOf(it).suffix } ?: com.xnotes.core.util.DocumentKind.NOTE.suffix
-        }
-        val share = { asPdf: Boolean -> showShareChooser = false; pendingShareUri = null; shareUri?.let { shareFile(it, asPdf) } }
-        com.xnotes.ui.SheetDialog(
-            title = stringResource(R.string.share_note),
-            onDismiss = { showShareChooser = false; pendingShareUri = null },
-            text = stringResource(R.string.share_as, shareUri?.let { stemOf(it) } ?: ""),
-            foot = {
-                com.xnotes.ui.DialogButtons {
-                    DialogButton(stringResource(R.string.file_of_kind, shareSuffix), com.xnotes.ui.ButtonKind.CHOICE) { share(false) }
-                    DialogButton("PDF", com.xnotes.ui.ButtonKind.CHOICE) { share(true) }
-                }
-                com.xnotes.ui.SheetButton(stringResource(R.string.cancel), Modifier.fillMaxWidth()) { showShareChooser = false; pendingShareUri = null }
-            },
-        )
     }
     pendingBackup?.let { backup ->
         com.xnotes.ui.SheetDialog(

@@ -225,8 +225,6 @@ enum class PdfVersion { OURS, THEIRS }
 /** Per-folder colour sidecar: a hidden ".xnote" dir holding "colors.json" (item name -> hex). */
 private const val SIDECAR_DIR = ".xnote"
 private const val SIDECAR_FILE = "colors.json"
-/** In the root folder's sidecar only: the names given to colour codes, so they sync with the notes. */
-private const val COLOR_NAMES_FILE = "color-names.json"
 
 /** The most a settings backup's entry may hold: fonts are the largest thing in one. */
 private const val SETTINGS_ENTRY_MAX = 32L * 1024 * 1024
@@ -821,9 +819,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         private set
     /** Folders pinned to the home sidebar on this device, in pin order. */
     var pinnedFolders by mutableStateOf(settings.pinnedFolders)
-        private set
-    /** Names given to colour codes (only named colours reach the sidebar), read from the root's sidecar. */
-    var colorNames by mutableStateOf<Map<Rgba, String>>(emptyMap())
         private set
     /** The view every folder shares, and the fallback for folders without one of their own. */
     var explorerView by mutableStateOf(settings.explorerView)
@@ -5346,19 +5341,21 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }
 
-    /** The first [max] pages of the note at [uri], each [heightPx] tall, for a preview's page strip; empty for a canvas. */
-    suspend fun pageStrip(uri: String, name: String, max: Int, heightPx: Int): List<ImageBitmap> {
+    /** The first [max] pages of the note at [uri], each [heightPx] tall, for a preview's page strip; none for a canvas. */
+    internal suspend fun pageStrip(uri: String, name: String, max: Int, heightPx: Int): PageStrip {
         val generation = thumbnailGeneration
-        if (DocumentKind.ofName(name) == DocumentKind.CANVAS) return emptyList()
+        val none = PageStrip(emptyList(), cover = false)
+        if (DocumentKind.ofName(name) == DocumentKind.CANVAS) return none
         return withContext(thumbDispatcher) {
-            val doc = runCatching { readStoredNote(uri, name) }.getOrNull() ?: return@withContext emptyList()
+            val doc = runCatching { readStoredNote(uri, name) }.getOrNull() ?: return@withContext none
             try {
                 val vs = viewSettingsFor(uri)
                 val filter = pdfPageFilterFor(vs)
-                (0 until minOf(max, doc.pages.size)).mapNotNull { i ->
-                    if (!isActive || !isCurrentThumbnail(generation)) return@withContext emptyList()
+                val pages = (0 until minOf(max, doc.pages.size)).mapNotNull { i ->
+                    if (!isActive || !isCurrentThumbnail(generation)) return@withContext none
                     runCatching { renderDocPage(doc, i, heightPx, filter, vs.rotation) }.getOrNull()?.asImageBitmap()
-                }.takeIf { isActive && isCurrentThumbnail(generation) } ?: emptyList()
+                }
+                if (isActive && isCurrentThumbnail(generation)) PageStrip(pages, doc.pages.firstOrNull()?.cover == true) else none
             } finally {
                 doc.pdfFile?.delete()
                 deleteImageTemps(doc)
@@ -5439,7 +5436,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     // --- in-app file explorer (a user-granted SAF tree) ---
 
     fun updateBrowseRoot(treeUri: String) {
-        colorNames = emptyMap()
         browseRoot = treeUri
         settings = settings.copy(browseRoot = treeUri)
         settingsRepo.save(settings)
@@ -5616,7 +5612,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             }
         }
         browseRoot?.let { old -> savePins(pinnedFolders.filterNot { isUnderTree(it.uri, old) }) }
-        colorNames = emptyMap()
         browseRoot = null
         settings = settings.copy(browseRoot = null)
         settingsRepo.save(settings)
@@ -5644,9 +5639,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Cached root-folder name, to seed the breadcrumb instantly before the refresh. */
     fun cachedRootName(treeUri: String): String? = rootNameCache[treeUri]
 
-    /** Creates a subfolder [name] under [parentDocId] in tree [treeUri]; IO, call off-thread. */
-    fun createFolder(treeUri: String, parentDocId: String, name: String): Boolean = newFolder(treeUri, parentDocId, name) != null
-
     /** Creates a subfolder [name] under [parentDocId] in tree [treeUri] and gives its uri, or null; IO, call off-thread. */
     fun newFolder(treeUri: String, parentDocId: String, name: String): String? = runCatching {
         val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(treeUri), parentDocId)
@@ -5654,6 +5646,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             appContext.contentResolver, parent, android.provider.DocumentsContract.Document.MIME_TYPE_DIR, name,
         )?.toString()
     }.getOrNull()
+
+    /** [newFolder], in the colour [color] when it is given one. */
+    fun makeFolder(treeUri: String, parentDocId: String, name: String, color: Rgba?): String? = newFolder(treeUri, parentDocId, name)?.also { uri ->
+        // Its colour goes by the name it got, which the storage may have changed to keep two apart.
+        if (color != null) setItemColor(treeUri, parentDocId, displayNameOf(uri) ?: name, color)
+    }
 
     /**
      * The stem a new note gets from the filename template, expanded against the current moment.
@@ -5736,13 +5734,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             settings.newCanvasBackground?.let { bg -> doc.background = bg }
             canvasCodec.write(doc, it)
         }
-    }
-
-    /** Creates a blank `.xnote` under [parentDocId]; returns its URI, or null. IO — call off-thread. */
-    fun createBlankNoteFile(treeUri: String, parentDocId: String, rawName: String): String? {
-        val name = uniqueDocumentName(treeUri, parentDocId, rawName, com.xnotes.core.util.DocumentKind.NOTE)
-        val blank = blankDocument().also { stampNewNoteDefaults(it) }
-        return createNoteFile(treeUri, parentDocId, name) { codec.write(blank, it) }
     }
 
     /** What the New note screen chose: the page size in mm, every page's style, the cover's when there is one, and how many [pages] follow it. */
@@ -7833,45 +7824,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         return out
     }
 
-    /** Re-reads [colorNames] for the current root, which another device may have changed. IO. */
-    fun loadColorNames() {
-        val root = browseRoot ?: run { colorNames = emptyMap(); return }
-        val tree = android.net.Uri.parse(root)
-        colorNames = runCatching {
-            sidecarDir(tree, browseRootDocId(root), create = false)?.let { readColorNames(tree, it) }
-        }.getOrNull().orEmpty()
-    }
-
-    /** Names [color] for the whole folder tree; a blank [name] forgets it. IO. */
-    fun setColorName(color: Rgba, name: String?): Boolean = runCatching {
-        val root = browseRoot ?: return@runCatching false
-        val tree = android.net.Uri.parse(root)
-        val clear = name.isNullOrBlank()
-        val sidecarId = sidecarDir(tree, browseRootDocId(root), create = !clear) ?: return@runCatching clear
-        val map = readColorNames(tree, sidecarId).toMutableMap()
-        if (clear) map.remove(color) else map[color] = name!!.trim()
-        writeSidecarJson(tree, sidecarId, COLOR_NAMES_FILE, org.json.JSONObject().put("version", 1).put(
-            "names", org.json.JSONObject().apply { for ((c, n) in map) put(Rgba.toHex(c), n) },
-        )).also { if (it) colorNames = map }
-    }.getOrDefault(false)
-
-    private fun readColorNames(tree: android.net.Uri, sidecarDocId: String): Map<Rgba, String> {
-        val fileId = findChildDocId(tree, sidecarDocId, COLOR_NAMES_FILE, dir = false) ?: return emptyMap()
-        val fileUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId)
-        val text = runCatching {
-            appContext.contentResolver.openInputStream(fileUri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-        }.getOrNull() ?: return emptyMap()
-        return runCatching {
-            val obj = org.json.JSONObject(text).optJSONObject("names") ?: return emptyMap()
-            val map = HashMap<Rgba, String>()
-            for (k in obj.keys()) {
-                val color = Rgba.fromHex(k) ?: continue
-                obj.optString(k).trim().takeIf { it.isNotEmpty() }?.let { map[color] = it }
-            }
-            map
-        }.getOrDefault(emptyMap())
-    }
-
     /** Overwrites [fileName] in sidecar dir [sidecarDocId] with [obj], creating the file if needed. */
     private fun writeSidecarJson(tree: android.net.Uri, sidecarDocId: String, fileName: String, obj: org.json.JSONObject): Boolean {
         val fileId = findChildDocId(tree, sidecarDocId, fileName, dir = false) ?: run {
@@ -7886,22 +7838,6 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             appContext.contentResolver.openOutputStream(fileUri, "wt")?.use { it.write(obj.toString().toByteArray(Charsets.UTF_8)) }
             true
         }.getOrDefault(false)
-    }
-
-    /** Every folder and note in the tree carrying [color], in the explorer's sort order. One query per folder; IO. */
-    fun findByColor(treeUri: String, color: Rgba): List<BrowseEntry> {
-        val out = ArrayList<BrowseEntry>()
-        val seen = HashSet<String>()
-        val stack = ArrayDeque<String>().apply { addLast(browseRootDocId(treeUri)) }
-        while (stack.isNotEmpty()) {
-            val docId = stack.removeLast()
-            if (!seen.add(docId)) continue // guard against any cyclic SAF links
-            for (e in browseChildren(treeUri, docId)) {
-                if (e.color == color) out.add(e)
-                if (e.isDir) stack.addLast(browseDocId(e.documentUri))
-            }
-        }
-        return out.sortedWith(explorerComparator(explorerView.sortKey, explorerView.descending) { it.created })
     }
 
     /** Carries a colour across a rename: moves key [oldName] -> [newName] in [parentDocId]'s sidecar. */
@@ -7997,14 +7933,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun cachedChildren(treeUri: String, parentDocId: String): List<BrowseEntry>? = browseCache["$treeUri|$parentDocId"]
 
     /**
-     * Recursively finds notes at or below [startDocId] in tree [treeUri] whose name (sans `.xnote`)
-     * contains [query], case-insensitively. Folders are descended into but not themselves returned;
-     * results follow the explorer's chosen sort order. Does one provider query per folder, so it's IO
-     * and can be slow on deep trees — call off-thread (and debounce the keystrokes that drive it).
+     * Finds the notes, canvases, PDFs and folders below [startDocId] in tree [treeUri] whose name (sans suffix)
+     * contains [query], case-insensitively, in the explorer's chosen sort order; an empty one finds them all. Does one provider query per
+     * folder, so it's IO and can be slow on deep trees: call off-thread (and debounce the keystrokes that drive it).
      */
-    fun searchNotes(treeUri: String, startDocId: String, query: String): List<BrowseEntry> {
+    fun searchEntries(treeUri: String, startDocId: String, query: String): List<BrowseEntry> {
         val needle = query.trim()
-        if (needle.isEmpty()) return emptyList()
         val out = ArrayList<BrowseEntry>()
         val seen = HashSet<String>()
         val stack = ArrayDeque<String>().apply { addLast(startDocId) }
@@ -8012,12 +7946,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val docId = stack.removeLast()
             if (!seen.add(docId)) continue // guard against any cyclic SAF links
             for (e in browseChildren(treeUri, docId)) {
-                if (e.isDir) {
-                    stack.addLast(browseDocId(e.documentUri))
-                } else {
-                    val display = com.xnotes.core.util.DocumentKind.stripSuffix(e.name)
-                    if (display.contains(needle, ignoreCase = true)) out.add(e)
-                }
+                if (e.isDir) stack.addLast(browseDocId(e.documentUri))
+                val shown = if (e.isDir) e.name else com.xnotes.core.util.DocumentKind.stripSuffix(e.name)
+                if (shown.contains(needle, ignoreCase = true)) out.add(e)
             }
         }
         return out.sortedWith(explorerComparator(explorerView.sortKey, explorerView.descending) { it.created })
@@ -12047,10 +11978,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
         override fun changed() {
             autosaveScope.launch {
-                withContext(Dispatchers.IO) {
-                    loadColorNames()
-                    loadNotePins()
-                }
+                withContext(Dispatchers.IO) { loadNotePins() }
                 treeVersion++
             }
         }

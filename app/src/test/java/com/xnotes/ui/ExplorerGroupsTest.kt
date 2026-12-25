@@ -18,8 +18,8 @@ class ExplorerGroupsTest {
     private fun at(y: Int, m: Int, d: Int, h: Int = 12, min: Int = 0): Long =
         LocalDateTime.of(y, m, d, h, min).toInstant(zone).toEpochMilli()
 
-    private fun file(name: String, modified: Long, created: Long = modified, color: Rgba? = null, dir: Boolean = false) =
-        BrowseEntry(name, "content://t/$name", dir, modified = modified, created = created, color = color)
+    private fun file(name: String, modified: Long, created: Long = modified, dir: Boolean = false) =
+        BrowseEntry(name, "content://t/$name", dir, modified = modified, created = created)
 
     private fun bucket(time: Long) = dateBucket(EnglishWords, time, now, zone).label
 
@@ -42,7 +42,7 @@ class ExplorerGroupsTest {
     }
 
     private fun group(items: List<BrowseEntry>, by: GroupBy, key: ExplorerSortKey = ExplorerSortKey.MODIFIED, descending: Boolean = true) =
-        groupEntries(EnglishWords, items, by, key, descending, { if (it.isDir) EntryKind.FOLDER else EntryKind.NOTE }, { null }, now, zone)
+        groupEntries(EnglishWords, items, by, key, descending, { if (it.isDir) EntryKind.FOLDER else EntryKind.NOTE }, now, zone)
 
     @Test
     fun `date headings run newest first and keep each list's order`() {
@@ -77,15 +77,31 @@ class ExplorerGroupsTest {
     }
 
     @Test
-    fun `named colours come first by name, then unnamed ones by hue, then the uncoloured`() {
-        val red = Rgba(220, 40, 40)
-        val blue = Rgba(40, 90, 220)
-        val green = Rgba(40, 200, 80)
-        val items = listOf(file("x", now), file("r", now, color = red), file("b", now, color = blue), file("g", now, color = green))
-        val names = mapOf(blue to "Courses", red to "Important")
-        val groups = groupEntries(EnglishWords, items, GroupBy.COLOUR, ExplorerSortKey.MODIFIED, true, { EntryKind.NOTE }, { names[it] }, now, zone)
-        assertEquals(listOf("Courses", "Important", "Green", "No colour"), groups.map { it.label })
-        assertEquals(green, groups[2].color)
+    fun `a library once grouped by colour stands together, an unknown grouping falls back to dates`() {
+        assertEquals(GroupBy.NONE, GroupBy.fromId("colour"))
+        assertEquals(GroupBy.DATE, GroupBy.fromId("shape"))
+        assertEquals(GroupBy.DATE, GroupBy.fromId(null))
+        GroupBy.entries.forEach { assertEquals(it, GroupBy.fromId(it.id)) }
+    }
+
+    @Test
+    fun `a sieve lets its own kind through and favourites of any kind but folders`() {
+        fun passes(s: Sieve, favourite: Boolean = false) = EntryKind.entries.filter { s.lets(it) { favourite } }
+        assertEquals(EntryKind.entries.toList(), passes(Sieve.ALL))
+        assertEquals(listOf(EntryKind.NOTE), passes(Sieve.NOTES))
+        assertEquals(listOf(EntryKind.PDF), passes(Sieve.PDFS))
+        assertEquals(listOf(EntryKind.CANVAS), passes(Sieve.CANVASES))
+        assertEquals(emptyList<EntryKind>(), passes(Sieve.FAVOURITES))
+        assertEquals(EntryKind.entries - EntryKind.FOLDER, passes(Sieve.FAVOURITES, favourite = true))
+    }
+
+    @Test
+    fun `the main folder says where it is only when its provider's id does`() {
+        assertEquals("Documents / Efnotes", folderPath("primary:Documents/Efnotes", "Efnotes"))
+        assertEquals("Efnotes", folderPath("1A2B-3C4D:Efnotes", "Efnotes"))
+        assertEquals(null, folderPath("root", "App storage"))
+        assertEquals(null, folderPath("primary:", "Internal storage"))
+        assertEquals(null, folderPath("acc=1;doc=encoded:abc", "Efnotes"))
     }
 
     @Test

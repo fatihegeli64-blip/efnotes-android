@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,18 +18,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,13 +42,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.xnotes.R
-import com.xnotes.core.model.Rgba
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
@@ -56,142 +55,128 @@ import com.xnotes.ui.theme.toComposeColor
 internal class PreviewActions(
     val open: () -> Unit,
     val openBeside: (() -> Unit)?,
-    val share: () -> Unit,
-    val exportPdf: () -> Unit,
-    val color: (Rgba?) -> Unit,
+    val favourite: () -> Unit,
+    /** Sends the file out, or [keep]s a copy on the device: as it is, or as a PDF. */
+    val share: (asPdf: Boolean) -> Unit,
+    val keep: (asPdf: Boolean) -> Unit,
+    val move: () -> Unit,
 )
 
+/** The first pages of a note, small, and whether the first of them is its cover. */
+internal class PageStrip(val pages: List<ImageBitmap>, val cover: Boolean)
+
 /**
- * A file up close without opening it: its first page large, what it is, when it was made and changed, where
- * it lives, and a strip of its first pages. The Columns layout shows it beside the columns; with "Tapping a
- * file shows a preview" on, a tap shows it in a dialog.
+ * A file up close without opening it: its cover, what it is, when it was made and changed, where it lives,
+ * its first pages, and what is done with it most. The Columns layout shows it beside the columns; the menu's
+ * Preview, and a tap with "Tapping a file shows a preview" on, show it in a dialog, with a way to [onClose] it.
  */
 @Composable
-internal fun FilePreview(b: ExplorerBody, e: BrowseEntry, where: String?, actions: PreviewActions, modifier: Modifier = Modifier) {
+internal fun FilePreview(b: ExplorerBody, e: BrowseEntry, where: String?, actions: PreviewActions, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
     val palette = LocalPalette.current
+    val dim = palette.textDim.toComposeColor()
     val kind = b.kind(e)
-    val pages = b.pages(e)
-    val landscape = kind == EntryKind.CANVAS
-    Column(modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+    val pages = b.leaves(e)
+    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stacked = maxWidth < 440.dp
-            // The first page in its own shape, within an upright or landscape frame to match.
-            val img = rememberThumb(b.editor, e, whole = true)
-            val ratio = pageRatio(img, if (landscape) CANVAS_RATIO else A4_RATIO)
-            val (pageW, pageH) = pageFit(ratio, if (ratio > 1f) 293.dp else 208.dp, if (ratio > 1f) 208.dp else 293.dp)
-            val details: @Composable () -> Unit = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(kindIcon(kind), null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
-                            val count = if (pages > 0 && !landscape) " · " + pluralStringResource(R.plurals.pages_count, pages, pages) else ""
-                            Text(kindLabel(kind) + count, color = palette.textDim.toComposeColor(), fontSize = 13.sp)
+            val stacked = maxWidth < 400.dp
+            val cover: @Composable () -> Unit = { FileCover(b, e, Modifier.size(168.dp, 236.dp)) }
+            val details: @Composable (Modifier) -> Unit = { m ->
+                Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f).padding(top = 4.dp, start = 4.dp, end = 4.dp)) {
+                            PanelText(b.label(e), size = 19f, weight = FontWeight.SemiBold, maxLines = 2)
+                            val count = if (pages > 0 && kind != EntryKind.CANVAS) " · " + pluralStringResource(R.plurals.pages_count, pages, pages) else ""
+                            PanelText(kindLabel(kind) + count, size = 13f, color = dim)
                         }
+                        if (onClose != null) ExplorerIcon(XnotesIcons.close, stringResource(R.string.close_preview), dim, onClick = onClose)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PanelCard(padding = PaddingValues(horizontal = 14.dp, vertical = 5.dp)) {
                         DetailRow(stringResource(R.string.modified), formatFull(b.words, e.modified, b.clock24, b.zone))
                         DetailRow(stringResource(R.string.created), formatFull(b.words, e.created, b.clock24, b.zone))
                         DetailRow(stringResource(R.string.sort_size), formatSize(e.size))
                         if (where != null) DetailRow(stringResource(R.string.where_label), where)
                     }
-                    Column(Modifier.widthIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BarButton(stringResource(R.string.open), XnotesIcons.edit, Modifier.fillMaxWidth(), onClick = actions.open)
-                        BarButton(stringResource(R.string.open_side_by_side), XnotesIcons.split, Modifier.fillMaxWidth(), quiet = true, enabled = actions.openBeside != null) { actions.openBeside?.invoke() }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ExplorerIcon(XnotesIcons.share, stringResource(R.string.share), palette.accent.toComposeColor(), onClick = actions.share)
-                        ExplorerIcon(XnotesIcons.pdfFile, stringResource(R.string.export_pdf), palette.accent.toComposeColor(), onClick = actions.exportPdf)
-                        var colors by remember { mutableStateOf(false) }
-                        Box {
-                            ExplorerIcon(XnotesIcons.palette, stringResource(R.string.colour_code), palette.accent.toComposeColor()) { colors = true }
-                            DropdownMenu(expanded = colors, onDismissRequest = { colors = false }) {
-                                ColorCodeMenuContent { c -> colors = false; actions.color(c) }
-                            }
-                        }
-                    }
                 }
             }
-            val page: @Composable () -> Unit = {
-                val shape = RoundedCornerShape(3.dp)
-                ThumbImage(img, whole = true, Modifier.size(pageW, pageH).clip(shape).border(1.dp, palette.paperBorder.toComposeColor(), shape))
-            }
-            if (stacked) {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { page(); details() }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { page(); Box(Modifier.weight(1f)) { details() } }
-            }
+            if (stacked) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { cover() }
+                details(Modifier.fillMaxWidth())
+            } else Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { cover(); details(Modifier.weight(1f)) }
         }
-        if (!landscape && pages > 1) {
-            val stripPx = with(LocalDensity.current) { 87.dp.roundToPx() }
-            val strip by key(b.editor.thumbnailVersion) {
-                produceState<List<ImageBitmap>?>(null, e.documentUri, e.modified) {
-                    value = b.editor.pageStrip(e.documentUri, e.name, PREVIEW_PAGES, stripPx)
-                }
+        if (kind != EntryKind.CANVAS && pages > 1) FirstPages(b, e, pages)
+        TileRow {
+            FavouriteTile(b.host.isNotePinned(e), actions.favourite)
+            var sharing by remember(e) { mutableStateOf(false) }
+            ActionTile(stringResource(R.string.share), { sharing = true }, height = 58.dp, gap = 5.dp) {
+                Icon(XnotesIcons.share, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
+                ShareMenu(sharing, { sharing = false }, kind, actions.share, actions.keep)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.pages), color = palette.textDim.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val shown = strip
-                    if (shown == null) {
-                        items(minOf(pages, PREVIEW_PAGES)) { i -> StripPage(null, i) }
-                    } else {
-                        itemsIndexed(shown) { i, img -> StripPage(img, i) }
-                    }
-                }
-            }
+            QuickTile(stringResource(R.string.side_by_side), XnotesIcons.split, enabled = actions.openBeside != null) { actions.openBeside?.invoke() }
+            QuickTile(stringResource(R.string.move), XnotesIcons.moveToFolder, onClick = actions.move)
         }
+        BarButton(stringResource(R.string.open), XnotesIcons.bookOpen, Modifier.fillMaxWidth(), onClick = actions.open)
     }
 }
 
 private const val PREVIEW_PAGES = 12
+private val STRIP_HEIGHT = 79.dp
+private val STRIP_WIDTH = 56.dp
+
+/** The first pages in a row that slides, each over its number; the cover says it is one and is not counted. */
+@Composable
+private fun FirstPages(b: ExplorerBody, e: BrowseEntry, pages: Int) {
+    val px = with(LocalDensity.current) { STRIP_HEIGHT.roundToPx() }
+    val strip by key(b.editor.thumbnailVersion) {
+        produceState<PageStrip?>(null, e.documentUri, e.modified) { value = b.editor.pageStrip(e.documentUri, e.name, PREVIEW_PAGES, px) }
+    }
+    // A file that could not be read has no pages to show.
+    if (strip?.pages?.isEmpty() != true) PanelCard(padding = PaddingValues(12.dp)) {
+        TileCaption(stringResource(R.string.pages))
+        Spacer(Modifier.height(8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val shown = strip
+            if (shown == null) items(minOf(pages, PREVIEW_PAGES)) { StripPage(null, "") }
+            else itemsIndexed(shown.pages) { i, img ->
+                StripPage(img, if (!shown.cover) "${i + 1}" else if (i == 0) stringResource(R.string.cover) else "$i")
+            }
+        }
+    }
+}
 
 @Composable
-private fun StripPage(img: ImageBitmap?, index: Int) {
+private fun StripPage(img: ImageBitmap?, label: String) {
     val palette = LocalPalette.current
-    val first = index == 0
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         val shape = RoundedCornerShape(2.dp)
         Box(
-            Modifier.height(87.dp).widthIn(min = 40.dp, max = 124.dp).clip(shape)
+            Modifier.height(STRIP_HEIGHT).widthIn(min = 40.dp, max = 124.dp).clip(shape)
                 .background(palette.paper.toComposeColor())
-                .border(1.dp, if (first) palette.accent.toComposeColor() else palette.paperBorder.toComposeColor(), shape),
+                .border(1.dp, palette.paperBorder.toComposeColor(), shape),
         ) {
-            if (img != null) Image(img, null, contentScale = ContentScale.Fit, modifier = Modifier.height(87.dp))
-            else Spacer(Modifier.size(62.dp, 87.dp))
+            if (img != null) Image(img, null, contentScale = ContentScale.Fit, modifier = Modifier.height(STRIP_HEIGHT))
+            else Spacer(Modifier.size(STRIP_WIDTH, STRIP_HEIGHT))
         }
-        Text("${index + 1}", color = (if (first) palette.accent else palette.textDim).toComposeColor(), fontSize = 12.sp)
+        PanelText(label, size = 11.5f, color = palette.textDim.toComposeColor())
     }
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
-    val palette = LocalPalette.current
-    Row {
-        Text(label, color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.width(76.dp))
-        Text(value, color = palette.text.toComposeColor(), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
+private fun DetailRow(label: String, value: String) = Row(Modifier.fillMaxWidth().height(31.dp), verticalAlignment = Alignment.CenterVertically) {
+    PanelText(label, size = 13f, color = LocalPalette.current.textDim.toComposeColor())
+    Spacer(Modifier.width(12.dp))
+    PanelText(value, Modifier.weight(1f), size = 13f, align = TextAlign.End)
 }
 
-/** [FilePreview] in a dialog, for "Tapping a file shows a preview". */
+/** [FilePreview] in a dialog. */
 @Composable
 internal fun FilePreviewDialog(b: ExplorerBody, e: BrowseEntry, where: String?, actions: PreviewActions, onDismiss: () -> Unit) {
-    val palette = LocalPalette.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val shape = MaterialTheme.shapes.large
-        Box(
-            Modifier
-                .padding(24.dp)
-                .widthIn(max = 720.dp)
-                .heightIn(max = 760.dp)
-                .clip(shape)
-                .background(palette.menuBg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape),
-        ) {
-            CompositionLocalProvider(LocalOnDesk provides false) { FilePreview(b, e, where, actions) }
-            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                ExplorerIcon(XnotesIcons.close, stringResource(R.string.close_preview), palette.textDim.toComposeColor(), onClick = onDismiss)
-            }
+        CompositionLocalProvider(LocalOnDesk provides false, LocalOnGreySheet provides true) {
+            Box(
+                Modifier.padding(24.dp).widthIn(max = 520.dp).heightIn(max = 760.dp).clip(shape)
+                    .background(menuSheet()).border(1.dp, LocalPalette.current.border.toComposeColor(), shape),
+            ) { FilePreview(b, e, where, actions, onClose = onDismiss) }
         }
     }
 }

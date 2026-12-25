@@ -162,17 +162,6 @@ val GroupBy.labelRes: Int
         GroupBy.NONE -> R.string.none
         GroupBy.DATE -> R.string.group_date
         GroupBy.KIND -> R.string.group_kind
-        GroupBy.COLOUR -> R.string.colour
-    }
-
-/** The group-by chip's label: "Grouped by date", or "No grouping". */
-@get:StringRes
-val GroupBy.chipRes: Int
-    get() = when (this) {
-        GroupBy.NONE -> R.string.no_grouping
-        GroupBy.DATE -> R.string.grouped_by_date
-        GroupBy.KIND -> R.string.grouped_by_kind
-        GroupBy.COLOUR -> R.string.grouped_by_colour
     }
 
 @get:StringRes
@@ -233,7 +222,6 @@ internal class ResourceWords(private val res: Resources) : ExplorerWords {
             Hue.PINK -> R.string.hue_pink
         },
     )
-    override val noColour: String = res.getString(R.string.no_colour)
 }
 
 @Composable

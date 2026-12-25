@@ -1,19 +1,22 @@
 package com.xnotes.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -21,7 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -30,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +50,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -54,14 +57,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
-import com.xnotes.core.model.Rgba
 import com.xnotes.settings.ExplorerLayout
 import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.settings.ExplorerView
@@ -71,7 +71,7 @@ import com.xnotes.settings.ThumbShape
 import com.xnotes.settings.TileSize
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Palette
+import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
@@ -84,88 +84,12 @@ internal fun layoutIcon(l: ExplorerLayout): ImageVector = when (l) {
     ExplorerLayout.TIMELINE -> XnotesIcons.timeline
 }
 
-@Composable
-internal fun sortLabel(k: ExplorerSortKey): String = when (k) {
-    ExplorerSortKey.NAME -> stringResource(R.string.sort_name)
-    ExplorerSortKey.MODIFIED -> stringResource(R.string.sort_modified)
-    ExplorerSortKey.CREATED -> stringResource(R.string.sort_created)
-    ExplorerSortKey.SIZE -> stringResource(R.string.sort_size)
-}
-
 /** Which way a sort runs, in words that fit its field: A to Z, Newest first, Largest first. */
 @Composable
 internal fun directionLabel(k: ExplorerSortKey, descending: Boolean): String = when (k) {
     ExplorerSortKey.NAME -> if (descending) stringResource(R.string.sort_z_to_a) else stringResource(R.string.sort_a_to_z)
     ExplorerSortKey.SIZE -> if (descending) stringResource(R.string.largest_first) else stringResource(R.string.smallest_first)
     else -> if (descending) stringResource(R.string.newest_first) else stringResource(R.string.oldest_first)
-}
-
-/** A toggle or menu chip in the explorer's chip row and View options; [on] fills it with the accent, and without [labelled] only its icons show. */
-@Composable
-internal fun ExplorerChip(
-    label: String,
-    on: Boolean,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    trailing: ImageVector? = null,
-    labelled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    // Down to its icon, a chip names itself in a tip.
-    if (labelled) ChipBody(label, on, modifier, icon, trailing, labelled, onClick)
-    else Tooltip(label) { ChipBody(label, on, modifier, icon, trailing, labelled, onClick) }
-}
-
-@Composable
-private fun ChipBody(
-    label: String,
-    on: Boolean,
-    modifier: Modifier,
-    icon: ImageVector?,
-    trailing: ImageVector?,
-    labelled: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    val fg = (if (on) palette.selectionForeground else palette.text).toComposeColor()
-    val iconTint = (if (on) palette.selectionForeground else palette.textDim).toComposeColor()
-    Row(
-        modifier
-            .height(32.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(if (on) palette.selectionBackground.toComposeColor() else palette.surface.toComposeColor())
-            .border(1.dp, if (on) palette.accent.toComposeColor() else palette.border.toComposeColor(), MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
-            .padding(start = if (icon != null) 8.dp else 12.dp, end = if (trailing != null || !labelled) 8.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        if (icon != null) Icon(icon, if (labelled) null else label, tint = iconTint, modifier = Modifier.size(16.dp))
-        if (labelled) Text(label, color = fg, fontSize = 13.sp, maxLines = 1, softWrap = false)
-        if (trailing != null) Icon(trailing, null, tint = iconTint, modifier = Modifier.size(14.dp))
-    }
-}
-
-/** A chip row that shows labels only when they all fit, icons alone when they don't, and scrolls if even those overflow. */
-@Composable
-internal fun FittedChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.(labelled: Boolean) -> Unit) {
-    BoxWithConstraints(modifier) {
-        val room = constraints.maxWidth
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            SubcomposeLayout { c ->
-                val loose = Constraints(maxHeight = c.maxHeight)
-                fun pass(labelled: Boolean) = subcompose(labelled) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { content(labelled) }
-                }.map { it.measure(loose) }
-                // The labelled pass is always measured; when it's too wide it stays composed but is never placed.
-                val full = pass(true)
-                val shown = if ((full.maxOfOrNull { it.width } ?: 0) <= room) full else pass(false)
-                val w = shown.maxOfOrNull { it.width } ?: 0
-                val h = shown.maxOfOrNull { it.height } ?: 0
-                layout(w, h) { shown.forEach { it.placeRelative(0, (h - it.height) / 2) } }
-            }
-        }
-    }
 }
 
 /** Height of the explorer's header, which floats over the files once they scroll under it. */
@@ -246,20 +170,16 @@ internal fun ExplorerIcon(icon: ImageVector, desc: String, tint: Color? = null, 
     }
 }
 
-/** A heading over one group of items: its name (with the colour's dot when grouped by colour) and how many it holds. */
+/** A heading over one group of items: its name and how many it holds. */
 @Composable
-internal fun GroupHeader(label: String, count: Int, color: Rgba? = null, modifier: Modifier = Modifier) {
+internal fun GroupHeader(label: String, count: Int, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     Row(modifier.height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (color != null) Box(Modifier.size(10.dp).clip(CircleShape).background(codeTint(color, palette)))
         Text(label, color = palette.text.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp)
         Text("$count", color = palette.textDim.toComposeColor(), fontSize = 13.sp)
     }
 }
 
-/** A colour code as drawn on the explorer's chrome: as stored in the dark themes, deepened in the light one. */
-internal fun codeTint(c: Rgba, palette: Palette): Color =
-    (if (palette.isDark) c else com.xnotes.ui.theme.ColorMath.darkenForLight(c)).toComposeColor()
 
 /** A small label pinned over a thumbnail: the kind of note, or its page count. */
 @Composable
@@ -317,15 +237,12 @@ internal fun RowCheck(selected: Boolean, modifier: Modifier = Modifier) {
 /** Every value control in the View menu is this wide, so their edges line up down a card. */
 private val PICKER_WIDTH = 236.dp
 
-/** The room the sort's direction takes at the end of its field. */
-private val DIRECTION_WIDTH = 92.dp
-
 private val VIEW_MENU_WIDTH = 380.dp
 
 /** What the files show beside their names: [pills] under [label], ticked on or off. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ShowPills(label: String, pills: @Composable () -> Unit) = Column(Modifier.padding(14.dp)) {
+private fun ShowPills(label: String, pills: @Composable () -> Unit) = Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
     CardLabel(label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { pills() }
 }
@@ -333,12 +250,18 @@ private fun ShowPills(label: String, pills: @Composable () -> Unit) = Column(Mod
 @Composable
 private fun ShowPill(label: String, on: Boolean, onClick: () -> Unit) = CheckPill(label, on, height = 34.dp, tight = true, onClick = onClick)
 
+/** The folder the library shows: its [name], where it is ([path], when its provider says) and the ways to another or to none. */
+internal class LibraryFolder(val name: String, val path: String?, val onChange: () -> Unit, val onForget: () -> Unit)
+
+/** Where a folder its provider calls [docId] is, as its names one after another; null when [name] is not at the end of what it says. */
+internal fun folderPath(docId: String, name: String): String? =
+    docId.substringAfter(':', "").trim('/').takeIf { it.substringAfterLast('/') == name }?.replace("/", " / ")
+
 /**
  * The explorer's View menu: every setting of [view] its layout uses, applied as it's tapped.
  * [everyFolder] is whether one view serves every folder; off, each folder keeps its own. [wideRows]
  * is whether the list has room for its columns, which show the time and the size whatever is picked.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ViewOptionsMenu(
     view: ExplorerView,
@@ -348,51 +271,80 @@ internal fun ViewOptionsMenu(
     onReset: () -> Unit,
     onEveryFolder: (Boolean) -> Unit,
     onDismiss: () -> Unit,
-    extras: List<ViewExtra> = emptyList(),
+    folder: LibraryFolder,
+    onSelectAll: () -> Unit,
+    /** Whether the Timeline takes in what is in the folders below; null for the layouts that never do. */
+    below: Boolean? = null,
+    onBelow: (Boolean) -> Unit = {},
     wideRows: Boolean = false,
 ) {
-    val layout = view.layout
-    val title = stringResource(R.string.toolbar_view)
+    var atFolder by remember { mutableStateOf(false) }
+    val title = stringResource(if (atFolder) R.string.main_folder else R.string.toolbar_view)
     ToolMenu(
         title,
         onDismiss,
         width = VIEW_MENU_WIDTH,
         scale = PANEL_SCALE,
-        action = { ResetChip(title, ask = false, onReset = onReset) },
+        onBack = if (atFolder) ({ atFolder = false }) else null,
+        action = if (atFolder) null else ({ ResetChip(title, ask = false, onReset = onReset) }),
     ) {
-        // How a file is drawn.
-        MenuCard(buildList<MenuGroup> {
-            add {
-                Column(Modifier.padding(14.dp)) {
-                    CardLabel(stringResource(R.string.opt_layout))
-                    TileGrid(layouts.size, layouts.size, gap = 7.dp) { i, m ->
-                        val l = layouts[i]
-                        LayoutTile(layoutIcon(l), stringResource(l.shortRes), l == layout, m) { onChange(view.copy(layout = l)) }
+        AnimatedContent(
+            atFolder,
+            transitionSpec = {
+                (slideInHorizontally(Motion.medium()) { if (targetState) it / 4 else -it / 4 } + fadeIn(Motion.medium()))
+                    .togetherWith(slideOutHorizontally(Motion.medium()) { if (targetState) -it / 4 else it / 4 } + fadeOut(Motion.small()))
+            },
+            label = "viewMenu",
+        ) { inner ->
+            CompositionLocalProvider(LocalPageShown provides (inner == atFolder)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (inner) MainFolder(folder, onDismiss)
+                    else {
+                        LayoutCard(view, layouts, below, onBelow, wideRows, onChange)
+                        if (view.layout != ExplorerLayout.TIMELINE) SortCard(view, onChange)
+                        MenuCard(buildList<MenuGroup> {
+                            if (view.layout != ExplorerLayout.COLUMNS && view.layout != ExplorerLayout.TIMELINE) add {
+                                val groups = GroupBy.entries
+                                MenuChoice(stringResource(R.string.opt_group_by), groups.map { stringResource(it.labelRes) }, groups.indexOf(view.groupBy)) { onChange(view.copy(groupBy = groups[it])) }
+                            }
+                            if (view.layout != ExplorerLayout.TIMELINE) add {
+                                val places = FolderPlacement.entries
+                                MenuChoice(
+                                    stringResource(R.string.kind_folders),
+                                    places.map { stringResource(if (it == FolderPlacement.TOP) R.string.folders_on_top_short else it.labelRes) },
+                                    places.indexOf(view.folders),
+                                ) { onChange(view.copy(folders = places[it])) }
+                            }
+                            add { MenuSwitch(stringResource(R.string.view_every_folder), everyFolder, onChange = onEveryFolder) }
+                        })
+                        PanelCard(padding = NO_ROOM) {
+                            CardRow(stringResource(R.string.select_all), XnotesIcons.selectAll) { onDismiss(); onSelectAll() }
+                            CardDivider(46.dp)
+                            CardRow(stringResource(R.string.main_folder), XnotesIcons.folder, value = folder.name, more = true) { atFolder = true }
+                        }
                     }
                 }
             }
-            if (layout != ExplorerLayout.LIST && layout != ExplorerLayout.COLUMNS) {
-                add {
-                    val dim = LocalPalette.current.textDim.toComposeColor()
-                    MenuRow(stringResource(R.string.opt_tile_size)) {
-                        val sizes = TileSize.entries
-                        Icon(XnotesIcons.layoutGrid, null, tint = dim, modifier = Modifier.size(15.dp))
-                        Slider(
-                            value = view.tileSize.ordinal.toFloat(),
-                            onValueChange = { v ->
-                                val size = sizes[v.roundToInt().coerceIn(0, sizes.lastIndex)]
-                                if (size != view.tileSize) onChange(view.copy(tileSize = size))
-                            },
-                            valueRange = 0f..sizes.lastIndex.toFloat(),
-                            steps = sizes.size - 2,
-                            colors = NoTicks,
-                            modifier = Modifier.padding(horizontal = 10.dp).width(PICKER_WIDTH - 60.dp).height(32.dp),
-                        )
-                        Icon(XnotesIcons.layoutGrid, null, tint = dim, modifier = Modifier.size(22.dp))
-                    }
+        }
+    }
+}
+
+/** How the files are drawn: the layout, how large, and what only that layout has to say. */
+@Composable
+private fun LayoutCard(view: ExplorerView, layouts: List<ExplorerLayout>, below: Boolean?, onBelow: (Boolean) -> Unit, wideRows: Boolean, onChange: (ExplorerView) -> Unit) {
+    val layout = view.layout
+    MenuCard(buildList<MenuGroup> {
+        add {
+            Column(Modifier.padding(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 12.dp)) {
+                TileGrid(layouts.size, layouts.size, gap = 7.dp) { i, m ->
+                    val l = layouts[i]
+                    LayoutTile(layoutIcon(l), stringResource(l.shortRes), l == layout, m) { onChange(view.copy(layout = l)) }
                 }
             }
-            if (layout == ExplorerLayout.LIST) {
+            if (layout != ExplorerLayout.LIST && layout != ExplorerLayout.COLUMNS) SizeRow(view, onChange)
+        }
+        when (layout) {
+            ExplorerLayout.LIST -> {
                 add { MenuSwitch(stringResource(R.string.opt_compact_rows), view.compactRows) { onChange(view.copy(compactRows = it)) } }
                 if (!wideRows && !view.compactRows) add {
                     ShowPills(stringResource(R.string.opt_show_on_rows)) {
@@ -401,7 +353,7 @@ internal fun ViewOptionsMenu(
                     }
                 }
             }
-            if (layout == ExplorerLayout.TIMELINE) {
+            ExplorerLayout.TIMELINE -> {
                 add {
                     MenuChoice(
                         stringResource(R.string.opt_place_by),
@@ -409,100 +361,99 @@ internal fun ViewOptionsMenu(
                         if (view.timelineByCreated) 0 else 1,
                     ) { onChange(view.copy(timelineByCreated = it == 0)) }
                 }
+                if (below != null) add { MenuSwitch(stringResource(R.string.include_subfolders), below, onChange = onBelow) }
+                add { MenuSwitch(stringResource(R.string.show_kind_mark), view.showKind) { onChange(view.copy(showKind = it)) } }
             }
-            if (layout == ExplorerLayout.GRID) {
+            ExplorerLayout.GRID -> {
                 add {
                     MenuSwitch(stringResource(R.string.opt_whole_page_thumbs), view.thumb == ThumbShape.PAGE) {
                         onChange(view.copy(thumb = if (it) ThumbShape.PAGE else ThumbShape.TOP))
                     }
                 }
+                add { MenuSwitch(stringResource(R.string.show_page_count), view.showPages) { onChange(view.copy(showPages = it)) } }
             }
-            if (layout == ExplorerLayout.GRID || layout == ExplorerLayout.GALLERY || layout == ExplorerLayout.TIMELINE) {
-                add {
-                    ShowPills(stringResource(R.string.opt_show_on_tiles)) {
-                        // Only what the layout draws: a cover carries nothing but its colour code, the Timeline's cards the kind too, a tile its page count.
-                        if (layout == ExplorerLayout.TIMELINE) ShowPill(stringResource(R.string.group_kind), view.showKind) { onChange(view.copy(showKind = !view.showKind)) }
-                        if (layout == ExplorerLayout.GRID) ShowPill(stringResource(R.string.show_page_count), view.showPages) { onChange(view.copy(showPages = !view.showPages)) }
-                        ShowPill(stringResource(R.string.colour_short), view.showColour) { onChange(view.copy(showColour = !view.showColour)) }
-                    }
-                }
-            }
-        })
-        // How the files are ordered.
-        MenuCard(buildList<MenuGroup> {
-            if (layout != ExplorerLayout.TIMELINE) {
-                add {
-                    ViewPicker(
-                        stringResource(R.string.sort_by),
-                        shortSortLabel(view.sortKey),
-                        fieldWidth = PICKER_WIDTH - DIRECTION_WIDTH - 8.dp,
-                        listWidth = 200.dp,
-                        beside = { SortDirectionButton(view.sortKey, view.descending) { onChange(view.copy(descending = !view.descending)) } },
-                    ) { close ->
-                        ExplorerSortKey.entries.forEach { k ->
-                            ChoiceMenuItem(k == view.sortKey, onClick = {
-                                close()
-                                if (k != view.sortKey) onChange(view.copy(sortKey = k, descending = k != ExplorerSortKey.NAME))
-                            }) { fg -> Text(sortLabel(k), color = fg) }
-                        }
-                        MenuDivider()
-                        // Names read A to Z first; dates and sizes newest and largest first.
-                        val orders = if (view.sortKey == ExplorerSortKey.NAME) listOf(false, true) else listOf(true, false)
-                        orders.forEach { descending ->
-                            ChoiceMenuItem(descending == view.descending, onClick = { close(); onChange(view.copy(descending = descending)) }) { fg ->
-                                Text(directionLabel(view.sortKey, descending), color = fg)
-                            }
-                        }
-                    }
-                }
-            }
-            if (layout != ExplorerLayout.COLUMNS && layout != ExplorerLayout.TIMELINE) {
-                add {
-                    val groups = GroupBy.entries
-                    MenuChoice(
-                        stringResource(R.string.opt_group_by),
-                        groups.map { stringResource(if (it == GroupBy.COLOUR) R.string.colour_short else it.labelRes) },
-                        groups.indexOf(view.groupBy),
-                    ) { onChange(view.copy(groupBy = groups[it])) }
-                }
-            }
-            if (layout != ExplorerLayout.TIMELINE) {
-                add {
-                    val places = FolderPlacement.entries
-                    MenuChoice(
-                        stringResource(R.string.kind_folders),
-                        places.map { stringResource(if (it == FolderPlacement.TOP) R.string.folders_on_top_short else it.labelRes) },
-                        places.indexOf(view.folders),
-                    ) { onChange(view.copy(folders = places[it])) }
-                }
-            }
-            add { MenuSwitch(stringResource(R.string.view_every_folder), everyFolder, onChange = onEveryFolder) }
-        })
-        // Efnotes: what the old ⋮ menu held besides creating, which the + button does.
-        if (extras.isNotEmpty()) MenuCard(extras.map { x -> { ExtraRow(x) { onDismiss(); x.action() } } })
-    }
+            else -> Unit
+        }
+    })
 }
 
-/** Efnotes: a command at the View menu's foot; [danger] marks one that takes something away. */
-internal class ViewExtra(val label: String, val icon: ImageVector, val danger: Boolean = false, val action: () -> Unit)
-
-/** Efnotes: one of the View menu's extra commands, a whole row of the card like the settings above it. */
+/** How large the covers stand, between a small grid and a large one. */
 @Composable
-private fun ExtraRow(extra: ViewExtra, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.fillMaxWidth().height(46.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(extra.icon, null, tint = (if (extra.danger) palette.danger else palette.accent).toComposeColor(), modifier = Modifier.size(20.dp))
-        Text(extra.label, color = (if (extra.danger) palette.danger else palette.text).toComposeColor(), fontSize = 14.sp, maxLines = 1)
+private fun SizeRow(view: ExplorerView, onChange: (ExplorerView) -> Unit) {
+    val dim = LocalPalette.current.textDim.toComposeColor()
+    val sizes = TileSize.entries
+    MenuRow(stringResource(R.string.opt_tile_size)) {
+        Icon(XnotesIcons.layoutGrid, null, tint = dim, modifier = Modifier.size(15.dp))
+        Slider(
+            value = view.tileSize.ordinal.toFloat(),
+            onValueChange = { v ->
+                val size = sizes[v.roundToInt().coerceIn(0, sizes.lastIndex)]
+                if (size != view.tileSize) onChange(view.copy(tileSize = size))
+            },
+            valueRange = 0f..sizes.lastIndex.toFloat(),
+            steps = sizes.size - 2,
+            colors = NoTicks,
+            modifier = Modifier.padding(horizontal = 10.dp).width(PICKER_WIDTH - 60.dp).height(32.dp),
+        )
+        Icon(XnotesIcons.layoutGrid, null, tint = dim, modifier = Modifier.size(22.dp))
     }
 }
 
-/** A layout as its icon over its name; the chosen one is outlined in the accent. */
+/** What the files are ordered by, and which way round. */
+@Composable
+private fun SortCard(view: ExplorerView, onChange: (ExplorerView) -> Unit) = PanelCard(padding = PaddingValues(14.dp)) {
+    CardLabel(stringResource(R.string.sort_by))
+    val keys = listOf(ExplorerSortKey.MODIFIED, ExplorerSortKey.CREATED, ExplorerSortKey.NAME, ExplorerSortKey.SIZE)
+    TileGrid(keys.size, keys.size, gap = 7.dp) { i, m ->
+        val k = keys[i]
+        LayoutTile(sortIcon(k), sortWord(k), k == view.sortKey, m) {
+            if (k != view.sortKey) onChange(view.copy(sortKey = k, descending = k != ExplorerSortKey.NAME))
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    // Names read A to Z first; dates and sizes newest and largest first.
+    val orders = if (view.sortKey == ExplorerSortKey.NAME) listOf(false, true) else listOf(true, false)
+    PanelSegmented(orders.map { directionLabel(view.sortKey, it) }, orders.indexOf(view.descending), { onChange(view.copy(descending = orders[it])) }, height = 32.dp)
+}
+
+/** The library's own folder: which it is, another in its place, or none. */
+@Composable
+private fun MainFolder(folder: LibraryFolder, onDismiss: () -> Unit) {
+    PanelCard(padding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FolderPicture(null, 44.dp)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                PanelText(folder.name, size = 15f, weight = FontWeight.SemiBold)
+                if (folder.path != null) PanelText(folder.path, size = 12.5f, color = LocalPalette.current.textDim.toComposeColor())
+            }
+        }
+    }
+    PanelCard(padding = NO_ROOM) {
+        CardRow(stringResource(R.string.choose_other_folder), XnotesIcons.folder) { onDismiss(); folder.onChange() }
+        CardDivider(46.dp)
+        CardRow(stringResource(R.string.forget_folder), XnotesIcons.unlink, danger = true) { onDismiss(); folder.onForget() }
+    }
+}
+
+private fun sortIcon(k: ExplorerSortKey): ImageVector = when (k) {
+    ExplorerSortKey.MODIFIED -> XnotesIcons.clock
+    ExplorerSortKey.CREATED -> XnotesIcons.calendar
+    ExplorerSortKey.NAME -> XnotesIcons.fontFace
+    ExplorerSortKey.SIZE -> XnotesIcons.database
+}
+
+/** What a sort goes by, in a word that fits its tile. */
+@Composable
+private fun sortWord(k: ExplorerSortKey): String = stringResource(
+    when (k) {
+        ExplorerSortKey.MODIFIED -> R.string.sort_modified_short
+        ExplorerSortKey.CREATED -> R.string.sort_created_short
+        ExplorerSortKey.NAME -> R.string.sort_name
+        ExplorerSortKey.SIZE -> R.string.sort_size
+    },
+)
+
+/** A choice as its icon over its name; the chosen one is outlined in the accent. */
 @Composable
 private fun LayoutTile(icon: ImageVector, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
@@ -538,44 +489,6 @@ private val ExplorerLayout.shortRes: Int
         else -> labelRes
     }
 
-/** The sort field's word for each key; its list spells the dates out. */
-@Composable
-private fun shortSortLabel(k: ExplorerSortKey): String = when (k) {
-    ExplorerSortKey.NAME -> stringResource(R.string.sort_name)
-    ExplorerSortKey.MODIFIED -> stringResource(R.string.modified)
-    ExplorerSortKey.CREATED -> stringResource(R.string.created)
-    ExplorerSortKey.SIZE -> stringResource(R.string.sort_size)
-}
-
-/** A View menu setting whose [value] sits on a field that opens [items] under it, with room [beside] it for one more button. */
-@Composable
-private fun ViewPicker(
-    label: String,
-    value: String,
-    icon: ImageVector? = null,
-    fieldWidth: Dp = PICKER_WIDTH,
-    listWidth: Dp = 180.dp,
-    beside: (@Composable () -> Unit)? = null,
-    items: @Composable ColumnScope.(close: () -> Unit) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    MenuRow(label) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box {
-                PickerField(value, icon, open, Modifier.width(fieldWidth)) { open = !open }
-                // Hung under the field with its end in line with the row's last control.
-                DropdownMenu(
-                    expanded = open,
-                    onDismissRequest = { open = false },
-                    modifier = Modifier.width(listWidth),
-                    offset = DpOffset(PICKER_WIDTH - listWidth, 4.dp),
-                ) { items { open = false } }
-            }
-            beside?.invoke()
-        }
-    }
-}
-
 /** A value on a sunken field as [RowButton] is, ringed in the accent while its list is open; Preferences shares it. */
 @Composable
 internal fun PickerField(
@@ -605,37 +518,6 @@ internal fun PickerField(
         Text(value, color = (if (enabled) palette.text else palette.disabled).toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Icon(if (open) XnotesIcons.chevronUp else XnotesIcons.chevronDown, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
     }
-}
-
-/** Turns the sort round: its arrow points the way the order runs and its word names what comes first. */
-@Composable
-private fun SortDirectionButton(key: ExplorerSortKey, descending: Boolean, onFlip: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    Tooltip(directionLabel(key, descending)) {
-        Row(
-            Modifier
-                .width(DIRECTION_WIDTH)
-                .height(36.dp)
-                .clip(shape)
-                .background(panelColors().well)
-                .border(1.dp, palette.border.toComposeColor(), shape)
-                .clickable(role = Role.Button, onClick = onFlip)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        ) {
-            Icon(if (descending) XnotesIcons.arrowDown else XnotesIcons.arrowUp, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
-            Text(shortDirectionLabel(key, descending), color = palette.text.toComposeColor(), fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun shortDirectionLabel(k: ExplorerSortKey, descending: Boolean): String = when (k) {
-    ExplorerSortKey.NAME -> stringResource(if (descending) R.string.sort_z_to_a_short else R.string.sort_a_to_z_short)
-    ExplorerSortKey.SIZE -> stringResource(if (descending) R.string.largest_short else R.string.smallest_short)
-    else -> stringResource(if (descending) R.string.newest_short else R.string.oldest_short)
 }
 
 /** A thin rule across the explorer, like the one under the Columns header. */

@@ -121,7 +121,7 @@ internal fun GridBody(b: ExplorerBody, state: LazyGridState, columns: Int, chips
         b.groups.forEach { g ->
             if (g.label.isNotEmpty()) {
                 item(key = "group:${g.key}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    GroupHeader(g.label, g.items.size, g.color, Modifier.padding(top = 2.dp))
+                    GroupHeader(g.label, g.items.size, Modifier.padding(top = 2.dp))
                 }
             }
             items(g.items, key = { it.documentUri }, contentType = { if (it.isDir) "folderCard" else "file" }) { e ->
@@ -170,7 +170,7 @@ internal fun ListBody(
         b.groups.forEach { g ->
             if (g.label.isNotEmpty()) {
                 item(key = "group:${g.key}", contentType = "header") {
-                    GroupHeader(g.label, g.items.size, g.color, Modifier.padding(start = 8.dp, top = 10.dp))
+                    GroupHeader(g.label, g.items.size, Modifier.padding(start = 8.dp, top = 10.dp))
                 }
             }
             items(g.items, key = { it.documentUri }, contentType = { "row" }) { e ->
@@ -227,7 +227,7 @@ internal fun GalleryBody(b: ExplorerBody, state: LazyGridState, columns: Int, ch
         b.groups.forEach { g ->
             if (g.label.isNotEmpty()) {
                 item(key = "group:${g.key}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-                    SectionHeader(g.label, g.items.size, g.color)
+                    SectionHeader(g.label, g.items.size)
                 }
             }
             items(g.items, key = { it.documentUri }, contentType = { if (it.isDir) "folder" else "page" }) { e ->
@@ -237,13 +237,12 @@ internal fun GalleryBody(b: ExplorerBody, state: LazyGridState, columns: Int, ch
     }
 }
 
-/** A gallery shelf's or a section's heading: its icon or colour, label and count over a hairline running to the edge. */
+/** A gallery shelf's or a section's heading: its icon, label and count over a hairline running to the edge. */
 @Composable
-private fun SectionHeader(label: String, count: Int, color: com.xnotes.core.model.Rgba? = null, icon: ImageVector? = null) {
+private fun SectionHeader(label: String, count: Int, icon: ImageVector? = null) {
     val palette = LocalPalette.current
     Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (icon != null) Icon(icon, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
-        if (color != null) Box(Modifier.size(10.dp).clip(CircleShape).background(codeTint(color, palette)))
         Text(label, color = palette.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Text("$count", color = palette.textDim.toComposeColor(), fontSize = 13.sp)
         Hairline(Modifier.weight(1f).padding(start = 6.dp))
@@ -314,7 +313,7 @@ internal fun ColumnsBody(
                                     val onPath = e.isDir && next != null && b.editor.browseDocId(e.documentUri) == next
                                     val on = !e.isDir && picked?.documentUri == e.documentUri
                                     val sel = on || b.host.isSelected(e)
-                                    val code = b.colorOf(e)?.let { codeTint(it, palette) }
+                                    val code = b.colorOf(e)?.toComposeColor()
                                     val shape = MaterialTheme.shapes.small
                                     Row(
                                         Modifier

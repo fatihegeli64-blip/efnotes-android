@@ -24,10 +24,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.Motion
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import com.xnotes.platform.sync.SyncEngine
 import androidx.compose.ui.platform.LocalContext
@@ -114,7 +110,6 @@ internal fun SubPage(s: PrefsState, sub: PrefSub, onBack: () -> Unit) {
     when (sub) {
         PrefSub.NOTE_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = false, onBack)
         PrefSub.CANVAS_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = true, onBack)
-        PrefSub.COLOUR_NAMES -> ColourNamesPage(s.editor, onBack)
     }
 }
 
@@ -199,7 +194,6 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 homeOpensTo = d.homeOpensTo,
                 sidebarRecent = d.sidebarRecent,
                 sidebarPinned = d.sidebarPinned,
-                sidebarColours = d.sidebarColours,
                 sidebarTrash = d.sidebarTrash,
                 sidebarSync = d.sidebarSync,
                 switcherLayouts = d.switcherLayouts,
@@ -1097,7 +1091,6 @@ private fun homeGroups(s: PrefsState): List<PrefGroup> {
     // The sidebar's sections. Efnotes: no Recent or Trash in the sidebar.
     val sections = buildList {
         add(Triple(stringResource(R.string.pinned), p.sidebarPinned) { q: Preferences -> q.copy(sidebarPinned = !q.sidebarPinned) })
-        add(Triple(stringResource(R.string.toolbar_colours), p.sidebarColours) { q: Preferences -> q.copy(sidebarColours = !q.sidebarColours) })
         add(Triple(stringResource(R.string.sync), p.sidebarSync) { q: Preferences -> q.copy(sidebarSync = !q.sidebarSync) })
     }
     val layouts = ExplorerLayout.entries.map { it to stringResource(it.labelRes) }
@@ -1151,18 +1144,6 @@ private fun homeGroups(s: PrefsState): List<PrefGroup> {
                 add(switchItem(stringResource(R.string.pref_show_extensions_title), p.showExtensions, stringResource(R.string.pref_show_extensions_desc), icon = XnotesIcons.file) {
                     s.updateHome(p.copy(showExtensions = it))
                 })
-                // Colour names live in the notes folder, so there are none to edit without one.
-                if (e.browseRoot != null) {
-                    val named = e.colorNames.keys.take(6)
-                    add(
-                        navItem(
-                            stringResource(R.string.pref_colour_names),
-                            stringResource(R.string.pref_colour_names_desc),
-                            XnotesIcons.palette,
-                            trailing = if (named.isEmpty()) null else ({ ColourDots(named) }),
-                        ) { s.open(PrefCategory.HOME, PrefSub.COLOUR_NAMES) },
-                    )
-                }
             },
             caption = stringResource(R.string.pref_files),
         ),
@@ -1196,54 +1177,6 @@ private fun LayoutToggle(icon: ImageVector, label: String, on: Boolean, modifier
     ) {
         Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
         Text(label, color = ink, fontSize = 12.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** A few named colours in a row, as the Colour names row's preview. */
-@Composable
-private fun ColourDots(colours: List<Rgba>) {
-    val palette = LocalPalette.current
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        colours.forEach { c -> Box(Modifier.size(12.dp).clip(CircleShape).background(codeTint(c, palette))) }
-    }
-}
-
-/** The colours files are marked with, each with its name; a tap renames or forgets one. */
-@Composable
-private fun ColourNamesPage(e: Editor, onBack: () -> Unit) {
-    val palette = LocalPalette.current
-    var naming by remember { mutableStateOf<Rgba?>(null) }
-    naming?.let { c -> ColorNameDialog(e, c) { naming = null } }
-    var picking by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(bottom = 48.dp)) {
-            PrefPageTitle(stringResource(R.string.pref_colour_names), onBack)
-            val rows = e.colorNames.entries.sortedBy { it.value.lowercase() }.map { (c, name) ->
-                PrefItem(name) {
-                    PrefRow(onClick = { naming = c }, role = Role.Button) {
-                        Box(Modifier.size(16.dp).clip(CircleShape).background(codeTint(c, palette)))
-                        Spacer(Modifier.width(14.dp))
-                        PrefLabel(name, modifier = Modifier.weight(1f))
-                        Icon(XnotesIcons.edit, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-                    }
-                }
-            } + PrefItem(stringResource(R.string.name_a_colour)) {
-                Box {
-                    AddRow(stringResource(R.string.name_a_colour)) { picking = true }
-                    DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
-                        ColorCodeMenuContent { c -> picking = false; if (c != null) naming = c }
-                    }
-                }
-            }
-            PrefCard(rows)
-            Text(
-                stringResource(R.string.pref_colour_names_hint),
-                color = palette.textDim.toComposeColor(),
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            )
-        }
     }
 }
 

@@ -44,11 +44,23 @@ internal interface ExplorerWords {
     fun items(n: Int): String
     fun kinds(k: EntryKind): String
     fun hue(h: Hue): String
-    val noColour: String
 }
 
-/** One heading's worth of entries; [color] is set when grouped by colour. An empty [label] means no heading. */
-internal class EntryGroup(val key: String, val label: String, val items: List<BrowseEntry>, val color: Rgba? = null)
+/** One heading's worth of entries. An empty [label] means no heading. */
+internal class EntryGroup(val key: String, val label: String, val items: List<BrowseEntry>)
+
+/** What of a kind the library's search lets through; [ALL] is no sieve at all. */
+internal enum class Sieve {
+    ALL, NOTES, PDFS, CANVASES, FAVOURITES;
+
+    fun lets(kind: EntryKind, favourite: () -> Boolean): Boolean = when (this) {
+        ALL -> true
+        NOTES -> kind == EntryKind.NOTE
+        PDFS -> kind == EntryKind.PDF
+        CANVASES -> kind == EntryKind.CANVAS
+        FAVOURITES -> kind != EntryKind.FOLDER && favourite()
+    }
+}
 
 /** A date heading and the first day it covers, which orders the headings. */
 internal class DateBucket(val label: String, val start: LocalDate)
@@ -84,7 +96,6 @@ internal fun groupEntries(
     sortKey: ExplorerSortKey,
     descending: Boolean,
     kindOf: (BrowseEntry) -> EntryKind,
-    nameOf: (Rgba) -> String?,
     now: Long,
     zone: ZoneId,
     weekStart: DayOfWeek = DayOfWeek.MONDAY,
@@ -107,14 +118,6 @@ internal fun groupEntries(
         GroupBy.KIND -> {
             val byKind = items.groupBy(kindOf)
             EntryKind.entries.mapNotNull { k -> byKind[k]?.let { EntryGroup(k.name, w.kinds(k), it) } }
-        }
-        GroupBy.COLOUR -> {
-            val byColor = items.groupBy { it.color }
-            val named = byColor.keys.filterNotNull().mapNotNull { c -> nameOf(c)?.let { c to it } }.sortedBy { it.second.lowercase() }
-            val unnamed = byColor.keys.filterNotNull().filter { nameOf(it) == null }
-                .map { it to hueName(w, it) }.sortedWith(compareBy({ it.second }, { Rgba.toHex(it.first) }))
-            (named + unnamed).map { (c, label) -> EntryGroup(Rgba.toHex(c), label, byColor.getValue(c), c) } +
-                listOfNotNull(byColor[null]?.let { EntryGroup("none", w.noColour, it) })
         }
     }
 }

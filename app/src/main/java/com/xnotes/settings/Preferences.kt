@@ -112,7 +112,6 @@ data class Preferences(
     val switcherLayouts: List<ExplorerLayout> = ExplorerLayout.entries,
     val sidebarRecent: Boolean = true,
     val sidebarPinned: Boolean = true,
-    val sidebarColours: Boolean = true,
     val sidebarTrash: Boolean = true,
     val sidebarSync: Boolean = true,
     /** When notes another device put on Drive come down: "open" (when tapped) or "auto" (as soon as they are seen). */
@@ -221,7 +220,6 @@ data class Preferences(
         .put("switcher_layouts", org.json.JSONArray().apply { switcherLayouts.forEach { put(it.id) } })
         .put("sidebar_recent", sidebarRecent)
         .put("sidebar_pinned", sidebarPinned)
-        .put("sidebar_colours", sidebarColours)
         .put("sidebar_trash", sidebarTrash)
         .put("sidebar_sync", sidebarSync)
         .put("sync_downloads", syncDownloads)
@@ -371,7 +369,6 @@ data class Preferences(
                 } ?: ExplorerLayout.entries,
                 sidebarRecent = o.optBoolean("sidebar_recent", true),
                 sidebarPinned = o.optBoolean("sidebar_pinned", true),
-                sidebarColours = o.optBoolean("sidebar_colours", true),
                 sidebarTrash = o.optBoolean("sidebar_trash", true),
                 sidebarSync = o.optBoolean("sidebar_sync", true),
                 syncDownloads = o.optString("sync_downloads", "open").takeIf { it == "open" || it == "auto" } ?: "open",

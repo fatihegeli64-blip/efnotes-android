@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -28,11 +30,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,15 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
 import com.xnotes.R
-import com.xnotes.core.tools.ToolConversions
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.tools.ToolConversions
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -71,7 +72,7 @@ private val ROW_END = 10.dp
 /** One group of a card: a row, or a switch and the sliders it opens. */
 internal typealias MenuGroup = @Composable ColumnScope.() -> Unit
 
-/** A tool's menu: its [title], an optional [action] at the title's end, and the cards of [content]. */
+/** A tool's menu: its [title], [onBack] before it on an inner page, an optional [action] at the title's end, and the cards of [content]. */
 @Composable
 internal fun ToolMenu(
     title: String,
@@ -79,6 +80,7 @@ internal fun ToolMenu(
     width: Dp = TOOL_MENU_WIDTH,
     focusable: Boolean = true,
     scale: Float = EFNOTES_MENU_SCALE,
+    onBack: (() -> Unit)? = null,
     action: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -100,7 +102,8 @@ internal fun ToolMenu(
         ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
             Column(Modifier.width(width).padding(horizontal = 10.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Held in from the sheet's round corners, which a title or chip at the cards' edge would crowd.
-                Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 4.dp, end = 4.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = if (onBack == null) 14.dp else 4.dp, top = 4.dp, end = 4.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) RoundButton(XnotesIcons.prev, stringResource(R.string.back), 32.dp, onClick = onBack)
                     Text(
                         title,
                         color = LocalPalette.current.text.toComposeColor(),
@@ -108,7 +111,7 @@ internal fun ToolMenu(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 8.dp),
                     )
                     action?.invoke(this)
                 }
@@ -166,11 +169,12 @@ internal fun RowScope.IconTile(label: String, icon: ImageVector, enabled: Boolea
 
 /**
  * An action as a row of a card: its [icon] in the theme colour and its [label]; a [note] under it says why it
- * cannot be chosen now. [danger] colours one that takes something away, and [more] marks one that opens further rows.
+ * cannot be chosen now. [danger] colours one that takes something away, [more] marks one that opens further rows, and
+ * [value] says before that what is set there.
  */
 @Composable
 internal fun CardRow(
-    label: String, icon: ImageVector, enabled: Boolean = true, note: String? = null, danger: Boolean = false, more: Boolean = false, onClick: () -> Unit,
+    label: String, icon: ImageVector, enabled: Boolean = true, note: String? = null, danger: Boolean = false, more: Boolean = false, value: String? = null, onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Row(
@@ -182,6 +186,7 @@ internal fun CardRow(
             PanelText(label, size = 14f, color = (if (!enabled) palette.disabled else if (danger) palette.danger else palette.text).toComposeColor())
             if (note != null) PanelText(note, size = 12f, color = palette.textDim.toComposeColor())
         }
+        if (value != null) PanelText(value, Modifier.widthIn(max = 150.dp).padding(start = 8.dp, end = 6.dp), size = 13f, color = palette.textDim.toComposeColor())
         if (more) Icon(XnotesIcons.chevronRight, contentDescription = null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(15.dp))
     }
 }

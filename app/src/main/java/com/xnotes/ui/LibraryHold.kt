@@ -1,13 +1,7 @@
 package com.xnotes.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,7 +54,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +64,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
+import com.xnotes.core.model.Rgba
 import com.xnotes.settings.ExplorerLayout
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -87,7 +81,10 @@ import kotlin.math.roundToInt
  * not known; [covers] is whether that is a cover, which can be lifted, and not a row. [grab] is where the finger took it.
  */
 @Stable
-internal class Held(val entry: BrowseEntry, val frame: Rect?, val covers: Boolean, val menu: Boolean, val grab: Offset = Offset.Zero) {
+internal class Held(entry: BrowseEntry, val frame: Rect?, val covers: Boolean, val menu: Boolean, val grab: Offset = Offset.Zero) {
+    var entry by mutableStateOf(entry)
+        private set
+
     /** Up until its menu is left; then it settles back. */
     var up by mutableStateOf(true)
     var carried by mutableStateOf<List<BrowseEntry>>(emptyList())
@@ -98,6 +95,11 @@ internal class Held(val entry: BrowseEntry, val frame: Rect?, val covers: Boolea
     val lift = Animatable(0f)
     val carry = Animatable(0f)
     val sink = Animatable(0f)
+
+    /** Shows the folder in its new colour before its shelf has been read again. */
+    fun recolour(c: Rgba?) {
+        entry = entry.copy(color = c)
+    }
 
     /** How much of [e]'s own cover is left on the shelf: none under the lifted one, a trace while it is away. */
     fun leaves(e: BrowseEntry): Float = when {
@@ -305,108 +307,14 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
                 alpha = (show.value * 1.6f).coerceAtMost(1f)
             }
             .shadow(14.dp, shape)
-            .background(palette.menuBg.toComposeColor(), shape)
+            .background(menuSheet(), shape)
             .border(1.dp, palette.border.toComposeColor(), shape)
             .clip(shape)
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .verticalScroll(rememberScrollState())
             .padding(vertical = 8.dp),
     ) {
-        EntryMenuRows(b, held.entry, onDismiss, named = true)
-    }
-}
-
-/** The pages an entry's menu turns between. */
-private enum class EntryPage { MAIN, COLOUR, MORE }
-
-/**
- * What can be done with [e], most wanted first and every row with its name; the rest wait one page in, under
- * Other. [named] heads it with the item's name, where the menu does not hang off it.
- */
-@Composable
-internal fun EntryMenuRows(b: ExplorerBody, e: BrowseEntry, onDismiss: () -> Unit, named: Boolean) {
-    var page by remember(e.documentUri) { mutableStateOf(EntryPage.MAIN) }
-    if (!named) {
-        EntryMenuPage(b, e, page, { page = it }, onDismiss, named = false)
-        return
-    }
-    AnimatedContent(
-        page,
-        transitionSpec = {
-            val deeper = targetState != EntryPage.MAIN
-            (slideInHorizontally(Motion.medium()) { if (deeper) it / 4 else -it / 4 } + fadeIn(Motion.medium()))
-                .togetherWith(slideOutHorizontally(Motion.medium()) { if (deeper) -it / 4 else it / 4 } + fadeOut(Motion.small()))
-        },
-        label = "entryMenu",
-    ) { p ->
-        androidx.compose.runtime.CompositionLocalProvider(LocalPageShown provides (p == page)) { Column { EntryMenuPage(b, e, p, { page = it }, onDismiss, named = true) } }
-    }
-}
-
-@Composable
-private fun EntryMenuPage(b: ExplorerBody, e: BrowseEntry, page: EntryPage, onPage: (EntryPage) -> Unit, onDismiss: () -> Unit, named: Boolean) {
-    val m = b.host.menu
-    fun act(what: () -> Unit): () -> Unit = { onDismiss(); what() }
-    when (page) {
-        EntryPage.COLOUR -> {
-            ColorCodeMenuContent({ onPage(EntryPage.MAIN) }) { c -> onDismiss(); m.color(e, c) }
-            e.color?.let { c -> MenuItem(stringResource(R.string.name_colour_ellipsis), XnotesIcons.text, onClick = act { m.nameColor(c) }) }
-        }
-        EntryPage.MORE -> {
-            MenuBack(stringResource(R.string.more)) { onPage(EntryPage.MAIN) }
-            if (!e.isDir) MenuItem(stringResource(R.string.preview), XnotesIcons.eye, onClick = act { m.preview(e) })
-            MenuItem(stringResource(R.string.copy), XnotesIcons.copy, onClick = act { m.copy(e) })
-            MenuItem(stringResource(R.string.cut), XnotesIcons.cut, onClick = act { m.cut(e) })
-            if (!e.isDir) {
-                MenuItem(stringResource(R.string.save_copy_ellipsis), XnotesIcons.save, onClick = act { m.saveCopy(e) })
-                convertLabel(e)?.let { MenuItem(stringResource(it), XnotesIcons.exportDoc, onClick = act { m.convert(e) }) }
-            }
-            if (b.syncing) {
-                val mark = com.xnotes.platform.sync.SyncEngine.markOf(e.documentUri, e.isDir)
-                // The toggle is the entry's own line only: a folder above or the top folder's Don't sync leaves it as it is.
-                when {
-                    mark == com.xnotes.core.sync.Mark.PROBLEM -> MenuItem(stringResource(R.string.sync_choose_version), XnotesIcons.alert, onClick = act { m.resolve(e) })
-                    com.xnotes.platform.sync.SyncEngine.ownIgnore(e.documentUri, e.isDir) -> MenuItem(stringResource(R.string.sync_do_sync), XnotesIcons.sync, onClick = act { m.dontSync(e, false) })
-                    else -> MenuItem(stringResource(R.string.sync_dont_sync), XnotesIcons.thisDevice, onClick = act { m.dontSync(e, true) })
-                }
-            }
-        }
-        EntryPage.MAIN -> {
-            if (named) {
-                EntryMenuHead(b, e)
-                MenuDivider()
-            }
-            if (e.isDir) {
-                val on = b.host.isPinned(e)
-                MenuItem(stringResource(if (on) R.string.unpin_from_sidebar else R.string.pin_to_sidebar), XnotesIcons.pin, onClick = act { m.togglePin(e) })
-            } else {
-                val on = b.host.isNotePinned(e)
-                MenuItem(stringResource(if (on) R.string.unpin_from_top else R.string.pin_to_top), XnotesIcons.star, onClick = act { m.toggleNotePin(e) })
-            }
-            MenuItem(stringResource(R.string.rename), XnotesIcons.edit, onClick = act { m.rename(e) })
-            MenuItem(stringResource(R.string.move_to_folder), XnotesIcons.moveToFolder, onClick = act { m.moveTo(e) })
-            MenuItem(stringResource(R.string.colour_code), XnotesIcons.palette, more = true, onClick = { onPage(EntryPage.COLOUR) })
-            MenuDivider()
-            if (!e.isDir) MenuItem(stringResource(R.string.share), XnotesIcons.share, onClick = act { m.share(e) })
-            MenuItem(stringResource(R.string.export_pdf), XnotesIcons.pdfFile, onClick = act { m.exportPdf(e) })
-            MenuItem(stringResource(R.string.more), XnotesIcons.moreH, more = true, onClick = { onPage(EntryPage.MORE) })
-            MenuDivider()
-            MenuItem(stringResource(R.string.select_several), XnotesIcons.selectAll, onClick = act { m.select(e) })
-            MenuItem(b.deleteLabel, XnotesIcons.trash, danger = true, onClick = act { m.delete(e) })
-        }
-    }
-}
-
-/** Whose menu it is: the name, then how long it is and when it was last written in. */
-@Composable
-private fun EntryMenuHead(b: ExplorerBody, e: BrowseEntry) {
-    val palette = LocalPalette.current
-    val pages = b.leaves(e)
-    val much = if (e.isDir) b.counts[e.documentUri]?.let { itemsLabel(b.words, it) } else if (pages > 0) pluralStringResource(R.plurals.pages_count, pages, pages) else null
-    val line = listOfNotNull(much, b.whenText(e, withTime = false).ifEmpty { null }).joinToString(" · ")
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (line.isNotEmpty()) Text(line, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        EntryMenu(b, held, onDismiss)
     }
 }
 

@@ -35,5 +35,4 @@ internal object EnglishWords : ExplorerWords {
         EntryKind.CANVAS -> "Canvases"
     }
     override fun hue(h: Hue) = h.name.lowercase().replaceFirstChar { it.uppercase() }
-    override val noColour = "No colour"
 }

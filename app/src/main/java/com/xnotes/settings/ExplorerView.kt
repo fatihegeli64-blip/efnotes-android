@@ -41,11 +41,11 @@ enum class ThumbShape(val id: String) {
 enum class GroupBy(val id: String) {
     NONE("none"),
     DATE("date"),
-    KIND("kind"),
-    COLOUR("colour");
+    KIND("kind");
 
     companion object {
-        fun fromId(id: String?): GroupBy = entries.firstOrNull { it.id == id } ?: DATE
+        /** Notebooks once grouped by colour, which they no longer carry, stand together. */
+        fun fromId(id: String?): GroupBy = entries.firstOrNull { it.id == id } ?: if (id == "colour") NONE else DATE
     }
 }
 
@@ -69,7 +69,6 @@ data class ExplorerView(
     val showPages: Boolean = true,
     val showTime: Boolean = true,
     val showSize: Boolean = false,
-    val showColour: Boolean = true,
     val groupBy: GroupBy = GroupBy.DATE,
     val sortKey: ExplorerSortKey = ExplorerSortKey.MODIFIED,
     val descending: Boolean = true,
@@ -87,7 +86,6 @@ data class ExplorerView(
         .put("show_pages", showPages)
         .put("show_time", showTime)
         .put("show_size", showSize)
-        .put("show_colour", showColour)
         .put("group_by", groupBy.id)
         .put("sort_key", sortKey.id)
         .put("descending", descending)
@@ -106,7 +104,6 @@ data class ExplorerView(
                 showPages = o.optBoolean("show_pages", true),
                 showTime = o.optBoolean("show_time", true),
                 showSize = o.optBoolean("show_size", false),
-                showColour = o.optBoolean("show_colour", true),
                 groupBy = GroupBy.fromId(o.optString("group_by")),
                 sortKey = ExplorerSortKey.fromId(o.optString("sort_key", "modified")),
                 descending = o.optBoolean("descending", true),

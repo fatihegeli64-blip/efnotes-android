@@ -121,7 +121,7 @@ private val PREF_PARTS = listOf(
 )
 
 /** A page a category's row opens, one level under the category's own. */
-internal enum class PrefSub { NOTE_TOOLBAR, CANVAS_TOOLBAR, COLOUR_NAMES }
+internal enum class PrefSub { NOTE_TOOLBAR, CANVAS_TOOLBAR }
 
 /** The preferences being edited, and how a page reaches the editor and the rest of the pane. */
 @Stable
@@ -494,25 +494,6 @@ internal fun SwatchCircles(store: SwatchStore, role: SwatchRole, selected: Rgba?
             }
         }
     }
-}
-
-/** One tappable colour cell in a picker grid. */
-/**
- * The colour-code picker shown inside a note/folder's overflow menu: a None row to clear the colour,
- * then the picker's full matrix (pale tints through near-black plus the greyscale row). [onPick] is
- * called with null for None. Rendered directly inside the menu's own dropdown column, under a row
- * leading back to the menu's own rows when it has them ([onBack]).
- */
-@Composable
-internal fun ColorCodeMenuContent(onBack: (() -> Unit)? = null, onPick: (Rgba?) -> Unit) {
-    val palette = LocalPalette.current
-    if (onBack != null) MenuBack(stringResource(R.string.colour_code), onBack)
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.none)) },
-        onClick = { onPick(null) },
-        leadingIcon = { Box(Modifier.size(18.dp).border(1.5.dp, palette.textDim.toComposeColor(), CircleShape)) },
-    )
-    Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) { FullSwatchGrid { onPick(it) } }
 }
 
 /**
