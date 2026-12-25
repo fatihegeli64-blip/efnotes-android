@@ -2137,8 +2137,7 @@ class InteractionController(
         }
         val square = (selection.singleOrNull()?.item as? ShapeItem)?.shape?.keepsAspect == true
         // Efnotes: a sticky note keeps its shape, and what is written on it with it.
-        val note = loneOf(selection)?.let { com.xnotes.core.note.StickyNotes.isNote(it) } == true
-        return if (square || note || loneTapeBox() != null) all.filter { it.id in CORNER_HANDLES } else all
+        return if (square || noteAlone() || loneTapeBox() != null) all.filter { it.id in CORNER_HANDLES } else all
     }
 
     /** Which resize handle of the selection a press at [content] takes; a line's two ends have no box round them. */
@@ -2253,6 +2252,9 @@ class InteractionController(
 
     /** Efnotes: the lone sticker selected, a sticky note counting as one with all that lies on it. */
     private fun loneOf(members: List<Selected>): CanvasItem? = members.singleOrNull { it.item !in carried }?.item
+
+    /** Efnotes: whether what is selected is one sticky note, with whatever lies on it. */
+    fun noteAlone(): Boolean = loneOf(selection)?.let { com.xnotes.core.note.StickyNotes.isNote(it) } == true
 
     /**
      * Efnotes: what a press on [hit] means: ink on a sticky note is the note's, or a finger that meant the note would
@@ -2602,7 +2604,7 @@ class InteractionController(
             val looseCmd = if (loose != null && looseWas != null) TransformItems(listOf(loose), listOf(looseWas), listOf(loose.snapshotGeometry())) else null
             val joined = followCommand()
             val transfer = reassignSelectionPages()
-            val cmds = listOfNotNull(move, looseCmd, joined, transfer)
+            val cmds = listOfNotNull(move, looseCmd, joined, transfer) + notesOnTop()
             history.push(cmds.singleOrNull() ?: CompositeCommand(cmds))
             state.document.dirty = true
             // Moved items stay lifted (drawn live in the overlay), so the ink cache — which
@@ -3029,7 +3031,7 @@ class InteractionController(
                 val tx: Command = TransformItems(items, txSnaps, items.map { it.snapshotGeometry() })
                 val joined = followCommand()
                 val transfer = reassignSelectionPages()
-                val cmds = listOfNotNull(tx, joined, transfer)
+                val cmds = listOfNotNull(tx, joined, transfer) + notesOnTop()
                 history.push(cmds.singleOrNull() ?: CompositeCommand(cmds))
                 state.document.dirty = true
                 // Members stay lifted (overlay-drawn); the ink cache they were lifted out of needs
@@ -4425,6 +4427,20 @@ class InteractionController(
         return cmd
     }
 
+    /**
+     * Efnotes: the picked ones on top of their page when a sticky note among them was let go under something. They
+     * are lifted, so no cache holds them and nothing is painted for it.
+     */
+    private fun notesOnTop(): List<Command> {
+        if (selection.none { com.xnotes.core.note.StickyNotes.isNote(it.item) }) return emptyList()
+        return selection.groupBy { it.pageIndex }.mapNotNull { (pageIndex, sels) ->
+            val page = state.document.pages.getOrNull(pageIndex) ?: return@mapNotNull null
+            val old = page.items.toList()
+            val new = com.xnotes.core.note.StickyNotes.raised(sels.mapTo(HashSet()) { it.item }, old) ?: return@mapNotNull null
+            ReorderItems(page, old, new, moved = sels.map { it.item }).also { it.redo() }
+        }
+    }
+
     /** The page an item belongs to after a move: the drawable page its content-space bounds cover
      *  most, falling back to the nearest page when it was dropped in a gap. */
     private fun pageIndexForBounds(b: Rect): Int? {
@@ -4554,10 +4570,10 @@ class InteractionController(
     }
 
     /** The styles the selection's drawn items carry, for the restyle popup to open on. */
-    fun selectionStyles(): List<DrawStyle> = selection.mapNotNull { DrawStyle.of(it.item) }
+    fun selectionStyles(): List<DrawStyle> = if (noteAlone()) emptyList() else selection.mapNotNull { DrawStyle.of(it.item) }
 
     /** The fills of the selected shapes that have one. */
-    fun selectionFills(): List<Rgba> = selection.mapNotNull { (it.item as? ShapeItem)?.fillRgba }
+    fun selectionFills(): List<Rgba> = if (noteAlone()) emptyList() else selection.mapNotNull { (it.item as? ShapeItem)?.fillRgba }
 
     /** The first selected tape's pattern, or null when no tape is selected. */
     fun selectionTapePattern(): TapePattern? = selection.firstNotNullOfOrNull { (it.item as? TapeItem)?.pattern }

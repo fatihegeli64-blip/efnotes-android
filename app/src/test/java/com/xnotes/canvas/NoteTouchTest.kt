@@ -90,6 +90,67 @@ class NoteTouchTest {
     }
 
     @Test
+    fun letGoOnAnotherNoteItLiesOnTopOfItWithItsWriting() {
+        val other = image(NotePng.marked(png, NoteLook()), Rect(700.0, 900.0, 200.0, 200.0))
+        val others = ink(740.0, 1000.0, 860.0, 1015.0)
+        page.items.addAll(listOf(other, others))
+        ctrl.selectPlaced(0, listOf(note))
+        touch.press(0, at(Pt(580.0, 680.0))).drag(0 to at(Pt(850.0, 1050.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(listOf(beside, other, others, note, word), page.items.toList())
+        // Each still has its own writing, though they lie over one another now.
+        ctrl.selectPlaced(0, listOf(note))
+        assertSelected(note, word)
+        ctrl.clearSelection()
+        history.undo()
+        assertEquals(listOf(note, word, beside, other, others), page.items.toList())
+        assertEquals(400.0, note.rect.left, 1e-9)
+        assertEquals(430.0, word.xAt(0), 1e-6)
+        history.redo()
+        assertEquals(listOf(beside, other, others, note, word), page.items.toList())
+    }
+
+    @Test
+    fun letGoOnThePagesWritingItCoversItAndDoesNotTakeIt() {
+        ctrl.selectPlaced(0, listOf(note))
+        touch.press(0, at(Pt(580.0, 680.0))).drag(0 to at(Pt(820.0, 680.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(listOf(beside, note, word), page.items.toList())
+        ctrl.selectPlaced(0, listOf(note))
+        assertSelected(note, word)
+    }
+
+    @Test
+    fun grownOverItsNeighbourItCoversItToo() {
+        ctrl.selectPlaced(0, listOf(note))
+        val mid = at(note.rect.center)
+        touch.press(0, mid - Pt(80.0, 0.0)).press(1, mid + Pt(80.0, 0.0))
+        touch.drag(0 to mid - Pt(200.0, 0.0), 1 to mid + Pt(200.0, 0.0), steps = 20).lift(1).lift(0)
+        assertTrue("over its neighbour, to ${note.rect.right}", note.rect.right > beside.xAt(0) + 10.0)
+        ctrl.clearSelection()
+        assertEquals(listOf(beside, note, word), page.items.toList())
+        history.undo()
+        assertEquals(listOf(note, word, beside), page.items.toList())
+    }
+
+    @Test
+    fun itsBarOffersNoInkColourThoughTheWritingAloneDoes() {
+        ctrl.selectPlaced(0, listOf(note))
+        assertTrue(ctrl.noteAlone() && ctrl.selectionStyles().isEmpty())
+        ctrl.selectPlaced(0, listOf(word))
+        assertTrue(!ctrl.noteAlone())
+        assertEquals(1, ctrl.selectionStyles().size)
+    }
+
+    @Test
+    fun movedWhereNothingLiesHigherThePagesOrderStays() {
+        ctrl.selectPlaced(0, listOf(note))
+        touch.press(0, at(Pt(580.0, 680.0))).drag(0 to at(Pt(480.0, 780.0))).lift(0)
+        ctrl.clearSelection()
+        assertEquals(listOf(note, word, beside), page.items.toList())
+    }
+
+    @Test
     fun aPressOnTheWritingIsTheNotes() {
         ctrl.setTool(Tool.SELECT)
         touch.press(0, at(Pt(475.0, 567.5)), pen = true).lift(0)

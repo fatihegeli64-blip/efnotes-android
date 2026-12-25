@@ -375,17 +375,19 @@ class LockItems(private val items: List<CanvasItem>, private val locked: Boolean
     override fun touched(locate: (CanvasItem) -> Page?) = pagedItems(items, locate)
 }
 
-/** Replace a page's item list (bring-to-front), via full before/after snapshots. */
+/** Replace a page's item list (bring-to-front), via full before/after snapshots. [moved] names what changed depth, where that is known. */
 class ReorderItems(
     private val page: Page,
     private val oldOrder: List<CanvasItem>,
     private val newOrder: List<CanvasItem>,
+    private val moved: List<CanvasItem>? = null,
 ) : Command {
     override fun redo() = page.items.replaceWith(newOrder)
     override fun undo() = page.items.replaceWith(oldOrder)
 
     /** Nothing moved, so only where the items that changed depth overlap can look different. */
     override fun touched(locate: (CanvasItem) -> Page?): List<Pair<Page, CanvasItem>> {
+        if (moved != null) return moved.map { page to it }
         val out = ArrayList<Pair<Page, CanvasItem>>()
         for (i in 0 until maxOf(oldOrder.size, newOrder.size)) {
             val was = oldOrder.getOrNull(i)

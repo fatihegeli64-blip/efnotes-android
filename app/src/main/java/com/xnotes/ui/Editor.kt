@@ -2439,7 +2439,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     // --- crop: a lone picture cut down to part of itself, for good ---
 
-    override fun canCropSelection(): Boolean = controller.selectedItems().singleOrNull() is ImageItem
+    /** Efnotes: a sticky note's bar is the same with writing on it or none, so it offers neither a crop nor the ink's colour. */
+    override fun canCropSelection(): Boolean = controller.selectedItems().singleOrNull() is ImageItem && !controller.noteAlone()
 
     override var cropFrame by mutableStateOf<CropFrame?>(null)
         private set

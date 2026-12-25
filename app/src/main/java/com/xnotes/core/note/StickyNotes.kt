@@ -1,6 +1,7 @@
 package com.xnotes.core.note
 
 import com.xnotes.core.geometry.Pt
+import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.AudioItem
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.ImageItem
@@ -38,6 +39,22 @@ object StickyNotes {
             else if (rides(item) && lies(item, note) && higher.none { lies(item, it) }) out.add(item)
         }
         return out
+    }
+
+    /**
+     * [items] with [picked] on top, in the order they were in, when a note among them lies under something it now
+     * meets; null when none does. A note put down lies on what it came down on, as one of paper does: what stood
+     * higher on the page would show through it, and pass for its own.
+     */
+    fun raised(picked: Set<CanvasItem>, items: List<CanvasItem>): List<CanvasItem>? {
+        val below = ArrayList<Rect>(0)
+        val covered = items.any { item ->
+            if (item in picked) {
+                if (isNote(item)) below.add(item.bounds())
+                false
+            } else below.isNotEmpty() && item.bounds().let { b -> below.any { it.intersects(b) } }
+        }
+        return if (covered) items.filter { it !in picked } + items.filter { it in picked } else null
     }
 
     /** Notes lie side by side, never on each other, and a recording's pill, which cannot turn, stays with the page. */
