@@ -102,6 +102,7 @@ final class Karisik extends Ortak {
         sayac.merge(is, 1, Integer::sum);
         izler.add(is); if (izler.size() > 16) izler.pollFirst();
         if (!is.equals("ac") && !is.startsWith("kitaplik") && acik == null) { ac(KITAP[r.nextInt(KITAP.length)]); bekle(700); }
+        if (!is.equals("ac") && !is.startsWith("kitaplik") && acik == null) { s.denetle("karisik", "defter-acilir-" + adimNo, false); return; }
         switch (is) {
             case "ac":
                 if (acik != null) { dogrula("acmadan"); kapat(); }

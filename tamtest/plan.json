@@ -2,16 +2,16 @@
  "apk_calismasi": "51811845063",
  "isler": [
   {
-   "ad": "pdfkal",
+   "ad": "ondefter-2",
    "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum pdfkal"
+   "sure": "14400",
+   "ek": "-e bolum ondefter -e adim 400"
   },
   {
-   "ad": "dolu2",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum dolu2"
+   "ad": "telefon-ek-2",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1080 2340 420"
   }
  ]
 }

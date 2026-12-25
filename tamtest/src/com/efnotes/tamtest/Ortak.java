@@ -115,6 +115,8 @@ class Ortak {
     long ac(String ad) {
         Surucu.Dugum d = kapak(ad);
         if (d == null) { s.not("kapak-yok", ad); return -1; }
+        // Çok defterli rafta yalnız adı başlığın altından görünen kapak: basılacak yeri ekrana gelsin.
+        for (int i = 0; i < 4 && d.y() - (d.r.height() < 120 ? 150 : 0) < h * .1f; i++) { s.kaydir(w / 2, h * .4f, w / 2, h * .62f, 400); bekle(700); Surucu.Dugum y = kapak(ad); if (y == null) break; d = y; }
         // Kitaplık kapanan defteri sonradan başa alır: kapak yerine oturmadan basılırsa oraya kayan başka kitap açılır.
         for (int i = 0; i < 12; i++) { bekle(300); Surucu.Dugum y = kapak(ad); if (y == null) break; boolean ayni = y.r.equals(d.r); d = y; if (ayni) break; }
         long t = simdi();

@@ -51,6 +51,8 @@ adb shell "settings put secure immersive_mode_confirmations confirmed; settings 
 adb shell "device_config put activity_manager max_phantom_processes 2147483647" || true
 for a in "$APK" "$SURUCU"; do SN=240 adb install -r -g "$a" || { sleep 10; SN=240 adb install -r -g "$a"; } || exit 3; done
 de "kuruldu"
+# Telefon boyunda sürücünün kenara yakın çekişi sistemin Geri hareketi sayılıyordu: üç düğmeli gezinme açılır.
+case "$(adb shell wm size)" in *1080x2340*) adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true; sleep 4;; esac
 [ "$API" -lt 33 ] || adb shell cmd locale set-app-locales $PKT --user 0 --locales tr-TR
 adb shell "wm size; wm density; getprop ro.build.version.release; dumpsys package $PKT | grep -E 'versionName|versionCode'" | tee "$C/cihaz.txt"
 lscpu | grep -m1 "Model name" | tee -a "$C/cihaz.txt"
