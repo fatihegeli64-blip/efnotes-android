@@ -59,6 +59,17 @@ jobs:
           fi
       - name: Derle
         run: ./gradlew --no-daemon assembleRelease
+      # Kalan bir test ya da kod denetimi hatası işi durdurur: o APK yüklenmez.
+      - name: Testler ve kod denetimi
+        run: |
+          ./gradlew --no-daemon --continue testReleaseUnitTest lintRelease || {
+            grep -hE "(Error|Fatal): .*\[[A-Za-z]+" app/build/reports/lint-results-release.txt 2>/dev/null | sed -E 's#.*/app/src#app/src#' | cut -c1-260 | head -60; exit 1; }
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          n = sum(int(E.parse(f).getroot().get("tests")) for f in glob.glob("app/build/test-results/testReleaseUnitTest/*.xml"))
+          print(n, "test geçti")
+          assert n > 3000, "testler koşmadı"
+          PY
       - name: APK
         run: |
           mkdir -p out
@@ -70,7 +81,3 @@ jobs:
           name: Efnotes-defter-apk
           path: out/Efnotes-defter.apk
           retention-days: 30
-      # APK yüklendikten sonra çalışır; başarısız test APK'yı engellemez, burada uyarı olarak görünür.
-      - name: Testler
-        continue-on-error: true
-        run: ./gradlew --no-daemon --continue testReleaseUnitTest

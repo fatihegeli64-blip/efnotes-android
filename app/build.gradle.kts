@@ -130,6 +130,13 @@ dependencies {
     implementation(libs.latex.renderer)
     implementation(libs.bundles.commonmark)
     debugImplementation(libs.androidx.ui.tooling)
+    // Efnotes: PdfBox's last release still asks for BouncyCastle 1.72, which has known holes (and 4.5 MB of
+    // tables nothing reads). It opens PDFs locked with a certificate; the newer one answers the same calls.
+    constraints {
+        implementation(libs.bouncycastle.provider)
+        implementation(libs.bouncycastle.pkix)
+        implementation(libs.bouncycastle.util)
+    }
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

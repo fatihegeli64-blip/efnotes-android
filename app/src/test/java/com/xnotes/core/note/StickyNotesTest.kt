@@ -1,5 +1,6 @@
 package com.xnotes.core.note
 
+import com.xnotes.core.blankPng
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.ImageData
@@ -14,15 +15,36 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
+import java.io.DataInputStream
 import java.io.File
-import javax.imageio.ImageIO
+import java.util.zip.CRC32
 
 /** Sticky notes: the look kept in the picture, and what lies on a note. */
 class StickyNotesTest {
 
-    private val png = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(40, 30, BufferedImage.TYPE_INT_ARGB), "png", it) }.toByteArray()
+    private val png = blankPng(40, 30)
+
+    /** [now] is [was] with a chunk more: every chunk whole, and the picture's own as they were. */
+    private fun assertStaysAPicture(was: ByteArray, now: ByteArray) {
+        fun chunks(b: ByteArray): List<Pair<String, List<Byte>>> {
+            val d = DataInputStream(ByteArrayInputStream(b)).apply { skipBytes(8) }
+            return buildList {
+                do {
+                    val named = ByteArray(d.readInt() + 4).also(d::readFully)
+                    assertEquals(CRC32().also { it.update(named, 0, named.size) }.value.toInt(), d.readInt())
+                    add(String(named, 0, 4, Charsets.US_ASCII) to named.drop(4))
+                } while (last().first != "IEND")
+                assertEquals("nothing after the end", 0, d.available())
+            }
+        }
+        assertArrayEquals(was.copyOf(8), now.copyOf(8))
+        val before = chunks(was)
+        val after = chunks(now)
+        assertEquals("IHDR", after.first().first)
+        assertEquals(before.size + 1, after.size)
+        assertEquals(before, after.filter { it in before })
+    }
 
     private fun file(bytes: ByteArray) = File.createTempFile("not", ".png").apply { deleteOnExit(); writeBytes(bytes) }
 
@@ -46,7 +68,7 @@ class StickyNotesTest {
         val look = NoteLook(NoteShape.CLIPPED, NoteSheet.CHECKLIST, 0xB9DBF5)
         val f = file(NotePng.marked(png, look))
         assertEquals(look, NotePng.read(f))
-        assertEquals(40, ImageIO.read(f).width)
+        assertStaysAPicture(png, f.readBytes())
         assertEquals(look, ImageData(f, 40, 30).note)
         assertNull("any other picture", NotePng.read(file(png)))
         assertNull("a photo", NotePng.read(file(ByteArray(400) { it.toByte() })))

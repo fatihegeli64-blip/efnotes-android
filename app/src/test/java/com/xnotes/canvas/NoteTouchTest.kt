@@ -3,6 +3,7 @@ package com.xnotes.canvas
 import com.xnotes.core.note.StickyNotes
 import com.xnotes.core.FakeSurfaceFactory
 import com.xnotes.core.FakeTextMeasurer
+import com.xnotes.core.blankPng
 import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.history.History
@@ -21,17 +22,14 @@ import com.xnotes.ui.theme.Palette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
 import java.io.File
-import javax.imageio.ImageIO
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** A sticky note under fingers: it goes, grows, turns and leaves with all that lies on it. */
 class NoteTouchTest {
 
-    private val png = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB), "png", it) }.toByteArray()
+    private val png = blankPng(40, 40)
     private val page = Page(1000.0, 1400.0, mutableListOf())
     private val next = Page(1000.0, 1400.0, mutableListOf())
     private val st = CanvasState(Document(mutableListOf(page, next)), FakeSurfaceFactory(), Palette.DEFAULT).apply {
