@@ -132,7 +132,8 @@ internal fun hueOf(c: Rgba): Hue {
     val max = maxOf(r, g, b)
     val d = max - minOf(r, g, b)
     if (max < 0.15) return Hue.BLACK
-    if (d / max < 0.15) return if (max > 0.85) Hue.WHITE else Hue.GREY
+    // A dark colour reads as grey while still tinted.
+    if (d / max < (if (max < 0.5) 0.25 else 0.15)) return if (max > 0.85) Hue.WHITE else Hue.GREY
     val h = when (max) {
         r -> 60 * ((g - b) / d)
         g -> 60 * ((b - r) / d + 2)
@@ -144,7 +145,7 @@ internal fun hueOf(c: Rgba): Hue {
         h < 65 -> Hue.YELLOW
         h < 160 -> Hue.GREEN
         h < 195 -> Hue.TEAL
-        h < 255 -> Hue.BLUE
+        h < 248 -> Hue.BLUE
         h < 290 -> Hue.PURPLE
         else -> Hue.PINK
     }

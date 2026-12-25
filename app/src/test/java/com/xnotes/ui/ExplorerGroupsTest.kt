@@ -167,7 +167,9 @@ class ExplorerGroupsTest {
         assertEquals("Blue", hueName(EnglishWords, Rgba(116, 169, 245)))
         assertEquals("Teal", hueName(EnglishWords, Rgba(95, 211, 200)))
         assertEquals("Purple", hueName(EnglishWords, Rgba(160, 100, 240)))
+        assertEquals("Purple", hueName(EnglishWords, Rgba(0x6A, 0x4F, 0xD8)))
         assertEquals("Grey", hueName(EnglishWords, Rgba(128, 128, 128)))
+        assertEquals("Grey", hueName(EnglishWords, Rgba(0x4A, 0x51, 0x60)))
         assertEquals("Black", hueName(EnglishWords, Rgba(10, 10, 10)))
     }
 
