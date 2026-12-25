@@ -123,7 +123,7 @@ final class Kalemler extends Ortak {
                 float y = h * (.39f + .085f * i), x = yakin ? w * .28f : w * .55f;
                 canliSon(KALEM[i][1] + ek, new float[][][]{dalga(x, y, 44, 6, 22)}, 900);
                 // Birbirini kesen, ara verilmeden çizilen üç çizgi: hazırdaki çizgi, sonraki başlarken kaybolmaz ve kararmaz.
-                canliSon(KALEM[i][1] + ek + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, dalga(x, y + 70, 24, 5.5f, 9)}, 260);
+                canliSon(KALEM[i][1] + ek + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, dalga(x, y + 70, 24, 5.5f, 20)}, 260);
             }
             s.resim("izler" + ek);
         }
@@ -169,6 +169,17 @@ final class Kalemler extends Ortak {
         return l;
     }
 
+    /** Dosyada olup [once]de olmayan çizgiler, çizildikleri sırayla: sonraki sayfalarda duran eski yazılar karışmaz. */
+    private List<JSONObject> yeniler(List<JSONObject> once) {
+        java.util.Map<String, Integer> eski = new java.util.HashMap<>();
+        for (JSONObject o : once) eski.merge(o.toString(), 1, Integer::sum);
+        List<JSONObject> l = new ArrayList<>();
+        for (JSONObject o : cizgiler()) if (eski.merge(o.toString(), -1, Integer::sum) < 0) l.add(o);
+        return l;
+    }
+
+    private int kac(String kalem) { int n = 0; for (JSONObject o : cizgiler()) if (kalem.equals(o.optString("tool"))) n++; return n; }
+
     // ---- kurşunun kendi işleri ----
 
     private void menuKapat() { for (int i = 0; i < 5 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); } }
@@ -189,7 +200,7 @@ final class Kalemler extends Ortak {
         return n;
     }
 
-    /** Uçları neredeyse düz, ortası az kıvrık: basılı beklenince şekle dönmez. */
+    /** Boşlukları sayılsın diye neredeyse düz; basılı beklenirse uygulama bunu düz çizgi şekline çevirir, onun için beklenmeden çizilir. */
     private static float[][] hafif(float x, float y) { return dalga(x, y, 48, 6, 5); }
 
     private void kursun() {
@@ -198,7 +209,10 @@ final class Kalemler extends Ortak {
         de("kursun-menusu", satir("Basınç") != null && satir("Kesik çizgi") == null && satir("Boşluk") == null);
         menuKapat(); arac.sec(KURSUN); bekle(500);
         float x = w * .56f, y = h * .41f;
-        canliSon("hafif-kursun", new float[][][]{hafif(x, y)}, 700);
+        bekle(2600);
+        int kursunOnce = kac("pencil"), kesikOnce = kac("dashed");
+        List<JSONObject> once = cizgiler();
+        canliSon("kursun-tek", new float[][][]{dalga(x, y, 48, 6, 18)}, 700);
 
         // Kesik çizgi kendi kalemi: boşluklu, menüsünde çizgi ve boşluk, dosyada eskisi gibi.
         menu(KESIK); s.dok("kesik-menusu");
@@ -208,14 +222,15 @@ final class Kalemler extends Ortak {
         float[][] kes = hafif(x, y + 60);
         Alan ka = alan(kes, 10);
         Bitmap b0 = s.tamResim(); int[] bos = oku(b0, ka); b0.recycle();
-        canliSon("hafif-kesik", new float[][][]{kes}, 700);
+        s.kalem(kes, 700); bekle(1600);
         Bitmap b1 = s.tamResim(); int[] dolu = oku(b1, ka); b1.recycle();
         int gecis = gecis(bos, dolu, ka);
         bekle(2600);
-        List<JSONObject> l = cizgiler();
+        List<JSONObject> l = yeniler(once);
         JSONObject son = l.isEmpty() ? new JSONObject() : l.get(l.size() - 1), onceki = l.size() < 2 ? new JSONObject() : l.get(l.size() - 2);
         de("kesik-cizgi-bosluklu", gecis >= 12, "gecis", gecis);
-        de("dosyada-ayrilir", "dashed".equals(son.optString("tool")) && ayar(son).has("dash_length") && "pencil".equals(onceki.optString("tool")) && !ayar(onceki).has("dash_length"), "son", kisa(son), "onceki", kisa(onceki));
+        de("dosyada-ayrilir", l.size() == 2 && "dashed".equals(son.optString("tool")) && ayar(son).has("dash_length") && "pencil".equals(onceki.optString("tool")) && !ayar(onceki).has("dash_length"), "yeni", l.size(), "son", kisa(son), "onceki", kisa(onceki));
+        canliSon("kesik-tek", new float[][][]{dalga(x, y + 220, 48, 6, 18)}, 700);
         // Renk: kurşun boya gibi.
         menu(KURSUN); s.dokunAd("Mavi", 1500); bekle(500); menuKapat(); arac.sec(KURSUN); bekle(400);
         canliSon("mavi-kursun", new float[][][]{dalga(x, y + 130, 44, 6, 22)}, 900);
@@ -253,7 +268,7 @@ final class Kalemler extends Ortak {
         s.resim("yeniden-acildi");
         List<JSONObject> l2 = cizgiler();
         int k1 = 0, k2 = 0; for (JSONObject o : l2) { if ("pencil".equals(o.optString("tool"))) k1++; if ("dashed".equals(o.optString("tool"))) k2++; }
-        de("kapatip-acinca", l2.size() == sayi && k1 == 2 && k2 == 1, "cizgi", l2.size(), "kursun", k1, "kesik", k2);
+        de("kapatip-acinca", l2.size() == sayi && k1 == kursunOnce + 2 && k2 == kesikOnce + 2, "cizgi", l2.size(), "once", sayi, "kursun", kursunOnce + " → " + k1, "kesik", kesikOnce + " → " + k2);
         // Uygulama baştan başlayınca ayar durur.
         s.baslat(true); acik = null; kitaplikBekle(15000); bekle(1200); defterAc();
         menu(KURSUN); de("ayar-durur-kursun", satir("Boşluk") == null && satir("Basınç") != null); s.dok("kursun-ayar-durur");
@@ -305,12 +320,13 @@ final class Kalemler extends Ortak {
         int k = sira.indexOf(KURSUN), c = sira.indexOf(KESIK);
         de("cubukta-yan-yana", k == 1 && c == 2, "sira", sira.toString());
         float x = w * .56f, y = h * .42f;
+        List<JSONObject> once = cizgiler();
         // Elde kalan kalem kurşundur, eski rengi ve kalınlığıyla; kesik çizgi de aynı ayarla yanında durur.
         s.kalem(hafif(x, y), 700); bekle(600);
         arac.sec(KESIK); bekle(400); s.kalem(hafif(x, y + 70), 700); bekle(600);
         arac.sec("Sivrilen"); bekle(400); s.kalem(hafif(x, y + 140), 700); bekle(2800);
         s.resim("yukseltilmis-izler");
-        List<JSONObject> l = cizgiler(); int n = l.size();
+        List<JSONObject> l = yeniler(once); int n = l.size();
         JSONObject a = n < 3 ? new JSONObject() : l.get(n - 3), b = n < 3 ? new JSONObject() : l.get(n - 2), e = n < 3 ? new JSONObject() : l.get(n - 1);
         de("elde-kursun", "pencil".equals(a.optString("tool")) && ayar(a).optDouble("base_width") == 6.0 && String.valueOf(ayar(a).opt("rgba")).startsWith("[200,30,40") && ayar(a).optBoolean("pressure_enabled"), "cizgi", ayar(a).toString());
         de("kesik-eskisi-gibi", "dashed".equals(b.optString("tool")) && ayar(b).optDouble("base_width") == 6.0 && !ayar(b).optBoolean("pressure_enabled") && ayar(b).has("dash_gap"), "cizgi", ayar(b).toString());
@@ -327,7 +343,7 @@ final class Kalemler extends Ortak {
             bekle(500);
             float y = h * (.2f + .1f * i), x = w * .3f;
             canliSon("tuval-" + KALEM[i][1], new float[][][]{dalga(x, y, 44, 6, 22)}, 900);
-            canliSon("tuval-" + KALEM[i][1] + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, dalga(x, y + 70, 24, 5.5f, 9)}, 260);
+            canliSon("tuval-" + KALEM[i][1] + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, dalga(x, y + 70, 24, 5.5f, 20)}, 260);
         }
         s.resim("tuval-izler");
         t.defter = "tuval";
