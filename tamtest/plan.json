@@ -1,74 +1,129 @@
 {
- "apk_calismasi": "51845864181",
+ "apk_calismasi": "51859905638",
  "isler": [
   {
-   "ad": "dolu-3",
+   "ad": "yarimkayit-duz-1",
+   "is": "yarimkayit",
+   "sure": "5400"
+  },
+  {
+   "ad": "yarimkayit-duz-2",
+   "is": "yarimkayit",
+   "sure": "5400"
+  },
+  {
+   "ad": "yarimkayit-duz-3",
+   "is": "yarimkayit",
+   "sure": "5400"
+  },
+  {
+   "ad": "tasarim-bos-1",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum bos"
+  },
+  {
+   "ad": "tasarim-bos-2",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum bos"
+  },
+  {
+   "ad": "tasarim-bos-3",
+   "is": "tasarim",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum bos"
+  },
+  {
+   "ad": "yeniden",
+   "is": "yeniden",
+   "sure": "7200"
+  },
+  {
+   "ad": "kitaplik",
+   "is": "kitaplik",
+   "sure": "5400",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "ayar-gorunum-2",
+   "is": "ayarlar",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Görünüm"
+  },
+  {
+   "ad": "ayar-cubuk",
+   "is": "ayarlar",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e sayfa Araç_çubuğu,Kalem"
+  },
+  {
+   "ad": "not",
+   "is": "notlar",
+   "sure": "3000",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum not"
+  },
+  {
+   "ad": "yeniayar",
+   "is": "denetim",
+   "sure": 2400,
+   "ek": "-e bolum yeniayar",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "yeniayar-telefon",
+   "is": "denetim",
+   "sure": 2400,
+   "ek": "-e bolum yeniayar",
+   "ekran": "1080 2340 420"
+  },
+  {
+   "ad": "android-api35",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "api": "35"
+  },
+  {
+   "ad": "kayip",
+   "is": "kayip",
+   "sure": "5400"
+  },
+  {
+   "ad": "kesinti",
+   "is": "kesinti",
+   "sure": "5400"
+  },
+  {
+   "ad": "oturum",
+   "is": "oturum",
+   "sure": "5400"
+  },
+  {
+   "ad": "dolu",
    "is": "denetim",
    "sure": "3600",
    "ek": "-e bolum dolu"
   },
   {
-   "ad": "yarimkayit-eski-1",
-   "is": "yarimkayit",
-   "sure": "5400",
-   "apk": "51811845063"
+   "ad": "bozuk",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum bozuk"
   },
   {
-   "ad": "yarimkayit-eski-2",
-   "is": "yarimkayit",
-   "sure": "5400",
-   "apk": "51811845063"
-  },
-  {
-   "ad": "yarimkayit-eski-3",
-   "is": "yarimkayit",
-   "sure": "5400",
-   "apk": "51811845063"
-  },
-  {
-   "ad": "devyaz-eski-1",
-   "is": "dev",
-   "sure": "7200",
-   "ekran": "1200 1920 270",
-   "ek": "-e defterler Dev300 -e yalniz yaz",
-   "apk": "51811845063"
-  },
-  {
-   "ad": "devyaz-eski-2",
-   "is": "dev",
-   "sure": "7200",
-   "ekran": "1200 1920 270",
-   "ek": "-e defterler Dev300 -e yalniz yaz",
-   "apk": "51811845063"
-  },
-  {
-   "ad": "yarimkayit-yeni-1",
-   "is": "yarimkayit",
-   "sure": "5400"
-  },
-  {
-   "ad": "yarimkayit-yeni-2",
-   "is": "yarimkayit",
-   "sure": "5400"
-  },
-  {
-   "ad": "yarimkayit-yeni-3",
-   "is": "yarimkayit",
-   "sure": "5400"
-  },
-  {
-   "ad": "devyaz-yeni-1",
-   "is": "dev",
-   "sure": "7200",
-   "ekran": "1200 1920 270",
-   "ek": "-e defterler Dev300 -e yalniz yaz"
-  },
-  {
-   "ad": "devyaz-yeni-2",
-   "is": "dev",
-   "sure": "7200",
-   "ekran": "1200 1920 270",
-   "ek": "-e defterler Dev300 -e yalniz yaz"
+   "ad": "guncelleme",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum guncelleme",
+   "apk": "51779517542",
+   "apk2": "51859905638"
   }
  ]
 }
