@@ -935,7 +935,10 @@
     <string name="caption_save_view">Save this view</string>
 
     <!-- Colour picker -->
+    <string name="swatches">Swatches</string>
+    <string name="spectrum">Spectrum</string>
     <string name="eyedropper">Pick a colour from the screen</string>
+    <string name="hex" translatable="false">Hex</string>
     <string name="previous_colour">Previous colour</string>
     <string name="eyedropper_hint">Touch a colour to pick it</string>
 
@@ -1870,8 +1873,6 @@
     <string name="caption_perfect_line">Turn in steps of 15°</string>
     <string name="shape_filled">Filled</string>
     <string name="shape_dashed">Dashed</string>
-    <string name="recent_colours">Recently used</string>
-    <string name="rgb_fields">Red, green and blue</string>
     <string name="paste_pages_here">Paste here</string>
     <string name="delete_page">Delete page</string>
     <string name="bookmark_this_page">Add this page</string>

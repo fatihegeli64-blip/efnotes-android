@@ -10,6 +10,8 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -44,25 +48,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
@@ -70,26 +75,59 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.roundToInt
+
+// --- The 13×13 swatch matrix --------------------------------------------------------------------
+// 13 hues across; 12 hue×shade rows that ramp from a pale tint at the top, through the pure hue,
+// down to near-black at the bottom; then a 13th greyscale row (white → black). The deep bottom
+// rows are the ones the old 7-row grid lacked (it stopped at value 0.42).
+
+private val SWATCH_HUES: List<Double> = (0 until 13).map { it * 360.0 / 13.0 }
+
+/** (saturation, value) per row, top → bottom. */
+private val SWATCH_SHADES: List<Pair<Double, Double>> = listOf(
+    0.18 to 1.00, // pale tint
+    0.34 to 1.00,
+    0.52 to 1.00,
+    0.72 to 1.00,
+    0.88 to 1.00,
+    1.00 to 1.00, // pure hue
+    1.00 to 0.86,
+    1.00 to 0.72,
+    1.00 to 0.58,
+    1.00 to 0.44,
+    1.00 to 0.30,
+    1.00 to 0.18, // near-black
+)
+
+private const val COLUMNS = 13
+
+/** The matrix's colours row by row: the twelve shades of each hue, then the greys. */
+private val SWATCHES: List<List<Rgba>> =
+    SWATCH_SHADES.map { (s, v) -> SWATCH_HUES.map { ColorMath.hsvToRgb(it, s, v) } } +
+        listOf((0 until COLUMNS).map { val g = ((1.0 - it / 12.0) * 255).roundToInt(); Rgba(g, g, g) })
 
 private val DIALOG_WIDTH = 300.dp
 
-/** How many recent colours the row over the spectrum holds, each a circle this wide. */
+/** How many recent colours the row over the matrix holds, each a circle this wide. */
 private const val RECENTS = 8
 private val RECENT_SIZE = 26.dp
+
+/** The gap between the recents and the matrix. */
+private val RECENTS_GAP = 10.dp
 
 /** [recents] filled out with the [toolbar]'s colours it lacks, so a new user's row is not empty. */
 internal fun recentsWith(recents: List<Rgba>, toolbar: List<Rgba>): List<Rgba> = (recents + toolbar).distinct()
 
-/** How tall the field of shades stands. */
-private val FIELD_HEIGHT = 196.dp
-
 /**
- * The shared colour picker (spec 10 §4): the recent colours, then a saturation/value field over a hue bar,
- * dragged to pick. The footer shows the colour the picker opened with beside the one it holds, with its hex
- * and, once asked for, its red, green and blue.
+ * The shared colour picker (spec 10 §4). Two tabs over one live colour:
+ *  - **Swatches**: recent colours plus the [SWATCH_HUES]×[SWATCH_SHADES] matrix and a greyscale row.
+ *  - **Spectrum**: a saturation/value field over a hue bar, drag to pick.
+ * A footer under both tabs shows the colour the picker opened with beside the current one, with
+ * editable HEX and R/G/B fields.
  *
  * Colours are opaque (the picker never sets alpha; tools that need translucency, e.g. the
- * highlighter, own their own opacity control). [onPick] fires on every *commit* — a recent colour's tap, a
+ * highlighter, own their own opacity control). [onPick] fires on every *commit* — a swatch tap, a
  * spectrum release, or a field edit — never on each drag sample, so it won't flood undo history or
  * re-rasterise a page background mid-drag. [recents] may be empty (the page/pattern picker keeps no
  * recents); the row shows its first [RECENTS]. The popup stays open across picks and closes only via [onDismiss] (a tap outside).
@@ -110,6 +148,7 @@ internal fun ColorPickerPopup(
     var hue by remember { mutableStateOf(startHsv[0]) }
     var sat by remember { mutableStateOf(startHsv[1]) }
     var value by remember { mutableStateOf(startHsv[2]) }
+    var tab by remember { mutableStateOf(0) }
 
     fun applyLive(c: Rgba) {
         current = c
@@ -124,31 +163,33 @@ internal fun ColorPickerPopup(
         // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
         CompositionLocalProvider(LocalOnGreySheet provides true, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
             Column(Modifier.width(DIALOG_WIDTH).padding(horizontal = 10.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PanelCard(padding = PaddingValues(11.dp)) {
-                    val dropper = LocalEyedropper.current
-                    if (recents.isNotEmpty() || dropper) {
-                        Row(Modifier.fillMaxWidth().height(if (dropper) 32.dp else 20.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { if (recents.isNotEmpty()) PanelLabel(stringResource(R.string.recent_colours)) }
-                            if (dropper) EyedropperButton { Eyedropper.arm { commit(it) } }
-                        }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        PanelSegmented(listOf(stringResource(R.string.swatches), stringResource(R.string.spectrum)), tab, { tab = it }, height = 30.dp)
                     }
-                    if (recents.isNotEmpty()) {
-                        RecentColours(recents, current) { commit(it) }
-                        Spacer(Modifier.height(11.dp))
+                    if (LocalEyedropper.current) EyedropperButton { Eyedropper.arm { commit(it) } }
+                }
+                // The matrix is a square of the card's width, and both tabs take its height, so
+                // switching tabs never resizes the dialog.
+                val body = DIALOG_WIDTH - 40.dp + if (recents.isEmpty()) 0.dp else RECENT_SIZE + RECENTS_GAP
+                PanelCard(padding = PaddingValues(10.dp)) {
+                    when (tab) {
+                        0 -> SwatchesTab(recents, current, Modifier.height(body)) { commit(it) }
+                        else -> SpectrumTab(
+                            hue, sat, value, current,
+                            onShade = { s, v ->
+                                sat = s
+                                value = v
+                                current = ColorMath.hsvToRgb(hue, s, v)
+                            },
+                            onHue = { h ->
+                                hue = h
+                                current = ColorMath.hsvToRgb(h, sat, value)
+                            },
+                            onCommit = { onPick(current) },
+                            modifier = Modifier.height(body),
+                        )
                     }
-                    Spectrum(
-                        hue, sat, value, current,
-                        onShade = { s, v ->
-                            sat = s
-                            value = v
-                            current = ColorMath.hsvToRgb(hue, s, v)
-                        },
-                        onHue = { h ->
-                            hue = h
-                            current = ColorMath.hsvToRgb(h, sat, value)
-                        },
-                        onCommit = { onPick(current) },
-                    )
                 }
                 PanelCard(padding = PaddingValues(10.dp)) { ColorFooter(was, current) { commit(it) } }
             }
@@ -162,9 +203,9 @@ private fun EyedropperButton(onClick: () -> Unit) {
     Tooltip(label) {
         Box(
             Modifier
-                .size(36.dp, 28.dp)
+                .size(36.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(panelColors().well)
+                .background(panelColors().card)
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -173,14 +214,19 @@ private fun EyedropperButton(onClick: () -> Unit) {
     }
 }
 
-/** The first of the [recents], a circle each. */
 @Composable
-private fun RecentColours(recents: List<Rgba>, current: Rgba, onPick: (Rgba) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        // A short row keeps its circles on the full row's slots, from the start.
-        for (i in 0 until RECENTS) {
-            Box(Modifier.size(RECENT_SIZE)) { recents.getOrNull(i)?.let { c -> RecentDot(c, c == current) { onPick(c) } } }
+private fun SwatchesTab(recents: List<Rgba>, current: Rgba, modifier: Modifier = Modifier, onPick: (Rgba) -> Unit) {
+    Column(modifier) {
+        if (recents.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                // A short row keeps its circles on the full row's slots, from the start.
+                for (i in 0 until RECENTS) {
+                    Box(Modifier.size(RECENT_SIZE)) { recents.getOrNull(i)?.let { c -> RecentDot(c, c == current) { onPick(c) } } }
+                }
+            }
+            Spacer(Modifier.height(RECENTS_GAP))
         }
+        SwatchMatrix(current, onPick, Modifier.fillMaxWidth().aspectRatio(1f))
     }
 }
 
@@ -195,6 +241,99 @@ private fun RecentDot(color: Rgba, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** The whole matrix as one drawing: flush cells, rounded outer corners, the chosen cell raised in a ring. */
+@Composable
+private fun SwatchMatrix(current: Rgba, onPick: (Rgba) -> Unit, modifier: Modifier = Modifier) {
+    Canvas(modifier.picksSwatches(onPick)) {
+        // Whole-px cell edges, so no seam shows between two cells.
+        fun edge(i: Int, count: Int, span: Float) = (i * span / count).roundToInt().toFloat()
+        val rows = SWATCHES.size
+        var chosen: Rect? = null
+        val outline = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(10.dp.toPx()))) }
+        clipPath(outline) {
+            for (row in 0 until rows) {
+                for (col in 0 until COLUMNS) {
+                    val c = SWATCHES[row][col]
+                    val cell = Rect(edge(col, COLUMNS, size.width), edge(row, rows, size.height), edge(col + 1, COLUMNS, size.width), edge(row + 1, rows, size.height))
+                    drawRect(c.toComposeColor(), cell.topLeft, cell.size)
+                    if (c == current) chosen = cell
+                }
+            }
+        }
+        chosen?.let { cell ->
+            val raised = cell.inflate(cell.width * 0.07f)
+            fun plate(color: Color, grow: Float) {
+                val r = raised.inflate(grow)
+                drawRoundRect(color, r.topLeft, r.size, CornerRadius(5.dp.toPx() + grow))
+            }
+            plate(Color.Black.copy(alpha = 0.6f), 3.5.dp.toPx())
+            plate(Color.White, 2.dp.toPx())
+            plate(current.toComposeColor(), 0f)
+        }
+    }
+}
+
+/** How far off the matrix a finger may slide before lifting it picks nothing. */
+private val SLIDE_OFF = 24.dp
+
+/** The colour of [SWATCHES] at [at] in a matrix [size] large, the nearest one to a point just off it; null further out. */
+internal fun swatchAt(at: Offset, size: Size, off: Float): Rgba? {
+    if (size.width <= 0f || size.height <= 0f) return null
+    if (at.x < -off || at.y < -off || at.x > size.width + off || at.y > size.height + off) return null
+    val col = (at.x * COLUMNS / size.width).toInt().coerceIn(0, COLUMNS - 1)
+    val row = (at.y * SWATCHES.size / size.height).toInt().coerceIn(0, SWATCHES.size - 1)
+    return SWATCHES[row][col]
+}
+
+/**
+ * The matrix's cells are half a fingertip wide, so the finger need not land right: while it stays down the
+ * colour under it stands large above it and follows as it slides, and lifting picks that one, or nothing off the matrix.
+ */
+@Composable
+private fun Modifier.picksSwatches(onPick: (Rgba) -> Unit): Modifier {
+    val pick = rememberUpdatedState(onPick)
+    var at by remember { mutableStateOf<Offset?>(null) }
+    var last by remember { mutableStateOf(Offset.Zero) }
+    // Late enough that a quick tap never sees it.
+    val shown = animateFloatAsState(if (at != null) 1f else 0f, if (at != null) tween(90, delayMillis = 110) else tween(70), label = "loupe")
+    return pointerInput(Unit) {
+        val whole = Size(size.width.toFloat(), size.height.toFloat())
+        val off = SLIDE_OFF.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            down.consume()
+            last = down.position
+            at = last
+            try {
+                while (true) {
+                    val now = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (now.isConsumed) break
+                    now.consume()
+                    if (!now.pressed) {
+                        swatchAt(now.position, whole, off)?.let { pick.value(it) }
+                        break
+                    }
+                    last = now.position
+                    at = last
+                }
+            } finally {
+                at = null
+            }
+        }
+    }.drawWithContent {
+        drawContent()
+        val k = shown.value
+        val c = if (k > 0f) swatchAt(last, size, SLIDE_OFF.toPx()) else null
+        if (c != null) {
+            val r = 19.dp.toPx() * (0.6f + 0.4f * k)
+            val on = Offset(last.x.coerceIn(r, size.width - r), last.y - 40.dp.toPx())
+            drawCircle(Color.Black.copy(alpha = 0.22f * k), r + 4.dp.toPx(), on)
+            drawCircle(Color.White.copy(alpha = k), r + 3.dp.toPx(), on)
+            drawCircle(c.toComposeColor().copy(alpha = k), r, on)
+        }
+    }
+}
+
 // --- Spectrum: a saturation/value field over a hue bar ------------------------------------------
 
 private val KNOB = 11.dp // the field knob's radius
@@ -203,10 +342,10 @@ private val HUE_KNOB = 12.dp // the hue knob's radius, and how far the bar's end
 /**
  * The spectrum reports edits live through [onShade] and [onHue] (every touch sample) and once
  * through [onCommit] (on release), so the caller can paint a smooth preview without committing
- * each sample.
+ * each sample. The field fills whatever height the bar leaves.
  */
 @Composable
-private fun Spectrum(
+private fun SpectrumTab(
     hue: Double,
     sat: Double,
     value: Double,
@@ -214,11 +353,12 @@ private fun Spectrum(
     onShade: (Double, Double) -> Unit,
     onHue: (Double) -> Unit,
     onCommit: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val pure = ColorMath.hsvToRgb(hue, 1.0, 1.0).toComposeColor()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Canvas(
-            Modifier.fillMaxWidth().height(FIELD_HEIGHT).pickByDrag(onCommit) { at, size ->
+            Modifier.fillMaxWidth().weight(1f).pickByDrag(onCommit) { at, size ->
                 onShade((at.x / size.width).coerceIn(0f, 1f).toDouble(), (1f - at.y / size.height).coerceIn(0f, 1f).toDouble())
             },
         ) {
@@ -285,39 +425,25 @@ private fun Modifier.pickByDrag(onEnd: () -> Unit, onMove: (Offset, IntSize) -> 
     }
 }
 
-// --- Footer: the colour before and now, its hex, and its red, green and blue once asked for -------
+// --- Footer: the colour before and now + HEX / R,G,B fields, shared by both tabs ----------------
 
 @Composable
 private fun ColorFooter(was: Rgba?, current: Rgba, onColor: (Rgba) -> Unit) {
-    var channels by remember { mutableStateOf(false) }
-    val palette = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            WasNow(was, current) { was?.let(onColor) }
-            SunkenField(Modifier.weight(1f)) {
-                PanelText("#", Modifier.padding(start = 12.dp, end = 3.dp), color = palette.textDim.toComposeColor())
-                NativeField(
-                    value = Rgba.toHex(current).removePrefix("#").uppercase(),
-                    onText = { raw -> if (raw.length == 6) Rgba.fromHex("#$raw")?.let { onColor(it.copy(a = 255)) } },
-                    modifier = Modifier.weight(1f),
-                    maxLen = 6,
-                    hexOnly = true,
-                    textSp = 14f,
-                )
-            }
-            val says = stringResource(R.string.rgb_fields)
-            SunkenField(Modifier.clickable(role = Role.Button) { channels = !channels }.semantics { contentDescription = says }) {
-                PanelText("RGB", Modifier.padding(start = 11.dp, end = 4.dp), size = 12.5f, color = palette.textDim.toComposeColor(), weight = FontWeight.Medium)
-                Icon(XnotesIcons.chevronDown, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.padding(end = 8.dp).size(13.dp).graphicsLayer { rotationZ = if (channels) 180f else 0f })
-            }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        WasNow(was, current) { was?.let(onColor) }
+        LabelledField(stringResource(R.string.hex), Modifier.weight(1f)) {
+            NativeField(
+                value = Rgba.toHex(current).removePrefix("#").uppercase(),
+                onText = { raw -> if (raw.length == 6) Rgba.fromHex("#$raw")?.let { onColor(it.copy(a = 255)) } },
+                modifier = Modifier.fillMaxWidth(),
+                maxLen = 6,
+                hexOnly = true,
+                centered = true,
+            )
         }
-        if (channels) {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                ChannelField("R", current.r, Modifier.weight(1f)) { onColor(current.copy(r = it)) }
-                ChannelField("G", current.g, Modifier.weight(1f)) { onColor(current.copy(g = it)) }
-                ChannelField("B", current.b, Modifier.weight(1f)) { onColor(current.copy(b = it)) }
-            }
-        }
+        ChannelField("R", current.r) { onColor(current.copy(r = it)) }
+        ChannelField("G", current.g) { onColor(current.copy(g = it)) }
+        ChannelField("B", current.b) { onColor(current.copy(b = it)) }
     }
 }
 
@@ -325,7 +451,7 @@ private fun ColorFooter(was: Rgba?, current: Rgba, onColor: (Rgba) -> Unit) {
 @Composable
 private fun WasNow(was: Rgba?, current: Rgba, onRevert: () -> Unit) {
     val shape = MaterialTheme.shapes.small
-    Row(Modifier.size(78.dp, 40.dp).clip(shape).border(1.dp, LocalPalette.current.border.toComposeColor(), shape)) {
+    Row(Modifier.size(52.dp, 36.dp).clip(shape).border(1.dp, LocalPalette.current.border.toComposeColor(), shape)) {
         if (was != null) {
             Tooltip(stringResource(R.string.previous_colour), Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.fillMaxSize().background(was.toComposeColor()).clickable(role = Role.Button, onClick = onRevert))
@@ -336,28 +462,36 @@ private fun WasNow(was: Rgba?, current: Rgba, onRevert: () -> Unit) {
 }
 
 @Composable
-private fun ChannelField(label: String, value: Int, modifier: Modifier, onChange: (Int) -> Unit) {
-    SunkenField(modifier) {
-        PanelText(label, Modifier.padding(start = 12.dp, end = 4.dp), size = 12.5f, color = LocalPalette.current.textDim.toComposeColor(), weight = FontWeight.Medium)
+private fun ChannelField(label: String, value: Int, onChange: (Int) -> Unit) {
+    LabelledField(label, Modifier.width(38.dp)) {
         NativeField(
             value = value.toString(),
             onText = { raw -> raw.toIntOrNull()?.let { onChange(it.coerceIn(0, 255)) } },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth(),
             numeric = true,
             maxLen = 3,
-            textSp = 14f,
+            centered = true,
         )
     }
 }
 
-/** A field sunk into the card, its parts side by side. */
+/** A sunken field under its [label]. */
 @Composable
-private fun SunkenField(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+private fun LabelledField(label: String, modifier: Modifier = Modifier, field: @Composable () -> Unit) {
+    val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.small
-    Row(
-        modifier.height(40.dp).clip(shape).background(panelColors().well).border(1.dp, LocalPalette.current.border.toComposeColor(), shape),
-        verticalAlignment = Alignment.CenterVertically, content = content,
-    )
+    Column(modifier) {
+        Text(label, color = palette.textDim.toComposeColor(), fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(shape)
+                .background(palette.bg.toComposeColor())
+                .border(1.dp, palette.border.toComposeColor(), shape),
+            contentAlignment = Alignment.Center,
+        ) { field() }
+    }
 }
 
 /**

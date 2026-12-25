@@ -852,7 +852,10 @@
     <string name="title_waypoints">Kayıtlı görünümler</string>
     <string name="no_waypoints">Henüz kayıtlı görünüm yok.</string>
     <string name="caption_save_view">Bu görünümü kaydet</string>
+    <string name="swatches">Renk örnekleri</string>
+    <string name="spectrum">Tayf</string>
     <string name="eyedropper">Ekrandan renk seç</string>
+    <string name="hex">Hex</string>
     <string name="previous_colour">Önceki renk</string>
     <string name="eyedropper_hint">Seçmek için bir renge dokun</string>
     <string name="add_page">Sayfa ekle</string>
@@ -1827,8 +1830,6 @@
     <string name="caption_perfect_line">15° adımlarla dönsün</string>
     <string name="shape_filled">Dolu</string>
     <string name="shape_dashed">Kesik</string>
-    <string name="recent_colours">Son kullandıkların</string>
-    <string name="rgb_fields">Kırmızı, yeşil, mavi</string>
     <string name="paste_pages_here">Buraya yapıştır</string>
     <string name="delete_page">Sayfayı sil</string>
     <string name="bookmark_this_page">Bu sayfaya ekle</string>
