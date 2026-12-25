@@ -1,13 +1,12 @@
 package com.efnotes.tamtest;
 
-/** Düzeltilen ve öteki işlerin ölçmediği davranışlar: basılan kitaptan Geri, boşalmadan kapanan menü, renk tablosunda kaydırarak seçme, ekran okuyucu adları. */
+/** Düzeltilen ve öteki işlerin ölçmediği davranışlar: basılan kitaptan Geri, boşalmadan kapanan menü, ekran okuyucu adları. */
 final class Duzeltme extends Ortak {
     Duzeltme(Surucu s) { super(s); }
 
     void kos() {
         hazirla("Kucuk0", "Kucuk1", "Kucuk2");
         geriHemen();
-        tablo();
         adlar();
         menuKapanis();
     }
@@ -37,29 +36,6 @@ final class Duzeltme extends Ortak {
         // Sonra her kitap yine açılıyor mu?
         kitapligaDon(); bekle(900);
         for (int i = 0; i < 3; i++) { boolean v = ac("Kucuk" + i) >= 0; bekle(900); s.denetle("duzeltme", "geri-sonrasi-acilir-" + i, v && defterde()); kapat(); bekle(1200); }
-    }
-
-    /** Kitabın renk tablosu: parmak basılıyken büyüteç, kaydırıp bırakınca o renk; tablodan uzakta bırakınca hiçbiri. */
-    private void tablo() {
-        kitapligaDon(); bekle(900);
-        Kitaplik k = new Kitaplik(s);
-        if (!k.uzunMenu("Kucuk1", "Renk ver")) { s.denetle("duzeltme", "renk-tablosu-acilir", false); s.dok("renk-tablosu-yok"); return; }
-        bekle(700);
-        s.dok("renk-tablosu");
-        Surucu.Dugum yok = s.bul("Yok");
-        if (yok == null) { s.denetle("duzeltme", "renk-tablosu-acilir", false); return; }
-        float x = yok.r.left + 60, y = yok.r.bottom + 90;
-        Thread t = new Thread(() -> s.yol(new float[][]{{x, y}, {x + 90, y + 60}}, 500, Surucu.PARMAK, 1600));
-        t.start();
-        bekle(1100);
-        s.resim("tablo-buyutec");
-        boolean acikken = s.bul("Yok") != null;
-        try { t.join(); } catch (InterruptedException ignored) { }
-        bekle(1200);
-        s.dok("tablo-secildi");
-        s.denetle("duzeltme", "tabloda-kaydirip-birakinca-secer", acikken && s.bul("Yok") == null);
-        for (int i = 0; i < 3 && !kitaplikta(); i++) { s.geri(); bekle(500); }
-        kitapligaDon();
     }
 
     private void adlar() {

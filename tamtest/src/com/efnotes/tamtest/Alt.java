@@ -246,7 +246,7 @@ final class Alt extends Ortak {
         hazirla("Kucuk0", "Kucuk1", "Kucuk2");
         // Arama.
         kitaplikTaban();
-        boolean v = s.dokunAd("Defter adı ara", 1500);
+        boolean v = s.dokunAd("Defter veya klasör ara", 1500);
         bekle(900);
         s.dok("arama-acik");
         Surucu.Dugum yz = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 2500);
@@ -257,9 +257,9 @@ final class Alt extends Ortak {
         for (int i = 0; i < 3 && !(s.var("Kucuk0") && s.var("Kucuk2")); i++) { s.geri(); bekle(700); }
         s.denetle("alt", "arama-kapaninca-hepsi", s.var("Kucuk0") && s.var("Kucuk1") && s.var("Kucuk2") && kitaplikta());
         Runnable bas = () -> { kitaplikTaban(); uzun("Kucuk1"); };
-        for (String a : new String[]{"Diğer", "Yeniden adlandır", "Klasöre taşı", "Renk ver"}) {
+        for (String a : new String[]{"Paylaş", "Adlandır", "Taşı", "Önizleme"}) {
             // Bu satırlar basılı tutma menüsünü kapatıp yerine kendi penceresini açar; taban kitaplığın kendisidir.
-            boolean sayfa = a.equals("Diğer") || a.equals("Renk ver");
+            boolean sayfa = a.equals("Paylaş");
             int[] ust = {0, 0};
             alt("Kitap › " + a, this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd(a, 1500); }, () -> {
                 // Alt sayfada ilk Geri menünün kendisine döner, ikincisi menüyü kapatır; adlandırmada ilki klavyeyi indirir.
@@ -270,11 +270,9 @@ final class Alt extends Ortak {
             });
             if (sayfa) s.denetle("alt", "Kitap › " + a + "-geri-bir-ust-sayfa", ust[0] > 0 && ust[1] >= 5, "geri", ust[0], "ustSayfa", ust[1]);
         }
-        // Paylaş önce biçimi sorar: ".efnotes dosyası" ya da "PDF".
-        alt("Kitap › Paylaş biçimi", this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd("Paylaş", 1500); }, () -> s.dokunAd("Vazgeç", 1500));
+        alt("Kitap › Kapağı düzenle", this::kitaplikTaban, () -> { uzun("Kucuk1"); s.dokunAd("Kapağı düzenle", 1500); }, null);
         uzunBasmaSayimi();
-        for (String b : new String[]{".efnotes dosyası", "PDF"}) dis("Paylaş " + b, () -> { bas.run(); s.dokunAd("Paylaş", 1500); bekle(800); }, () -> s.dokunAd(b, 1500));
-        dis("PDF olarak kaydet", bas, () -> s.dokunAd("PDF olarak kaydet", 1500));
+        for (String b : new String[]{"Efnotes dosyası", "PDF"}) dis("Paylaş " + b, () -> { bas.run(); s.dokunAd("Paylaş", 1500); bekle(800); }, () -> s.dokunAd(b, 1500));
         // Birden çok seçme.
         bas.run();
         v = s.dokunAd("Birden çok seç", 1500);
@@ -286,7 +284,7 @@ final class Alt extends Ortak {
         boolean defterAcilmadi = !defterde();
         s.geri(); bekle(900);
         s.denetle("alt", "birden-cok-secme", v && defterAcilmadi && kitaplikta() && s.var("Kucuk2") && s.ayakta("secim"));
-        alt("Sıralama listesi", () -> { kitaplikTaban(); s.dokunAd("Görünüm seçenekleri", 1500); bekle(800); }, () -> s.dokunAd("Değiştirilme", 1500), null);
+        alt("Görünüm › Ana klasör", () -> { kitaplikTaban(); s.dokunAd("Görünüm seçenekleri", 1500); bekle(800); }, () -> s.dokunAd("Ana klasör", 1500), null);
         Runnable yd = () -> { kitaplikTaban(); s.dokunAd("Yeni", 1500); bekle(500); s.dokunAd("Yeni defter", 1500); bekle(1500); };
         alt("Yeni defter › Özelleştir", yd, () -> s.dokunAd("Özelleştir", 1500), null);
         alt("Yeni defter › Sayfa boyutu", yd, () -> { Surucu.Dugum b = s.bul("Sayfa boyutu"); if (b != null) s.dokun(w * .82f, b.y()); }, null);

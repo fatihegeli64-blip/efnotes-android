@@ -65,10 +65,7 @@ final class Kitaplik extends Ortak {
         if (d == null) return false;
         s.uzunBas(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
         bekle(650);
-        for (int i = 0; i < 2; i++) {
-            if (s.var(is)) { s.dokunAd(is, 1000); bekle(500); return true; }
-            if (s.var("Diğer")) { s.dokunAd("Diğer", 800); bekle(450); }
-        }
+        if (s.bekle(is, 1500) != null) { s.dokunAd(is, 1000); bekle(500); return true; }
         s.dok("uzun-menu-" + is + "-yok");
         s.geri();
         bekle(400);
@@ -91,7 +88,7 @@ final class Kitaplik extends Ortak {
         for (String tur : new String[]{"Hızlı not", "Yeni defter", "Yeni tuval", "Günlük", "Ajanda"}) {
             TreeSet<String> o = dosyalar();
             if (!tur.equals("Hızlı not") && !tur.equals("Yeni tuval")) {
-                s.dokunAd("Yeni", 2000); bekle(350); s.dokunAd(tur, 2000); bekle(1200);
+                s.dokunAd("Yeni", 2000); bekle(350); menude(tur); bekle(1200);
                 s.dok("olustur-" + tur);
                 s.geri(); bekle(800);
                 if (!kitaplikta()) kitapligaDon();
@@ -100,7 +97,7 @@ final class Kitaplik extends Ortak {
             s.dokunAd("Yeni", 2000); bekle(350);
             s.kareSifirla();
             t = simdi();
-            s.dokunAd(tur, 2000);
+            menude(tur);
             bekle(900);
             if (s.bekle("Oluştur", 2500) != null) {
                 t = simdi();
@@ -121,7 +118,7 @@ final class Kitaplik extends Ortak {
             s.denetle("kitaplik", tur + "-olusur", ev != null && y.size() == 1, "yeni", String.join(";", y), "sure", sure, "uiEn", k.uiEn);
         }
         // Klasör.
-        s.dokunAd("Yeni", 2000); bekle(350); s.dokunAd("Yeni klasör", 2000); bekle(700);
+        s.dokunAd("Yeni", 2000); bekle(350); menude("Yeni klasör"); bekle(700);
         s.dok("yeni-klasor");
         boolean ad = adYaz("Klasor1");
         onay("Oluştur", "Tamam", "Kaydet");
@@ -133,15 +130,10 @@ final class Kitaplik extends Ortak {
         s.baslat(true); kitaplikBekle(15000); s.durul(4000);
         long iz = Defter.oku(s, "Kucuk1").parmakIzi();
         TreeSet<String> o = dosyalar();
-        if (uzunMenu("Kucuk1", "Yeniden adlandır")) {
+        if (uzunMenu("Kucuk1", "Adlandır")) {
             s.dok("yeniden-adlandir");
             adYaz("Yeni ad ğüş");
-            // Kapanan basılı tutma menüsünde de aynı adlı satır var: pencerenin düğmesi "Vazgeç" ile yan yana olandır.
-            s.durul(3000);
-            Surucu.Dugum vz = s.bul("Vazgeç"), dg = null;
-            for (Surucu.Dugum d : s.ekran()) if (vz != null && Surucu.uyar(d, "Yeniden adlandır") && Math.abs(d.y() - vz.y()) < 30) dg = d;
-            s.not("adlandirma-dugmesi", String.valueOf(dg));
-            if (dg != null) s.dokun(dg.x(), dg.y());
+            onay("Kaydet");
             long bas = simdi();
             while (simdi() - bas < 6000 && !dosyalar().contains("Yeni ad ğüş.efnotes")) bekle(150);
             s.yaz(Surucu.j("tur", "adlandirma-suresi", "ms", simdi() - bas));
@@ -152,7 +144,7 @@ final class Kitaplik extends Ortak {
         ac("Yeni ad ğüş"); bekle(1200);
         s.denetle("kitaplik", "adi-degisen-acilir", defterde());
         kitapligaDon();
-        if (uzunMenu("Kucuk2", "Favorilere ekle")) { bekle(500); uzunMenuVar("Kucuk2", "Favorilerden çıkar"); } else s.denetle("kitaplik", "favori-menusu", false);
+        if (uzunMenu("Kucuk2", "Favori")) { bekle(500); uzunMenuVar("Kucuk2", "Favori"); } else s.denetle("kitaplik", "favori-menusu", false);
 
         o = dosyalar();
         boolean cop = uzunMenu("Kucuk3", "Çöp kutusuna taşı");
@@ -170,7 +162,7 @@ final class Kitaplik extends Ortak {
         kitapligaDon();
         s.denetle("kitaplik", "cop-kutusundan-geri-yukle", geri && dosyalar().contains("Kucuk3.efnotes") && Defter.oku(s, "Kucuk3").hata == null);
         // Klasöre taşı.
-        if (uzunMenu("Kucuk3", "Klasöre taşı")) { bekle(500); s.dok("klasore-tasi"); s.dokunAd("Klasor1", 1500); bekle(700); onay("Buraya taşı", "Taşı", "Bu klasörü seç", "Seç"); bekle(1200); }
+        if (uzunMenu("Kucuk3", "Taşı")) { bekle(500); s.dok("klasore-tasi"); s.dokunAd("Klasor1", 1500); bekle(700); onay("Buraya taşı"); bekle(1200); }
         s.denetle("kitaplik", "klasore-tasi", dosyalar().contains("Klasor1/Kucuk3.efnotes"));
         kitapligaDon();
         // Kopyala.
@@ -182,11 +174,17 @@ final class Kitaplik extends Ortak {
         cok();
     }
 
+    /** Açık menünün satırı: boş kitaplıktaki "Hoş geldin!" kartında aynı adlı satır vardır, menününki en son çizilendir. */
+    void menude(String ad) {
+        s.bekle(ad, 2000);
+        Surucu.Dugum d = s.sonuncu(ad);
+        if (d == null) s.not("bulunamadi", ad + " (menüde)"); else s.dokun(d.x(), d.y());
+    }
+
     private void uzunMenuVar(String ad, String oge) {
         Surucu.Dugum d = kapak(ad);
         s.uzunBas(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0)); bekle(650);
         boolean v = s.var(oge);
-        if (!v && s.var("Diğer")) { s.dokunAd("Diğer", 500); bekle(400); v = s.var(oge); }
         s.denetle("kitaplik", oge, v);
         s.geri(); bekle(400);
         if (s.var(oge)) { s.geri(); bekle(400); }
@@ -210,14 +208,10 @@ final class Kitaplik extends Ortak {
         java.util.Map<String, String> dogru = new java.util.LinkedHashMap<>();
         dogru.put("Ad", "Kucuk0 Kucuk1 Kucuk2 Kucuk3 Kucuk4 Kucuk5");
         dogru.put("Boyut", "Kucuk5 Kucuk4 Kucuk3 Kucuk2 Kucuk1 Kucuk0");
-        dogru.put("Değiştirilme tarihi", "Kucuk2 Kucuk5 Kucuk1 Kucuk4 Kucuk0 Kucuk3");
-        dogru.put("Oluşturulma tarihi", null);
+        dogru.put("Değiştirme", "Kucuk2 Kucuk5 Kucuk1 Kucuk4 Kucuk0 Kucuk3");
+        dogru.put("Oluşturma", null);
         for (String sir : dogru.keySet()) {
             s.dokunAd("Görünüm seçenekleri", 2000); bekle(700); s.durul(2000);
-            // Geçerli sıralamanın yazılı olduğu alan listeyi açar.
-            Surucu.Dugum bas = s.bul("Sırala"), alan = null;
-            if (bas != null) for (Surucu.Dugum x : s.ekran()) if (Math.abs(x.y() - bas.y()) < 30 && x.x() > bas.x() + 60 && !x.yazi.isEmpty() && (alan == null || x.x() < alan.x())) alan = x;
-            if (alan != null) { s.dokun(alan.x(), alan.y()); bekle(700); s.durul(1500); }
             s.dok("siralama-listesi");
             Surucu.Dugum sec = s.sonuncu(sir);
             boolean v = sec != null;

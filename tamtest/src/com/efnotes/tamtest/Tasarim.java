@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 /**
  * Yenilenen ekranlar: her biri açılır, resmi alınır, işi yaptırılır ve sonucu ekrandan ya da diskteki dosyadan okunur.
- * Bölümler: bos, ayar, panel, icindekiler, ara, cetvel, araclar, secim, tuval.
+ * Bölümler: bos, ayar, panel, icindekiler, ara, cetvel, araclar, secim, kement, tuval.
  */
 final class Tasarim extends Ortak {
     private static final String K = "Kucuk0", B = "tasarim";
@@ -32,6 +32,7 @@ final class Tasarim extends Ortak {
             if (bolum.equals("hepsi") || bolum.contains("cetvel")) bolum("cetvel", this::cetvel);
             if (bolum.equals("hepsi") || bolum.contains("araclar")) bolum("araclar", this::araclar);
             if (bolum.equals("hepsi") || bolum.contains("secim")) bolum("secim", this::secim);
+            if (bolum.equals("hepsi") || bolum.contains("kement")) bolum("kement", this::kement);
             if (bolum.equals("hepsi") || bolum.contains("tuval")) bolum("tuval", this::tuval);
         }
         s.not("bellek", s.bellek());
@@ -129,7 +130,8 @@ final class Tasarim extends Ortak {
         de("hos-geldin", yok.length() == 0, "olmayan", yok.toString());
         for (String a : new String[]{"Ajanda", "Günlük", "Yeni defter"}) {
             boolean v = dokun(a);
-            boolean pencere = s.bekle("Oluştur", 6000) != null;
+            boolean pencere = s.bekle("Oluştur", 12000) != null;
+            if (!pencere) s.not("ilk-dokunus-acmadi", a);
             s.resim("bos-" + a);
             for (int i = 0; i < 4 && s.var("Oluştur"); i++) { s.geri(); bekle(900); }
             de("bos-" + a + "-penceresi", v && pencere && s.var("Hoş geldin!"));
@@ -367,6 +369,7 @@ final class Tasarim extends Ortak {
 
     private void duruncaBas(String ad) {
         // Klavye açılırken pencere yukarı kayar: yeri durulmadan basılmaz.
+        s.bekle(ad, 6000);
         Surucu.Dugum e = s.sonuncu(ad);
         for (int i = 0; i < 12 && e != null; i++) { bekle(350); Surucu.Dugum y = s.sonuncu(ad); if (y != null && y.y() == e.y()) break; e = y; }
         if (e != null) s.dokun(e.x(), e.y());
@@ -380,7 +383,7 @@ final class Tasarim extends Ortak {
     private void ajanda() {
         kitapligaDon();
         s.dokunAd("Yeni", 2000); bekle(600); s.dokunAd("Ajanda", 2000); bekle(2500);
-        s.dokunAd("Oluştur", 6000);
+        duruncaBas("Oluştur");
         if (s.bekle("Kütüphane", 90000) == null) { de("ajanda-olusur", false); return; }
         bekle(6000);
         panel(true);
@@ -624,6 +627,38 @@ final class Tasarim extends Ortak {
         if (!s.var("Kilitle") && m != null) { s.basKaldir(m.centerX(), m.centerY(), 45, Surucu.PARMAK); bekle(1500); }
         s.dok("sticker-secili");
         de("stickerda-renk-yok", s.var("Kilitle") && s.var("Sil") && !s.var("Renk ve kalınlık"));
+    }
+
+    /**
+     * Kement art arda: üç çizginin çevresine her seferinde başka hızla ve araç seçildikten başka süre sonra çizilir.
+     * Çizgiler kısa ve uzun beklemelerle yazılır: kayıt sürerken de, bittikten sonra da seçmelidir.
+     */
+    private void kement() {
+        defterAc("Kucuk1");
+        if (panelAcik()) panel(false);
+        ileri(); bekle(1200);
+        int kacan = 0, deneme = 0;
+        for (int i = 0; i < 48; i++) {
+            int yazdiktan = new int[]{0, 700, 1400, 2800}[i % 4], sectikten = new int[]{0, 250, 900}[i % 3], sure = new int[]{300, 600, 1100}[(i / 3) % 3];
+            boolean parmak = i % 8 == 7;
+            if (i % 6 == 0) { arac.sec("Kalem"); yaz(3, w * .58f, h * .5f); bekle(yazdiktan); }
+            arac.sec("Kement");
+            bekle(sectikten);
+            float[][] yol = {{w * .54f, h * .45f}, {w * .84f, h * .45f}, {w * .84f, h * .55f}, {w * .54f, h * .55f}, {w * .54f, h * .45f}};
+            if (parmak) { arac.sec("Kalem"); bekle(200); arac.sec("Kement"); bekle(sectikten); }
+            s.kalem(yol, sure);
+            deneme++;
+            boolean v = bek(() -> s.var("Kilitle"), 3000);
+            if (!v) {
+                kacan++;
+                s.yaz(Surucu.j("tur", "kement-kacan", "deneme", i, "yazdiktan", yazdiktan, "sectikten", sectikten, "sure", sure, "yeniYazi", i % 6 == 0));
+                if (kacan <= 6) s.dok("kement-kacan-" + i);
+            }
+            if (i % 6 == 5) { if (v) s.dokunAd("Sil", 1500); bekle(600); }
+            else { s.basKaldir(w * .7f, h * .66f, 45, Surucu.KALEM); bekle(450); }
+            if (!defterde()) { s.not("defterden-cikti", i); defterAc("Kucuk1"); }
+        }
+        de("kement-her-seferinde-secer", kacan == 0, "kacan", kacan, "deneme", deneme);
     }
 
     // ---- 22: tuval ----

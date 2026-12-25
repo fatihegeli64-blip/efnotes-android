@@ -1,0 +1,383 @@
+package com.efnotes.tamtest;
+
+import java.util.List;
+import java.util.TreeSet;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Yenilenen kitaplık: basılı tutma menüsü, Paylaş, Görünüm, arama, taşı, adlandır, önizleme, çoklu seçim, klasör rengi ve
+ * kapağı düzenle. Bölümler: menu, gorunum, klasor, secim, kapak, ajanda.
+ */
+final class Raf extends Ortak {
+    private static final String B = "raf";
+    private final Ek ek;
+    private final Kitaplik kit;
+
+    Raf(Surucu s) { super(s); ek = new Ek(s); kit = new Kitaplik(s); }
+
+    private boolean de(String ad, boolean tamam, Object... k) { return s.denetle(B, ad, tamam, k); }
+
+    void kos(String bolum) {
+        hazirla("Kucuk0", "Kucuk1", "Kucuk2", "Kucuk3");
+        if (bolum.contains("menu")) bolum("menu", this::menu);
+        if (bolum.contains("gorunum")) bolum("gorunum", this::gorunum);
+        if (bolum.contains("klasor")) bolum("klasor", this::klasor);
+        if (bolum.contains("secim")) bolum("secim", this::secim);
+        if (bolum.contains("kapak")) bolum("kapak", this::kapakDuzenle);
+        if (bolum.contains("ajanda")) bolum("ajanda", this::ajanda);
+        s.not("bellek", s.bellek());
+    }
+
+    private void bolum(String ad, Runnable r) {
+        try { r.run(); } catch (RuntimeException e) { de(ad + "-surucu-hatasi", false, "hata", String.valueOf(e), "yer", e.getStackTrace().length > 0 ? String.valueOf(e.getStackTrace()[0]) : ""); }
+        de(ad + "-ayakta", s.ayakta(ad));
+    }
+
+    private boolean bek(java.util.function.BooleanSupplier b, long ms) { long son = simdi() + ms; do { if (b.getAsBoolean()) return true; bekle(80); } while (simdi() < son); return false; }
+
+    private boolean bizde() { String o = ""; for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l; return o.contains(Surucu.PKT); }
+
+    private void olc(String ad, Runnable ac) {
+        s.kareSifirla();
+        ac.run(); bekle(900);
+        Surucu.Kare k = s.kareOku();
+        s.yaz(Surucu.j("tur", "kare", "ne", ad, "uiEn", k.uiEn, "ui33", k.yavas33, "kare", k.kare));
+        s.dok(ad);
+    }
+
+    private boolean dokun(String ad) { boolean v = s.dokunAd(ad, 2500); bekle(600); return v; }
+
+    /** Adı taşıyan düğümlerin en son çizileni, yeri durulunca: açık pencerenin düğmesi. */
+    private boolean pencerede(String ad) {
+        Surucu.Dugum e = s.bekle(l -> { Surucu.Dugum x = null; for (Surucu.Dugum d : l) if (Surucu.uyar(d, ad)) x = d; return x; }, 6000);
+        for (int i = 0; i < 12 && e != null; i++) { bekle(300); Surucu.Dugum y = s.sonuncu(ad); if (y == null || y.r.equals(e.r)) break; e = y; }
+        if (e == null) { s.not("bulunamadi", ad); return false; }
+        s.dokun(e.x(), e.y()); bekle(700);
+        return true;
+    }
+
+    private String olmayan(String... adlar) { StringBuilder b = new StringBuilder(); for (String a : adlar) if (!s.var(a)) b.append(a).append("; "); return b.toString(); }
+
+    private void taban() { for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("Gönder")); i++) { s.geri(); bekle(700); if (!bizde()) { s.baslat(false); bekle(900); } } if (!kitaplikta()) kitapligaDon(); }
+
+    private void tut(String ad) { taban(); Surucu.Dugum d = kapak(ad); if (d != null) s.uzunBas(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0)); s.bekle("Birden çok seç", 3000); bekle(300); }
+
+    // ---- basılı tutma menüsü, paylaş, adlandır, önizleme ----
+
+    private void menu() {
+        olc("menu-defter", () -> tut("Kucuk1"));
+        String yok = olmayan("Favori", "Adlandır", "Taşı", "Paylaş", "Önizleme", "Kapağı düzenle", "PDF'ye dönüştür", "Kopyala", "Kes", "Birden çok seç", "Çöp kutusuna taşı");
+        de("defter-menusu", yok.isEmpty() && !s.var("Renk ver") && !s.var("Renk"), "olmayan", yok);
+        // Paylaş menünün içinde açılır; ilk Geri menüye döner, ikincisi kapatır.
+        olc("menu-paylas", () -> s.dokunAd("Paylaş", 1500));
+        int pdf = s.hepsi(d -> d.yazi.equals("PDF")).size(), ef = s.hepsi(d -> d.yazi.equals("Efnotes dosyası")).size();
+        de("paylas-sayfasi", s.var("Gönder") && s.var("Aygıta kaydet") && pdf == 2 && ef == 2, "pdf", pdf, "efnotes", ef);
+        s.geri();
+        boolean don = bek(() -> s.var("Birden çok seç"), 3000); bekle(300);
+        s.geri(); bekle(900);
+        de("paylas-geri-menuye", don && !s.var("Birden çok seç") && kitaplikta());
+        for (int i = 0; i < 4; i++) {
+            // Üst sıra Gönder, alt sıra Aygıta kaydet; soldaki Efnotes dosyası, sağdaki PDF.
+            tut("Kucuk1"); s.dokunAd("Paylaş", 1500); bekle(700);
+            List<Surucu.Dugum> l = s.hepsi(i % 2 == 0 ? d -> d.yazi.equals("Efnotes dosyası") : d -> d.yazi.equals("PDF"));
+            if (l.size() < 2) { de("paylas-" + i, false); continue; }
+            Surucu.Dugum a = l.get(0).y() < l.get(1).y() ? l.get(0) : l.get(1), b = a == l.get(0) ? l.get(1) : l.get(0), sec = i < 2 ? a : b;
+            s.dokun(sec.x(), sec.y());
+            boolean cikti = bek(() -> !bizde(), 15000);
+            bekle(900); s.resim("paylas-disari-" + i);
+            for (int g = 0; g < 6 && !bizde(); g++) { s.geri(); bekle(900); }
+            de("paylas-disari-" + i, cikti && s.ayakta("paylas"));
+        }
+        // Favori: yıldız menüden konur ve kalkar, uygulama yeniden açılınca durur.
+        tut("Kucuk1"); dokun("Favori");
+        s.baslat(true); kitaplikBekle(15000); s.durul(3000);
+        s.dokunAd("Sol menüyü aç", 2500); bekle(700); s.dokunAd("Favoriler", 2000); bekle(1500);
+        de("favori-konur", s.var("Kucuk1") && !s.var("Kucuk2"));
+        kitapligaDon(); tut("Kucuk1"); dokun("Favori"); bekle(500);
+        // Adlandır: alan adla dolu gelir, Kaydet yazar.
+        long iz = Defter.oku(s, "Kucuk1").parmakIzi();
+        tut("Kucuk1"); s.dokunAd("Adlandır", 1500); bekle(1200);
+        s.dok("adlandir");
+        Surucu.Dugum y = s.bul(d -> d.yazilir);
+        boolean dolu = y != null && y.yazi.equals("Kucuk1");
+        kit.adYaz("Yeni ad ğüş");
+        pencerede("Kaydet"); bekle(1500);
+        Defter n = Defter.oku(s, "Yeni ad ğüş");
+        de("adlandirilir", dolu && n.hata == null && n.parmakIzi() == iz && s.bekle("Yeni ad ğüş", 3000) != null && !s.var("Kucuk1"), "hata", n.hata);
+        // Önizleme: bilgiler, sayfa şeridi, dört düğme, Aç.
+        olc("onizleme", () -> { tut("Kucuk2"); s.dokunAd("Önizleme", 1500); bekle(2500); });
+        yok = olmayan("Değiştirilme", "Oluşturulma", "Boyut", "Favori", "Paylaş", "Yan yana", "Taşı", "Aç");
+        de("onizleme", yok.isEmpty(), "olmayan", yok);
+        s.geri(); bekle(900);
+        de("onizleme-geri-kapanir", kitaplikta() && !s.var("Yan yana"));
+        tut("Kucuk2"); s.dokunAd("Önizleme", 1500); bekle(1800);
+        pencerede("Aç");
+        de("onizlemeden-acilir", defterBekle(20000));
+        bekle(1500); kapat(); bekle(900);
+        // Çöp ve geri al.
+        tut("Kucuk3"); dokun("Çöp kutusuna taşı"); bekle(900);
+        boolean gitti = Defter.oku(s, "Kucuk3").hata != null;
+        s.dokunAd("Geri al", 2500); bekle(1200);
+        de("cop-ve-geri-al", gitti && Defter.oku(s, "Kucuk3").hata == null);
+    }
+
+    // ---- Görünüm ve arama ----
+
+    private void gorunumAc() { taban(); s.dokunAd("Görünüm seçenekleri", 2000); s.bekle("Sırala", 2500); bekle(500); }
+
+    private void gorunum() {
+        olc("gorunum", this::gorunumAc);
+        String yok = olmayan("Izgara", "Galeri", "Liste", "Sütun", "Zaman", "Sırala", "Değiştirme", "Oluşturma", "Ad", "Boyut", "Grupla", "Klasörler", "Her klasörde bu görünüm", "Tümünü seç", "Ana klasör");
+        de("gorunum-menusu", yok.isEmpty(), "olmayan", yok);
+        // Menü açıkken arkadaki kitaplık seçilen düzene geçer.
+        for (String a : new String[]{"Izgara", "Liste", "Sütun", "Zaman", "Galeri"}) {
+            gorunumAcikKalsin();
+            boolean v = dokun(a); bekle(900);
+            s.dok("duzen-" + a);
+            taban(); bekle(600);
+            s.resim("duzen-" + a + "-raf");
+            de("duzen-" + a, v && s.ayakta("duzen-" + a) && (a.equals("Zaman") || s.var("Kucuk0")));
+        }
+        gorunumAc(); dokun("Ad"); s.dok("sira-ad"); s.dokunAd("Z'den A'ya", 1500); bekle(900); taban(); bekle(500);
+        de("siralama-z-a", String.join(" ", kit.sira()).equals("Kucuk3 Kucuk2 Kucuk1 Kucuk0"), "sira", String.join(" ", kit.sira()));
+        s.baslat(true); kitaplikBekle(15000); s.durul(3000);
+        de("siralama-kalir", String.join(" ", kit.sira()).equals("Kucuk3 Kucuk2 Kucuk1 Kucuk0"), "sira", String.join(" ", kit.sira()));
+        gorunumAc(); dokun("Ana klasör"); s.dok("ana-klasor");
+        de("ana-klasor-sayfasi", s.var("Başka klasör seç") && s.var("Bağlantıyı kaldır"));
+        s.geri(); boolean ust = bek(() -> s.var("Sırala"), 2500); bekle(300); s.geri(); bekle(700);
+        de("ana-klasor-geri", ust && kitaplikta());
+        gorunumAc(); dokun("Değiştirme"); taban();
+        // Arama.
+        olc("arama", () -> s.dokunAd("Defter veya klasör ara", 2000));
+        yok = olmayan("Tümü", "Defter", "PDF", "Tuval", "Favori");
+        Surucu.Dugum y = s.bul(d -> d.yazilir);
+        if (y != null) s.yaziGir(y, "kucuk2");
+        bekle(1500); s.dok("arama-sonuc");
+        de("arama", yok.isEmpty() && y != null && s.var("Kucuk2") && !s.var("Kucuk0"), "olmayan", yok);
+        dokun("Tuval"); s.dok("arama-tuval");
+        de("arama-suzgec", !s.var("Kucuk2"));
+        dokun("Tümü"); boolean geldi = s.bekle("Kucuk2", 2500) != null;
+        dokun("Vazgeç"); bekle(700);
+        de("arama-kapanir", geldi && s.var("Kucuk0") && s.var("Kucuk2") && kitaplikta());
+    }
+
+    private void gorunumAcikKalsin() { if (!s.var("Sırala") && !(s.var("Izgara") && s.var("Galeri"))) gorunumAc(); }
+
+    // ---- klasör, renk, taşı ----
+
+    private void klasor() {
+        taban(); dokun("Yeni"); dokun("Yeni klasör"); bekle(700);
+        s.dok("yeni-klasor");
+        boolean ad = kit.adYaz("Dersler");
+        dokun("Mavi"); pencerede("Oluştur"); bekle(1200);
+        s.dok("klasor-olustu");
+        de("klasor-olusur", ad && s.sh("ls " + Defter.KLASOR).contains("Dersler") && s.var("Dersler"));
+        int[] once = sayfaResmi();
+        tut("Dersler"); s.dok("menu-klasor");
+        String yok = olmayan("Adlandır", "Taşı", "Renk", "PDF olarak kaydet", "Kopyala", "Kes", "Çöp kutusuna taşı");
+        de("klasor-menusu", yok.isEmpty() && !s.var("Kapağı düzenle"), "olmayan", yok);
+        s.dokunAd("Renk", 1500); bekle(800); s.dok("klasor-rengi");
+        boolean r = s.dokunAd("Turuncu", 1500); bekle(900); s.dok("klasor-rengi-secildi");
+        de("klasor-rengi-menu-kalir", r && s.var("Başka renk"));
+        s.geri(); bek(() -> s.var("Birden çok seç"), 2500); bekle(300); s.geri(); bekle(1200);
+        int[] sonra = sayfaResmi();
+        s.resim("klasor-turuncu");
+        s.baslat(true); kitaplikBekle(15000); s.durul(3000); bekle(1500);
+        int[] yeniden = sayfaResmi();
+        s.resim("klasor-turuncu-yeniden");
+        de("klasor-rengi", Surucu.fark(once, sonra) > .4 && Surucu.fark(sonra, yeniden) < Surucu.fark(once, sonra), "degisen", Surucu.fark(once, sonra), "yeniden", Surucu.fark(sonra, yeniden));
+        // Taşı: klasöre gir, içinde yeni klasör aç, buraya taşı.
+        olc("tasi", () -> { tut("Kucuk1"); s.dokunAd("Taşı", 1500); bekle(900); });
+        boolean kok = s.var("Buraya taşı") && s.var("Yeni klasör");
+        pencerede("Dersler"); bekle(700); s.dok("tasi-icinde");
+        pencerede("Yeni klasör"); bekle(700); s.dok("tasi-yeni-klasor");
+        kit.adYaz("Matematik"); pencerede("Oluştur"); bekle(1200); s.dok("tasi-yeni-klasor-sonra");
+        if (s.var("Matematik") && !s.sh("ls " + Defter.KLASOR + "Dersler/Matematik").contains("Kucuk1")) { Surucu.Dugum m = s.sonuncu("Matematik"); if (m != null && m.tik) { s.dokun(m.x(), m.y()); bekle(900); } }
+        pencerede("Buraya taşı"); bekle(1500);
+        s.dok("tasindi");
+        String l = s.sh("find " + Defter.KLASOR + " -name Kucuk1.efnotes").trim();
+        de("tasinir", kok && l.contains("Dersler/"), "yer", l);
+        // Kes, klasöre gir, yapıştır.
+        tut("Kucuk2"); dokun("Kes"); bekle(500); s.dok("yapistir-cubugu");
+        boolean cubuk = s.var("1 öğeyi buraya yapıştır");
+        Surucu.Dugum k = kapak("Dersler"); if (k != null) { s.dokun(k.x(), k.y() - (k.r.height() < 120 ? 150 : 0)); bekle(1200); }
+        s.dokunAd("1 öğeyi buraya yapıştır", 2500); bekle(1500);
+        de("kes-yapistir", cubuk && s.sh("ls " + Defter.KLASOR + "Dersler").contains("Kucuk2") && !s.sh("ls " + Defter.KLASOR).contains("Kucuk2"));
+        s.geri(); bekle(900);
+        if (!kitaplikta()) kitapligaDon();
+    }
+
+    // ---- birden çok seçme ----
+
+    private void secim() {
+        tut("Kucuk0"); dokun("Birden çok seç"); bekle(500);
+        boolean bir = s.var("1 seçili");
+        for (String a : new String[]{"Kucuk1", "Kucuk2"}) { Surucu.Dugum d = s.bul(a); if (d != null) { s.dokun(d.x(), d.y() - 150); bekle(500); } }
+        s.dok("secim-cubugu");
+        String yok = olmayan("3 seçili", "Tümünü seç", "Klasöre taşı", "Paylaş", "PDF kaydet", "Çöp kutusu", "Diğer");
+        de("secim-cubugu", bir && yok.isEmpty(), "olmayan", yok);
+        olc("secim-diger", () -> s.dokunAd("Diğer", 1500));
+        yok = olmayan("Birleştir", "Kopyala", "Kes");
+        de("secim-diger", yok.isEmpty(), "olmayan", yok);
+        dokun("Kopyala"); bekle(700); s.dok("secim-kopyalandi");
+        boolean v = s.dokunAd("3 öğeyi buraya yapıştır", 2500); bekle(2500);
+        int dosya = 0; for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.contains(".efnotes")) dosya++;
+        de("secilenler-kopyalanir", v && dosya == 7, "dosya", dosya);
+        taban();
+        // Tümünü seç, çöp, geri al.
+        tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); boolean hep = s.var("7 seçili");
+        dokun("Çöp kutusu"); bekle(600);
+        s.dok("secim-cop");
+        if (s.var("Vazgeç")) kit.onay("Çöp kutusuna taşı", "Taşı", "Sil");
+        bekle(2000);
+        int kalan = 0; for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.contains(".efnotes")) kalan++;
+        s.dokunAd("Geri al", 2500); bekle(2500);
+        int donen = 0; for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.contains(".efnotes")) donen++;
+        de("hepsi-cope-ve-geri", hep && kalan == 0 && donen == 7, "kalan", kalan, "donen", donen);
+    }
+
+    // ---- kapağı düzenle ----
+
+    /** Defterin ilk sayfası: "kapaksız", "tasarım:…" ya da "kendi". */
+    private String kapakNe(String ad) {
+        JSONArray p = ek.sayfalar(ad);
+        JSONObject o = p.optJSONObject(0);
+        if (o == null) return "okunamadı";
+        if (!o.optBoolean("cover", false)) return "kapaksız";
+        if (!o.isNull("pdf_page") && o.has("pdf_page")) return "kendi:" + o.optInt("pdf_page");
+        JSONObject st = o.optJSONObject("style");
+        return "tasarım:" + (st == null ? o.toString().replaceAll("\"items\":\\[.*?\\]", "").hashCode() : st.toString());
+    }
+
+    private void pencereyiAc(String ad) {
+        tut(ad); s.dokunAd("Kapağı düzenle", 1500);
+        s.bekle("Bitti", 5000);
+        // Defter okununca düğmeler açılır, kapaklar gelir.
+        bek(() -> s.var("Kapaklar") && s.var("Kanagawa"), 20000); bekle(700);
+    }
+
+    private boolean bitti() { pencerede("Bitti"); boolean k = bek(() -> kitaplikta() && !s.var("Kapaklar"), 20000); bekle(900); return k; }
+
+    private void kapakDuzenle() {
+        // Üretilen defterlerin kapağı yok: önce kapak konur. Defter beşinci sayfada bırakılmıştır.
+        ac("Kucuk1"); bekle(1500);
+        for (int i = 0; i < 3; i++) { ileri(); bekle(1100); }
+        int[] kalinan = sayfaResmi(); s.resim("kalinan-sayfa");
+        // Kapatmadan hemen önce yazılan çizgi kaybolmamalı.
+        kalemle();
+        Defter once = Defter.oku(s, "Kucuk1");
+        yaz(2, w * .6f, h * .7f);
+        kapat();
+        olc("kapak-penceresi", () -> pencereyiAc("Kucuk1"));
+        String yok = olmayan("Fotoğraf", "Etiket", "Kaldır", "Kapaklar", "Bez cilt", "Badem çiçeği", "Kanagawa", "Bitti");
+        de("kapak-penceresi", yok.isEmpty(), "olmayan", yok);
+        pencerede("Kanagawa"); s.dok("kapak-kanagawa");
+        int[] raf0 = sayfaResmi();
+        de("kapak-konur-pencere-kapanir", bitti());
+        s.resim("kapak-kanagawa-raf");
+        Defter d = Defter.oku(s, "Kucuk1");
+        String ne = kapakNe("Kucuk1");
+        de("kapak-konur", d.hata == null && d.sayfalar.size() == once.sayfalar.size() + 1 && ne.startsWith("tasarım"), "kapak", ne, "sayfa", d.sayfalar.size());
+        de("son-yazilan-durur", d.oge() == once.oge() + 2, "once", once.oge(), "sonra", d.oge());
+        // Defter kaldığı sayfaya açılır: kapaktan çevirince orası gelir.
+        ac("Kucuk1"); bekle(2200); s.resim("kapakli-acildi");
+        ileri(); bekle(1800); s.resim("kapaktan-cevrildi");
+        int[] sonra = sayfaResmi();
+        de("kaldigi-sayfa", Surucu.fark(kalinan, sonra) < 3.5, "fark", Surucu.fark(kalinan, sonra));
+        kapat(); bekle(900);
+        // Bez cilt ve renk.
+        pencereyiAc("Kucuk1"); pencerede("Bez cilt"); s.dokunAd("Yeşil", 1500); bekle(700); s.dok("kapak-bez-yesil");
+        s.dokunAd("Etiket", 1500); bekle(1200); s.dok("kapak-etiket");
+        boolean etiket = s.var("Etiket boyu") && !s.var("Bez rengi");
+        s.geri(); bekle(900);
+        de("etiket-ayari", etiket && s.var("Bitti"));
+        bitti();
+        String bez = kapakNe("Kucuk1"); s.resim("kapak-bez-raf");
+        de("kapak-degisir", bez.startsWith("tasarım") && !bez.equals(ne) && Defter.oku(s, "Kucuk1").oge() == d.oge(), "kapak", bez);
+        s.baslat(true); kitaplikBekle(15000); s.durul(3000); bekle(1500); s.resim("kapak-yeniden-acilis");
+        // Vazgeçince hiçbir şey değişmez.
+        long iz = Defter.oku(s, "Kucuk1").parmakIzi();
+        pencereyiAc("Kucuk1"); pencerede("Badem çiçeği"); s.geri(); bekle(1500);
+        de("kapak-vazgecince-ayni", kitaplikta() && kapakNe("Kucuk1").equals(bez) && Defter.oku(s, "Kucuk1").parmakIzi() == iz);
+        // Fotoğraf seçici açılır ve dönülür.
+        pencereyiAc("Kucuk1"); pencerede("Fotoğraf");
+        boolean cikti = bek(() -> !bizde(), 8000); bekle(900);
+        for (int g = 0; g < 5 && !bizde(); g++) { s.geri(); bekle(900); }
+        de("kapak-fotograf-secici", cikti && s.bekle("Bitti", 4000) != null);
+        // Kaldır.
+        pencerede("Kaldır"); s.dok("kapak-kaldirildi");
+        bitti(); bekle(700);
+        if (s.var("Kapağı kaldır")) pencerede("Kapağı kaldır");
+        Defter e = Defter.oku(s, "Kucuk1");
+        de("kapak-kalkar", kapakNe("Kucuk1").equals("kapaksız") && e.sayfalar.size() == once.sayfalar.size() && e.oge() == d.oge(), "kapak", kapakNe("Kucuk1"));
+        // Üstünde yazı olan kapak sorar.
+        pencereyiAc("Kucuk2"); pencerede("Bez cilt"); bitti();
+        ac("Kucuk2"); bekle(2200); kalemle(); yaz(3, w * .45f, h * .5f); bekle(2500); s.resim("kapak-ustunde-yazi"); kapat(); bekle(900);
+        int yazili = Defter.oku(s, "Kucuk2").sayfalar.get(0).iz.size();
+        pencereyiAc("Kucuk2"); pencerede("Kaldır"); pencerede("Bitti"); s.dok("kapak-sorar");
+        boolean sordu = s.var("Vazgeç") && s.var("Kapağı kaldır");
+        s.dokunAd("Vazgeç", 1500); bekle(700);
+        boolean durur = kapakNe("Kucuk2").startsWith("tasarım");
+        s.geri(); bekle(1200);
+        de("yazili-kapak-sorar", yazili > 0 && sordu && durur, "yazili", yazili, "sordu", sordu);
+        // Açık defterde, Sayfalar panelinden: geri alınır.
+        kitapligaDon(); ac("Kucuk2"); bekle(1800); panel(true); s.dok("panel-kapak");
+        Surucu.Dugum m = s.bul("Kapak seçenekleri");
+        if (m == null) m = s.bul("Sayfa seçenekleri");
+        if (m != null) { s.dokun(m.x(), m.y()); bekle(900); }
+        s.dok("panel-kapak-menusu");
+        boolean pm = s.dokunAd("Kapağı düzenle", 1500);
+        s.bekle("Bitti", 5000); bek(() -> s.var("Kanagawa"), 9000); bekle(700);
+        pencerede("Kanagawa"); s.dok("defterde-kapak"); pencerede("Bitti");
+        bek(() -> !s.var("Kapaklar"), 9000); bekle(2800);
+        String yeni = kapakNe("Kucuk2");
+        s.resim("defterde-kapak-degisti");
+        s.cubukta("Geri al"); s.dokunAd("Geri al", 1500); bekle(3000);
+        String geri = kapakNe("Kucuk2");
+        de("defterde-kapak", pm && yeni.startsWith("tasarım") && !yeni.equals(geri) && geri.startsWith("tasarım"), "yeni", yeni, "geri", geri);
+        panel(false); kapat();
+    }
+
+    private void kalemle() { new Araclar(s).sec("Kalem"); }
+
+    // ---- hazır ajanda ----
+
+    private void ajanda() {
+        for (String tur : new String[]{"Ajanda", "Günlük"}) {
+            taban();
+            TreeSet<String> once = kit.dosyalar();
+            s.dokunAd("Yeni", 2000); bekle(600); s.dokunAd(tur, 2000);
+            s.bekle("Oluştur", 6000); bekle(900); pencerede("Oluştur");
+            if (s.bekle("Kütüphane", 90000) == null) { de(tur + "-olusur", false); continue; }
+            bekle(4000); kapat(); bekle(1500);
+            String ad = null; for (String x : Kitaplik.fazla(once, kit.dosyalar())) ad = x.substring(0, x.lastIndexOf('.'));
+            s.not("dosya", ad);
+            if (ad == null) { de(tur + "-olusur", false); continue; }
+            int sayfa = ek.sayfalar(ad).length();
+            final String a = ad;
+            de(tur + "-kendi-kapagi", kapakNe(ad).equals("kendi:0"), "kapak", kapakNe(ad));
+            long t = simdi();
+            olc(tur + "-kapak-penceresi", () -> pencereyiAc(a));
+            s.yaz(Surucu.j("tur", "kapak-okuma", "ne", tur, "ms", simdi() - t));
+            de(tur + "-kendi-kapagi-listede", s.var("Kendi kapağı"));
+            pencerede("Kanagawa"); s.dok(tur + "-kanagawa"); t = simdi(); boolean k = bitti();
+            s.yaz(Surucu.j("tur", "kapak-yazma", "ne", tur, "ms", simdi() - t));
+            s.resim(tur + "-kanagawa-raf");
+            de(tur + "-baska-kapak", k && kapakNe(ad).startsWith("tasarım") && ek.sayfalar(ad).length() == sayfa, "kapak", kapakNe(ad), "sayfa", ek.sayfalar(ad).length() + "/" + sayfa);
+            pencereyiAc(ad);
+            boolean var = s.var("Kendi kapağı"); pencerede("Kendi kapağı"); s.dok(tur + "-kendine-doner"); bitti(); s.resim(tur + "-kendi-raf");
+            de(tur + "-kendi-kapagina-doner", var && kapakNe(ad).equals("kendi:0") && ek.sayfalar(ad).length() == sayfa, "kapak", kapakNe(ad));
+            // Kapağı kaldırılan ajanda da kendi kapağını geri alır; ay adları yerinde kalır.
+            pencereyiAc(ad); pencerede("Kaldır"); pencerede("Bitti"); bek(() -> !s.var("Kapaklar"), 20000); bekle(1200);
+            boolean kalkti = kapakNe(ad).equals("kapaksız") && ek.sayfalar(ad).length() == sayfa - 1;
+            pencereyiAc(ad); var = s.var("Kendi kapağı"); pencerede("Kendi kapağı"); bitti();
+            de(tur + "-kapaksizdan-doner", kalkti && var && kapakNe(ad).equals("kendi:0") && ek.sayfalar(ad).length() == sayfa, "kalkti", kalkti, "kapak", kapakNe(ad));
+            ac(ad); bekle(3000); panel(true); s.dokunAd("İçindekiler", 1500); bekle(900);
+            Surucu.Dugum ic = s.bul(d -> d.r.top > 125 && Surucu.uyar(d, "İçindekiler")); if (ic != null) { s.dokun(ic.x(), ic.y()); bekle(1500); }
+            s.dok(tur + "-icindekiler-sonra");
+            de(tur + "-aylar-durur", s.var("Ocak") || s.var("Aralık") || s.var("Şubat"));
+            panel(false); kapat(); bekle(900);
+        }
+    }
+}

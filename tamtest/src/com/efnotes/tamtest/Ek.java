@@ -766,9 +766,14 @@ final class Ek extends Ortak {
         kitapligaDon();
         Surucu.Dugum d = kapak("Kucuk1");
         s.uzunBas(d.x(), d.y() - 150); bekle(900);
-        if (!s.var("PDF olarak kaydet")) { s.dokunAd("Diğer", 1500); bekle(800); }
+        s.dokunAd("Paylaş", 1500); bekle(800);
         s.dok("pdf-kaydet-menu");
-        boolean m = s.dokunAd("PDF olarak kaydet", 1500); bekle(3500);
+        // "Aygıta kaydet" altındaki PDF, alttakidir.
+        Surucu.Dugum alt = null;
+        for (Surucu.Dugum x : s.ekran()) if (x.yazi.equals("PDF") && (alt == null || x.y() > alt.y())) alt = x;
+        boolean m = alt != null;
+        if (m) s.dokun(alt.x(), alt.y());
+        bekle(3500);
         s.dok("pdf-kaydet-secici");
         Surucu.Dugum k = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazi.equalsIgnoreCase("save") || x.yazi.equalsIgnoreCase("kaydet")) return x; return null; }, 4000);
         if (k != null) { s.dokun(k.x(), k.y()); }

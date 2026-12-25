@@ -22,6 +22,7 @@ final class Senaryolar {
             case "baskakitap": new Kanit(s).baskaKitap(); break;
             case "oturum": new Kanit(s).oturum(); break;
             case "raf": new Kanit(s).raf(); break;
+            case "yeniraf": new Raf(s).kos(a.getString("bolum", "menu gorunum klasor secim kapak ajanda")); break;
             case "kanit": new Kanit(s).kos(); break;
             case "gerial": new Karisik(s).geriAl(); break;
             case "sikirastgele": { Karisik k = new Karisik(s); k.siki = true; k.rastgele(Long.parseLong(a.getString("tohum", "5")), Integer.parseInt(a.getString("adim", "120"))); break; }

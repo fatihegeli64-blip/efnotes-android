@@ -88,7 +88,7 @@ final class Kesif {
         }
         Surucu.Dugum kitap = s.bul(d -> d.tik && d.r.width() > 150 && d.r.height() > 200 && d.r.top > 200);
         if (kitap != null) bir("kitap-uzun-bas", () -> s.uzunBas(kitap.x(), kitap.y()));
-        ac("Diğer");
+        ac("Paylaş");
         s.geri();
         s.geri();
         SystemClock.sleep(500);
