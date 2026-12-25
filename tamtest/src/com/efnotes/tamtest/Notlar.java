@@ -239,11 +239,11 @@ final class Notlar extends Ortak {
         s.dokunAd("Geri al", 1500); bekle(500);
         Durum b2 = durum();
         de("silinince-yazisi-gider", b1.resim == ilk.resim && b1.cizgi == ilk.cizgi && ayni(b2, a2), "silince", b1.toString(), "geri", b2.toString());
-        // Aynı not bir daha: defter dosyası her stickerin resmini ayrı yazar, not da öyledir; üstünde yazı olmadan gelir.
+        // Aynı not bir daha: üstünde yazı olmadan gelir ve aynı resim defter dosyasında bir kez durur, ikinci notun resmi ayrıca yazılmaz.
         notEkle(); bekle(2500);
         Durum c = durum();
         s.resim("ikinci-ayni-not");
-        de("ikinci-ayni-not", c.resim == b2.resim + 1 && c.dosya == b2.dosya + 1 && c.cizgi == b2.cizgi && c.yer.isEmpty(), "once", b2.toString(), "sonra", c.toString());
+        de("ikinci-ayni-not", c.resim == b2.resim + 1 && c.dosya == b2.dosya && c.cizgi == b2.cizgi && c.yer.isEmpty(), "once", b2.toString(), "sonra", c.toString());
         s.dokunAd("Geri al", 1500); bekle(600);
     }
 

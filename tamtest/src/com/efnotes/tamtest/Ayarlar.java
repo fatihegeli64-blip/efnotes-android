@@ -213,12 +213,15 @@ final class Ayarlar extends Ortak {
             s.dokunAd("Sıfırla", 1000); bekle(800);
             // Onay penceresi büyüyerek gelir: durunca "Vazgeç"in yanındaki "Sıfırla"ya basılır.
             bekle(700); s.durul(2000);
-            Surucu.Dugum on = null, vaz = s.bekle("Vazgeç", 2000);
+            // Yavaş işçide pencerenin çizilmesi 5 sn'yi bulabiliyor: gelene dek beklenir, basılamadıysa "basilamadi" diye yazılır.
+            long gelme = android.os.SystemClock.uptimeMillis();
+            Surucu.Dugum on = null, vaz = s.bekle("Vazgeç", 15000);
+            gelme = android.os.SystemClock.uptimeMillis() - gelme;
             if (vaz != null) for (Surucu.Dugum x : s.ekran()) if (x.isim().equals("Sıfırla") && Math.abs(x.y() - vaz.y()) < 40) on = x;
             if (on != null) s.dokun(on.x(), on.y());
             bekle(2000);
             TreeMap<String, String> sifir = oku();
-            s.denetle("ayarlar", ad + "-sifirla", on != null && !farklar(once, sifir).isEmpty(), "sifirlanan", farklar(once, sifir).size(), "ilkHaldenFarkli", String.join(" | ", farklar(sayfaBasi, sifir)));
+            s.denetle("ayarlar", ad + "-sifirla", on != null && !farklar(once, sifir).isEmpty(), "dugme", on == null ? "basilamadi" : "basildi", "pencereMs", gelme, "sifirlanan", farklar(once, sifir).size(), "ilkHaldenFarkli", String.join(" | ", farklar(sayfaBasi, sifir)));
         }
     }
 
