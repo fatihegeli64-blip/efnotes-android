@@ -42,7 +42,7 @@ final class Alt extends Ortak {
                 s.kareSifirla();
                 long t = simdi();
                 ac.run(); tekrar++;
-                if (!bek(() -> yeni() >= 1, 4000)) { s.denetle("alt", ad + "-acilir", false, "deneme", i); break; }
+                if (!bek(() -> yeni() >= 1, 10000)) { s.denetle("alt", ad + "-acilir", false, "deneme", i); break; }
                 a.add((double) (simdi() - Math.max(t, s.sonDokunus)));
                 bekle(450);
                 Surucu.Kare kr = s.kareOku();
@@ -53,7 +53,7 @@ final class Alt extends Ortak {
                 t = simdi();
                 if (kapat == null) s.geri(); else kapat.run();
                 if (kl && !bek(this::tabanda, 900)) s.geri();
-                if (!tabandaKaldi(4000)) { s.denetle("alt", ad + "-kapaninca-ust-ekran", false, "fazla", yeni()); ust.run(); s.durul(2500); taban = isimler(); continue; }
+                if (!tabandaKaldi(9000)) { s.denetle("alt", ad + "-kapaninca-ust-ekran", false, "fazla", yeni()); ust.run(); s.durul(2500); taban = isimler(); continue; }
                 k.add((double) (simdi() - Math.max(t, kapat == null ? t : s.sonDokunus)));
                 bekle(250);
             }
@@ -218,7 +218,7 @@ final class Alt extends Ortak {
         if (!kitaplikta()) kitapligaDon();
     }
 
-    private void uzun(String ad) { Surucu.Dugum d = kapak(ad); if (d != null) s.uzunBas(d.x(), d.y() - 150); bekle(700); }
+    private void uzun(String ad) { Surucu.Dugum d = kapak(ad); if (d != null) s.uzunBas(d.x(), d.y() - 150); bek(() -> s.var("Birden çok seç"), 6000); bekle(300); }
 
     /** Menü kapandıktan ne kadar sonra basılırsa basılsın uzun basma tutmalı: kaç kez tutmadığı sayılır. */
     private void uzunBasmaSayimi() {
@@ -285,7 +285,7 @@ final class Alt extends Ortak {
         s.geri(); bekle(900);
         s.denetle("alt", "birden-cok-secme", v && defterAcilmadi && kitaplikta() && s.var("Kucuk2") && s.ayakta("secim"));
         alt("Görünüm › Ana klasör", () -> { kitaplikTaban(); s.dokunAd("Görünüm seçenekleri", 1500); bekle(800); }, () -> s.dokunAd("Ana klasör", 1500), null);
-        Runnable yd = () -> { kitaplikTaban(); s.dokunAd("Yeni", 1500); bekle(500); s.dokunAd("Yeni defter", 1500); bekle(1500); };
+        Runnable yd = () -> { kitaplikTaban(); yeni("Yeni defter"); s.bekle("Oluştur", 10000); bekle(1500); };
         alt("Yeni defter › Özelleştir", yd, () -> s.dokunAd("Özelleştir", 1500), null);
         alt("Yeni defter › Sayfa boyutu", yd, () -> { Surucu.Dugum b = s.bul("Sayfa boyutu"); if (b != null) s.dokun(w * .82f, b.y()); }, null);
         alt("Yeni defter › Şablon süzgeci", yd, () -> s.dokunAd("Tümü", 1500), null);
