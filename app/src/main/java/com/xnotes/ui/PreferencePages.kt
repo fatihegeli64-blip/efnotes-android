@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.xnotes.ui.icons.XnotesIcons
 import androidx.compose.runtime.Composable
 import com.xnotes.platform.sync.SyncEngine
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -1119,9 +1120,13 @@ private fun homeGroups(s: PrefsState): List<PrefGroup> {
                     // Efnotes: notes in the app's own storage go with the app, which nothing else says.
                     val own = e.inAppStorage(root)
                     val name = if (own) stringResource(R.string.app_storage) else e.cachedRootName(root).orEmpty()
-                    controlItem(stringResource(R.string.pref_notes_place), if (own) stringResource(R.string.pref_notes_place_app) else null, icon = XnotesIcons.database) {
-                        Text(name, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
-                    }
+                    val title = stringResource(R.string.pref_notes_place)
+                    val warning = if (own) stringResource(R.string.pref_notes_place_app) else null
+                    @Composable
+                    fun place(m: Modifier) = Text(name, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = m)
+                    // On a phone the place goes under the words: beside them it would leave them a sliver.
+                    if (LocalConfiguration.current.screenWidthDp < COMPACT_WIDTH_DP) blockItem(title, warning, icon = XnotesIcons.database) { place(Modifier.padding(start = ICON_ROW_INSET - 16.dp)) }
+                    else controlItem(title, warning, icon = XnotesIcons.database) { place(Modifier.widthIn(max = 200.dp)) }
                 },
                 choiceItem(stringResource(R.string.pref_home_opens_to), opens, p.homeOpensTo, stringResource(R.string.pref_home_opens_to_desc), icon = XnotesIcons.home) { s.updateHome(p.copy(homeOpensTo = it)) },
                 blockItem(stringResource(R.string.pref_sidebar_sections), icon = XnotesIcons.sidebar, words = sections.joinToString(" ") { it.first }, beside = true) {

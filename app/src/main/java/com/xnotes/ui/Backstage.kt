@@ -244,7 +244,7 @@ fun Backstage(
 }
 
 /** Width at or above which the sidebar is a persistent pane rather than a drawer. */
-private const val COMPACT_WIDTH_DP = 600
+internal const val COMPACT_WIDTH_DP = 600
 
 private val SIDEBAR_WIDTH = 264.dp
 private val RAIL_WIDTH = 80.dp
