@@ -3,6 +3,7 @@
   "isler": [
     {"ad": "not", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum not"},
     {"ad": "not-sablon", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum sablon"},
-    {"ad": "not-hiz", "is": "notlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e bolum hiz"}
+    {"ad": "soguk-1", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum soguk"},
+    {"ad": "soguk-2", "is": "notlar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum soguk"}
   ]
 }

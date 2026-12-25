@@ -119,7 +119,14 @@ class Ortak {
         for (int i = 0; i < 12; i++) { bekle(300); Surucu.Dugum y = kapak(ad); if (y == null) break; boolean ayni = y.r.equals(d.r); d = y; if (ayni) break; }
         long t = simdi();
         s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
-        if (!defterBekle(20000)) return -1;
+        if (!defterBekle(20000)) {
+            // Basış boşa gitti: ne göründüğü yazılır, kitaplık hâlâ duruyorsa bir kez daha basılır.
+            s.not("acilmadi", ad); s.resim("acilmadi-" + ad);
+            if (!kitaplikMi(s.ekran()) || (d = kapak(ad)) == null) return -1;
+            t = simdi();
+            s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
+            if (!defterBekle(20000)) return -1;
+        }
         acik = ad;
         return simdi() - t;
     }

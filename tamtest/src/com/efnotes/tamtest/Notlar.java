@@ -11,7 +11,7 @@ import org.json.JSONObject;
 
 /**
  * Yapışkan not: çubuktan eklenir, üstüne yazılır; taşınınca, büyüyüp dönünce, kilitlenip silinince yazısı da onunla gider;
- * aynı notun ikincisi dosyayı büyütmez; çok notlu sayfada kareler ne tutar. Yanında yeni şablonlar ve silgi eldeyken Geçici kalem.
+ * çok notlu sayfada kareler ne tutar. Yanında yeni şablonlar ve silgi eldeyken Geçici kalem.
  */
 final class Notlar extends Ortak {
     private static final String K = "Kucuk0", B = "notlar", NOT = "Yapışkan not";
@@ -37,6 +37,7 @@ final class Notlar extends Ortak {
         if (hepsi || bolum.contains("not")) bolum("not", this::not);
         if (hepsi || bolum.contains("gecici")) bolum("gecici", this::gecici);
         if (hepsi || bolum.contains("sablon")) bolum("sablon", this::sablonlar);
+        if (hepsi || bolum.contains("soguk")) bolum("soguk", this::soguk);
         if (hepsi || bolum.contains("hiz")) bolum("hiz", this::hiz);
         s.not("bellek", s.bellek());
     }
@@ -235,11 +236,11 @@ final class Notlar extends Ortak {
         s.dokunAd("Geri al", 1500); bekle(500);
         Durum b2 = durum();
         de("silinince-yazisi-gider", b1.resim == ilk.resim && b1.cizgi == ilk.cizgi && ayni(b2, a2), "silince", b1.toString(), "geri", b2.toString());
-        // Aynı not bir daha: ikinci bir resim dosyası yazılmaz.
+        // Aynı not bir daha: defter dosyası her stickerin resmini ayrı yazar, not da öyledir; üstünde yazı olmadan gelir.
         notEkle(); bekle(2500);
         Durum c = durum();
         s.resim("ikinci-ayni-not");
-        de("ayni-not-dosya-eklemez", c.resim == b2.resim + 1 && c.dosya == b2.dosya, "once", b2.toString(), "sonra", c.toString());
+        de("ikinci-ayni-not", c.resim == b2.resim + 1 && c.dosya == b2.dosya + 1 && c.cizgi == b2.cizgi && c.yer.isEmpty(), "once", b2.toString(), "sonra", c.toString());
         s.dokunAd("Geri al", 1500); bekle(600);
     }
 
@@ -274,6 +275,26 @@ final class Notlar extends Ortak {
         s.resim("tuval-gecici");
         de("tuvalde-gecici-silmez", f < .05, "fark", f);
         s.dokunAd("Geçici kalem", 1500);
+    }
+
+    /** Uygulama baştan açılıp kapağı görünür görünmez basılınca defter açılıyor mu; yarısında kitaplık oturana dek beklenir. */
+    private void soguk() {
+        for (int i = 0; i < 12; i++) {
+            boolean bekler = i % 2 == 1;
+            s.baslat(true);
+            Surucu.Dugum d = null;
+            for (int j = 0; j < 80 && d == null; j++) { d = s.bul(K); if (d == null) bekle(150); }
+            if (d == null) { de("soguk-kapak-gelir", false, "i", i); continue; }
+            if (bekler) { s.durul(6000); bekle(1500); d = s.bul(K); }
+            s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
+            bekle(1200);
+            List<Surucu.Dugum> l = s.ekran();
+            boolean hemen = defterMi(l);
+            boolean acildi = hemen || defterBekle(12000);
+            if (!acildi) { s.resim("soguk-acilmadi-" + i); s.dok("soguk-acilmadi-" + i); }
+            de("soguk-basinca-acilir", acildi, "i", i, "beklendi", bekler, "hemen", hemen, "kapak", d.r.toShortString(), "simdi", acildi || s.bul(K) == null ? "" : s.bul(K).r.toShortString());
+        }
+        acik = null;
     }
 
     private void sablonlar() {
