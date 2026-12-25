@@ -187,7 +187,8 @@ final class Kitaplik extends Ortak {
         boolean v = s.var(oge);
         s.denetle("kitaplik", oge, v);
         s.geri(); bekle(400);
-        if (s.var(oge)) { s.geri(); bekle(400); }
+        // Menü açık kaldıysa bir Geri daha: yıldızlı kitabın rozeti de "Favori" der, ona bakılırsa uygulamadan çıkılır.
+        if (s.var("Birden çok seç")) { s.geri(); bekle(400); }
     }
 
     /** Ekranda görünen Kucuk/Kopya adları, soldan sağa ve yukarıdan aşağıya. */
@@ -246,6 +247,7 @@ final class Kitaplik extends Ortak {
             s.yaz(Surucu.j("tur", "cok-kitap", "n", n, "acilis", seri(acilis), "kaydirmaUiEn", seri(ui), "kaydirmaUiP95", seri(p95), "kare", kare, "ui33ustu", y33, "bellek", s.bellek()));
             // Aşağıdan bir kitap aç, dönünce aynı yerde mi?
             if (n > 20) { for (int i = 0; i < 4; i++) { s.kaydir(w / 2, h * .8f, w / 2, h * .3f, 300); bekle(400); } bekle(900); }
+            s.durul(5000);
             List<String> once = sira();
             if (!once.isEmpty()) {
                 String ad = once.get(once.size() / 2);
