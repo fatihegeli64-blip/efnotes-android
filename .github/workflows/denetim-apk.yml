@@ -17,7 +17,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e +o pipefail
-          gh run download 51811845063 -R "$GITHUB_REPOSITORY" -n Efnotes-defter-apk -D a
+          gh run download 51845864181 -R "$GITHUB_REPOSITORY" -n Efnotes-defter-apk -D a
+          gh run download 51811845063 -R "$GITHUB_REPOSITORY" -n Efnotes-defter-apk -D eski
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          for f in eski/*.apk a/*.apk; do
+            echo "=== $f"; ls -l "$f"; sha256sum "$f"; "$B/apksigner" verify --verbose --print-certs "$f" | grep -E "Verified using|SHA-256 digest" | cut -c1-120
+            "$B/aapt2" dump badging "$f" | grep -E "^package|sdkVersion|targetSdk|uses-permission|^locales"
+            "$B/aapt2" dump xmltree --file AndroidManifest.xml "$f" | grep -iE "debuggable|allowBackup|fullBackup|dataExtraction|testOnly"
+          done
+          "$B/zipalign" -c -P 16 4 a/*.apk; echo "16 KB sayfa: $?"
+          for f in eski/*.apk a/*.apk; do echo "=== en büyükler $f"; unzip -lv "$f" | awk 'NR>3{print $3, $1, $NF}' | sort -rn | head -14; done
           mkdir ic; unzip -q -o a/*.apk -d ic
           echo "=== gizli kalıp (yalnız sayı)"
           for k in 'GOCSPX-' 'apps.googleusercontent.com' 'AIza' 'BEGIN PRIVATE KEY' 'BEGIN RSA PRIVATE' 'ghp_' 'aws_secret' 'xoxb-'; do
