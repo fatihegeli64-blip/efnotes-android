@@ -38,7 +38,7 @@ final class Kesif {
         s.dok("yeni-defter-acildi");
         float w = s.en, h = s.boy;
         for (int i = 0; i < 3; i++) { final int k = i; bir("cevir-ileri-" + k, () -> { s.kaydir(w * .8f, h * .5f, w * .25f, h * .5f, 180); SystemClock.sleep(900); }); }
-        for (String t : new String[]{"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Resim", "Ekle", "Ara"}) {
+        for (String t : new String[]{"Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Resim", "Ekle", "Ara"}) {
             ac(t);
             bir(t + "-ikinci", () -> s.dokunAd(t, 500));
             for (int i = 0; i < 3 && s.menuAcik(); i++) { s.geri(); SystemClock.sleep(500); }

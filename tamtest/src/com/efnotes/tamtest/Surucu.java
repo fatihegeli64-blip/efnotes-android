@@ -198,13 +198,16 @@ final class Surucu {
      * kalan yanı çubuk kayıp dönünce değişebildiği için orta, okunan sınırlardan çıkarılamaz.
      */
     static final java.util.Map<String, Integer> KALEM_ORTA = new java.util.HashMap<>();
-    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {270, 310, 354, 400, 446, 496}; for (int i = 0; i < a.length; i++) { KALEM_ORTA.put(a[i], x[i]); KALEM_ORTA.put(kalemAdi(a[i]), x[i]); } }
+    static { String[] a = {"Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {270, 311, 352, 397, 443, 489, 539}; for (int i = 0; i < a.length; i++) { KALEM_ORTA.put(a[i], x[i]); KALEM_ORTA.put(kalemAdi(a[i]), x[i]); } }
 
     private Dugum kalem(List<Dugum> l, Dugum d) {
         Integer x = d == null ? null : KALEM_ORTA.get(d.ad);
-        Dugum sy = null;
-        for (Dugum q : l) if (q.yazi.equals("Sayfalar") && q.r.top < 125) sy = q;
-        if (x == null || sy == null || Math.abs(sy.r.left - 153) > 3 || d.r.top > 60) return d;
+        Dugum sy = null, ku = null;
+        for (Dugum q : l) if (q.r.top < 125) { if (q.yazi.equals("Sayfalar")) sy = q; if (q.yazi.equals("Kütüphane")) ku = q; }
+        if (x == null || d.r.top > 60) return d;
+        // Tuvalin çubuğunda Sayfalar yoktur: kalemler onun yeri kadar soldan başlar.
+        if (sy == null && ku != null && ku.r.left < 60) x -= 106;
+        else if (sy == null || Math.abs(sy.r.left - 153) > 3) return d;
         if (d.x() != x) not("kalem-siniri", d.ad + " " + d.r.toShortString() + " okunan orta " + d.x() + " gerçek " + x);
         d.orta = x;
         return d;
@@ -214,7 +217,7 @@ final class Surucu {
     /** Kalemlerin çubukta yazan adı. Senaryolar onları eski adıyla çağırır; iki sürüm de sınanabilsin diye ikisi de tutar. */
     static String kalemAdi(String ad) {
         switch (ad) {
-            case "Kalem": return "Tükenmez kalem"; case "Kesik çizgi": return "Kurşun kalem"; case "Kaligrafi": return "Dolma kalem"; case "Hız": return "İnce uç"; case "Sivrilen": return "Keçeli kalem";
+            case "Kalem": return "Tükenmez kalem"; case "Kaligrafi": return "Dolma kalem"; case "Hız": return "İnce uç"; case "Sivrilen": return "Keçeli kalem";
             default: return ad;
         }
     }
@@ -222,7 +225,7 @@ final class Surucu {
     /** Çubuktaki düğmelerin altında yazan kısa adlar; ekranı okuyan servis yalnız bunları görür. */
     static final java.util.Map<String, String> KISA = new java.util.HashMap<>();
     static { String[] k = {"Stickerlar", "Sticker", "Boşluk ekle", "Boşluk", "Alıntı al", "Alıntı", "Geçici kalem", "Geçici", "Metin kutusu", "Kutu", "Kilit açık", "Kilit", "Kilitli", "Kilit"}; for (int i = 0; i < k.length; i += 2) KISA.put(k[i], k[i + 1]); }
-    static final java.util.Set<String> CUBUK = new HashSet<>(Arrays.asList("Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kilit", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Ekle", "Resim", "Geri al", "Yinele", "Ara", "Defter ayarları", "Kütüphane", "Sayfalar"));
+    static final java.util.Set<String> CUBUK = new HashSet<>(Arrays.asList("Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Kilit", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Ekle", "Resim", "Geri al", "Yinele", "Ara", "Defter ayarları", "Kütüphane", "Sayfalar"));
 
     /** Defterde çubuğun altında açık bir menü var mı: boş sayfada yazı taşıyan düğüm olmaz (yakınlık yüzdesi ve sayfa numarası dışında). */
     /** Menü sanılan şeyin ne olduğu: yanlış anlaşılırsa kayıttan görülsün. */

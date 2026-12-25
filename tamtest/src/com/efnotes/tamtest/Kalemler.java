@@ -10,12 +10,12 @@ import org.json.JSONObject;
 
 /**
  * Tükenmez, kurşun ve keçelinin izi: kalem ekrandayken görünen ile kalkınca sayfada kalan aynı mı, yazarken kareler ne tutuyor;
- * kurşunun kesik çizgisi, silgisi, kementi, yakınlaştırması, kaydedilip açılması ve tuvali.
+ * kurşunun silgisi, kementi, yakınlaştırması, kaydedilip açılması ve tuvali; yanındaki kesik çizginin boşlukları ve kendi ayarı.
  */
 final class Kalemler extends Ortak {
-    private static final String K = "Kucuk0", B = "kalemler", KURSUN = "Kesik çizgi";
-    /** Uygulamanın eski adları; çubukta "Tükenmez kalem", "Kurşun kalem", "Keçeli kalem". */
-    private static final String[][] KALEM = {{"Kalem", "tukenmez", "pen"}, {KURSUN, "kursun", "dashed"}, {"Sivrilen", "keceli", "taper"}};
+    private static final String K = "Kucuk0", B = "kalemler", KURSUN = "Kurşun kalem", KESIK = "Kesik çizgi";
+    /** Sürücünün adı, raporda adı, dosyada adı. Çubukta "Tükenmez kalem" ve "Keçeli kalem" yazar. */
+    private static final String[][] KALEM = {{"Kalem", "tukenmez", "pen"}, {KURSUN, "kursun", "pencil"}, {KESIK, "kesik", "dashed"}, {"Sivrilen", "keceli", "taper"}};
     private final Ek ek;
     private final Araclar arac;
     private final Temel t;
@@ -34,6 +34,7 @@ final class Kalemler extends Ortak {
         if (bolum.equals("hepsi") || bolum.contains("iz")) bolum("iz", this::iz);
         if (bolum.equals("hepsi") || bolum.contains("kursun")) bolum("kursun", this::kursun);
         if (bolum.equals("hepsi") || bolum.contains("tuval")) bolum("tuval", this::tuval);
+        if (bolum.equals("hepsi") || bolum.contains("yukselt")) bolum("yukselt", this::yukselt);
         if (bolum.contains("sure")) bolum("sure", this::sure);
         s.not("bellek", s.bellek());
     }
@@ -90,17 +91,22 @@ final class Kalemler extends Ortak {
         float[][] hep = java.util.Arrays.stream(yollar).flatMap(java.util.Arrays::stream).toArray(float[][]::new);
         Alan a = alan(hep, 14);
         Bitmap b0 = s.tamResim(); int[] bos = oku(b0, a); b0.recycle();
-        Bitmap[] c = new Bitmap[1];
+        int[][] c = new int[2][];
+        int[] kez = {0};
         for (int i = 0; i < yollar.length; i++) {
-            if (i == yollar.length - 1) s.kalkmadan = () -> { bekle(450); c[0] = s.tamResim(); };
+            if (i == yollar.length - 1) s.kalkmadan = () -> {
+                // Yavaş çizen emülatörde ekran geriden gelir: iki resim aynı olana kadar beklenir, kaçıncıda olduğu yazılır.
+                bekle(450);
+                for (; kez[0] < 8; kez[0]++) { Bitmap b = s.tamResim(); int[] p = oku(b, a); b.recycle(); boolean ayni = c[0] != null && java.util.Arrays.equals(p, c[0]); if (c[1] == null) c[1] = p; c[0] = p; if (ayni) break; bekle(300); }
+            };
             s.kalem(yollar[i], ms);
         }
         bekle(1600);
-        Bitmap b1 = s.tamResim(); int[] son = oku(b1, a), canli = oku(c[0], a); b1.recycle(); c[0].recycle();
+        Bitmap b1 = s.tamResim(); int[] son = oku(b1, a), canli = c[0]; b1.recycle();
         long[] mc = murekkep(bos, canli), ms1 = murekkep(bos, son);
         double oran = ms1[0] == 0 ? 0 : Math.round(mc[0] * 1000.0 / ms1[0]) / 1000.0;
         sakla(ad + "-yazarken", canli, a, 3); sakla(ad + "-sayfada", son, a, 3);
-        de(ad + "-yazarken-gorunur", mc[1] > 0 && oran > .9 && oran < 1.1, "oran", oran, "ayrilan", ayrilan(canli, son, ms1[1]), "yazarken", java.util.Arrays.toString(mc), "sayfada", java.util.Arrays.toString(ms1), "yol", s.sonYol);
+        de(ad + "-yazarken-gorunur", mc[1] > 0 && oran > .9 && oran < 1.1, "oran", oran, "ayrilan", ayrilan(canli, son, ms1[1]), "ilkResimde", ms1[0] == 0 ? 0 : Math.round(murekkep(bos, c[1])[0] * 1000.0 / ms1[0]) / 1000.0, "bekleme", kez[0], "yazarken", java.util.Arrays.toString(mc), "sayfada", java.util.Arrays.toString(ms1), "yol", s.sonYol);
         return ms1;
     }
 
@@ -114,10 +120,10 @@ final class Kalemler extends Ortak {
             for (int i = 0; i < KALEM.length; i++) {
                 if (arac.sec(KALEM[i][0]) == null) { de("cubukta-" + KALEM[i][1], false); continue; }
                 bekle(500);
-                float y = h * (.3f + .11f * i), x = yakin ? w * .28f : w * .55f;
+                float y = h * (.39f + .085f * i), x = yakin ? w * .28f : w * .55f;
                 canliSon(KALEM[i][1] + ek, new float[][][]{dalga(x, y, 44, 6, 22)}, 900);
                 // Birbirini kesen, ara verilmeden çizilen üç çizgi: hazırdaki çizgi, sonraki başlarken kaybolmaz ve kararmaz.
-                canliSon(KALEM[i][1] + ek + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, {{x, y + 70}, {x + 130, y + 70}}}, 260);
+                canliSon(KALEM[i][1] + ek + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, dalga(x, y + 70, 24, 5.5f, 9)}, 260);
             }
             s.resim("izler" + ek);
         }
@@ -126,8 +132,6 @@ final class Kalemler extends Ortak {
         bekle(2600);
         List<JSONObject> l = cizgiler();
         for (String[] k : KALEM) { int n = 0; for (JSONObject o : l) if (k[2].equals(o.optString("tool"))) n++; de("dosyada-" + k[1], n >= 8, "cizgi", n); }
-        int kur = 0; for (JSONObject o : l) if ("dashed".equals(o.optString("tool")) && o.optBoolean("pencil")) kur++;
-        de("dosyada-kursun-dokulu", kur >= 8, "cizgi", kur);
         sure();
     }
 
@@ -135,9 +139,9 @@ final class Kalemler extends Ortak {
         defterAc(); ileri(); bekle(1500);
         for (String[] k : KALEM) {
             sigdir(); bekle(900); arac.sec(k[0]); bekle(700);
-            for (int i = 0; i < 5; i++) { int j = i; t.olc("yazma-" + k[1], i, () -> { yaz(6, w * .56f, h * (.22f + .05f * j)); bekle(300); }); }
-            for (int i = 0; i < 3; i++) { int j = i; t.olc("uzun-" + k[1], i, () -> { s.kalem(sarmal(w * .74f, h * (.55f + .09f * j), 80, 8), 2600); bekle(500); }); }
-            t.olc("araliksiz-" + k[1], 0, () -> { for (int q = 0; q < 6; q++) yaz(6, w * .1f, h * (.25f + .06f * q)); bekle(1500); });
+            for (int i = 0; i < 5; i++) { int j = i; t.olc("yazma-" + k[1], i, () -> { yaz(6, w * .56f, h * (.39f + .03f * j)); bekle(300); }); }
+            for (int i = 0; i < 3; i++) { int j = i; t.olc("uzun-" + k[1], i, () -> { s.kalem(sarmal(w * .74f, h * (.57f + .06f * j), 60, 8), 2600); bekle(500); }); }
+            t.olc("araliksiz-" + k[1], 0, () -> { for (int q = 0; q < 6; q++) yaz(6, w * .1f, h * (.39f + .05f * q)); bekle(1500); });
             for (int i = 0; i < 3; i++) t.olc("yakinlastirma-" + k[1], i, () -> { s.kistir(w / 2, h * .5f, 90, 330, .3, .3, 20, 30, 1000); s.kistir(w / 2, h * .5f, 330, 90, .3, .3, -20, -30, 1000); bekle(900); });
             sigdir(); yakin(); bekle(900);
             for (int i = 0; i < 4; i++) { int j = i; t.olc("yakinken-" + k[1], i, () -> { yaz(6, w * .3f, h * (.3f + .07f * j)); bekle(300); }); }
@@ -169,44 +173,51 @@ final class Kalemler extends Ortak {
 
     private void menuKapat() { for (int i = 0; i < 5 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); } }
 
-    private void menu(String ad) { menuKapat(); arac.sec(ad); Surucu.Dugum d = s.cubukta(ad); if (d != null) s.dokun(d.x(), d.y()); bekle(900); }
+    /** Kalemin menüsü, ayarları açık: menü renklerle gelir, gerisi "Ayarlar" düğmesinin arkasındadır. */
+    private void menu(String ad) {
+        menuKapat(); arac.sec(ad); Surucu.Dugum d = s.cubukta(ad); if (d != null) s.dokun(d.x(), d.y()); bekle(900);
+        if (satir("Kalınlık") == null) { Surucu.Dugum a = satir("Ayarlar"); if (a != null) { s.dokun(a.x(), a.y()); bekle(700); } }
+    }
 
     /** Açık menüdeki satır; çubuktaki aynı adlı düğme değil. */
     private Surucu.Dugum satir(String ad) { return s.bul(d -> d.r.top > 125 && (d.yazi.equals(ad) || d.ad.equals(ad))); }
 
+    /** Yolun geçtiği şeritte mürekkepliden boşa, boştan mürekkepliye kaç geçiş var. */
+    private int gecis(int[] bos, int[] dolu, Alan a) {
+        int n = 0; boolean once = false;
+        for (int i = 0; i < a.en; i++) { boolean m = false; for (int j = 0; j < a.boy; j++) if (isik(bos[j * a.en + i]) - isik(dolu[j * a.en + i]) > 60) m = true; if (m != once) n++; once = m; }
+        return n;
+    }
+
+    /** Uçları neredeyse düz, ortası az kıvrık: basılı beklenince şekle dönmez. */
+    private static float[][] hafif(float x, float y) { return dalga(x, y, 48, 6, 5); }
+
     private void kursun() {
         defterAc(); sigdir(); ileri(); bekle(1800);
         menu(KURSUN); s.dok("kursun-menusu");
-        de("menude-kesik-cizgi-ve-basinc", satir("Kesik çizgi") != null && satir("Basınç") != null && satir("Boşluk") == null);
-        menuKapat();
-        float x = w * .56f, y = h * .3f;
-        float[][] duz = {{x, y}, {x + 280, y}};
-        long[] kur = canliSon("duz-kursun", new float[][][]{duz}, 700);
-
-        // Kesik çizgi açılınca eskisi gibi: boşluklu, dosyada kurşun diye yazılmaz.
-        menu(KURSUN);
-        Surucu.Dugum a = satir("Kesik çizgi");
-        if (a != null) { s.dokun(a.x(), a.y()); bekle(700); }
-        s.dok("kesik-cizgi-acik");
-        de("kesik-cizgi-acilir", satir("Boşluk") != null && satir("Basınç") == null);
+        de("kursun-menusu", satir("Basınç") != null && satir("Kesik çizgi") == null && satir("Boşluk") == null);
         menuKapat(); arac.sec(KURSUN); bekle(500);
-        float[][] kes = {{x, y + 60}, {x + 280, y + 60}};
+        float x = w * .56f, y = h * .41f;
+        canliSon("hafif-kursun", new float[][][]{hafif(x, y)}, 700);
+
+        // Kesik çizgi kendi kalemi: boşluklu, menüsünde çizgi ve boşluk, dosyada eskisi gibi.
+        menu(KESIK); s.dok("kesik-menusu");
+        de("kesik-menusu", satir("Boşluk") != null && satir("Çizgi") != null && satir("Basınç") == null);
+        // Rengi yalnız kendisinin: kurşun etkilenmez.
+        s.dokunAd("Mor", 1500); bekle(500); s.resim("kesik-mor"); menuKapat(); arac.sec(KESIK); bekle(500);
+        float[][] kes = hafif(x, y + 60);
         Alan ka = alan(kes, 10);
         Bitmap b0 = s.tamResim(); int[] bos = oku(b0, ka); b0.recycle();
-        canliSon("duz-kesik", new float[][][]{kes}, 700);
+        canliSon("hafif-kesik", new float[][][]{kes}, 700);
         Bitmap b1 = s.tamResim(); int[] dolu = oku(b1, ka); b1.recycle();
-        int gecis = 0; boolean once = false;
-        for (int i = 0; i < ka.en; i++) { boolean m = false; for (int j = 0; j < ka.boy; j++) if (isik(bos[j * ka.en + i]) - isik(dolu[j * ka.en + i]) > 60) m = true; if (m != once) gecis++; once = m; }
+        int gecis = gecis(bos, dolu, ka);
         bekle(2600);
         List<JSONObject> l = cizgiler();
         JSONObject son = l.isEmpty() ? new JSONObject() : l.get(l.size() - 1), onceki = l.size() < 2 ? new JSONObject() : l.get(l.size() - 2);
         de("kesik-cizgi-bosluklu", gecis >= 12, "gecis", gecis);
-        de("dosyada-ayrilir", "dashed".equals(son.optString("tool")) && !son.has("pencil") && son.has("dash_length") && onceki.optBoolean("pencil"), "son", kisa(son), "onceki", kisa(onceki));
-        menu(KURSUN);
-        a = satir("Kesik çizgi"); if (a != null) { s.dokun(a.x(), a.y()); bekle(700); }
-        de("kesik-cizgi-kapanir", satir("Boşluk") == null && satir("Basınç") != null);
+        de("dosyada-ayrilir", "dashed".equals(son.optString("tool")) && ayar(son).has("dash_length") && "pencil".equals(onceki.optString("tool")) && !ayar(onceki).has("dash_length"), "son", kisa(son), "onceki", kisa(onceki));
         // Renk: kurşun boya gibi.
-        s.dokunAd("Mavi", 1500); bekle(500); menuKapat(); arac.sec(KURSUN); bekle(400);
+        menu(KURSUN); s.dokunAd("Mavi", 1500); bekle(500); menuKapat(); arac.sec(KURSUN); bekle(400);
         canliSon("mavi-kursun", new float[][][]{dalga(x, y + 130, 44, 6, 22)}, 900);
         s.resim("kursun-kesik-mavi");
 
@@ -241,11 +252,12 @@ final class Kalemler extends Ortak {
         kapat(); bekle(1500); ac(K); bekle(1800); panel(false); bekle(800);
         s.resim("yeniden-acildi");
         List<JSONObject> l2 = cizgiler();
-        int k1 = 0, k2 = 0; for (JSONObject o : cizgiler()) if (o.optBoolean("pencil")) k1++; for (JSONObject o : l2) if ("dashed".equals(o.optString("tool")) && !o.has("pencil")) k2++;
-        de("kapatip-acinca", l2.size() == sayi && k1 > 0 && k2 == 1, "cizgi", l2.size(), "kursun", k1, "kesik", k2);
+        int k1 = 0, k2 = 0; for (JSONObject o : l2) { if ("pencil".equals(o.optString("tool"))) k1++; if ("dashed".equals(o.optString("tool"))) k2++; }
+        de("kapatip-acinca", l2.size() == sayi && k1 == 2 && k2 == 1, "cizgi", l2.size(), "kursun", k1, "kesik", k2);
         // Uygulama baştan başlayınca ayar durur.
         s.baslat(true); acik = null; kitaplikBekle(15000); bekle(1200); defterAc();
-        menu(KURSUN); de("ayar-durur", satir("Boşluk") == null && satir("Basınç") != null); menuKapat();
+        menu(KURSUN); de("ayar-durur-kursun", satir("Boşluk") == null && satir("Basınç") != null); s.dok("kursun-ayar-durur");
+        menu(KESIK); de("ayar-durur-kesik", satir("Boşluk") != null && satir("Basınç") == null); s.dok("kesik-ayar-durur"); menuKapat();
         // Keçelinin menüsü: sona doğru incelme kapalı gelir, açılınca ucu ayarlanır.
         menu("Sivrilen"); s.dok("keceli-menusu");
         Surucu.Dugum in = satir("Sona doğru incelsin");
@@ -260,6 +272,51 @@ final class Kalemler extends Ortak {
 
     private static String kisa(JSONObject o) { StringBuilder b = new StringBuilder(); for (java.util.Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); String v = String.valueOf(o.opt(k)); b.append(k).append('=').append(v.length() > 24 ? "…" : v).append(' '); } return b.toString(); }
 
+    private static JSONObject ayar(JSONObject cizgi) { JSONObject o = cizgi.optJSONObject("config"); return o == null ? new JSONObject() : o; }
+
+    // ---- önceki sürümden gelen ayar ----
+
+    /** Önceki sürümün ayar dosyası: kurşun yok, yerini tutan kesik çizgi kırmızı ve kalın, keçeli sona doğru ince, elde kesik çizgi. */
+    private boolean eskiAyar() {
+        s.sh("am force-stop " + Surucu.PKT); acik = null; bekle(400);
+        try {
+            JSONObject o = new JSONObject(s.sh("su 0 cat " + Ayarlar.DOSYA)), t = o.getJSONObject("tools");
+            t.remove("pencil");
+            for (java.util.Iterator<String> i = t.keys(); i.hasNext(); ) t.getJSONObject(i.next()).remove("pen_set");
+            t.getJSONObject("dashed").put("base_width", 6.0).put("color_override", new JSONArray("[200,30,40,255]"));
+            t.getJSONObject("taper").put("base_width", 4.0).put("pressure_min_factor", .45).put("taper_enabled", true);
+            for (String k : new String[]{"toolbar_layout", "canvas_toolbar_layout"}) {
+                JSONArray b = o.getJSONObject(k).getJSONArray("sections");
+                for (int i = 0; i < b.length(); i++) for (int j = b.getJSONArray(i).length() - 1; j >= 0; j--) if ("pencil".equals(b.getJSONArray(i).getJSONObject(j).optString("id"))) b.getJSONArray(i).remove(j);
+            }
+            o.put("efnotes_layout", 2).put("last_tool", "dashed");
+            s.dosya("ayar-eski.json", o.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            s.sh("su 0 cp /data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/ayar-eski.json " + Ayarlar.DOSYA);
+            return new JSONObject(s.sh("su 0 cat " + Ayarlar.DOSYA)).getInt("efnotes_layout") == 2;
+        } catch (Exception e) { s.not("eski-ayar-yazilamadi", e.toString()); return false; }
+    }
+
+    private void yukselt() {
+        de("eski-ayar-yazildi", eskiAyar());
+        s.baslat(true); kitaplikBekle(15000); bekle(1200); defterAc(); sigdir(); ileri(); bekle(1800);
+        s.dok("yukseltilmis-cubuk");
+        List<String> sira = new ArrayList<>();
+        for (Surucu.Dugum d : s.ekran()) if (d.r.top < 125 && Surucu.KALEMLER.contains(d.ad)) sira.add(d.ad);
+        int k = sira.indexOf(KURSUN), c = sira.indexOf(KESIK);
+        de("cubukta-yan-yana", k == 1 && c == 2, "sira", sira.toString());
+        float x = w * .56f, y = h * .42f;
+        // Elde kalan kalem kurşundur, eski rengi ve kalınlığıyla; kesik çizgi de aynı ayarla yanında durur.
+        s.kalem(hafif(x, y), 700); bekle(600);
+        arac.sec(KESIK); bekle(400); s.kalem(hafif(x, y + 70), 700); bekle(600);
+        arac.sec("Sivrilen"); bekle(400); s.kalem(hafif(x, y + 140), 700); bekle(2800);
+        s.resim("yukseltilmis-izler");
+        List<JSONObject> l = cizgiler(); int n = l.size();
+        JSONObject a = n < 3 ? new JSONObject() : l.get(n - 3), b = n < 3 ? new JSONObject() : l.get(n - 2), e = n < 3 ? new JSONObject() : l.get(n - 1);
+        de("elde-kursun", "pencil".equals(a.optString("tool")) && ayar(a).optDouble("base_width") == 6.0 && String.valueOf(ayar(a).opt("rgba")).startsWith("[200,30,40") && ayar(a).optBoolean("pressure_enabled"), "cizgi", ayar(a).toString());
+        de("kesik-eskisi-gibi", "dashed".equals(b.optString("tool")) && ayar(b).optDouble("base_width") == 6.0 && !ayar(b).optBoolean("pressure_enabled") && ayar(b).has("dash_gap"), "cizgi", ayar(b).toString());
+        de("keceli-duz", "taper".equals(e.optString("tool")) && ayar(e).optDouble("base_width") == 5.0 && !ayar(e).optBoolean("taper_enabled"), "cizgi", ayar(e).toString());
+    }
+
     // ---- tuval ----
 
     private void tuval() {
@@ -268,17 +325,17 @@ final class Kalemler extends Ortak {
         for (int i = 0; i < KALEM.length; i++) {
             if (arac.sec(KALEM[i][0]) == null) { de("tuvalde-" + KALEM[i][1], false); continue; }
             bekle(500);
-            float y = h * (.25f + .13f * i), x = w * .3f;
+            float y = h * (.2f + .1f * i), x = w * .3f;
             canliSon("tuval-" + KALEM[i][1], new float[][][]{dalga(x, y, 44, 6, 22)}, 900);
-            canliSon("tuval-" + KALEM[i][1] + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, {{x, y + 70}, {x + 130, y + 70}}}, 260);
+            canliSon("tuval-" + KALEM[i][1] + "-ust-uste", new float[][][]{{{x + 10, y + 50}, {x + 110, y + 90}}, {{x + 110, y + 50}, {x + 10, y + 90}}, dalga(x, y + 70, 24, 5.5f, 9)}, 260);
         }
         s.resim("tuval-izler");
         t.defter = "tuval";
         for (int i = 0; i < KALEM.length; i++) {
-            String[] k = KALEM[i]; float yy = h * (.62f + .06f * i);
+            String[] k = KALEM[i]; float yy = h * (.61f + .045f * i);
             arac.sec(k[0]); bekle(600);
             for (int j = 0; j < 4; j++) { int q = j; t.olc("tuval-yazma-" + k[1], j, () -> { yaz(6, w * .1f + q * 60, yy); bekle(300); }); }
-            t.olc("tuval-uzun-" + k[1], 0, () -> { s.kalem(sarmal(w * (.2f + .25f * i(k)), h * .86f, 60, 8), 2600); bekle(500); });
+            t.olc("tuval-uzun-" + k[1], 0, () -> { s.kalem(sarmal(w * (.14f + .22f * i(k)), h * .86f, 60, 8), 2600); bekle(500); });
         }
         for (int i = 0; i < 4; i++) t.olc("tuval-yakinlastirma", i, () -> { s.kistir(w / 2, h * .4f, 90, 330, .3, .3, 20, 30, 1000); s.kistir(w / 2, h * .4f, 330, 90, .3, .3, -20, -30, 1000); bekle(900); });
         s.kistir(w * .4f, h * .4f, 90, 330, .3, .3, 0, 0, 700); bekle(1500); s.resim("tuval-yakin");

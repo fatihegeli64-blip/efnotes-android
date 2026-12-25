@@ -10,7 +10,7 @@ final class Araclar extends Ortak {
     Araclar(Surucu s) { super(s); }
 
     static final String K = "Kucuk0";
-    static final String[][] KALEMLER = {{"Kalem", "stroke:pen"}, {"Kesik çizgi", "stroke:dashed"}, {"Kaligrafi", "stroke:calligraphy"}, {"Hız", "stroke:speed"}, {"Sivrilen", "stroke:taper"}, {"Fosforlu kalem", "stroke:highlighter"}};
+    static final String[][] KALEMLER = {{"Kalem", "stroke:pen"}, {"Kurşun kalem", "stroke:pencil"}, {"Kesik çizgi", "stroke:dashed"}, {"Kaligrafi", "stroke:calligraphy"}, {"Hız", "stroke:speed"}, {"Sivrilen", "stroke:taper"}, {"Fosforlu kalem", "stroke:highlighter"}};
 
     boolean menuAcik() { return s.menuAcik(); }
 
