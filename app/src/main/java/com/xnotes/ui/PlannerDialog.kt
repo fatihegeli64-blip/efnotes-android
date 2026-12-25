@@ -1,7 +1,5 @@
 package com.xnotes.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,13 +185,12 @@ private val CREAM = Rgba(0xFB, 0xF7, 0xEE)
 @Composable
 private fun SamplePicture(spec: PlannerPdf.Spec, which: Sample, label: String, w: Dp, h: Dp) {
     val px = thumbPx(w)
-    val landed = LocalWindowLanded.current
+    val window = LocalWindowParts.current
     val picture by produceState<ImageBitmap?>(null, spec, which, px) {
-        awaitLanded(landed)
+        window.up()
         value = withContext(Dispatchers.Default) { runCatching { PlannerPdf.sample(spec, which, px).asImageBitmap() }.getOrNull() } ?: value
     }
-    val shown by animateFloatAsState(if (picture != null) 1f else 0f, tween(180), label = "sample")
     Box(Modifier.size(w, h)) {
-        picture?.let { Image(it, contentDescription = label, Modifier.size(w, h), contentScale = ContentScale.Crop, alpha = shown) }
+        picture?.let { Image(it, contentDescription = label, Modifier.size(w, h), contentScale = ContentScale.Crop) }
     }
 }

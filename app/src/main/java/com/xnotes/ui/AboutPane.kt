@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -94,7 +95,7 @@ fun AboutPane(onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
     ScreenHeader(stringResource(R.string.about), leading = { WindowClose(onClose) })
     Column(
-        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+        Modifier.weight(1f).fillMaxWidth().wrapContentHeight().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(

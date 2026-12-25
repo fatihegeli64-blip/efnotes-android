@@ -171,7 +171,7 @@ internal fun SyncPane(editor: Editor, onClose: () -> Unit, live: Boolean = true)
                 }
             }
             if (!s.connected) {
-                NotConnected(s, connect, Modifier.fillMaxWidth().heightIn(min = 320.dp))
+                NotConnected(s, connect, Modifier.weight(1f).fillMaxWidth())
             } else {
                 // Worked out again when a list changes, not on every step of a transfer.
                 val rows = remember(s.queue, s.waiting, s.behind, s.transfers.keys) { queueRows(s) }

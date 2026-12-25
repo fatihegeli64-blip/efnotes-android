@@ -85,7 +85,7 @@ import kotlin.math.roundToInt
  * the zoom and the toggles reached for while writing.
  */
 
-private enum class NotePage(val depth: Int) { HOME(0), STYLES(1), MARGINS(1), VIEW(1), CUSTOMIZE(2), FILTERS(2) }
+private enum class NotePage { HOME, STYLES, MARGINS, VIEW, CUSTOMIZE, FILTERS }
 
 /** The gear and its panel; [onOpenChange] hears it open and shut, as the reading islands must to stay up meanwhile. */
 @Composable
@@ -140,7 +140,7 @@ private fun NotePanel(
         if (page == NotePage.HOME) visit++
         page = to
     }
-    PanelPages(page, { it.depth }) { p ->
+    PanelPages(page) { p ->
         when (p) {
             NotePage.HOME -> HomePage(editor, fullscreen, onToggleFullscreen, ::go, close)
             NotePage.STYLES -> StylesPage(editor, styles, onImportTemplate, onBack = { page = NotePage.HOME }, onCustomize = { page = NotePage.CUSTOMIZE })

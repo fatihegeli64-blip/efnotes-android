@@ -238,10 +238,10 @@ internal fun thumbPx(width: Dp): Int = with(LocalDensity.current) { width.toPx()
 /** [spec] drawn off the main thread, straight from [TemplateThumbs] when it is there already. */
 @Composable
 internal fun rememberTemplateThumb(t: Template, spec: TemplateThumbs.Spec, keep: Boolean): ImageBitmap? {
-    val landed = LocalWindowLanded.current
+    val window = LocalWindowParts.current
     val state = produceState(if (keep) TemplateThumbs.cached(spec) else null, spec) {
         value = (if (keep) TemplateThumbs.cached(spec) else null) ?: run {
-            awaitLanded(landed)
+            window.up()
             withContext(Dispatchers.Default) { TemplateThumbs.render(t, spec, keep) }
         }
     }

@@ -2,16 +2,6 @@ package com.xnotes.ui
 
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.ExperimentalTransitionApi
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
@@ -75,19 +65,18 @@ import com.xnotes.ui.glass.LocalMenuMark
 import com.xnotes.ui.glass.MenuHost
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.sqrt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /*
  * Efnotes: short business is done in a window in the middle of the screen, with the library or the note
- * still there behind it: Settings, Cloud, Trash and About in a small one as high as what it holds, making a
+ * still there behind it: Settings, Cloud, Trash and About in a small one of one size whatever it holds, making a
  * notebook, a planner or stickers in a large one. A tap beside it, its ✕ and Back all close it.
  */
 
-/** The most room a small window takes. */
+/** The room a small window takes, less where the screen has less. */
 private val WINDOW_W = 540.dp
 private val WINDOW_H = 956.dp
 
@@ -97,31 +86,24 @@ private val SHEET_WIDE = 1000.dp
 private val SHEET_H = 1050.dp
 private val SHEET_FROM = 600.dp
 
-/** Whether the [TaskWindow] this is read in is done opening; true outside of one. */
-internal val LocalWindowLanded = staticCompositionLocalOf<() -> Boolean> { { true } }
+/** How far a [TaskWindow] laid out in parts has come. It stays out of sight until [laid], so it is never seen half made. */
+internal class WindowParts(laid: Boolean) {
+    var laid by mutableStateOf(laid)
 
-/** Waits for the window to be done opening ([LocalWindowLanded]), so what is drawn for it never competes with its motion. */
-internal suspend fun awaitLanded(landed: () -> Boolean) { if (!landed()) snapshotFlow(landed).first { it } }
-
-/**
- * How far a [TaskWindow] laid out in parts has come. It stays out of sight until [laid], so the work of making it
- * is over before anything moves and its motion never skips.
- */
-internal class WindowParts(laid: Boolean) { var laid by mutableStateOf(laid) }
+    /** Waits for the window to be up, so what is drawn for it never holds it back. */
+    suspend fun up() { if (!laid) snapshotFlow { laid }.first { it } }
+}
 
 internal val LocalWindowParts = staticCompositionLocalOf { WindowParts(true) }
 
 /** The longest a window waits for its parts, however slow the device. */
 private const val PARTS_WAIT_MS = 500L
 
-/** How faint a window is while it waits: too faint to be seen, yet drawn, so its letters and shapes are ready as it starts to move. */
+/** How faint a window is while it waits: too faint to be seen, yet drawn, so its letters and shapes are ready as it comes up. */
 private const val UNSEEN = 0.004f
 
 /** How dark the screen behind a window goes. */
 private const val SCRIM = 0.32f
-
-/** What a window grows from as it opens. */
-private const val GROWS_FROM = 0.94f
 
 /** The desk's own wash, bounded and lifted: a window's surface, for cards to stand on. */
 @Composable
@@ -168,36 +150,28 @@ private val SHADE_RING = Color.Black.copy(alpha = 0.0105f)
 /** Takes the taps meant for nothing on a surface laid over others, so they never reach what lies behind it. */
 internal fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
-/** A small window over everything in its box while [open], [content] in it as high as it is. */
+/** A small window over everything in its box while [open]. It keeps one size, whatever its [content]. */
 @Composable
 internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
+    if (!open) return
     val beside = Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
-    AnimatedVisibility(open, enter = fadeIn(Motion.medium()), exit = fadeOut(Motion.medium(out = true))) {
-        Box(beside.background(Color.Black.copy(alpha = SCRIM)))
-    }
-    AnimatedVisibility(
-        open,
-        enter = fadeIn(Motion.small()) + scaleIn(Motion.medium(), GROWS_FROM),
-        exit = fadeOut(Motion.medium(out = true)) + scaleOut(Motion.medium(out = true), 0.97f),
-    ) {
-        BackHandler(enabled = open, onBack = onClose)
-        // Its menus open over it, not over what is behind it.
-        val view = LocalView.current
-        val menus = remember(view) { GlassMenus(view) }
-        BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
-            val margin = if (maxWidth >= SHEET_FROM) 24.dp else 12.dp
-            // The layer its menus open in lies over all of this and lets a touch by only to what lies here
-            // with it, so a tap beside the window is taken here as well.
-            Box(beside.clearAndSetSemantics { })
-            Box(
-                Modifier.padding(horizontal = margin).widthIn(max = WINDOW_W).fillMaxWidth()
-                    .heightIn(max = minOf(maxHeight - margin * 2, WINDOW_H))
-                    .windowSheet().solid()
-                    .animateContentSize(Motion.medium())
-                    .padding(horizontal = 16.dp),
-            ) { CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
-            GlassMenuLayer(menus)
-        }
+    Box(beside.background(Color.Black.copy(alpha = SCRIM)))
+    BackHandler(onBack = onClose)
+    // Its menus open over it, not over what is behind it.
+    val view = LocalView.current
+    val menus = remember(view) { GlassMenus(view) }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
+        val margin = if (maxWidth >= SHEET_FROM) 24.dp else 12.dp
+        // The layer its menus open in lies over all of this and lets a touch by only to what lies here
+        // with it, so a tap beside the window is taken here as well.
+        Box(beside.clearAndSetSemantics { })
+        Box(
+            Modifier.padding(horizontal = margin).widthIn(max = WINDOW_W).fillMaxWidth()
+                .height(minOf(maxHeight - margin * 2, WINDOW_H))
+                .windowSheet().solid()
+                .padding(horizontal = 16.dp),
+        ) { CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
+        GlassMenuLayer(menus)
     }
 }
 
@@ -205,64 +179,47 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
 @Composable
 internal fun WindowClose(onClose: () -> Unit) = HeaderButton(XnotesIcons.close, stringResource(R.string.lbl_close), onClick = onClose)
 
-/** How high a list with nothing in it to show leaves a window. */
-internal val BARE_HEIGHT = 340.dp
-
 /**
  * A task's window: a large sheet over the screen, or, wherever the sheet would not fit, the screen itself, its
  * system bars hidden when the app hides them. [content] is handed what closes it.
  * Without [closeBeside] a tap beside the sheet does nothing, so what was made in it is not lost to a stray touch.
- * [inParts], it opens once its content says all of it is laid out ([LocalWindowParts]).
+ * [inParts], it shows once its content says all of it is laid out ([LocalWindowParts]).
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalTransitionApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, closeBeside: Boolean = true, inParts: Boolean = false, content: @Composable (close: () -> Unit) -> Unit) {
     val parts = remember { WindowParts(!inParts) }
-    val up = remember { MutableTransitionState(false).apply { targetState = parts.laid } }
-    var leaving by remember { mutableStateOf(false) }
     val may by rememberUpdatedState(closeEnabled)
-    val leave = { if (may) { leaving = true; up.targetState = false } }
     val gone by rememberUpdatedState(onDismiss)
-    LaunchedEffect(Unit) {
-        withTimeoutOrNull(PARTS_WAIT_MS) { snapshotFlow { parts.laid }.first { it } }
-        if (!leaving) up.targetState = true
-    }
-    LaunchedEffect(leaving, up.isIdle, up.currentState) { if (leaving && up.isIdle && !up.currentState) gone() }
-    val landed = remember { { up.isIdle && up.currentState } }
-    val t = rememberTransition(up, label = "task")
-    val seen by t.animateFloat({ if (targetState) Motion.small() else Motion.medium(out = true) }, label = "seen") { if (it) 1f else 0f }
-    val grown by t.animateFloat({ Motion.medium(out = !targetState) }, label = "grown") { if (it) 1f else 0f }
+    val leave = { if (may) gone() }
+    LaunchedEffect(Unit) { delay(PARTS_WAIT_MS); parts.laid = true }
+    val sight = Modifier.graphicsLayer { alpha = if (parts.laid) 1f else UNSEEN }
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MatchActivityWindow()
         OwnMotion()
-        CompositionLocalProvider(LocalWindowLanded provides landed, LocalWindowParts provides parts) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalWindowParts provides parts) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (maxWidth < SHEET_FROM) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.coerceAtLeast(UNSEEN); translationY = (1f - grown) * 24.dp.toPx() }) { content(leave) }
+                Box(Modifier.fillMaxSize().then(sight)) { content(leave) }
                 return@BoxWithConstraints
             }
             // While something is being typed a tap beside the sheet only ends that.
             val typing by rememberUpdatedState(WindowInsets.isImeVisible)
             val focus = LocalFocusManager.current
             Box(
-                Modifier.fillMaxSize().graphicsLayer { alpha = seen }.background(Color.Black.copy(alpha = SCRIM))
+                Modifier.fillMaxSize().then(sight).background(Color.Black.copy(alpha = SCRIM))
                     .clickable(remember { MutableInteractionSource() }, indication = null) { if (typing) focus.clearFocus() else if (closeBeside) leave() },
             )
             Box(
                 Modifier.windowInsetsPadding(WindowInsets.systemBars).padding(24.dp)
                     .size(if (maxWidth > maxHeight) SHEET_WIDE else SHEET_W, SHEET_H)
-                    .graphicsLayer {
-                        alpha = seen.coerceAtLeast(UNSEEN)
-                        val s = GROWS_FROM + (1f - GROWS_FROM) * grown
-                        scaleX = s
-                        scaleY = s
-                    }
+                    .then(sight)
                     .windowSheet().solid(),
             ) { content(leave) }
         } } }
     }
 }
 
-/** The dialog's window neither dims what is behind it nor moves by itself: [TaskWindow] does both. */
+/** The dialog's window neither dims what is behind it nor moves by itself: [TaskWindow] dims it, and simply stands there. */
 @Composable
 private fun OwnMotion() {
     val view = LocalView.current

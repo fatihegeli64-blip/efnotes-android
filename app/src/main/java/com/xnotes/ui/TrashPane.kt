@@ -121,14 +121,14 @@ internal fun TrashPane(editor: Editor, onClose: () -> Unit) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth >= 720.dp
             val list = items
             when {
-                root == null -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.trash_no_root)) }
-                list == null -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.loading)) }
-                list.isEmpty() -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.trash_empty), EmptyArt.TRASH) }
-                shown.isEmpty() -> Box(Modifier.height(BARE_HEIGHT)) { EmptyPane(stringResource(R.string.trash_no_match, query.trim())) }
+                root == null -> EmptyPane(stringResource(R.string.trash_no_root))
+                list == null -> EmptyPane(stringResource(R.string.loading))
+                list.isEmpty() -> EmptyPane(stringResource(R.string.trash_empty), EmptyArt.TRASH)
+                shown.isEmpty() -> EmptyPane(stringResource(R.string.trash_no_match, query.trim()))
                 else -> Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().height(36.dp).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         TrashHead(stringResource(R.string.sort_name), Modifier.weight(1f).padding(start = 54.dp))

@@ -2,14 +2,6 @@ package com.xnotes.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.text.BasicTextField
@@ -30,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -59,8 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
@@ -81,7 +72,6 @@ import com.xnotes.settings.Preferences
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 
@@ -190,7 +180,7 @@ private val PAGE_MAX = 720.dp
 
 /**
  * Preferences: the categories, with search over them, beside the chosen category's page. Narrow
- * (the tray's sheet, a phone) shows the list first, and a category's page slides in over it.
+ * (the tray's sheet, a phone) shows the list first, and a category's page takes its place.
  * Edits apply live, each pushed straight to the [Editor] and saved.
  */
 @Composable
@@ -222,43 +212,31 @@ fun PreferencesPane(
     LaunchedEffect(Unit) { readDeskPictures(context, editor.preferences.deskStyle) }
 
     val leading = @Composable { WindowClose(onClose) }
-    val held = remember { PaneHeight() }
+    // The list is found again where it was left.
+    val listAt = rememberScrollState()
 
-    Box(Modifier.fillMaxWidth().onSizeChanged { held.px = it.height }.pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
         BackHandler(enabled = query.isNotEmpty()) { query = "" }
         BackHandler(enabled = query.isEmpty() && category != null) { if (sub != null) sub = null else category = null }
-        // Each screen keeps the page it shows while it slides away, so the list never flashes into a leaving page.
-        val screen = if (query.isNotBlank() || category == null) null to null else category to sub
-        fun depth(at: Pair<PrefCategory?, PrefSub?>) = when { at.first == null -> 0; at.second == null -> 1; else -> 2 }
-        AnimatedContent(
-            targetState = screen,
-            transitionSpec = {
-                val dir = if (depth(targetState) >= depth(initialState)) 1 else -1
-                // The window sizes itself to the page, so the pages take their own size at once.
-                (slideInHorizontally(Motion.medium()) { w -> dir * w / 6 } + fadeIn(Motion.medium())) togetherWith
-                    (slideOutHorizontally(Motion.medium()) { w -> -dir * w / 6 } + fadeOut(Motion.small())) using SizeTransform(clip = false) { _, _ -> snap() }
-            },
-            label = "prefsPage",
-        ) { (c, p) ->
-            if (c == null) {
-                Column(Modifier.fillMaxWidth()) {
-                    ScreenHeader(stringResource(R.string.preferences), leading)
-                    SearchField(query) { query = it }
-                    if (query.isNotBlank()) {
-                        PrefScroll("search") { SearchResults(s, query.trim()) }
-                    } else {
-                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                            PREF_PARTS.forEachIndexed { i, (name, cats) ->
-                                PrefCaption(stringResource(name), top = if (i == 0) 10.dp else 20.dp)
-                                PrefCard(cats.map { cat -> navItem(stringResource(cat.title), stringResource(cat.subtitle), cat.icon) { s.open(cat, null) } })
-                            }
-                            Spacer(Modifier.height(24.dp))
+        val c = category
+        if (query.isNotBlank() || c == null) {
+            Column(Modifier.fillMaxWidth()) {
+                ScreenHeader(stringResource(R.string.preferences), leading)
+                SearchField(query) { query = it }
+                if (query.isNotBlank()) {
+                    PrefScroll("search") { SearchResults(s, query.trim()) }
+                } else {
+                    Column(Modifier.weight(1f).verticalScroll(listAt)) {
+                        PREF_PARTS.forEachIndexed { i, (name, cats) ->
+                            PrefCaption(stringResource(name), top = if (i == 0) 10.dp else 20.dp)
+                            PrefCard(cats.map { cat -> navItem(stringResource(cat.title), stringResource(cat.subtitle), cat.icon) { s.open(cat, null) } })
                         }
+                        Spacer(Modifier.height(24.dp))
                     }
                 }
-            } else {
-                PageContent(s, c, p, held, onBack = { if (sub != null) sub = null else category = null })
             }
+        } else {
+            key(c, sub) { PageContent(s, c, sub, onBack = { if (sub != null) sub = null else category = null }) }
         }
     }
 }
@@ -293,14 +271,14 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 
 /** A page's scrolling column, its cards held to [PAGE_MAX]; [id] gives each page its own scroll. */
 @Composable
-private fun PrefScroll(id: Any, high: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val narrow = maxWidth < 520.dp
         val scroll = key(id) { rememberScrollState() }
         CompositionLocalProvider(LocalPrefNarrow provides narrow) {
             Column(
                 // Ending at the keyboard's edge scrolls a focused field up out from under it.
-                Modifier.fillMaxWidth().imePadding().then(high).verticalScroll(scroll),
+                Modifier.fillMaxWidth().imePadding().verticalScroll(scroll),
             ) {
                 Column(Modifier.widthIn(max = PAGE_MAX).fillMaxWidth().padding(bottom = 24.dp), content = content)
             }
@@ -308,12 +286,9 @@ private fun PrefScroll(id: Any, high: Modifier = Modifier, content: @Composable 
     }
 }
 
-/** How high the pane stands, in pixels. */
-private class PaneHeight { var px = 0 }
-
 /** The page of [c], or of the [sub] page its row opened, set up in [Part]s. */
 @Composable
-private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, held: PaneHeight = remember { PaneHeight() }, onBack: (() -> Unit)?) {
+private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, onBack: (() -> Unit)?) {
     if (sub != null) {
         SubPage(s, sub, onBack ?: {})
         return
@@ -329,14 +304,8 @@ private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, held: Pan
         parts.finish()
         stood = true
     }
-    // Until it is whole the page stands as high as what was here before it, so the window over it keeps still.
-    val high = Modifier.layout { page, room ->
-        val low = if (parts.whole) room.minHeight else held.px.coerceIn(room.minHeight, room.maxHeight)
-        val placed = page.measure(room.copy(minHeight = low))
-        layout(placed.width, placed.height) { placed.place(0, 0) }
-    }
     CompositionLocalProvider(LocalPageParts provides parts) {
-        PrefScroll(c, high) {
+        PrefScroll(c) {
             PrefPageTitle(stringResource(c.title), onBack, onReset = pageReset(s, c))
             PrefGroups(groups)
         }

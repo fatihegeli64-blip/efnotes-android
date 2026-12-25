@@ -67,14 +67,14 @@ import kotlin.math.roundToInt
  * that open pages of their own, and under them the zoom, Fit all and the toggles.
  */
 
-private enum class CanvasPage(val depth: Int) { HOME(0), STYLES(1), WAYPOINTS(1) }
+private enum class CanvasPage { HOME, STYLES, WAYPOINTS }
 
 @Composable
 internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, tabs: OpenTabs? = null) {
     var open by remember { mutableStateOf(false) }
     SettingsButton(stringResource(R.string.canvas_settings), open, { open = it }, labelled = true) {
         var page by remember { mutableStateOf(CanvasPage.HOME) }
-        PanelPages(page, { it.depth }) { p ->
+        PanelPages(page) { p ->
             when (p) {
                 CanvasPage.HOME -> CanvasHome(editor, fullscreen, onToggleFullscreen, tabs) { page = it }
                 CanvasPage.STYLES -> CanvasStylesPage(editor) { page = CanvasPage.HOME }

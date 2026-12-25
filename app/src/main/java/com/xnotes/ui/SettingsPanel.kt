@@ -1,17 +1,6 @@
 package com.xnotes.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,14 +33,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
@@ -68,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.Motion
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 
@@ -157,29 +143,13 @@ internal fun SettingsButton(name: String, open: Boolean, onOpen: (Boolean) -> Un
     }
 }
 
-/** Whether the page this is read on is the one shown, not one on its way out: only that one answers Back. */
-internal val LocalPageShown = androidx.compose.runtime.staticCompositionLocalOf { true }
-
 /** Back on a menu's sub-page goes where its own arrow does, a page up, and leaves the menu open. */
 @Composable
-internal fun PageBack(onBack: () -> Unit) = BackHandler(enabled = LocalPageShown.current, onBack = onBack)
+internal fun PageBack(onBack: () -> Unit) = BackHandler(onBack = onBack)
 
-/** Shows [page]; a deeper one (by [depth]) slides in from the end and Back slides it out again. */
+/** Shows [page], each with a state of its own. */
 @Composable
-internal fun <P> PanelPages(page: P, depth: (P) -> Int, content: @Composable ColumnScope.(P) -> Unit) {
-    AnimatedContent(
-        targetState = page,
-        transitionSpec = {
-            val dir = if (depth(targetState) >= depth(initialState)) 1 else -1
-            (slideInHorizontally(tween(PAGE_MS)) { w -> dir * w / 6 } + fadeIn(tween(PAGE_MS))) togetherWith
-                (slideOutHorizontally(tween(PAGE_MS)) { w -> -dir * w / 6 } + fadeOut(tween(PAGE_MS / 2))) using
-                SizeTransform { _, _ -> tween(PAGE_MS) }
-        },
-        label = "settingsPage",
-    ) { p ->
-        androidx.compose.runtime.CompositionLocalProvider(LocalPageShown provides (p == page)) { Column(Modifier.fillMaxWidth()) { content(p) } }
-    }
-}
+internal fun <P> PanelPages(page: P, content: @Composable ColumnScope.(P) -> Unit) = key(page) { Column(Modifier.fillMaxWidth()) { content(page) } }
 
 /** A block of related controls: a card on the panel, or a rounder one on the desk. */
 @Composable
@@ -279,7 +249,7 @@ internal fun PanelChip(text: String, selected: Boolean = false, icon: ImageVecto
 
 /**
  * A row of [count] segments, equal unless [weight] says otherwise, the [selected] one filled; [segment] draws
- * each. The fill slides over to a new pick; with none picked there is none.
+ * each. With none picked there is no fill.
  */
 @Composable
 internal fun PanelSegmented(
@@ -294,15 +264,6 @@ internal fun PanelSegmented(
     val palette = LocalPalette.current
     val outer = MaterialTheme.shapes.small
     val inner = outer.nested(3.dp, LocalDensity.current)
-    // Where the fill starts and how wide it is, as parts of the row.
-    val whole = (0 until count).sumOf { weight(it).toDouble() }.toFloat()
-    val last = remember { mutableIntStateOf(selected) }
-    if (selected >= 0) last.intValue = selected
-    val at = last.intValue.coerceIn(0, (count - 1).coerceAtLeast(0))
-    val none = selected < 0
-    val from = animateFloatAsState((0 until at).sumOf { weight(it).toDouble() }.toFloat() / whole, if (none) snap() else Motion.medium(), label = "segmentAt")
-    val wide = animateFloatAsState(weight(at) / whole, if (none) snap() else Motion.medium(), label = "segmentWide")
-    val shown = animateFloatAsState(if (none) 0f else 1f, Motion.small(), label = "segmentShown")
     val fill = if (raised) cardFill() else palette.selectionBackground.toComposeColor()
     Row(
         Modifier
@@ -311,17 +272,7 @@ internal fun PanelSegmented(
             .clip(outer)
             .background(panelColors().well)
             .then(if (raised) Modifier else Modifier.border(1.dp, palette.border.toComposeColor(), outer))
-            .padding(3.dp)
-            .drawBehind {
-                if (shown.value <= 0f) return@drawBehind
-                translate(size.width * from.value) {
-                    // A raised one is of the card's own colour, told apart by the line of shade under it.
-                    if (raised) translate(top = 1.dp.toPx()) {
-                        drawOutline(inner.createOutline(Size(size.width * wide.value, size.height), layoutDirection, this), Color.Black, alpha = 0.13f * shown.value)
-                    }
-                    drawOutline(inner.createOutline(Size(size.width * wide.value, size.height), layoutDirection, this), fill, alpha = shown.value)
-                }
-            },
+            .padding(3.dp),
     ) {
         for (i in 0 until count) {
             val on = i == selected
@@ -329,6 +280,14 @@ internal fun PanelSegmented(
                 Modifier
                     .weight(weight(i))
                     .height(height)
+                    .then(
+                        if (!on) Modifier else Modifier.drawBehind {
+                            val shape = inner.createOutline(size, layoutDirection, this)
+                            // A raised one is of the card's own colour, told apart by the line of shade under it.
+                            if (raised) translate(top = 1.dp.toPx()) { drawOutline(shape, Color.Black, alpha = 0.13f) }
+                            drawOutline(shape, fill)
+                        },
+                    )
                     .clip(inner)
                     .selectable(on, role = Role.Tab) { onSelect(i) }
                     .padding(horizontal = 4.dp),
@@ -343,11 +302,9 @@ internal fun PanelSegmented(
 internal fun PanelSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, height: Dp = 34.dp, weight: (Int) -> Float = { 1f }) {
     val palette = LocalPalette.current
     PanelSegmented(options.size, selected, onSelect, height, weight) { i, on ->
-        // The word turns as the fill reaches or leaves it.
-        val ink by animateColorAsState((if (on) palette.selectionForeground else palette.textDim).toComposeColor(), Motion.medium(), label = "segmentInk")
         Text(
             options[i],
-            color = ink,
+            color = (if (on) palette.selectionForeground else palette.textDim).toComposeColor(),
             fontSize = 13.sp,
             // Its words share one width, so they stand no further apart than they must.
             letterSpacing = 0.sp,

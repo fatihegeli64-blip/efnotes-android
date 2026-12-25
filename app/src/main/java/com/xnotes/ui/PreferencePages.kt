@@ -17,13 +17,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.xnotes.ui.icons.XnotesIcons
-import com.xnotes.ui.theme.Motion
 import androidx.compose.runtime.Composable
 import com.xnotes.platform.sync.SyncEngine
 import androidx.compose.ui.platform.LocalContext
@@ -327,7 +325,7 @@ private fun PictureSegments(names: List<String>, selected: Int, onSelect: (Int) 
     val narrow = LocalPrefNarrow.current
     Later(3, SEGMENT_HIGH + 6.dp) {
         PanelSegmented(names.size, selected, onSelect, height = SEGMENT_HIGH, raised = true) { i, on ->
-            val ink by animateColorAsState((if (on) palette.accent else palette.textDim).toComposeColor(), Motion.medium(), label = "segmentInk")
+            val ink = (if (on) palette.accent else palette.textDim).toComposeColor()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!narrow) picture(i, ink)
                 Text(names[i], color = ink, fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
