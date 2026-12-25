@@ -41,7 +41,7 @@ final class Denetim extends Ortak {
             case "guncelleme": guncelleme(); break;
             case "pdf": pdf(); break;
             case "pdfkal": pdfKal(); break;
-            case "dev": for (String k : a.getString("defterler", "Dev30,Dev300").split(",")) dev(k); break;
+            case "dev": for (String k : a.getString("defterler", "Dev30,Dev300").split(",")) { if ("yaz".equals(a.getString("yalniz", ""))) devYaz(k); else dev(k); } break;
             case "onaysifir": onaySifir(); break;
             case "onaydegisen": onayDegisen(); break;
             case "dolu2": doluKapat(); break;
@@ -719,13 +719,13 @@ final class Denetim extends Ortak {
         boolean k = kitaplikBekle(20000);
         Bitmap a = s.tamResim(), b = null;
         String m = null;
-        if (k) { yeni("Hızlı not"); bekle(5000); m = mesaj(".*(oluşturulamadı|kaydedilemedi).*", 2000); b = s.tamResim(); }
+        if (k) { yeni("Hızlı not"); m = mesaj(".*(oluşturulamadı|kaydedilemedi).*", 7000); b = s.tamResim(); }
         String p = s.surec();
         bosalt();
         if (a != null) s.resimYaz("dolu-acilis", a);
         if (b != null) s.resimYaz("dolu-hizli-not", b);
         s.not("dolu-hizli-not", String.valueOf(m));
-        de("dolu-diskte-acilir", k);
+        de("dolu-diskte-acilir", k); de("dolu-diskte-yeni-not-olmadigini-soyler", m != null, "mesaj", String.valueOf(m));
         de("dolu-yeni-defter-ayakta", !p.isEmpty() && p.equals(s.pid), "surec", p, "beklenen", s.pid);
         kitapligaDon();
     }
@@ -1027,6 +1027,55 @@ final class Denetim extends Ortak {
         long t0 = simdi();
         while (simdi() - t0 < enCok) { double[] m = murekkep(); if (m[0] > esik && m[1] > esik) return simdi() - t0; bekle(30); }
         return -1;
+    }
+
+    /**
+     * Dev defterde çok yakınken yazılan her çizgi yerinde mi? Bir denemede 115 çizginin 3'ü eksik çıktı: dokunuş mu varmadı, uygulama mı
+     * çizmedi, dosyaya mı geçmedi? Her turda 18 çizgi yazılır, sürücünün gönderemediği olaylar sayılır, dosya okunur; eksikse yazılan
+     * yer, sonra sayfanın tamamı resimlenir. Turların yarısında uygulama yeni açılmıştır: ilk kayıt defterin tamamını yazar.
+     */
+    private void devYaz(String k) {
+        hazirla("Kucuk0");
+        ac("Kucuk0"); bekle(1500); kalem(); for (int i = 0; i < 4; i++) { yaz(4, w * .56f, h * (.39f + .05f * i)); ileri(); bekle(900); } yakin(); bekle(500); sigdir(); kapat(); bekle(1200);
+        kopyala(k, k);
+        int eksikTur = 0, eksik = 0, redToplam = 0, turlar = 0;
+        for (int t = 0; t < 8; t++) {
+            if (t % 2 == 0) {
+                if (t > 0) { kapat(); bekle(6000); }
+                s.baslat(true); kitaplikBekle(15000); bekle(6000);
+                if (acUzun(k, 240000) < 0) { de(k + "-acilir", false, "tur", t); return; }
+                bekle(3000); panel(false);
+                for (int i = 0; i < 2 + t; i++) { ileri(); bekle(1500); }
+            } else { sigdir(); ileri(); bekle(1500); }
+            java.util.TreeMap<String, Integer> once = say(k);
+            sigdir(); yakin(); bekle(1200); yakin(); bekle(1500);
+            for (int i = 0; i < 3; i++) { s.kaydir(w * .7f, h * .65f, w * .35f, h * .4f, 600); bekle(300); s.kaydir(w * .35f, h * .4f, w * .7f, h * .65f, 600); bekle(500); }
+            kalem();
+            int red = 0; long enIndi = 0, enGitti = 0; StringBuilder yollar = new StringBuilder();
+            for (int r = 0; r < 3; r++) {
+                for (int i = 0; i < 6; i++) {
+                    float x = w * .2f + i * 62, y = h * (.36f + .06f * r);
+                    float[][] p = new float[9][];
+                    for (int q = 0; q < p.length; q++) p[q] = new float[]{x + q * 6, y + (float) Math.sin(q * 1.4 + i) * 16};
+                    s.kalem(p, 110);
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("indi (\\d+) gitti (\\d+) kalkti (\\d+) red (\\d+)").matcher(s.sonYol);
+                    if (m.find()) { red += Integer.parseInt(m.group(4)); enIndi = Math.max(enIndi, Long.parseLong(m.group(1))); enGitti = Math.max(enGitti, Long.parseLong(m.group(3))); }
+                    yollar.append(s.sonYol).append(" | ");
+                    bekle(70);
+                }
+                bekle(300);
+            }
+            s.durul(3000);
+            Bitmap yakinResim = s.tamResim();
+            // İlk kayıt defterin tamamını yazar; sayım iki kez üst üste aynı çıkana dek beklenir.
+            int son = -1, var = -2;
+            for (int i = 0; i < 12 && son != var; i++) { bekle(5000); son = var; var = sayi(say(k), "stroke") - sayi(once, "stroke"); }
+            turlar++;
+            if (var != 18) { eksikTur++; eksik += 18 - var; s.resimYaz(k + "-yazinca-" + t, yakinResim); s.resim(k + "-sayinca-" + t); }
+            redToplam += red;
+            s.yaz(Surucu.j("tur", "dev-yaz", "defter", k, "sira", t, "yeniAcilmis", t % 2 == 0, "yazilan", 18, "dosyada", var, "red", red, "enIndi", enIndi, "enKalkti", enGitti, "yollar", var == 18 && red == 0 ? "" : yollar.toString()));
+        }
+        de(k + "-cok-yakin-yazilan-dosyada", eksik == 0, "tur", turlar, "eksikTur", eksikTur, "eksik", eksik, "gonderilemeyen", redToplam);
     }
 
     /** Her sayfasında bin çizgi, sticker, resim, metin ve yapışkan not olan defter: açma, çevirme, yakınlaştırma, kaydırma, yazma, silgi, kayıt. */
