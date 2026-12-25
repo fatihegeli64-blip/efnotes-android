@@ -3,6 +3,7 @@ package com.xnotes.core.model
 import com.xnotes.core.stroke.Sample
 import com.xnotes.core.stroke.StrokeEngine
 import com.xnotes.core.tools.Tool
+import com.xnotes.core.tools.ToolConfig
 import com.xnotes.core.tools.ToolDefaults
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -30,8 +31,11 @@ class LiveStrokeRibbonTest {
         )
     }
 
-    private fun draw(tool: Tool, samples: List<Sample>, finish: Boolean = false): Stroke {
-        val s = Stroke(tool, ToolDefaults.configFor(tool))
+    /** The felt-tip with its thinning towards the end switched on. */
+    private val tapering = ToolDefaults.configFor(Tool.TAPER).copy(taperEnabled = true)
+
+    private fun draw(tool: Tool, samples: List<Sample>, finish: Boolean = false, config: ToolConfig = ToolDefaults.configFor(tool)): Stroke {
+        val s = Stroke(tool, config)
         s.finished = false
         for (p in samples) s.addSample(p)
         if (finish) s.finished = true
@@ -57,8 +61,8 @@ class LiveStrokeRibbonTest {
         speedSmoothing = stroke.config.speedSmoothing,
     )
 
-    private fun assertSameInk(tool: Tool, finished: Boolean) {
-        val stroke = draw(tool, path(80), finish = finished)
+    private fun assertSameInk(tool: Tool, finished: Boolean, config: ToolConfig = ToolDefaults.configFor(tool)) {
+        val stroke = draw(tool, path(80), finish = finished, config = config)
         val got = stroke.geometry()
         val want = batch(stroke, finished)
         assertEquals("$tool point count", want.pointCount, got.pointCount)
@@ -91,7 +95,7 @@ class LiveStrokeRibbonTest {
     }
 
     @Test fun theTaperPenAndStraightToolsDrawWithoutOne() {
-        assertNull(draw(Tool.TAPER, path(40)).wetRibbon)
+        assertNull(draw(Tool.TAPER, path(40), config = tapering).wetRibbon)
         val straight = Stroke(Tool.HIGHLIGHTER, ToolDefaults.configFor(Tool.HIGHLIGHTER), straight = true)
         straight.finished = false
         for (p in path(4)) straight.setStraightEnd(p)
@@ -99,8 +103,18 @@ class LiveStrokeRibbonTest {
     }
 
     @Test fun theTaperPenStillDrawsWhatTheEngineDraws() {
+        assertSameInk(Tool.TAPER, finished = false, config = tapering)
+        assertSameInk(Tool.TAPER, finished = true, config = tapering)
+    }
+
+    /** Efnotes: the felt-tip as it comes keeps one width, so its ink settles under the nib as the pen's does. */
+    @Test fun theFeltTipSettlesAsItIsDrawnAndKeepsOneWidth() {
+        assertNotNull(draw(Tool.TAPER, path(40)).wetRibbon)
         assertSameInk(Tool.TAPER, finished = false)
         assertSameInk(Tool.TAPER, finished = true)
+        val g = draw(Tool.TAPER, path(80), finish = true).geometry()
+        val widths = (0 until g.pointCount).map { g.hw(it) }
+        assertTrue("from ${widths.min()} to ${widths.max()}", widths.min() > 0.9 * widths.max())
     }
 
     @Test fun replacingTheSamplesDropsTheRibbon() {

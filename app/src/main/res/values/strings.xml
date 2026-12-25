@@ -84,6 +84,7 @@
     <string name="caption_thinning">Thinning</string>
     <string name="caption_smoothing">Smoothing</string>
     <string name="caption_top_speed">Top speed</string>
+    <string name="caption_taper">Thin towards the end</string>
     <string name="caption_tip_width">Tip width percentage</string>
     <string name="caption_width">Width</string>
     <string name="caption_scale">Thicker when zoomed in</string>

@@ -80,6 +80,7 @@
     <string name="caption_thinning">İncelme</string>
     <string name="caption_smoothing">Yumuşatma</string>
     <string name="caption_top_speed">En yüksek hız</string>
+    <string name="caption_taper">Sona doğru incelsin</string>
     <string name="caption_tip_width">Uç genişliği yüzdesi</string>
     <string name="caption_width">Kalınlık</string>
     <string name="caption_scale">Yakınlaşınca kalınlaşsın</string>

@@ -39,6 +39,35 @@ class SettingsTest {
         assertEquals("Ders YYYY-MM-DD", loaded("Ders YYYY-MM-DD"))
     }
 
+    /** What the felt-tip was saved with before it became an even line: its own choices stay, its thinning end goes. */
+    @Test fun aFeltTipSavedBeforeTheNewPensKeepsItsColourAndWidth() {
+        val red = Rgba(200, 30, 40, 255)
+        fun loaded(width: Double, stamped: Boolean): com.xnotes.core.tools.ToolConfig {
+            val saved = com.xnotes.core.tools.ToolConfig(
+                baseWidth = width, pressureMinFactor = 0.45, taperEnabled = true, taperMinFactor = 0.2,
+                colorOverride = red, stabilize = true, opacityEnabled = true, opacity = 0.7,
+            )
+            val json = Settings(tools = mapOf(Tool.TAPER to saved)).toJson()
+            if (!stamped) json.getJSONObject("tools").getJSONObject("taper").remove("pen_set")
+            return Settings.fromJson(json).configFor(Tool.TAPER)
+        }
+        val new = com.xnotes.core.tools.ToolDefaults.configFor(Tool.TAPER)
+        val chosen = loaded(8.0, stamped = false)
+        assertEquals(8.0, chosen.baseWidth, 0.0)
+        assertFalse(chosen.taperEnabled)
+        assertEquals(new.pressureMinFactor, chosen.pressureMinFactor, 0.0)
+        assertEquals(red, chosen.colorOverride)
+        assertTrue(chosen.stabilize && chosen.opacityEnabled)
+        assertEquals(0.7, chosen.opacity, 0.0)
+        // The width it came with gives way to the new one it comes with.
+        assertEquals(new.baseWidth, loaded(4.0, stamped = false).baseWidth, 0.0)
+        // Switched on since, the thinning end stays on.
+        val since = loaded(4.0, stamped = true)
+        assertTrue(since.taperEnabled)
+        assertEquals(0.2, since.taperMinFactor, 0.0)
+        assertEquals(4.0, since.baseWidth, 0.0)
+    }
+
     @Test fun scrollMomentumIsOnUntilTurnedOff() {
         assertTrue(Settings.fromJson(JSONObject()).prefs.scrollMomentum)
         val off = Settings(prefs = Preferences(scrollMomentum = false))

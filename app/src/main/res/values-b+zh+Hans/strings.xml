@@ -55,6 +55,7 @@
     <string name="caption_thinning">变细程度</string>
     <string name="caption_smoothing">平滑度</string>
     <string name="caption_top_speed">最高速度</string>
+    <string name="caption_taper">末端变细</string>
     <string name="caption_tip_width">笔尖宽度百分比</string>
     <string name="caption_width">笔画宽度</string>
     <string name="caption_scale">放大时变粗</string>

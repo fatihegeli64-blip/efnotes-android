@@ -142,7 +142,8 @@ object ToolDefaults {
         Tool.DASHED -> ToolConfig(baseWidth = 3.0, pressureEnabled = false, pressureMinFactor = 1.0, directionStrength = 0.0, dashLength = 10.0, dashGap = 8.0)
         Tool.CALLIGRAPHY -> ToolConfig(baseWidth = 6.0, pressureEnabled = true, pressureMinFactor = 0.40, directionStrength = 0.60)
         Tool.SPEED -> ToolConfig(baseWidth = 4.0, pressureEnabled = true, pressureMinFactor = 0.35, directionStrength = 0.0, speedStrength = 0.8)
-        Tool.TAPER -> ToolConfig(baseWidth = 4.0, pressureEnabled = true, pressureMinFactor = 0.45, directionStrength = 0.0, taperEnabled = true, taperMinFactor = DEFAULT_TAPER_TIP)
+        // The felt-tip: one even width from end to end, pressing it hardly widens it. Thinning towards the end is a switch.
+        Tool.TAPER -> ToolConfig(baseWidth = 5.0, pressureEnabled = true, pressureMinFactor = 0.9, directionStrength = 0.0, taperMinFactor = DEFAULT_TAPER_TIP)
         Tool.HIGHLIGHTER -> ToolConfig(baseWidth = 16.0, pressureEnabled = false, pressureMinFactor = 1.0, directionStrength = 0.0, highlighterAlpha = 0.90)
         Tool.ERASER -> ToolConfig(baseWidth = 24.0, pressureEnabled = false, pressureMinFactor = 1.0, directionStrength = 0.0)
         Tool.LASSO -> ToolConfig(baseWidth = 2.0, pressureEnabled = false, pressureMinFactor = 1.0, directionStrength = 0.0)
@@ -151,6 +152,28 @@ object ToolDefaults {
             tapePattern = TapePattern.STRIPES,
         )
         else -> ToolConfig()
+    }
+
+    /** The factory width of the felt-tip before it was redone: one left at its own moves to the new one. */
+    private const val OLD_TAPER_WIDTH = 4.0
+
+    /**
+     * [saved], kept by a version whose [tool] drew another way, as that tool is now: the hand's own
+     * choices (colour, width, stabilization, opacity, glow, scale) stay, how the line is made is the new default's.
+     */
+    fun carriedOver(tool: Tool, saved: ToolConfig): ToolConfig {
+        val d = configFor(tool)
+        val oldWidth = when (tool) {
+            Tool.TAPER -> OLD_TAPER_WIDTH
+            else -> return saved
+        }
+        return saved.copy(
+            baseWidth = if (saved.baseWidth == oldWidth) d.baseWidth else saved.baseWidth,
+            pressureEnabled = d.pressureEnabled,
+            pressureMinFactor = d.pressureMinFactor,
+            taperEnabled = d.taperEnabled,
+            taperMinFactor = d.taperMinFactor,
+        )
     }
 
     /** Tools whose config is persisted in settings (spec 09 §2). */

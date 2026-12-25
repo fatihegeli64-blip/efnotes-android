@@ -448,7 +448,11 @@ data class Settings(
             }
         }
 
+        /** Which set of pens a tool's config was saved by: 1 since the felt-tip was redone; absent before. */
+        private const val PEN_SET = 1
+
         private fun toolConfigJson(c: ToolConfig) = JSONObject()
+            .put("pen_set", PEN_SET)
             .put("base_width", c.baseWidth)
             .put("pressure_enabled", c.pressureEnabled)
             .put("pressure_min_factor", c.pressureMinFactor)
@@ -485,7 +489,7 @@ data class Settings(
 
         private fun toolConfig(o: JSONObject, tool: Tool): ToolConfig {
             val d = ToolDefaults.configFor(tool)
-            return ToolConfig(
+            val saved = ToolConfig(
                 baseWidth = o.optDouble("base_width", d.baseWidth),
                 pressureEnabled = o.optBoolean("pressure_enabled", d.pressureEnabled),
                 pressureMinFactor = o.optDouble("pressure_min_factor", d.pressureMinFactor),
@@ -523,6 +527,7 @@ data class Settings(
                     ?.let { a -> Rgba.fromList((0 until a.length()).map { i -> a.optInt(i, 0) }) }
                     ?: d.colorOverride,
             )
+            return if (o.optInt("pen_set", 0) < PEN_SET) ToolDefaults.carriedOver(tool, saved) else saved
         }
 
         private fun shapeConfigJson(c: ShapeConfig) = JSONObject()

@@ -73,8 +73,8 @@ import kotlin.math.roundToInt
 /**
  * A stroke tool's menu (spec 10 §3), in three cards. The stroke: a preview, its colour and WIDTH.
  * How it answers the hand: PRESSURE / SENSITIVITY, the tool's signature control (MULTIPLIER for
- * calligraphy, THINNING / SMOOTHING / TOP SPEED for the speed pen, TIP WIDTH PERCENTAGE for the
- * taper pen) and STABILIZATION. How it sits on the page: OPACITY (hidden under neon), NEON, SCALE.
+ * calligraphy, THINNING / SMOOTHING / TOP SPEED for the speed pen, thinning towards the end for the
+ * felt-tip) and STABILIZATION. How it sits on the page: OPACITY (hidden under neon), NEON, SCALE.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -86,6 +86,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
     var speed by remember { mutableStateOf(ToolConversions.strengthToSpeed(base.speedStrength).toFloat()) }
     var smoothing by remember { mutableStateOf(ToolConversions.blurToSmoothing(base.speedSmoothing).toFloat()) }
     var topSpeed by remember { mutableStateOf(ToolConversions.dpPerMsToTopSpeed(base.speedTop).toFloat()) }
+    var taper by remember { mutableStateOf(base.taperEnabled) }
     var taperTip by remember { mutableStateOf((base.taperMinFactor * 100).toFloat()) }
     var width by remember { mutableStateOf(ToolConversions.snapWidth(tool, base.baseWidth).toFloat()) }
     var glow by remember { mutableStateOf(base.neon) }
@@ -120,6 +121,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
             speedStrength = sp,
             speedSmoothing = blur,
             speedTop = top,
+            taperEnabled = taper,
             taperMinFactor = tmf,
             neon = glow,
             neonStrength = ToolConversions.intensityToNeonStrength(glowIntensity.toDouble()),
@@ -179,7 +181,10 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
                 add { MenuSlider(stringResource(R.string.caption_smoothing), smoothing, 0f..100f) { smoothing = it; emit() } }
                 add { MenuSlider(stringResource(R.string.caption_top_speed), topSpeed, 0f..100f) { topSpeed = it; emit() } }
             }
-            if (tool == Tool.TAPER) add { MenuSlider(stringResource(R.string.caption_tip_width), taperTip, 0f..100f) { taperTip = it; emit() } }
+            if (tool == Tool.TAPER) add {
+                MenuSwitch(stringResource(R.string.caption_taper), taper) { taper = it; emit() }
+                if (taper) MenuSlider(stringResource(R.string.caption_tip_width), taperTip, 0f..100f, child = true) { taperTip = it; emit() }
+            }
             // A straight-segment lock, for ruling and underlining.
             if (tool == Tool.HIGHLIGHTER) add { MenuSwitch(stringResource(R.string.caption_straight_line), straight) { straight = it; emit() } }
             // STABILIZATION steadies the path while drawing; a straight line has nothing to steady.

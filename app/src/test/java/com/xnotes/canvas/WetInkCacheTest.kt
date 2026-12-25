@@ -37,9 +37,10 @@ class WetInkCacheTest {
         )
     }
 
-    private fun liveStroke(tool: Tool, count: Int, neon: Boolean = false): Stroke {
+    private fun liveStroke(tool: Tool, count: Int, neon: Boolean = false, taper: Boolean = false): Stroke {
         var config = ToolDefaults.configFor(tool)
         if (neon) config = config.copy(neon = true)
+        if (taper) config = config.copy(taperEnabled = true)
         val s = Stroke(tool, config)
         s.finished = false
         for (i in 0 until count) s.addSample(sampleAt(i))
@@ -119,8 +120,13 @@ class WetInkCacheTest {
     }
 
     @Test fun theTaperPenKeepsThePlainRedraw() {
-        assertFalse(frame(liveStroke(Tool.TAPER, 300)).first)
+        assertFalse(frame(liveStroke(Tool.TAPER, 300, taper = true)).first)
         assertTrue(factory.created.isEmpty())
+    }
+
+    /** Efnotes: with nothing thinning towards its end, a long felt-tip line is baked as it settles. */
+    @Test fun theFeltTipIsBakedAsItSettles() {
+        assertTrue(frame(liveStroke(Tool.TAPER, 300)).first)
     }
 
     @Test fun aNewStrokeStartsOverRatherThanInheritingTheLastOnesInk() {

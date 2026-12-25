@@ -294,7 +294,7 @@ class CanvasCodecTest {
             doc.add(
                 Stroke(
                     t,
-                    ToolDefaults.configFor(t),
+                    ToolDefaults.configFor(t).copy(taperEnabled = t == Tool.TAPER),
                     mutableListOf(Sample(0.0, 0.0, 1.0, 0.0), Sample(10.0, 10.0, 0.5, 16.0)),
                     speedScale = 2.5,
                 ),
