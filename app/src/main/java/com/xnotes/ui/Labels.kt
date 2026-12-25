@@ -30,7 +30,8 @@ import java.time.Month
 val Tool.labelRes: Int
     get() = when (this) {
         Tool.PEN -> R.string.pen_name_ballpoint
-        Tool.DASHED -> R.string.pen_name_pencil
+        Tool.PENCIL -> R.string.pen_name_pencil
+        Tool.DASHED -> R.string.pen_name_dashed
         Tool.CALLIGRAPHY -> R.string.pen_name_fountain
         Tool.SPEED -> R.string.pen_name_fine
         Tool.TAPER -> R.string.pen_name_marker
@@ -83,7 +84,8 @@ val ToolbarItem.labelRes: Int
         ToolbarItem.HOME -> R.string.toolbar_home
         ToolbarItem.SIDEBAR -> R.string.toolbar_sidebar
         ToolbarItem.PEN -> R.string.pen_name_ballpoint
-        ToolbarItem.DASHED -> R.string.pen_name_pencil
+        ToolbarItem.PENCIL -> R.string.pen_name_pencil
+        ToolbarItem.DASHED -> R.string.pen_name_dashed
         ToolbarItem.CALLIGRAPHY -> R.string.pen_name_fountain
         ToolbarItem.SPEED -> R.string.pen_name_fine
         ToolbarItem.TAPER -> R.string.pen_name_marker

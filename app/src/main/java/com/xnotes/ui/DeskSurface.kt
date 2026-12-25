@@ -177,7 +177,7 @@ internal fun Later(frames: Int, height: Dp, content: @Composable BoxScope.() -> 
 }
 
 /** The pens as they stand in the bar, left to right. */
-private val LOOK_PENS = listOf(Tool.PEN, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER, Tool.ERASER)
+private val LOOK_PENS = listOf(Tool.PEN, Tool.PENCIL, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER, Tool.ERASER)
 private val LOOK_PEN_PICTURES = LOOK_PENS.mapNotNull { PEN_IMAGES[it]?.res }
 
 /** How long the pens in [LookBar] are, most of it above the bar's edge, and how far they stand apart. */

@@ -121,6 +121,7 @@ class WetRibbonTest {
 
     @Test fun dashedMatchesTheBatchEngine() {
         assertMatchesAtEveryLength(Tool.DASHED, path(140))
+        assertMatchesAtEveryLength(Tool.PENCIL, path(140))
     }
 
     @Test fun matchesWhenDrawnZoomedIn() {
@@ -286,7 +287,7 @@ class WetRibbonTest {
     @Test fun theTailStaysShortHoweverLongTheStrokeGets() {
         // The whole point: what a frame costs must stop growing. The unsettled tail is what a
         // frame redraws, so it is the thing that has to stay bounded.
-        for (tool in listOf(Tool.PEN, Tool.CALLIGRAPHY, Tool.SPEED, Tool.DASHED)) {
+        for (tool in listOf(Tool.PEN, Tool.PENCIL, Tool.CALLIGRAPHY, Tool.SPEED, Tool.DASHED)) {
             val config = configFor(tool)
             val ribbon = ribbonFor(config, tool, 1.0, 1.0)
             var worst = 0

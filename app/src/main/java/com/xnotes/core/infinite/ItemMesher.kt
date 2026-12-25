@@ -178,7 +178,7 @@ object ItemMesher {
 
     private fun meshStroke(stroke: Stroke, tolerance: Double): MeshedItem? {
         if (stroke.isEmpty) return null
-        if (stroke.isDashed) return meshDashed(stroke, tolerance)
+        if (stroke.tool == Tool.DASHED) return meshDashed(stroke, tolerance)
         if (stroke.isPencil) return meshPencil(stroke, tolerance)
         val mesh = MeshClip.clip(StrokeTessellator.tessellate(stroke.geometry(), tolerance), stroke.cuts)
         if (mesh.isEmpty) return null
@@ -212,7 +212,7 @@ object ItemMesher {
             val mesh = PencilMesher.mesh(ribbon, from, count, from + count == ribbon.pointCount, stroke.lead, stroke.renderColor, tolerance)
             return if (mesh.isEmpty) null else MeshPart(mesh, stroke.renderColor, InkPass.PENCIL, lead = stroke.lead)
         }
-        val mesh = if (stroke.isDashed) {
+        val mesh = if (stroke.tool == Tool.DASHED) {
             StrokeTessellator.tessellateDashed(
                 ribbon, from, count,
                 stroke.config.dashLength, stroke.config.dashGap, stroke.config.baseWidth / 2.0,

@@ -71,8 +71,7 @@ import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
 /**
- * A stroke tool's menu (spec 10 §3), in three cards. The stroke: a preview, its colour and WIDTH, and
- * whether the pencil breaks its line into dashes.
+ * A stroke tool's menu (spec 10 §3), in three cards. The stroke: a preview, its colour and WIDTH.
  * How it answers the hand: PRESSURE / SENSITIVITY, the tool's signature control (MULTIPLIER for
  * calligraphy, THINNING / SMOOTHING / TOP SPEED for the speed pen, thinning towards the end for the
  * felt-tip) and STABILIZATION. How it sits on the page: OPACITY (hidden under neon), NEON, SCALE.
@@ -92,7 +91,6 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
     var width by remember { mutableStateOf(ToolConversions.snapWidth(tool, base.baseWidth).toFloat()) }
     var glow by remember { mutableStateOf(base.neon) }
     var glowIntensity by remember { mutableStateOf(ToolConversions.neonStrengthToIntensity(base.neonStrength).toFloat()) }
-    var dashed by remember { mutableStateOf(!base.pencil) }
     var dashLen by remember { mutableStateOf(base.dashLength.toFloat()) }
     var gapLen by remember { mutableStateOf(base.dashGap.toFloat()) }
     var straight by remember { mutableStateOf(base.straightLine) }
@@ -129,7 +127,6 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
             neonStrength = ToolConversions.intensityToNeonStrength(glowIntensity.toDouble()),
             dashLength = dashLen.toDouble(),
             dashGap = gapLen.toDouble(),
-            pencil = tool == Tool.DASHED && !dashed,
             straightLine = straight,
             scale = scale,
             highlighterAlpha = ha,
@@ -147,11 +144,10 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
 
     val active = editor.hostToolbarColors.getOrNull(editor.hostActiveColorIndex)
     val ink = colorOverride ?: active ?: LocalPalette.current.text
-    val hasPressure = tool == Tool.PEN || tool == Tool.CALLIGRAPHY || tool == Tool.SPEED || tool == Tool.TAPER ||
-        (tool == Tool.DASHED && !dashed)
-    // Glow is offered on every stroke tool except the highlighter (translucent) and the
-    // dashed pen (it draws a line, not a fillable ribbon, so a halo has nothing to hug).
-    val hasGlow = tool.isStroke && tool != Tool.HIGHLIGHTER && tool != Tool.DASHED
+    val hasPressure = tool == Tool.PEN || tool == Tool.PENCIL || tool == Tool.CALLIGRAPHY || tool == Tool.SPEED || tool == Tool.TAPER
+    // Glow is offered on every stroke tool except the highlighter (translucent), the pencil (graphite
+    // does not shine) and the dashed pen (it draws a line, not a fillable ribbon, so a halo has nothing to hug).
+    val hasGlow = tool.isStroke && tool != Tool.HIGHLIGHTER && tool != Tool.PENCIL && tool != Tool.DASHED
     val range = ToolConversions.widthRange(tool)
 
     // Efnotes: the menu opens on the pen's colours; the rest waits behind Settings.
@@ -168,12 +164,9 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
                 WidthSlider(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(range)) { width = it.toFloat(); emit() }
             }
             if (tool == Tool.HIGHLIGHTER) add { MenuSlider(stringResource(R.string.caption_intensity), intensity, 10f..100f) { intensity = it; emit() } }
-            if (tool == Tool.DASHED) add {
-                MenuSwitch(stringResource(R.string.caption_dashed), dashed) { dashed = it; emit() }
-                if (dashed) {
-                    MenuSlider(stringResource(R.string.caption_dash), dashLen, 2f..40f, child = true) { dashLen = it; emit() }
-                    MenuSlider(stringResource(R.string.caption_gap), gapLen, 2f..40f, child = true) { gapLen = it; emit() }
-                }
+            if (tool == Tool.DASHED) {
+                add { MenuSlider(stringResource(R.string.caption_dash), dashLen, 2f..40f) { dashLen = it; emit() } }
+                add { MenuSlider(stringResource(R.string.caption_gap), gapLen, 2f..40f) { gapLen = it; emit() } }
             }
         })
         // How it answers the hand.

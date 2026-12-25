@@ -138,7 +138,7 @@ class WetRunMeshTest {
     }
 
     @Test fun everyRunOfEveryPenProducesTriangles() {
-        for (tool in listOf(Tool.PEN, Tool.CALLIGRAPHY, Tool.SPEED, Tool.DASHED)) {
+        for (tool in listOf(Tool.PEN, Tool.PENCIL, Tool.CALLIGRAPHY, Tool.SPEED, Tool.DASHED)) {
             val stroke = liveStroke(tool, 300)
             val ribbon = stroke.wetRibbon!!
             val part = ItemMesher.meshRun(stroke, ribbon, 100, 60, 0.0)

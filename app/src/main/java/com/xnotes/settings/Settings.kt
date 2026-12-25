@@ -181,6 +181,8 @@ data class Settings(
                 for (tool in ToolDefaults.persistedTools) {
                     toolsObj.optJSONObject(tool.id)?.let { tools[tool] = toolConfig(it, tool) }
                 }
+                // The dashed pen was the pencil until there was one, so the pencil starts out in the colour and width chosen for that.
+                if (Tool.PENCIL !in tools) toolsObj.optJSONObject(Tool.DASHED.id)?.let { tools[Tool.PENCIL] = toolConfig(it, Tool.PENCIL) }
             }
             val shape = toolsObj?.optJSONObject("shape")?.let { shapeConfig(it) } ?: ShapeConfig()
 
@@ -217,6 +219,7 @@ data class Settings(
                 // Only tools the toolbar can arm come back; a transient one (e.g. TEXT_BOX) would
                 // leave the bar showing a tool the user never picked.
                 lastTool = Tool.fromId(o.optString("last_tool", ""))
+                    .let { if (it == Tool.DASHED && o.optInt("efnotes_layout", 0) < 3) Tool.PENCIL else it }
                     ?.takeIf { it in Tool.wheelOrder } ?: Tool.DEFAULT,
                 recentColors = rgbaList(o.optJSONArray("recent_colors")).take(24),
                 swatches = swatches(o.optJSONObject("swatches")),
@@ -469,7 +472,6 @@ data class Settings(
             .put("neon_strength", c.neonStrength)
             .put("dash_length", c.dashLength)
             .put("dash_gap", c.dashGap)
-            .put("pencil", c.pencil)
             .put("erase_mode", c.eraseMode.id)
             .put("switch_back_after_erase", c.switchBackAfterErase)
             .put("erase_markups", c.eraseMarkups)
@@ -508,7 +510,6 @@ data class Settings(
                 neonStrength = o.optDouble("neon_strength", d.neonStrength),
                 dashLength = o.optDouble("dash_length", d.dashLength),
                 dashGap = o.optDouble("dash_gap", d.dashGap),
-                pencil = o.optBoolean("pencil", d.pencil),
                 eraseMode = EraseMode.fromId(o.optString("erase_mode", d.eraseMode.id)),
                 switchBackAfterErase = o.optBoolean("switch_back_after_erase", d.switchBackAfterErase),
                 eraseMarkups = o.optBoolean("erase_markups", d.eraseMarkups),
@@ -573,7 +574,7 @@ data class Settings(
         }
 
         /** Which Efnotes toolbar change a stored bar has had. */
-        private const val EFNOTES_LAYOUT = 2
+        private const val EFNOTES_LAYOUT = 3
         private const val EFNOTES_VIEW = 1
 
         private fun toolbarLayoutJson(layout: ToolbarLayout): JSONObject {

@@ -119,9 +119,6 @@ data class ToolConfig(
     val opacityEnabled: Boolean = false,
     /** Ink opacity in [OPACITY_MIN, 1]. Only used when [opacityEnabled]. */
     val opacity: Double = 0.5,
-    /** Pencil: true marks the paper as graphite does (see [com.xnotes.core.pencil.PencilLead]), false draws the broken line.
-     *  False by default, as every such line saved before the pencil had a grain is a broken one. Only used by [Tool.DASHED]. */
-    val pencil: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_MARKUP_INTENSITY = 0.9
@@ -141,11 +138,10 @@ object ToolDefaults {
 
     fun configFor(tool: Tool): ToolConfig = when (tool) {
         Tool.PEN -> ToolConfig(baseWidth = 3.0, pressureEnabled = true, pressureMinFactor = 0.35, directionStrength = 0.0)
-        // The pencil: light and thin at a touch, dark and twice as wide pressed. Dash/gap set the rhythm of the broken line it can draw instead.
-        Tool.DASHED -> ToolConfig(
-            baseWidth = 3.5, pressureEnabled = true, pressureMinFactor = 0.5, directionStrength = 0.0, dashLength = 10.0, dashGap = 8.0,
-            colorOverride = GRAPHITE, pencil = true,
-        )
+        // The pencil: light and thin at a touch, dark and twice as wide pressed.
+        Tool.PENCIL -> ToolConfig(baseWidth = 3.5, pressureEnabled = true, pressureMinFactor = 0.5, directionStrength = 0.0, colorOverride = GRAPHITE)
+        // Dashed pen: uniform-width (pressure off), so its dashes stay even; dash/gap set the rhythm.
+        Tool.DASHED -> ToolConfig(baseWidth = 3.0, pressureEnabled = false, pressureMinFactor = 1.0, directionStrength = 0.0, dashLength = 10.0, dashGap = 8.0)
         Tool.CALLIGRAPHY -> ToolConfig(baseWidth = 6.0, pressureEnabled = true, pressureMinFactor = 0.40, directionStrength = 0.60)
         Tool.SPEED -> ToolConfig(baseWidth = 4.0, pressureEnabled = true, pressureMinFactor = 0.35, directionStrength = 0.0, speedStrength = 0.8)
         // The felt-tip: one even width from end to end, pressing it hardly widens it. Thinning towards the end is a switch.
@@ -163,18 +159,18 @@ object ToolDefaults {
     /** The colour a pencil comes in. */
     val GRAPHITE = Rgba(58, 58, 64)
 
-    /** The factory widths of the pencil and the felt-tip before they were redone: one left at its own moves to the new one. */
+    /** The factory widths of the felt-tip, and of the dashed pen that stood for a pencil, before they were redone: one left at its own moves to the new one. */
     private const val OLD_DASHED_WIDTH = 3.0
     private const val OLD_TAPER_WIDTH = 4.0
 
     /**
-     * [saved], kept by a version whose [tool] drew another way, as that tool is now: the hand's own
+     * [saved], kept by a version whose [tool] drew another way (the pencil as the dashed pen), as that tool is now: the hand's own
      * choices (colour, width, stabilization, opacity, glow, scale) stay, how the line is made is the new default's.
      */
     fun carriedOver(tool: Tool, saved: ToolConfig): ToolConfig {
         val d = configFor(tool)
         val oldWidth = when (tool) {
-            Tool.DASHED -> OLD_DASHED_WIDTH
+            Tool.PENCIL -> OLD_DASHED_WIDTH
             Tool.TAPER -> OLD_TAPER_WIDTH
             else -> return saved
         }
@@ -185,12 +181,11 @@ object ToolDefaults {
             taperEnabled = d.taperEnabled,
             taperMinFactor = d.taperMinFactor,
             colorOverride = saved.colorOverride ?: d.colorOverride,
-            pencil = d.pencil,
         )
     }
 
     /** Tools whose config is persisted in settings (spec 09 §2). */
-    val persistedTools = listOf(Tool.PEN, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER, Tool.ERASER, Tool.SELECT, Tool.LASSO, Tool.MARKUP, Tool.TAPE, Tool.INSERT_SPACE)
+    val persistedTools = listOf(Tool.PEN, Tool.PENCIL, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER, Tool.ERASER, Tool.SELECT, Tool.LASSO, Tool.MARKUP, Tool.TAPE, Tool.INSERT_SPACE)
 }
 
 /**

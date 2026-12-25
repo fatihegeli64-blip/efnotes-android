@@ -26,7 +26,8 @@ internal data class PenImage(val res: Int, val w: Int, val h: Int)
 internal val PEN_IMAGES: Map<Tool, PenImage> = mapOf(
     Tool.PEN to PenImage(R.drawable.pen_ballpoint, 48, 240),
     Tool.CALLIGRAPHY to PenImage(R.drawable.pen_fountain, 55, 240),
-    Tool.DASHED to PenImage(R.drawable.pen_pencil, 39, 240),
+    Tool.PENCIL to PenImage(R.drawable.pen_pencil, 39, 240),
+    Tool.DASHED to PenImage(R.drawable.pen_dashed, 48, 240),
     Tool.SPEED to PenImage(R.drawable.pen_fine, 47, 240),
     Tool.TAPER to PenImage(R.drawable.pen_marker, 57, 240),
     Tool.HIGHLIGHTER to PenImage(R.drawable.pen_highlighter, 60, 240),
@@ -37,7 +38,8 @@ internal val PEN_IMAGES: Map<Tool, PenImage> = mapOf(
 internal val PEN_NAMES: Map<Tool, Int> = mapOf(
     Tool.PEN to R.string.pen_name_ballpoint,
     Tool.CALLIGRAPHY to R.string.pen_name_fountain,
-    Tool.DASHED to R.string.pen_name_pencil,
+    Tool.PENCIL to R.string.pen_name_pencil,
+    Tool.DASHED to R.string.pen_name_dashed,
     Tool.SPEED to R.string.pen_name_fine,
     Tool.TAPER to R.string.pen_name_marker,
 )

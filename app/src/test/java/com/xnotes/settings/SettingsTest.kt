@@ -68,31 +68,40 @@ class SettingsTest {
         assertEquals(4.0, since.baseWidth, 0.0)
     }
 
-    /** The pencil was a dashed line of one width: it becomes a pencil in the colour and width the hand had chosen for it. */
-    @Test fun aPencilSavedAsADashedLineBecomesAPencil() {
+    /** The dashed pen was what stood for a pencil: the pencil starts in the colour and width chosen for it, and the dashes stay as they were. */
+    @Test fun thePencilStartsWithWhatTheDashedPenWasGiven() {
         val red = Rgba(200, 30, 40, 255)
-        fun loaded(width: Double, colour: Rgba?, pencil: Boolean = false, stamped: Boolean = false): com.xnotes.core.tools.ToolConfig {
-            val saved = com.xnotes.core.tools.ToolConfig(
-                baseWidth = width, pressureEnabled = false, pressureMinFactor = 1.0, dashLength = 14.0, dashGap = 6.0,
-                colorOverride = colour, pencil = pencil,
+        fun loaded(width: Double, colour: Rgba?, last: Tool = Tool.DASHED): Settings {
+            val dashes = com.xnotes.core.tools.ToolConfig(
+                baseWidth = width, pressureEnabled = false, pressureMinFactor = 1.0, dashLength = 14.0, dashGap = 6.0, colorOverride = colour,
             )
-            val json = Settings(tools = mapOf(Tool.DASHED to saved)).toJson()
-            if (!stamped) json.getJSONObject("tools").getJSONObject("dashed").apply { remove("pen_set"); remove("pencil") }
-            return Settings.fromJson(json).configFor(Tool.DASHED)
+            val json = Settings(tools = mapOf(Tool.DASHED to dashes), lastTool = last).toJson()
+            json.getJSONObject("tools").apply { remove("pencil"); getJSONObject("dashed").remove("pen_set") }
+            return Settings.fromJson(json.put("efnotes_layout", 2))
         }
-        val new = com.xnotes.core.tools.ToolDefaults.configFor(Tool.DASHED)
+        val new = com.xnotes.core.tools.ToolDefaults.configFor(Tool.PENCIL)
         val chosen = loaded(8.0, red)
-        assertTrue(chosen.pencil && chosen.pressureEnabled)
-        assertEquals(new.pressureMinFactor, chosen.pressureMinFactor, 0.0)
-        assertEquals(8.0, chosen.baseWidth, 0.0)
-        assertEquals(red, chosen.colorOverride)
-        assertEquals("its rhythm is there when the line is broken again", 14.0, chosen.dashLength, 0.0)
+        val pencil = chosen.configFor(Tool.PENCIL)
+        assertTrue(pencil.pressureEnabled)
+        assertEquals(new.pressureMinFactor, pencil.pressureMinFactor, 0.0)
+        assertEquals(8.0, pencil.baseWidth, 0.0)
+        assertEquals(red, pencil.colorOverride)
+        val dashes = chosen.configFor(Tool.DASHED)
+        assertFalse(dashes.pressureEnabled)
+        assertEquals(8.0, dashes.baseWidth, 0.0)
+        assertEquals(14.0, dashes.dashLength, 0.0)
+        assertEquals(red, dashes.colorOverride)
         val untouched = loaded(3.0, null)
-        assertEquals(new.baseWidth, untouched.baseWidth, 0.0)
-        assertEquals(new.colorOverride, untouched.colorOverride)
-        // Broken since, by the switch in its menu, it stays broken.
-        assertFalse(loaded(3.0, red, stamped = true).pencil)
-        assertTrue(loaded(3.0, red, pencil = true, stamped = true).pencil)
+        assertEquals(new.baseWidth, untouched.configFor(Tool.PENCIL).baseWidth, 0.0)
+        assertEquals(new.colorOverride, untouched.configFor(Tool.PENCIL).colorOverride)
+        assertEquals(3.0, untouched.configFor(Tool.DASHED).baseWidth, 0.0)
+        assertEquals("the pen in hand is still the pencil", Tool.PENCIL, chosen.lastTool)
+        assertEquals(Tool.PEN, loaded(3.0, null, Tool.PEN).lastTool)
+        // From here on the two go their own ways.
+        val apart = Settings.fromJson(chosen.copy(tools = chosen.tools + (Tool.DASHED to dashes.copy(baseWidth = 2.0)), lastTool = Tool.DASHED).toJson())
+        assertEquals(8.0, apart.configFor(Tool.PENCIL).baseWidth, 0.0)
+        assertEquals(2.0, apart.configFor(Tool.DASHED).baseWidth, 0.0)
+        assertEquals(Tool.DASHED, apart.lastTool)
     }
 
     @Test fun scrollMomentumIsOnUntilTurnedOff() {

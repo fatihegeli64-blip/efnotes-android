@@ -131,7 +131,7 @@ class ToolsTest {
     }
 
     @Test fun defaultWidthsSitOnStops() {
-        for (tool in listOf(Tool.PEN, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER, Tool.TAPE)) {
+        for (tool in listOf(Tool.PEN, Tool.PENCIL, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER, Tool.TAPE)) {
             val w = ToolDefaults.configFor(tool).baseWidth
             assertEquals(tool.name, w, ToolConversions.snapWidth(tool, w), 0.0)
         }
@@ -142,6 +142,7 @@ class ToolsTest {
     @Test fun strokeToolsAndAlpha() {
         assertTrue(Tool.CALLIGRAPHY.isStroke)
         assertTrue(Tool.DASHED.isStroke)
+        assertTrue(Tool.PENCIL.isStroke)
         assertFalse(Tool.SELECT.isStroke)
         assertEquals(Tool.PAN, Tool.DEFAULT)
     }
@@ -174,6 +175,6 @@ class ToolsTest {
 
     @Test fun toolIdRoundTrip() {
         for (t in Tool.entries) assertEquals(t, Tool.fromId(t.id))
-        assertEquals(16, Tool.wheelOrder.size)
+        assertEquals(17, Tool.wheelOrder.size)
     }
 }

@@ -88,7 +88,6 @@
     <string name="caption_tip_width">Tip width percentage</string>
     <string name="caption_width">Width</string>
     <string name="caption_scale">Thicker when zoomed in</string>
-    <string name="caption_dashed">Dashed line</string>
     <string name="caption_dash">Dash</string>
     <string name="caption_gap">Gap</string>
     <string name="caption_intensity">Intensity</string>
@@ -1529,6 +1528,7 @@
     <string name="pen_name_ballpoint">Ballpoint</string>
     <string name="pen_name_fountain">Fountain pen</string>
     <string name="pen_name_pencil">Pencil</string>
+    <string name="pen_name_dashed">Dashed pen</string>
     <string name="pen_name_fine">Fine liner</string>
     <string name="pen_name_marker">Marker</string>
     <string name="sticker_pack_default">Pack</string>

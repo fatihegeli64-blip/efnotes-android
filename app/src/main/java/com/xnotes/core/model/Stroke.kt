@@ -236,16 +236,10 @@ class Stroke(
         }
 
     /** Efnotes: whether this is a pencil's mark, the paper's grain showing through it, rather than a line of flat ink. */
-    val isPencil: Boolean get() = tool == Tool.DASHED && config.pencil
-
-    /** Whether this is a broken line: the pencil's other way of drawing, and the only one it once had. */
-    val isDashed: Boolean get() = tool == Tool.DASHED && !config.pencil
+    val isPencil: Boolean get() = tool == Tool.PENCIL
 
     /** How a [isPencil] stroke marks the paper. */
     val lead: PencilLead get() = PencilLead(config.baseWidth, config.pressureMinFactor, config.pressureEnabled)
-
-    /** Whether pressure sets the width: never on a broken line, whose dashes are all as wide as each other. */
-    private val pressed: Boolean get() = config.pressureEnabled && !isDashed
 
     private val holdsEnds: Boolean get() = tool == Tool.PEN || tool == Tool.HIGHLIGHTER || isPencil
 
@@ -300,7 +294,7 @@ class Stroke(
         return StrokeEngine.build(
             rx, ry, rp, rt,
             config.baseWidth,
-            pressed,
+            config.pressureEnabled,
             config.pressureMinFactor,
             config.directionStrength,
             config.speedStrength,
@@ -459,7 +453,7 @@ class Stroke(
         if (finished || !WetRibbon.supports(config.taperEnabled, straight)) return null
         val w = WetRibbon(
             baseWidth = config.baseWidth,
-            pressureEnabled = pressed,
+            pressureEnabled = config.pressureEnabled,
             m = config.pressureMinFactor,
             ds = config.directionStrength,
             speedStrength = config.speedStrength,
@@ -511,7 +505,7 @@ class Stroke(
             // The dashed pen draws its (uniform-width) centreline as a dashed, round-capped
             // line rather than a solid ribbon; the full ribbon geometry is still used for
             // bounds/hit-testing/erasing, so the whole line stays selectable through the gaps.
-            isDashed -> paintDashed(r, g, color)
+            tool == Tool.DASHED -> paintDashed(r, g, color)
             isPencil -> r.fillPencilRibbon(g.centerline, g.halfWidths, g.pointCount, lead, color)
             // The highlighter never glows (a translucent marker; glow is meaningless there).
             config.neon && tool != Tool.HIGHLIGHTER -> paintNeon(r, g, color)
@@ -567,7 +561,7 @@ class Stroke(
         if (count <= 0) return
         val color = renderColor
         val centers = ribbon.centerlineArray()
-        if (isDashed && ribbon.pointCount >= 2) {
+        if (tool == Tool.DASHED && ribbon.pointCount >= 2) {
             r.strokePolyline(
                 centers, from, count,
                 Pen(

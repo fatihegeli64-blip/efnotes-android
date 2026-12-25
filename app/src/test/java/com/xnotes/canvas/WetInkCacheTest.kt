@@ -41,11 +41,10 @@ class WetInkCacheTest {
         )
     }
 
-    private fun liveStroke(tool: Tool, count: Int, neon: Boolean = false, taper: Boolean = false, dashed: Boolean = false): Stroke {
+    private fun liveStroke(tool: Tool, count: Int, neon: Boolean = false, taper: Boolean = false): Stroke {
         var config = ToolDefaults.configFor(tool)
         if (neon) config = config.copy(neon = true)
         if (taper) config = config.copy(taperEnabled = true)
-        if (dashed) config = config.copy(pencil = false)
         val s = Stroke(tool, config)
         s.finished = false
         for (i in 0 until count) s.addSample(sampleAt(i))
@@ -107,7 +106,7 @@ class WetInkCacheTest {
     }
 
     @Test fun theDashPatternCarriesAcrossTheSeam() {
-        val stroke = liveStroke(Tool.DASHED, 300, dashed = true)
+        val stroke = liveStroke(Tool.DASHED, 300)
         val (took, screen) = frame(stroke)
         assertTrue(took)
         val live = screen.dashRuns.single()
@@ -128,7 +127,7 @@ class WetInkCacheTest {
                 override fun clear() { cleared++ }
             }
         })
-        val stroke = liveStroke(Tool.DASHED, 300)
+        val stroke = liveStroke(Tool.PENCIL, 300)
         assertTrue(own.paint(FakeRenderer(), stroke, 1.0, cap))
         assertEquals(listOf(stroke), seen)
         own.clear()

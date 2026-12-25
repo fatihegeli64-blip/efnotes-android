@@ -53,7 +53,7 @@ class StrokeContainsTest {
     @Test fun aStrokeNotDrawnYetAnswersTheSame() {
         val r = Random(23)
         var hits = 0
-        for (tool in listOf(Tool.PEN, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER)) for (width in listOf(0.6, 4.0, 40.0)) repeat(4) {
+        for (tool in listOf(Tool.PEN, Tool.PENCIL, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER)) for (width in listOf(0.6, 4.0, 40.0)) repeat(4) {
             val cfg = com.xnotes.core.tools.ToolDefaults.configFor(tool).copy(baseWidth = width)
             val n = if (it == 0) 1 else 24
             val s = Stroke(tool, cfg, List(n) { i -> Sample(50 + i * 4.0, 60 + 30 * sin(i * 0.7), 0.2 + 0.8 * r.nextDouble(), i * 9.0) }.toMutableList())

@@ -18,7 +18,7 @@ class ToolbarLayoutTest {
         assertEquals(listOf(ToolbarItem.HOME), d.sections[0].entries.map { it.item })
         assertEquals(
             listOf(
-                ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
+                ToolbarItem.PEN, ToolbarItem.PENCIL, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
             d.sections[2].entries.map { it.item },
@@ -58,6 +58,18 @@ class ToolbarLayoutTest {
         val back = ToolbarLayout.fromRaw(raw)
         assertEquals(ToolbarLayout.NOTE_ITEMS.size, back.items().size)
         assertEquals(ToolbarLayout.NOTE_ITEMS, back.items().toSet())
+    }
+
+    /** The dashed pen was the pencil until there was one, so on a stored bar the pencil takes its place and the dashes stand next. */
+    @Test fun thePencilTakesTheDashedPensPlace() {
+        fun loaded(dashed: Boolean) = ToolbarLayout.fromRaw(listOf(listOf("home" to true), listOf("speed" to true, "dashed" to dashed, "pen" to true))).sections[1].entries.take(4)
+        assertEquals(listOf(ToolbarItem.SPEED, ToolbarItem.PENCIL, ToolbarItem.DASHED, ToolbarItem.PEN), loaded(true).map { it.item })
+        assertTrue(loaded(true).all { it.visible })
+        assertEquals("taken off the bar, both are", listOf(true, false, false, true), loaded(false).map { it.visible })
+        val before = ToolbarLayout.DEFAULT.toRaw().map { s -> s.filterNot { it.first == "pencil" } }
+        assertEquals(ToolbarLayout.DEFAULT, ToolbarLayout.fromRaw(before))
+        val canvas = ToolbarLayout.CANVAS_DEFAULT.toRaw().map { s -> s.filterNot { it.first == "pencil" } }
+        assertEquals(ToolbarLayout.CANVAS_DEFAULT, ToolbarLayout.fromRaw(canvas, ToolbarLayout.CANVAS_ITEMS, ToolbarLayout.CANVAS_DEFAULT))
     }
 
     @Test fun duplicateIdsKeepFirst() {
