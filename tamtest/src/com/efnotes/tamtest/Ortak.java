@@ -72,6 +72,19 @@ class Ortak {
 
     boolean defterBekle(long ms) { return s.bekle(l -> defterMi(l) ? l.get(0) : null, ms) != null; }
 
+    /** "Yeni" menüsünden [tur]: menü yavaş makinede geç gelir; boş kitaplığın kartında da aynı ad vardır, menününki en son çizilendir. */
+    boolean yeni(String tur) {
+        for (int i = 0; i < 2; i++) {
+            s.dokunAd("Yeni", 3000);
+            if (s.bekle("Yeni klasör", 7000) == null) continue;
+            bekle(500);
+            Surucu.Dugum d = s.sonuncu(tur);
+            if (d != null) { s.dokun(d.x(), d.y()); return true; }
+        }
+        s.not("bulunamadi", tur + " (Yeni menüsünde)");
+        return false;
+    }
+
     /** Nerede olursa olsun kitaplığa döner: önce Kütüphane düğmesi, sonra geri tuşu, olmazsa yeniden başlatır. */
     boolean kitapligaDon() {
         for (int i = 0; i < 8; i++) {

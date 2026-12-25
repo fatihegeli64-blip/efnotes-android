@@ -134,7 +134,7 @@ final class Tasarim extends Ortak {
             if (!pencere) s.not("ilk-dokunus-acmadi", a);
             s.resim("bos-" + a);
             for (int i = 0; i < 4 && s.var("Oluştur"); i++) { s.geri(); bekle(900); }
-            de("bos-" + a + "-penceresi", v && pencere && s.var("Hoş geldin!"));
+            de("bos-" + a + "-penceresi", v && pencere && s.bekle("Hoş geldin!", 6000) != null);
         }
         boolean v = dokun("PDF içe aktar");
         boolean cikti = bek(() -> !bizde(), 8000);
@@ -382,7 +382,7 @@ final class Tasarim extends Ortak {
 
     private void ajanda() {
         kitapligaDon();
-        s.dokunAd("Yeni", 2000); bekle(600); s.dokunAd("Ajanda", 2000); bekle(2500);
+        yeni("Ajanda"); bekle(2500);
         duruncaBas("Oluştur");
         if (s.bekle("Kütüphane", 90000) == null) { de("ajanda-olusur", false); return; }
         bekle(6000);
@@ -665,7 +665,7 @@ final class Tasarim extends Ortak {
 
     private void tuval() {
         kitapligaDon();
-        s.dokunAd("Yeni", 2000); bekle(600); s.dokunAd("Yeni tuval", 2000); bekle(1500);
+        yeni("Yeni tuval"); bekle(1500);
         TreeSet<String> once = dosyalar();
         duruncaBas("Oluştur");
         // Tuval kitaplığa konur, dokununca açılır.

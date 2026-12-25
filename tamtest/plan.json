@@ -2,6 +2,13 @@
   "apk_calismasi": "51696195940",
   "isler": [
     {
+      "ad": "raf-iz",
+      "is": "yeniraf",
+      "sure": "3000",
+      "ek": "-e bolum iz",
+      "ekran": "1200 1920 270"
+    },
+    {
       "ad": "raf-menu",
       "is": "yeniraf",
       "sure": "3000",
@@ -9,64 +16,8 @@
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "raf-gorunum",
-      "is": "yeniraf",
-      "sure": "3000",
-      "ek": "-e bolum gorunum",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "raf-klasor",
-      "is": "yeniraf",
-      "sure": "3000",
-      "ek": "-e bolum klasor",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "raf-secim",
-      "is": "yeniraf",
-      "sure": "3000",
-      "ek": "-e bolum secim",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "raf-kapak",
-      "is": "yeniraf",
-      "sure": "3000",
-      "ek": "-e bolum kapak",
-      "ekran": "1200 1920 270"
-    },
-    {
       "ad": "raf-ajanda",
       "is": "yeniraf",
-      "sure": "3000",
-      "ek": "-e bolum ajanda",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "tasarim-kement",
-      "is": "tasarim",
-      "sure": "3000",
-      "ek": "-e bolum kement",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "tasarim-secim",
-      "is": "tasarim",
-      "sure": "3000",
-      "ek": "-e bolum secim",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "tasarim-icindekiler",
-      "is": "tasarim",
-      "sure": "3000",
-      "ek": "-e bolum icindekiler",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "tasarim-ajanda",
-      "is": "tasarim",
       "sure": "3000",
       "ek": "-e bolum ajanda",
       "ekran": "1200 1920 270"
@@ -86,52 +37,9 @@
       "ekran": "1200 1920 270"
     },
     {
-      "ad": "kitaplik",
-      "is": "kitaplik",
-      "sure": "3000",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "altkitaplik",
-      "is": "altkitaplik",
-      "sure": "3000",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "menukitaplik",
-      "is": "menukitaplik",
-      "sure": "3000",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "ek",
-      "is": "ek",
-      "sure": "3000",
-      "ekran": "1200 1920 270"
-    },
-    {
       "ad": "duzeltme",
       "is": "duzeltme",
       "sure": "3000",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "temel",
-      "is": "temel",
-      "sure": "3000",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "sayfalar",
-      "is": "sayfalar",
-      "sure": "3000",
-      "ekran": "1200 1920 270"
-    },
-    {
-      "ad": "rastgele-141",
-      "is": "rastgele",
-      "sure": "3000",
-      "ek": "-e tohum 141 -e adim 500",
       "ekran": "1200 1920 270"
     }
   ]

@@ -25,6 +25,8 @@ final class Duzeltme extends Ortak {
             s.geri();
             bekle(1800);
             boolean on = onde();
+            // Pencere yavaş makinede geç kapanır ya da defter geç gelir.
+            for (long son = simdi() + 10000; on && !kitaplikta() && !defterde() && simdi() < son; ) { bekle(300); on = onde(); }
             String yer = !on ? "uygulama-disi" : kitaplikta() ? "raf" : defterde() ? "defter" : "belirsiz";
             deneme++;
             if (!on || yer.equals("belirsiz")) { cikti++; s.resim("geri-hemen-" + ms + "-" + i); }
@@ -48,14 +50,14 @@ final class Duzeltme extends Ortak {
         s.dok("adlar-kalem-menusu");
         s.denetle("duzeltme", "kalem-renkleri-adli", s.var("Mavi") && s.var("Yeşil"));
         s.geri(); bekle(600);
-        s.dokunAd("Defter ayarları", 1500); bekle(900);
+        Surucu.Dugum da = s.cubukta("Defter ayarları"); if (da != null) s.dokun(da.x(), da.y()); bekle(900);
         s.dok("adlar-ayarlar");
         Surucu.Dugum yz = s.bul("Salt okunur");
         Surucu.Dugum o = yz == null ? null : s.bul(q -> q.isaretlenir && q.tik && q.r.contains(yz.r.centerX(), yz.r.centerY()));
         s.denetle("duzeltme", "anahtar-satirla-tek", o != null, "ne", String.valueOf(o));
         s.geri(); bekle(600);
         kapat(); bekle(900);
-        s.dokunAd("Yeni", 1500); bekle(500); s.dokunAd("Yeni defter", 1500); bekle(1800);
+        yeni("Yeni defter"); bekle(1800);
         s.dok("adlar-yeni-defter");
         kitapligaDon();
     }
@@ -65,7 +67,7 @@ final class Duzeltme extends Ortak {
         ac("Kucuk1"); bekle(1500);
         s.sh("settings put global animator_duration_scale 8"); bekle(500);
         for (String m : new String[]{"Defter ayarları", "Stickerlar", "Ekle"}) {
-            s.dokunAd(m, 1500); bekle(3500);
+            Surucu.Dugum q = s.cubukta(m); if (q == null) { s.not("bulunamadi", m); continue; } s.dokun(q.x(), q.y()); bekle(3500);
             s.resim("kapanis-" + m + "-acik");
             s.dokun(w * .2f, h * .9f);
             for (int i = 0; i < 6; i++) { s.resim("kapanis-" + m + "-" + i); bekle(60); }

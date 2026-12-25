@@ -7,7 +7,7 @@ import org.json.JSONObject;
 
 /**
  * Yenilenen kitaplık: basılı tutma menüsü, Paylaş, Görünüm, arama, taşı, adlandır, önizleme, çoklu seçim, klasör rengi ve
- * kapağı düzenle. Bölümler: menu, gorunum, klasor, secim, kapak, ajanda.
+ * kapağı düzenle. Bölümler: menu, gorunum, klasor, secim, kapak, ajanda, iz.
  */
 final class Raf extends Ortak {
     private static final String B = "raf";
@@ -26,6 +26,7 @@ final class Raf extends Ortak {
         if (bolum.contains("secim")) bolum("secim", this::secim);
         if (bolum.contains("kapak")) bolum("kapak", this::kapakDuzenle);
         if (bolum.contains("ajanda")) bolum("ajanda", this::ajanda);
+        if (bolum.contains("iz")) bolum("iz", this::iz);
         s.not("bellek", s.bellek());
     }
 
@@ -40,9 +41,10 @@ final class Raf extends Ortak {
 
     private void olc(String ad, Runnable ac) {
         s.kareSifirla();
+        long t = simdi();
         ac.run(); bekle(900);
         Surucu.Kare k = s.kareOku();
-        s.yaz(Surucu.j("tur", "kare", "ne", ad, "uiEn", k.uiEn, "ui33", k.yavas33, "kare", k.kare));
+        s.yaz(Surucu.j("tur", "kare", "ne", ad, "uiEn", k.uiEn, "ui33", k.yavas33, "kare", k.kare, "uzunlar", k.uzunlar(t)));
         s.dok(ad);
     }
 
@@ -94,7 +96,10 @@ final class Raf extends Ortak {
         s.baslat(true); kitaplikBekle(15000); s.durul(3000);
         s.dokunAd("Sol menüyü aç", 2500); bekle(700); s.dokunAd("Favoriler", 2000); bekle(1500);
         de("favori-konur", s.var("Kucuk1") && !s.var("Kucuk2"));
-        kitapligaDon(); tut("Kucuk1"); dokun("Favori"); bekle(500);
+        // Yıldızlı kitabın rozeti de "Favori" der: menününki en son çizilendir.
+        tut("Kucuk1"); pencerede("Favori"); bekle(500);
+        de("favori-kalkar", bek(() -> !s.var("Kucuk1"), 3000));
+        s.baslat(true); kitaplikBekle(15000); s.durul(3000);
         // Adlandır: alan adla dolu gelir, Kaydet yazar.
         long iz = Defter.oku(s, "Kucuk1").parmakIzi();
         tut("Kucuk1"); s.dokunAd("Adlandır", 1500); bekle(1200);
@@ -299,7 +304,9 @@ final class Raf extends Ortak {
         // Vazgeçince hiçbir şey değişmez.
         long iz = Defter.oku(s, "Kucuk1").parmakIzi();
         pencereyiAc("Kucuk1"); pencerede("Badem çiçeği"); s.geri(); bekle(1500);
-        de("kapak-vazgecince-ayni", kitaplikta() && kapakNe("Kucuk1").equals(bez) && Defter.oku(s, "Kucuk1").parmakIzi() == iz);
+        boolean rafta = bek(this::kitaplikta, 8000);
+        String kap = kapakNe("Kucuk1"); boolean ayni = Defter.oku(s, "Kucuk1").parmakIzi() == iz;
+        de("kapak-vazgecince-ayni", rafta && kap.equals(bez) && ayni, "rafta", rafta, "kapak", kap, "ayni", ayni);
         // Fotoğraf seçici açılır ve dönülür.
         pencereyiAc("Kucuk1"); pencerede("Fotoğraf");
         boolean cikti = bek(() -> !bizde(), 8000); bekle(900);
@@ -341,13 +348,43 @@ final class Raf extends Ortak {
 
     private void kalemle() { new Araclar(s).sec("Kalem"); }
 
+    // ---- ilk açılışların kareleri ve yöntem izi ----
+
+    private void iz() {
+        String[] ne = {"menu", "kapak", "menu", "kapak"};
+        for (int i = 0; i < ne.length; i++) {
+            boolean kapak = ne[i].equals("kapak");
+            olc(ne[i] + "-" + (i / 2 + 1), () -> { tut("Kucuk1"); if (kapak) { s.dokunAd("Kapağı düzenle", 1500); s.bekle("Bitti", 9000); bekle(2500); } });
+            taban();
+        }
+        for (int i = 0; i < 2; i++) { olc("yeni-defter-" + (i + 1), () -> { yeni("Yeni defter"); s.bekle("Oluştur", 9000); bekle(2500); }); s.geri(); bekle(900); taban(); }
+        // İzler ayrı: örnekleme kareleri ağırlaştırır.
+        s.baslat(true); kitaplikBekle(15000); s.durul(3000);
+        tut("Kucuk1"); s.durul(2000);
+        izle("kapak-penceresi", () -> { s.dokunAd("Kapağı düzenle", 1500); bekle(7000); });
+        s.baslat(true); kitaplikBekle(15000); s.durul(3000);
+        izle("basili-tutma", () -> { Surucu.Dugum d = kapak("Kucuk1"); if (d != null) s.uzunBas(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0)); bekle(3000); });
+        taban();
+        izle("yeni-defter", () -> { yeni("Yeni defter"); bekle(6000); });
+    }
+
+    private int izNo;
+
+    private void izle(String ad, Runnable is) {
+        String f = "/data/local/tmp/" + ad + ".trace";
+        s.sh("su 0 am profile start --sampling 500 " + Surucu.PKT + " " + f); bekle(500);
+        is.run();
+        s.sh("su 0 am profile stop " + Surucu.PKT); bekle(3000);
+        s.sh("su 0 cp " + f + " /data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/" + String.format("%02d", izNo++) + "-" + ad + ".trace");
+    }
+
     // ---- hazır ajanda ----
 
     private void ajanda() {
         for (String tur : new String[]{"Ajanda", "Günlük"}) {
             taban();
             TreeSet<String> once = kit.dosyalar();
-            s.dokunAd("Yeni", 2000); bekle(600); s.dokunAd(tur, 2000);
+            yeni(tur);
             s.bekle("Oluştur", 6000); bekle(900); pencerede("Oluştur");
             if (s.bekle("Kütüphane", 90000) == null) { de(tur + "-olusur", false); continue; }
             bekle(4000); kapat(); bekle(1500);

@@ -198,13 +198,13 @@ final class Surucu {
      * kalan yanı çubuk kayıp dönünce değişebildiği için orta, okunan sınırlardan çıkarılamaz.
      */
     static final java.util.Map<String, Integer> KALEM_ORTA = new java.util.HashMap<>();
-    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {261, 304, 347, 392, 436, 487}; for (int i = 0; i < a.length; i++) { KALEM_ORTA.put(a[i], x[i]); KALEM_ORTA.put(kalemAdi(a[i]), x[i]); } }
+    static { String[] a = {"Kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {270, 310, 354, 400, 446, 496}; for (int i = 0; i < a.length; i++) { KALEM_ORTA.put(a[i], x[i]); KALEM_ORTA.put(kalemAdi(a[i]), x[i]); } }
 
     private Dugum kalem(List<Dugum> l, Dugum d) {
         Integer x = d == null ? null : KALEM_ORTA.get(d.ad);
         Dugum sy = null;
         for (Dugum q : l) if (q.yazi.equals("Sayfalar") && q.r.top < 125) sy = q;
-        if (x == null || sy == null || Math.abs(sy.r.left - 148) > 3 || d.r.top > 60) return d;
+        if (x == null || sy == null || Math.abs(sy.r.left - 153) > 3 || d.r.top > 60) return d;
         if (d.x() != x) not("kalem-siniri", d.ad + " " + d.r.toShortString() + " okunan orta " + d.x() + " gerçek " + x);
         d.orta = x;
         return d;
