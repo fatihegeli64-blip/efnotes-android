@@ -92,6 +92,7 @@ internal fun ToolMenu(
         containerColor = menuSheet(),
         inWindow = true,
     ) {
+        if (onBack != null) PageBack(onBack)
         // Efnotes: tool menus open compact like the web app's, everything inside drawn at ~4/5 size.
         val d = androidx.compose.ui.platform.LocalDensity.current
         androidx.compose.runtime.CompositionLocalProvider(

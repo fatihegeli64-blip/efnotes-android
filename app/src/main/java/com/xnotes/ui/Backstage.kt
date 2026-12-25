@@ -1779,7 +1779,16 @@ private fun ExplorerSection(
                         if (lifted == null && !liesStill(down) { lifted = it }) return@awaitEachGesture
                         // Long-press fired. Find the file tile under the finger; folders answer for themselves.
                         val winDown = boxCoords?.localToWindow(down.position) ?: return@awaitEachGesture
-                        val spot = fileSpots.entries.firstOrNull { it.value.isAttached && it.value.boundsInWindow().contains(winDown) } ?: return@awaitEachGesture
+                        fun under(spots: Map<String, LayoutCoordinates>) = spots.entries.firstOrNull { it.value.isAttached && it.value.boundsInWindow().contains(winDown) }
+                        val spot = under(fileSpots)
+                        if (spot == null) {
+                            // A folder's own hold misses a lift the app got to late, and would take it for a tap.
+                            val late = lifted ?: return@awaitEachGesture
+                            val folder = under(folderSpots)?.let { s -> (filesNow.value + pinnedNow.value).firstOrNull { it.isDir && it.documentUri == s.key } } ?: return@awaitEachGesture
+                            late.consume()
+                            if (held == null) host.onLongClick(folder)
+                            return@awaitEachGesture
+                        }
                         val hit = (filesNow.value + pinnedNow.value + timeline?.files.orEmpty()).firstOrNull { it.documentUri == spot.key }?.takeIf { !it.cloud }
                         lifted?.consume()
                         if (hit == null || held != null) {
