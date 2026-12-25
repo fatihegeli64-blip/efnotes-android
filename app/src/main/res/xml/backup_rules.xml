@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Efnotes: what Android's own backup leaves out on Android 8 to 11. Everything else goes: settings, stickers, fonts, templates and the
+     notes in App storage. Google keeps up to 25 MB an app and nothing at all past that, so what can be made again
+     must not use the room up. Drive sync's account and records are in no-backup storage already. -->
+<full-backup-content>
+    <!-- The open notes as they stood, kept beside their files. -->
+    <exclude domain="file" path="session" />
+    <exclude domain="file" path="session-b" />
+    <exclude domain="file" path="tab-sessions" />
+    <exclude domain="file" path="tabs.json" />
+    <!-- Saves cut short, which belong to this device's files. -->
+    <exclude domain="file" path="savejournal" />
+    <!-- Copies and scratch the app makes again. -->
+    <exclude domain="file" path="pdfsrc" />
+    <exclude domain="file" path="noteimg" />
+    <exclude domain="file" path="savetmp" />
+    <exclude domain="file" path="batchpdf" />
+    <exclude domain="file" path="pdfexport" />
+    <exclude domain="file" path="pdfcommit" />
+    <exclude domain="file" path="config/pdf_exports.json" />
+    <exclude domain="file" path="recordings" />
+    <exclude domain="file" path="note_thumbs" />
+    <exclude domain="file" path="note_covers" />
+</full-backup-content>
