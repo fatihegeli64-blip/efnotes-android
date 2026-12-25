@@ -193,6 +193,8 @@ final class Notlar extends Ortak {
         // Yazıya dokununca not seçilir; taşıyınca yazı da gider.
         boolean sec = yazisindanSec(x0 + adim * 10, ym + (float) Math.sin(7) * 6);
         s.resim("yazidan-secildi");
+        s.dok("yazidan-secildi");
+        de("not-menusu-sticker-gibi", s.var("Kilitle") && s.var("Sil") && !s.var("Renk ve kalınlık") && !s.var("Kırp"));
         float mx = yer.exactCenterX(), my = yer.exactCenterY();
         double kat = yer.width() / (d0.r[2] * KAGIT);
         float al = my + yer.height() * .3f;
@@ -370,6 +372,12 @@ final class Notlar extends Ortak {
             if (j == 0) s.resim("notlu-tasindi");
             bosaDokun();
         }
+        // Son taşınan başka bir notun üstüne kondu: sayfada en üsttedir, dört çizgisi de üstündedir.
+        Durum u = durum();
+        boolean ustte = u.yer.size() == 8;
+        for (double[] y : u.yer) ustte &= Math.abs(y[0]) < .5 && Math.abs(y[1]) < .5;
+        s.resim("notlu-ust-uste");
+        de("ust-uste-birakilan-ustte", ustte && u.resim == d.resim, "once", d.toString(), "sonra", u.toString());
         // Kapatıp açma: yirmi resimli sayfa ne kadar bekletir.
         kapat(); bekle(1500);
         t.olc("notlu-acma", 0, () -> { ac(K); bekle(1500); });
