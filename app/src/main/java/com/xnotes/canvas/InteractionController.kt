@@ -1219,7 +1219,7 @@ class InteractionController(
             PointerMode.RULER_TRANSFORM -> updateRulerTransform(e)
             PointerMode.ERASE -> extendErase(e, idx)
             PointerMode.BAND -> extendBand(content)
-            PointerMode.LASSO_DRAW -> extendLasso(content)
+            PointerMode.LASSO_DRAW -> extendLasso(wayOf(e, idx))
             PointerMode.SHOT -> extendScreenshot(content)
             PointerMode.SHOT_RESIZE -> extendScreenshotResize(content)
             PointerMode.SHOT_MOVE -> extendScreenshotMove(content)
@@ -1229,7 +1229,7 @@ class InteractionController(
             PointerMode.VERTEX -> extendVertex(content)
             PointerMode.POLYGON -> showPolygonDraft(content)
             PointerMode.SHAPE -> extendShape(content)
-            PointerMode.TAPE -> extendTape(content)
+            PointerMode.TAPE -> extendTape(wayOf(e, idx))
             PointerMode.ROOM -> insertSpace.drag(content, Pt(vx, vy))
             PointerMode.ROOM_BUTTON -> if (Pt(vx, vy).distanceTo(roomButtonAt) > TAP_SLOP) { roomButton = null; mode = PointerMode.IDLE }
             PointerMode.CONNECT -> extendConnector(content)
@@ -1243,6 +1243,14 @@ class InteractionController(
             PointerMode.PDF_TEXT -> pdfText?.dragTo(Pt(vx, vy))
             else -> Unit
         }
+    }
+
+    /** Where the pointer went since its last event, in content space: a busy frame brings a quick loop as a single one. */
+    private fun wayOf(e: MotionEvent, idx: Int): List<Pt> {
+        val way = ArrayList<Pt>(e.historySize + 1)
+        for (h in 0 until e.historySize) way += state.viewportToContent(historicalAt(e, idx, h))
+        way += state.viewportToContent(Pt(e.getX(idx).toDouble(), e.getY(idx).toDouble()))
+        return way
     }
 
     private fun handlePointerUp(e: MotionEvent) {
@@ -2358,8 +2366,8 @@ class InteractionController(
         mode = PointerMode.LASSO_DRAW
     }
 
-    private fun extendLasso(content: Pt) {
-        lassoPoints.add(content)
+    private fun extendLasso(way: List<Pt>) {
+        for (p in way) if (lassoPoints.lastOrNull()?.let { p.distanceTo(it) * state.zoom < LASSO_STEP } != true) lassoPoints.add(p)
         requestRender()
     }
 
@@ -3096,15 +3104,16 @@ class InteractionController(
         mode = PointerMode.TAPE
     }
 
-    private fun extendTape(content: Pt) {
+    private fun extendTape(way: List<Pt>) {
         val pi = tapePageIndex ?: return
         val start = tapeStart ?: return
         if (state.pageRects.getOrNull(pi) == null) return
-        val at = state.toPageSpace(pi, content)
-        tapeReach = maxOf(tapeReach, start.distanceTo(at))
+        val went = way.map { state.toPageSpace(pi, it) }
+        val at = went.last()
+        tapeReach = maxOf(tapeReach, went.maxOf { start.distanceTo(it) })
         val cfg = configFor(Tool.TAPE)
         val width = if (cfg.scale) cfg.baseWidth else cfg.baseWidth / state.zoom
-        if (cfg.tapeMode == TapeMode.FREEHAND && at.distanceTo(tapePath.last()) * state.zoom >= TAPE_STEP) tapePath.add(at)
+        if (cfg.tapeMode == TapeMode.FREEHAND) for (p in went) if (p.distanceTo(tapePath.last()) * state.zoom >= TAPE_STEP) tapePath.add(p)
         val shape = TapeGeometry.laid(cfg.tapeMode, start, at, tapePath.toList(), width)
         val tape = pendingTape ?: TapeItem(shape, cfg.colorOverride ?: inkColor, cfg.tapePattern).also { pendingTape = it }
         tape.shape = shape
@@ -5799,6 +5808,9 @@ class InteractionController(
 
         /** A freehand band takes a point of the hand's path each time it moves this far on screen, in px. */
         const val TAPE_STEP = 3.0
+
+        /** So does a lasso, closer. */
+        const val LASSO_STEP = 2.0
 
         /** Padding (content px) added around erased items' bounds when repairing
          *  the cache, to cover stroke anti-aliasing at the dirty-rect edge. */
