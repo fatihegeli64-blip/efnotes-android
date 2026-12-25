@@ -249,7 +249,7 @@ internal fun CreatePage(
                     } else {
                         LazyColumn(
                             Modifier.weight(1f).fillMaxWidth().imePadding(), list,
-                            contentPadding = PaddingValues(start = gutter, end = gutter, top = 8.dp, bottom = 32.dp),
+                            contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = 12.dp),
                         ) {
                             if (laid > 1) item("hero") { hero(layout) }
                             if (laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }

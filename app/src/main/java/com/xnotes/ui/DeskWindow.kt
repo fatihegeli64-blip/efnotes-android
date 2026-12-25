@@ -78,12 +78,12 @@ import kotlinx.coroutines.flow.first
 
 /** The room a small window takes, less where the screen has less. */
 private val WINDOW_W = 540.dp
-private val WINDOW_H = 956.dp
+private val WINDOW_H = 972.dp
 
 /** The room a [TaskWindow]'s sheet takes, wider on a screen lying flat for its two columns, and the width of a screen from which it is a window at all. */
 private val SHEET_W = 640.dp
 private val SHEET_WIDE = 1000.dp
-private val SHEET_H = 1050.dp
+private val SHEET_H = 1066.dp
 private val SHEET_FROM = 600.dp
 
 /** How far a [TaskWindow] laid out in parts has come. It stays out of sight until [laid], so it is never seen half made. */
@@ -116,8 +116,8 @@ private fun Modifier.windowSheet(): Modifier {
 
 /**
  * The soft shade under a picture lying in a window, [height] off it. It is painted with the picture rather
- * than cast by the system's own light, whose shade moves with the place on the screen: scrolled, and stretched
- * at an end, a picture there kept losing it and getting it back.
+ * than cast by the system's own light, whose shade moves with the place on the screen: scrolled, a picture
+ * there kept losing it and getting it back.
  */
 internal fun Modifier.paintedShade(height: Dp, shape: Shape): Modifier = drawWithCache {
     val face = when (val o = shape.createOutline(size, layoutDirection, this)) {

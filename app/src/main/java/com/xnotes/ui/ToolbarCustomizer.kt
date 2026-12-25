@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -97,16 +98,19 @@ internal fun ToolbarArrangePage(editor: Editor, canvas: Boolean, onBack: () -> U
     }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { pageTopLeft = it.boundsInRoot().topLeft }) {
-        Column(
-            Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }.verticalScroll(scroll),
-        ) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(bottom = 48.dp)) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.widthIn(max = 720.dp)) {
                 PrefPageTitle(
                     stringResource(if (canvas) R.string.pref_canvas_toolbar else R.string.pref_note_toolbar),
                     onBack,
                     stringResource(R.string.pref_arrange_info),
                     onReset = { apply(if (canvas) ToolbarLayout.CANVAS_DEFAULT else ToolbarLayout.DEFAULT) },
                 )
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { viewport = it.boundsInRoot() }.verticalScroll(scroll)
+                    .wrapContentWidth(Alignment.Start).widthIn(max = 720.dp).fillMaxWidth().padding(bottom = 48.dp),
+            ) {
                 PanelCard(padding = PaddingValues(0.dp)) {
                     layout.sections.forEachIndexed { sec, section ->
                         if (dragSection != null && sectionDropTarget == sec) SectionCaret() else if (sec > 0) CardDivider()

@@ -305,9 +305,9 @@ private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, onBack: (
         stood = true
     }
     CompositionLocalProvider(LocalPageParts provides parts) {
-        PrefScroll(c) {
-            PrefPageTitle(stringResource(c.title), onBack, onReset = pageReset(s, c))
-            PrefGroups(groups)
+        Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.widthIn(max = PAGE_MAX)) { PrefPageTitle(stringResource(c.title), onBack, onReset = pageReset(s, c)) }
+            PrefScroll(c) { PrefGroups(groups) }
         }
     }
 }

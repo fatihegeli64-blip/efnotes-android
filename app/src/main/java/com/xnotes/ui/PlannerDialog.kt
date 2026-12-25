@@ -159,7 +159,7 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                             val asks = set.style == PlannerPdf.DiaryStyle.QUESTION
                             val photos = set.style == PlannerPdf.DiaryStyle.PHOTO
                             FlowRow(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 ToggleChip(XnotesIcons.question, stringResource(R.string.diary_question), asks && set.question, enabled = asks) { set = set.copy(question = !set.question) }
@@ -174,7 +174,8 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
             },
         ) { layout ->
             item("extras") { PrefCaption(stringResource(R.string.planner_extras)) }
-            tileCard(layout.columns, PAGE_ASPECT, listOf(TileGroup(null, extras)))
+            // One row on the sheet, whose window then holds all of the page and has nothing to scroll.
+            tileCard(if (layout.roomy) maxOf(layout.columns, 5) else layout.columns, PAGE_ASPECT, listOf(TileGroup(null, extras)))
         }
     }
 }
