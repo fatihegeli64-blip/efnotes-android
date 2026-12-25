@@ -84,7 +84,8 @@ fun Toolbar(
     onInsertImage: () -> Unit,
     onAddStickers: () -> Unit,
     onClosePane: (() -> Unit)? = null,
-    onInsertPicturePages: () -> Unit = {},
+    onInsertPicturePages: (after: Int) -> Unit = {},
+    onInsertPdf: (after: Int) -> Unit = {},
     onImportTemplate: () -> Unit = {},
     onInsertAudio: () -> Unit = {},
     onRecordAudio: () -> Unit = {},
@@ -137,7 +138,7 @@ fun Toolbar(
                     setSwitcherIndex = { switcherIndex = it },
                     onOpenBackstage = onOpenBackstage,
                     onInsertImage = onInsertImage,
-                    onInsertPicturePages = onInsertPicturePages,
+                    onInsertPicturePages = { onInsertPicturePages(editor.state.pageToFollow()) },
                     onAddStickers = onAddStickers,
                     onInsertAudio = onInsertAudio,
                     onRecordAudio = onRecordAudio,
@@ -146,7 +147,7 @@ fun Toolbar(
             }
         }
         if (editor.toolbarLayout.visibleSections.isNotEmpty()) Separator()
-        NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate, labelled = true)
+        NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate, labelled = true, onInsertPicturePages = onInsertPicturePages, onInsertPdf = onInsertPdf)
         // Efnotes: fold the bar away into a small pill on its edge, like the web app's ^ button.
         ToolbarIcon(chevronTo(LocalBar.current.edge), stringResource(R.string.fold_toolbar), label = stringResource(R.string.lbl_fold)) { editor.tray.barCollapsed = true }
     }

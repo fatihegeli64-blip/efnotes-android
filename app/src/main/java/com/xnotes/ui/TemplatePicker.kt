@@ -71,7 +71,7 @@ internal object TemplateLibraryUi {
 
 
 /** How wide a tile of [TemplateGrid] draws its page, how many go side by side, and how many show before the rest are asked for. */
-private val GRID_THUMB_W = 66.dp
+internal val GRID_THUMB_W = 66.dp
 private const val GRID_COLUMNS = 4
 private const val GRID_FIRST = 8
 

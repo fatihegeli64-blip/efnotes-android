@@ -8759,15 +8759,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /**
      * Insert a blank page at [index] (clamped into range), at the note's new page size or else the
-     * size of the page at [refIndex]. Undoable; relayouts and refreshes. Returns the new page's
-     * final index.
+     * size of the page at [refIndex], and with [template] over the note's own paper. Undoable;
+     * relayouts and refreshes. Returns the new page's final index.
      */
-    private fun insertBlankPageAt(index: Int, refIndex: Int): Int {
+    private fun insertBlankPageAt(index: Int, refIndex: Int, template: String? = null): Int {
         val pages = state.document.pages
         val ref = pages.getOrNull(refIndex) ?: pages.getOrNull(index) ?: pages.lastOrNull()
         val (w, h) = state.document.blankPageSize(ref)
         val at = index.coerceIn(0, pages.size)
-        val page = Page(w, h)
+        TemplateLibrary.embed(state.document, template, imageDir)
+        val page = Page(w, h, style = PageStyle(template = template))
         controller.clearSelection() // inserting shifts later page indices; drop any stale item selection
         history.push(AddPage(state.document, page, at).also { it.redo() })
         bookmarkVersion++
@@ -8914,8 +8915,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         view.requestRender()
     }
 
-    /** Insert a blank page after the one being read, or after both of an open pair, and go to it. */
-    fun addPage() = insertPageAfter(state.pageToFollow())
+    /** Insert a blank page after the one being read, or after both of an open pair, on [template]'s paper or else the note's own, and go to it. */
+    fun addPage(template: String? = null) = insertPageAfter(state.pageToFollow(), template)
 
     /**
      * Append a blank page at the very end — used by the pull-past-the-end gesture. Stays at the
@@ -8949,9 +8950,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     // --- side-panel page operations (operate on explicit page indices) ---
 
-    /** Insert a blank page right after [index] (sized from it) and reveal it. */
-    fun insertPageAfter(index: Int) {
-        goToPage(insertBlankPageAt(index + 1, index))
+    /** Insert a blank page right after [index] (sized from it), on [template]'s paper or else the note's own, and reveal it. */
+    fun insertPageAfter(index: Int, template: String? = null) {
+        goToPage(insertBlankPageAt(index + 1, index, template))
     }
 
     /**

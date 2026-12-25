@@ -141,7 +141,7 @@ private const val KEPT_PICTURES = 60
  * The Pages tab: the notebook's pages two to a line, as they lie open when the note shows two at a time and
  * apart when it shows one, a cover in the middle of its own line. A tap turns to a page. A page held is picked
  * up and carried where it should go; let go where it lay, it is selected, and further taps select more.
- * With pages put by, every gap offers to take them. The button over them adds one after those being read.
+ * With pages put by, every gap offers to take them.
  */
 @Composable
 internal fun PagesTab(editor: Editor, actions: PageActions) {
@@ -233,18 +233,17 @@ internal fun PagesTab(editor: Editor, actions: PageActions) {
             delay(16L)
         }
     }
-    // A page added from here is brought into view once it is on the list.
+    // A page added from here is brought into view once it is on the list, unless its line is there already.
     val added = remember { booleanArrayOf(false) }
     LaunchedEffect(pages) {
-        if (added[0]) listState.scrollToItem((pageLineOf(editor.pageIndex, coverAlone) - 1).coerceAtLeast(0))
+        if (!added[0]) return@LaunchedEffect
         added[0] = false
+        val line = pageLineOf(editor.pageIndex, coverAlone)
+        val seen = listState.layoutInfo.let { l -> l.visibleItemsInfo.any { it.index == line && it.offset >= 0 && it.offset + it.size <= l.viewportEndOffset } }
+        if (!seen) listState.scrollToItem((line - 1).coerceAtLeast(0))
     }
     val holds = !reading && pasting == null
     Column(Modifier.fillMaxSize()) {
-        if (!reading) PanelAdd(stringResource(R.string.add_page)) {
-            added[0] = true
-            editor.addPage()
-        }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -357,6 +356,7 @@ internal fun PagesTab(editor: Editor, actions: PageActions) {
                         PageLineRow(
                             editor, line, pages, pictures, facing, selecting, settled, reading, pasting != null,
                             lifted = drag?.pages, gap = drop?.takeIf { it.line == at }?.gap, actions,
+                            onAdd = { after, template -> added[0] = true; editor.insertPageAfter(after, template) },
                         )
                         if (pasting != null) PasteStrip { editor.pastePagesAfter(line.last) }
                     }
@@ -394,6 +394,7 @@ private fun PageLineRow(
     lifted: List<Page>?,
     gap: Int?,
     actions: PageActions,
+    onAdd: (after: Int, template: String?) -> Unit,
 ) {
     val apart = if (facing) 0.dp else PAGE_GAP
     val width = (SIDE_PANEL_WIDTH - LIST_PAD * 2 - apart) / 2
@@ -419,7 +420,7 @@ private fun PageLineRow(
             if (pasting && line.paired) PasteHere(Modifier.align(Alignment.Center)) { editor.pastePagesAfter(line.first) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(apart)) {
-            for (i in line.pages) key(pages[i].uid) { PageCaption(editor, i, pages[i], width, plain = selecting || reading || pasting, actions) }
+            for (i in line.pages) key(pages[i].uid) { PageCaption(editor, i, pages[i], width, plain = selecting || reading || pasting, actions, onAdd) }
         }
     }
 }
@@ -454,7 +455,7 @@ private fun DrawScope.dropMark(x: Float, accent: Color, ground: Color) {
 }
 
 /** The faint shade a page lies on, drawn with it so it never comes and goes as the list scrolls. */
-private fun Modifier.pageShade(): Modifier = drawBehind {
+internal fun Modifier.pageShade(): Modifier = drawBehind {
     val d = 1.dp.toPx()
     for (i in 3 downTo 1) {
         val out = i * 0.9f * d
@@ -542,7 +543,7 @@ private fun PagePicture(
 
 /** Under a page: its number, in a pill for the page in view, and its menu; [plain] leaves the menu out. */
 @Composable
-private fun PageCaption(editor: Editor, index: Int, page: Page, width: Dp, plain: Boolean, actions: PageActions) {
+private fun PageCaption(editor: Editor, index: Int, page: Page, width: Dp, plain: Boolean, actions: PageActions, onAdd: (after: Int, template: String?) -> Unit) {
     val palette = LocalPalette.current
     val current = index == editor.pageIndex
     Row(Modifier.size(width, CAPTION).padding(start = if (plain) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (plain) Arrangement.Center else Arrangement.Start) {
@@ -563,7 +564,7 @@ private fun PageCaption(editor: Editor, index: Int, page: Page, width: Dp, plain
             Box(Modifier.size(34.dp, CAPTION).clip(CircleShape).clickable(role = Role.Button) { open = true }.semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
                 Icon(XnotesIcons.more, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
             }
-            if (open) PageMenu(editor, index, page, { open = false }, { sizing = true }, { extracting = it }, actions)
+            if (open) PageMenu(editor, index, page, { open = false }, { sizing = true }, { extracting = it }, actions, onAdd)
         }
         extracting?.let { move -> ExtractDialog(editor, listOf(index), move) { extracting = null } }
         if (sizing) {
@@ -713,9 +714,13 @@ private fun SelectMark(checked: Boolean, modifier: Modifier) {
 // --- a page's menu ------------------------------------------------------------------------------
 
 /** What a page menu shows: its first page, or what one of its rows opens. */
-private enum class PageMenuAt { MAIN, SHARE, SAVE, ROTATE }
+private enum class PageMenuAt { MAIN, SHARE, SAVE, ROTATE, ADD, PAPERS }
 
 private val PAGE_MENU_WIDTH = 248.dp
+
+/** The menu while it adds a page, wide enough for four papers side by side, and how tall all of them get before they scroll. */
+private val ADD_MENU_WIDTH = 300.dp
+private val PAPERS_ROOM = 430.dp
 
 /** The way back from what a row opened, and its name. */
 @Composable
@@ -761,17 +766,31 @@ private fun PageSubMenu(editor: Editor, at: PageMenuAt, pages: () -> List<Int>, 
 
 /** A page's menu: what is done to it most as tiles, the rest in cards of a kind. */
 @Composable
-private fun PageMenu(editor: Editor, index: Int, page: Page, onDismiss: () -> Unit, onPageSize: () -> Unit, onExtract: (move: Boolean) -> Unit, actions: PageActions) {
+private fun PageMenu(editor: Editor, index: Int, page: Page, onDismiss: () -> Unit, onPageSize: () -> Unit, onExtract: (move: Boolean) -> Unit, actions: PageActions, onAdd: (after: Int, template: String?) -> Unit) {
     var at by remember { mutableStateOf(PageMenuAt.MAIN) }
     val one = listOf(index)
     val isPdf = page.pdfPage != null
-    TileMenu(true, onDismiss, PAGE_MENU_WIDTH) {
+    val adding = at == PageMenuAt.ADD || at == PageMenuAt.PAPERS
+    TileMenu(true, onDismiss, if (adding) ADD_MENU_WIDTH else PAGE_MENU_WIDTH) {
+        if (adding) {
+            val pick = { template: String? -> onDismiss(); onAdd(index, template) }
+            if (at == PageMenuAt.ADD) {
+                // As wide as the settings' papers are kept drawn, so these stand there at once.
+                AddPageCards(
+                    editor, GRID_THUMB_W * PANEL_SCALE, pick, onAll = { at = PageMenuAt.PAPERS },
+                    onPictures = { onDismiss(); actions.insertPictures(index) }, onPdf = { onDismiss(); actions.insertPdf(index) },
+                ) { CardBack(stringResource(R.string.add_page)) { at = PageMenuAt.MAIN } }
+            } else {
+                AllPapersCard(editor, 72.dp, 3, PAPERS_ROOM, pick) { CardBack(stringResource(R.string.all_templates)) { at = PageMenuAt.ADD } }
+            }
+            return@TileMenu
+        }
         if (at != PageMenuAt.MAIN) {
             PageSubMenu(editor, at, { one }, actions, { at = PageMenuAt.MAIN }, onDismiss)
             return@TileMenu
         }
         TileRow {
-            PageTile(stringResource(R.string.add), XnotesIcons.plus) { editor.insertPageAfter(index); onDismiss() }
+            PageTile(stringResource(R.string.add), XnotesIcons.plus) { at = PageMenuAt.ADD }
             PageTile(stringResource(R.string.duplicate), XnotesIcons.duplicate) { onDismiss(); editor.duplicatePages(one) }
             PageTile(stringResource(R.string.copy), XnotesIcons.copy) { editor.copyPages(one); onDismiss() }
             PageTile(stringResource(R.string.cut), XnotesIcons.cut) { onDismiss(); editor.cutPages(one) }
@@ -783,10 +802,8 @@ private fun PageMenu(editor: Editor, index: Int, page: Page, onDismiss: () -> Un
         } else if (index == 0) PanelCard(padding = PaddingValues(0.dp)) {
             CardRow(stringResource(R.string.add_cover_ellipsis), XnotesIcons.palette) { onDismiss(); actions.pickCover() }
         }
-        PanelCard(padding = PaddingValues(0.dp)) {
-            CardRow(stringResource(R.string.insert_picture_page), XnotesIcons.picturePage) { onDismiss(); actions.insertPictures(index) }
-            CardRow(stringResource(R.string.insert_pdf), XnotesIcons.importDoc) { onDismiss(); actions.insertPdf(index) }
-            if (editor.canPastePages) CardRow(stringResource(R.string.paste), XnotesIcons.paste) { onDismiss(); editor.pastePagesAfter(index) }
+        if (editor.canPastePages) PanelCard(padding = PaddingValues(0.dp)) {
+            CardRow(stringResource(R.string.paste), XnotesIcons.paste) { onDismiss(); editor.pastePagesAfter(index) }
         }
         PanelCard(padding = PaddingValues(0.dp)) {
             CardRow(stringResource(R.string.back_rotate), XnotesIcons.rotateRight, more = true) { at = PageMenuAt.ROTATE }

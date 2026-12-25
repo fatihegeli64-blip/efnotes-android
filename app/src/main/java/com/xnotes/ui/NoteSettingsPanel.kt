@@ -85,9 +85,12 @@ import kotlin.math.roundToInt
  * the zoom and the toggles reached for while writing.
  */
 
-private enum class NotePage { HOME, STYLES, MARGINS, VIEW, CUSTOMIZE, FILTERS }
+private enum class NotePage { HOME, ADD, PAPERS, STYLES, MARGINS, VIEW, CUSTOMIZE, FILTERS }
 
-/** The gear and its panel; [onOpenChange] hears it open and shut, as the reading islands must to stay up meanwhile. */
+/**
+ * The gear and its panel; [onOpenChange] hears it open and shut, as the reading islands must to stay up meanwhile.
+ * [onInsertPicturePages] and [onInsertPdf] pick what comes in after a page.
+ */
 @Composable
 internal fun NoteSettingsButton(
     editor: Editor,
@@ -95,6 +98,8 @@ internal fun NoteSettingsButton(
     onToggleFullscreen: () -> Unit,
     onImportTemplate: () -> Unit,
     labelled: Boolean = false,
+    onInsertPicturePages: (after: Int) -> Unit = {},
+    onInsertPdf: (after: Int) -> Unit = {},
     onOpenChange: (Boolean) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
@@ -116,7 +121,7 @@ internal fun NoteSettingsButton(
         onDispose { if (open) onOpenChange(false) }
     }
     SettingsButton(stringResource(R.string.note_settings), open, { show(it) }, pinned, labelled) {
-        NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
+        NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onInsertPicturePages, onInsertPdf, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
     }
 }
 
@@ -126,6 +131,8 @@ private fun NotePanel(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onImportTemplate: () -> Unit,
+    onInsertPicturePages: (after: Int) -> Unit,
+    onInsertPdf: (after: Int) -> Unit,
     onPage: (NotePage) -> Unit,
     close: () -> Unit,
 ) {
@@ -143,6 +150,18 @@ private fun NotePanel(
     PanelPages(page) { p ->
         when (p) {
             NotePage.HOME -> HomePage(editor, fullscreen, onToggleFullscreen, { go(it) }, close)
+            // The panel shuts, so the new page is in view.
+            NotePage.ADD -> {
+                PanelTitle(stringResource(R.string.add_page), onBack = { page = NotePage.HOME })
+                AddPageCards(
+                    editor, GRID_THUMB_W, onPick = { close(); editor.addPage(it) }, onAll = { page = NotePage.PAPERS },
+                    onPictures = { close(); onInsertPicturePages(editor.state.pageToFollow()) }, onPdf = { close(); onInsertPdf(editor.state.pageToFollow()) },
+                )
+            }
+            NotePage.PAPERS -> {
+                PanelTitle(stringResource(R.string.all_templates), onBack = { page = NotePage.ADD })
+                AllPapersCard(editor, GRID_THUMB_W, 4, onPick = { close(); editor.addPage(it) })
+            }
             NotePage.STYLES -> StylesPage(editor, styles, onImportTemplate, onBack = { page = NotePage.HOME }, onCustomize = { page = NotePage.CUSTOMIZE })
             NotePage.CUSTOMIZE -> CustomizePage(editor, styles) { page = NotePage.STYLES }
             NotePage.MARGINS -> MarginsPage(editor, margins) { page = NotePage.HOME }
@@ -170,12 +189,8 @@ private fun ColumnScope.HomePage(editor: Editor, fullscreen: Boolean, onToggleFu
     }
     PanelGap()
     if (!editor.readOnly) {
-        // The panel shuts, so the new page is in view.
         PanelCard(padding = PaddingValues(0.dp)) {
-            CardRow(stringResource(R.string.add_page), XnotesIcons.plus) {
-                close()
-                editor.addPage()
-            }
+            CardRow(stringResource(R.string.add_page), XnotesIcons.plus, more = true) { go(NotePage.ADD) }
         }
         PanelGap()
     }
