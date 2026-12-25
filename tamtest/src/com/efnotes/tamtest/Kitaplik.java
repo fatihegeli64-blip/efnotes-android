@@ -122,6 +122,9 @@ final class Kitaplik extends Ortak {
         s.dok("yeni-klasor");
         boolean ad = adYaz("Klasor1");
         onay("Oluştur", "Tamam", "Kaydet");
+        // Yavaş makinede klavye kapanırken klasörün yazılması bir saniyeyi geçer.
+        long kb = simdi();
+        while (simdi() - kb < 10000 && !(s.sh("ls " + Defter.KLASOR).contains("Klasor1") && kitaplikta())) bekle(300);
         bekle(900);
         s.denetle("kitaplik", "klasor-olusur", ad && s.sh("ls " + Defter.KLASOR).contains("Klasor1") && kitaplikta());
 
