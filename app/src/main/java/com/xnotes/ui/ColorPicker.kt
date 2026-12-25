@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.text.Editable
 import android.text.InputFilter
@@ -583,6 +584,7 @@ internal fun NativeField(
 
 /** [EditText] that reports a keyboard-dismissing BACK press so the caller can blur it (the platform
  *  otherwise keeps the field focused — and its caret blinking — after the keyboard slides away). */
+@SuppressLint("AppCompatCustomView") // the app does not carry AppCompat
 private class PickerEditText(context: Context) : EditText(context) {
     var onImeBack: (() -> Unit)? = null
 

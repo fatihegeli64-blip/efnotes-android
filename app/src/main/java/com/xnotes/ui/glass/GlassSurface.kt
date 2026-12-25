@@ -3,6 +3,7 @@ package com.xnotes.ui.glass
 import android.graphics.BlurMaskFilter
 import android.graphics.Shader
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -109,7 +110,7 @@ internal fun Modifier.glass(
             val matching = if (sheet) tuning.sheetTintMatching else tuning.tintMatching
             val contrasting = if (sheet) tuning.sheetTintContrasting else tuning.tintContrasting
             val seen = backdrop != null && src != null && me != null && size.width >= 1f && size.height >= 1f
-            if (seen) {
+            if (seen && Build.VERSION.SDK_INT >= 31) {
                 val at = src!!.localPositionOf(me!!, Offset.Zero)
                 // A menu growing out of its button is drawn small, and what is under it is not: undone here,
                 // or the glass would show the page from beside it, and past the screen's edge nothing.
@@ -197,6 +198,7 @@ private class GlassPlace {
         val tuning: GlassTuning, val dark: Boolean, val density: Float,
     )
 
+    @RequiresApi(31)
     fun effect(size: Size, outline: Outline, sides: GlassSides, sheet: Boolean, t: GlassTuning, dark: Boolean, d: Density): RenderEffect {
         val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
         val k = Key(size, radius, sides, sheet, t, dark, d.density)

@@ -1,5 +1,6 @@
 package com.xnotes.gl
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.util.AttributeSet
@@ -250,6 +251,7 @@ class InfiniteCanvasView @JvmOverloads constructor(
      * Needs the source form rather than the event form, because whether the stroke is going to the
      * front buffer is not known until it has been meshed once, which is well past its first event.
      */
+    @SuppressLint("WrongConstant") // a source is what is asked for, as the call's own page says
     fun setUnbufferedStylus(on: Boolean) {
         if (android.os.Build.VERSION.SDK_INT < 30) return
         requestUnbufferedDispatch(

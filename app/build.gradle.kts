@@ -97,6 +97,14 @@ android {
         compose = true
     }
 
+    lint {
+        // Asked of words read while a screen is drawn, which would miss a change of language. Every one it
+        // names here is read as a tap is answered, and a new language opens the activity anew.
+        disable += "LocalContextGetResourceValueCall"
+        // Every one it names is the value a collectAsState begins from, which is where it belongs.
+        disable += "StateFlowValueCalledInComposition"
+    }
+
     // Lists every values-* translation in the manifest so Android 13+ offers a per-app language.
     androidResources {
         generateLocaleConfig = true

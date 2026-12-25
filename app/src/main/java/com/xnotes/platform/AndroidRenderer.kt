@@ -96,7 +96,8 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
     // work the same in the transparent ink cache and on the composed screen. Below
     // API 29 (and for SRC_OVER) we just use plain alpha compositing.
     override fun saveLayerBlended(bounds: Rect, alpha: Double, blend: BlendMode) {
-        val native = nativeBlend(blend) ?: return saveLayerAlpha(bounds, alpha)
+        val native = nativeBlend(blend)
+        if (native == null || android.os.Build.VERSION.SDK_INT < 29) return saveLayerAlpha(bounds, alpha)
         layerPaint.reset()
         layerPaint.alpha = (alpha.coerceIn(0.0, 1.0) * 255).toInt()
         layerPaint.blendMode = native
@@ -427,7 +428,7 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
         rasterBlendPaint.isFilterBitmap = true
         rasterBlendPaint.isDither = true
         rasterBlendPaint.alpha = (alpha.coerceIn(0.0, 1.0) * 255).toInt()
-        nativeBlend(blend)?.let { rasterBlendPaint.blendMode = it }
+        if (android.os.Build.VERSION.SDK_INT >= 29) nativeBlend(blend)?.let { rasterBlendPaint.blendMode = it }
         val srcRect = src?.let {
             android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt())
         }

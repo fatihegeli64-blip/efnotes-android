@@ -1,5 +1,6 @@
 package com.xnotes
 
+import android.annotation.SuppressLint
 import com.xnotes.ui.glass.glassSource
 import com.xnotes.ui.glass.leavesLetByTouches
 import android.content.Context
@@ -263,6 +264,7 @@ class EditorActivity : ComponentActivity() {
     // Stylus side-button keys (Bluetooth/USI pens report the button only this way) are caught here,
     // before Compose focus routing, so the controller sees both press and release regardless of
     // which view holds focus. Other keys fall through to the normal dispatch.
+    @SuppressLint("RestrictedApi") // the activity's own method, which androidx marks for itself
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // The pen writes in whichever pane has the focus, so its button keys go to that pane too.
         if (editor?.active?.onStylusButtonKey(event) == true) return true

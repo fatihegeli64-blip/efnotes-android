@@ -48,7 +48,7 @@ class SyncIgnore(text: String) {
 
         private fun parse(text: String): List<Rule> {
             val out = ArrayList<Rule>()
-            for (raw in text.removePrefix("﻿").split('\n')) {
+            for (raw in text.removePrefix("\uFEFF").split('\n')) {
                 var line = raw.removeSuffix("\r")
                 if (line.isEmpty() || line.startsWith("#")) continue
                 line = trimSpaces(line)

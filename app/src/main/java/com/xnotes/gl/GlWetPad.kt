@@ -1,5 +1,6 @@
 package com.xnotes.gl
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -234,6 +235,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      * the driver is still queueing a pad frame crashes inside BLASTBufferQueue. Nothing knows about
      * this layer's queue, so nothing syncs it. Before Android 12 there is no such sync.
      */
+    @SuppressLint("WrongConstant") // TRANSLUCENT lets the device choose its own format with alpha
     private fun openLayer(parent: SurfaceControl?, w: Int, h: Int): Surface? {
         if (android.os.Build.VERSION.SDK_INT < 31 || parent == null) return null
         val child = SurfaceControl.Builder()
@@ -693,7 +695,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         ink.forget()
         mainHandler.post { onSurfaceLost?.invoke() }
         destroyEgl()
-        val fresh = parent != null && parent.isValid && layer != null
+        val fresh = android.os.Build.VERSION.SDK_INT >= 29 && parent != null && parent.isValid && layer != null
         if (fresh) {
             closeLayer()
             surface = openLayer(parent, w, h) ?: return fail("no layer to reopen")

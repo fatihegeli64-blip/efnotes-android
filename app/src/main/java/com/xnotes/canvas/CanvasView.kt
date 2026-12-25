@@ -1,5 +1,6 @@
 package com.xnotes.canvas
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -1994,6 +1995,7 @@ class CanvasView @JvmOverloads constructor(
      * so a batch is pure delay; on the ordinary path it is doing a job, since one frame's samples
      * collapse into one repaint and a stroke re-filled per sample gets slower as it grows.
      */
+    @SuppressLint("WrongConstant") // a source is what is asked for, as the call's own page says
     fun setUnbufferedStylus(on: Boolean) {
         if (android.os.Build.VERSION.SDK_INT < 30) return
         requestUnbufferedDispatch(
