@@ -1,18 +1,22 @@
 {
-  "apk_calismasi": "51748110901",
+  "apk_calismasi": "51752758084",
   "isler": [
-    {"ad": "onmadde", "is": "onmadde", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "cekme", "is": "cekme", "sure": "3000", "ekran": "1200 1920 270"},
+    {"ad": "cekme-eski", "is": "cekme", "sure": "3000", "ekran": "1200 1920 270", "apk": "51748110901"},
+    {"ad": "yazi", "is": "yazi", "sure": "4500", "ekran": "1200 1920 270"},
     {"ad": "klavye-yeni", "is": "onmadde", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum klavye"},
     {"ad": "klavye-eski", "is": "onmadde", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum klavye", "apk": "51731531501"},
-    {"ad": "sayfalar", "is": "sayfalar", "sure": "3000", "ekran": "1200 1920 270"},
-    {"ad": "resimsayfa", "is": "resimsayfa", "sure": "3000", "ekran": "1200 1920 270"},
-    {"ad": "tasarim-panel", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum panel"},
+    {"ad": "onmadde", "is": "onmadde", "sure": "3000", "ekran": "1200 1920 270"},
     {"ad": "tasarim-ayar", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ayar"},
     {"ad": "tasarim-araclar", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum araclar"},
-    {"ad": "menudefter", "is": "menudefter", "sure": "3000", "ekran": "1200 1920 270"},
-    {"ad": "altdefter", "is": "altdefter", "sure": "3000", "ekran": "1200 1920 270"},
-    {"ad": "temel", "is": "temel", "sure": "3000", "ekran": "1200 1920 270"},
-    {"ad": "raf-menu", "is": "yeniraf", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum menu"},
-    {"ad": "rastgele-151", "is": "rastgele", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e tohum 151 -e adim 500"}
+    {"ad": "tasarim-panel", "is": "tasarim", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum panel"},
+    {"ad": "altayar", "is": "altayar", "sure": "4500", "ekran": "1200 1920 270"},
+    {"ad": "ayar-cubuk", "is": "ayarlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e sayfa Araç_çubuğu,Kalem"},
+    {"ad": "ayar-dokunma", "is": "ayarlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e sayfa Dokunma_ve_tuşlar,Defterler"},
+    {"ad": "ayar-dosya", "is": "ayarlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e sayfa Kütüphane_ve_dosyalar,Bulut,Cihaz"},
+    {"ad": "ayar-yeni", "is": "ayarlar", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e sayfa Yeni_defterler,Metin_ve_kod"},
+    {"ad": "menukitaplik", "is": "menukitaplik", "sure": "4500", "ekran": "1200 1920 270"},
+    {"ad": "pencere", "is": "pencere", "sure": "4500", "ekran": "1200 1920 270"},
+    {"ad": "rastgele-152", "is": "rastgele", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e tohum 152 -e adim 500"}
   ]
 }
