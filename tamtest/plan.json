@@ -1,108 +1,121 @@
 {
- "apk_calismasi": "51859905638",
+ "apk_calismasi": "51864025203",
  "isler": [
   {
-   "ad": "yarimkayit-duz-1",
-   "is": "yarimkayit",
-   "sure": "5400"
+   "ad": "temel-yeni-1",
+   "is": "temel",
+   "sure": "4500",
+   "ekran": "1200 1920 270",
+   "ek": "-e x y"
   },
   {
-   "ad": "yarimkayit-duz-2",
-   "is": "yarimkayit",
-   "sure": "5400"
+   "ad": "temel-eski-1",
+   "is": "temel",
+   "sure": "4500",
+   "ekran": "1200 1920 270",
+   "ek": "-e x y",
+   "apk": "51811845063"
   },
   {
-   "ad": "yarimkayit-duz-3",
-   "is": "yarimkayit",
-   "sure": "5400"
+   "ad": "kademe-yeni-1",
+   "is": "denetim",
+   "sure": "9000",
+   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000"
   },
   {
-   "ad": "tasarim-bos-1",
-   "is": "tasarim",
+   "ad": "kademe-eski-1",
+   "is": "denetim",
+   "sure": "9000",
+   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000",
+   "apk": "51811845063"
+  },
+  {
+   "ad": "temel-yeni-2",
+   "is": "temel",
+   "sure": "4500",
+   "ekran": "1200 1920 270",
+   "ek": "-e x y"
+  },
+  {
+   "ad": "temel-eski-2",
+   "is": "temel",
+   "sure": "4500",
+   "ekran": "1200 1920 270",
+   "ek": "-e x y",
+   "apk": "51811845063"
+  },
+  {
+   "ad": "kademe-yeni-2",
+   "is": "denetim",
+   "sure": "9000",
+   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000"
+  },
+  {
+   "ad": "kademe-eski-2",
+   "is": "denetim",
+   "sure": "9000",
+   "ek": "-e bolum kademe -e defter Cizgi500,Cizgi2000,Cizgi6000,Cizgi10000,Cizgi20000",
+   "apk": "51811845063"
+  },
+  {
+   "ad": "kalem-iz",
+   "is": "kalemler",
    "sure": "3600",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum bos"
+   "ek": "-e bolum iz"
   },
   {
-   "ad": "tasarim-bos-2",
-   "is": "tasarim",
-   "sure": "3600",
+   "ad": "kalem-kursun",
+   "is": "kalemler",
+   "sure": "3000",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum bos"
+   "ek": "-e bolum kursun"
   },
   {
-   "ad": "tasarim-bos-3",
-   "is": "tasarim",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum bos"
-  },
-  {
-   "ad": "yeniden",
-   "is": "yeniden",
-   "sure": "7200"
-  },
-  {
-   "ad": "kitaplik",
-   "is": "kitaplik",
-   "sure": "5400",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "ayar-gorunum-2",
-   "is": "ayarlar",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e sayfa Görünüm"
-  },
-  {
-   "ad": "ayar-cubuk",
-   "is": "ayarlar",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e sayfa Araç_çubuğu,Kalem"
-  },
-  {
-   "ad": "not",
+   "ad": "not-hiz-1",
    "is": "notlar",
    "sure": "3000",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum not"
+   "ek": "-e bolum hiz"
   },
   {
-   "ad": "yeniayar",
+   "ad": "yazarken",
    "is": "denetim",
-   "sure": 2400,
-   "ek": "-e bolum yeniayar",
-   "ekran": "1200 1920 270"
-  },
-  {
-   "ad": "yeniayar-telefon",
-   "is": "denetim",
-   "sure": 2400,
-   "ek": "-e bolum yeniayar",
-   "ekran": "1080 2340 420"
-  },
-  {
-   "ad": "android-api35",
-   "is": "ek",
    "sure": "5400",
-   "ekran": "1200 1920 270",
-   "api": "35"
+   "ek": "-e bolum yazarken"
+  },
+  {
+   "ad": "isabet",
+   "is": "denetim",
+   "sure": "3600",
+   "ek": "-e bolum isabet"
+  },
+  {
+   "ad": "cizim",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum cizim"
+  },
+  {
+   "ad": "cevir100",
+   "is": "denetim",
+   "sure": "5400",
+   "ek": "-e bolum cevir100"
+  },
+  {
+   "ad": "dev",
+   "is": "dev",
+   "sure": "9000"
+  },
+  {
+   "ad": "saat-60",
+   "is": "denetim",
+   "sure": "7200",
+   "ek": "-e bolum saat -e dakika 60"
   },
   {
    "ad": "kayip",
    "is": "kayip",
-   "sure": "5400"
-  },
-  {
-   "ad": "kesinti",
-   "is": "kesinti",
-   "sure": "5400"
-  },
-  {
-   "ad": "oturum",
-   "is": "oturum",
    "sure": "5400"
   },
   {
@@ -112,18 +125,12 @@
    "ek": "-e bolum dolu"
   },
   {
-   "ad": "bozuk",
-   "is": "denetim",
-   "sure": "3600",
-   "ek": "-e bolum bozuk"
-  },
-  {
    "ad": "guncelleme",
    "is": "denetim",
    "sure": "3600",
    "ek": "-e bolum guncelleme",
    "apk": "51779517542",
-   "apk2": "51859905638"
+   "apk2": "51864025203"
   }
  ]
 }
