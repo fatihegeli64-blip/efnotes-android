@@ -26,6 +26,7 @@ final class Denetim extends Ortak {
         B = bolum;
         switch (bolum) {
             case "kademe": kademe(a.getString("defter", "Cizgi500,Cizgi2000,Cizgi6000").split(",")); break;
+            case "silgiiz": silgiIz(a.getString("defter", "Cizgi500,Cizgi2000,Cizgi20000").split(",")); break;
             case "cevir100": cevir100(); break;
             case "cizim": cizim(); break;
             case "isabet": isabet(); break;
@@ -323,6 +324,41 @@ final class Denetim extends Ortak {
         }
         for (int i = 0; i < 3; i++) bekle(2000);
         s.not("bellek-bosta", s.bellek());
+    }
+
+    private int izNo;
+
+    /** Silginin karesinde vakit nereye gidiyor: yöntem izi, sayfaya sığmış ve yakınken; yanında izsiz ölçüm. */
+    private void silgiIz(String[] defterler) {
+        String[] hep = new String[defterler.length + 1];
+        hep[0] = "Kucuk0"; System.arraycopy(defterler, 0, hep, 1, defterler.length);
+        hazirla(hep);
+        ac("Kucuk0"); bekle(1500); arac.sec("Silgi"); for (int i = 0; i < 6; i++) { sil(.4f + .04f * i); ileri(); bekle(900); } kalem(); kapat(); bekle(1200);
+        for (String k : defterler) {
+            Defter once = Defter.oku(s, k);
+            if (ac(k) < 0) { de(k + "-acilir", false); continue; }
+            bekle(2000); panel(false); ileri(); bekle(6000);
+            arac.sec("Silgi"); bekle(500);
+            olc(k, "silme", 3, new Runnable() { int i; public void run() { sil(.34f + .04f * i++); } });
+            iz(k + "-sigdir", () -> { for (int i = 0; i < 3; i++) sil(.48f + .04f * i); });
+            yakin(); bekle(2500);
+            olc(k, "silme-yakin", 3, new Runnable() { int i; public void run() { sil(.4f + .07f * i++); } });
+            iz(k + "-yakin", () -> { for (int i = 0; i < 3; i++) sil(.62f + .07f * i); });
+            sigdir(); kalem(); bekle(2500);
+            Defter son = dosya(k, 6000);
+            de(k + "-dosya-saglam", son.hata == null && son.sayfalar.size() == once.sayfalar.size() && son.oge() < once.oge(), "once", once.oge(), "sonra", son.oge(), "hata", son.hata);
+            kapat(); bekle(1500);
+        }
+    }
+
+    private void sil(float y) { s.kalem(new float[][]{{w * .08f, h * y}, {w * .45f, h * y + 12}}, 700); bekle(500); }
+
+    private void iz(String ad, Runnable is) {
+        String f = "/data/local/tmp/" + ad + ".trace";
+        s.sh("su 0 am profile start --sampling 500 " + Surucu.PKT + " " + f); bekle(500);
+        is.run();
+        s.sh("su 0 am profile stop " + Surucu.PKT); bekle(3000);
+        s.sh("su 0 cp " + f + " /data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/" + String.format("%02d", izNo++) + "-" + ad + ".trace");
     }
 
     // ---- 4: sayfa çevirme ----
