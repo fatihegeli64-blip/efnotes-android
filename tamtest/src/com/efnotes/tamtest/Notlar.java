@@ -392,10 +392,27 @@ final class Notlar extends Ortak {
         bekle(600);
     }
 
+    /** İki sayfa genişliğe sığmışken kitabın üstünde masa görünür: dikey ekranda beşte birlik hiza kâğıt beyazı değildir. */
+    private boolean sigdiMi() {
+        Bitmap b = s.tamResim();
+        if (b == null) return false;
+        int y = Math.round(b.getHeight() * .22f), beyaz = 0;
+        for (int i = 1; i < 10; i++) { int c = b.getPixel(b.getWidth() * i / 10, y); if (((c >> 16) & 255) > 250 && ((c >> 8) & 255) > 250 && (c & 255) > 250) beyaz++; }
+        b.recycle();
+        return beyaz == 0;
+    }
+
+    /** Ekran yerleri iki sayfa sığmış hale göre hesaplanır: yakında kalan sayfada basılan yer notun yeri olmaz. */
+    private void kesinSigdir(String nerede) {
+        for (int i = 0; i < 4 && !sigdiMi(); i++) { s.not("yakin-kalmis", nerede); sigdir(); bekle(900); }
+        s.not("sigdi", nerede + " " + sigdiMi());
+    }
+
     private void hiz() {
         defterAc(); ileri(); bekle(1500); sigdir(); bekle(900);
         t.defter = "hiz";
         olcumler("notsuz");
+        kesinSigdir("not-eklemeden");
         tabanAl();
         Durum ilk = durum();
         String[] kagit = {"Düz", "Çizgili", "Kareli", "Noktalı", "Yapılacaklar"};
@@ -430,6 +447,7 @@ final class Notlar extends Ortak {
         de("eklenen-not-parmakla-tasinir", secili == kac && yerler.size() == kac && sayfalar.size() <= 2, "secili", secili, "ayri-yer", yerler.size(), "sayfa", sayfalar.toString());
         de("yirmi-not", d.resim == ilk.resim + kac && d.cizgi >= ilk.cizgi + kac * 4, "resim", d.resim - ilk.resim, "cizgi", d.cizgi - ilk.cizgi, "dosya", d.dosya - ilk.dosya);
         olcumler("notlu");
+        kesinSigdir("not-tasimadan");
         for (int i = 0; i < 4; i++) {
             float gx = w * (.12f + .19f * (i % 5)), gy = h * .36f; int j = i;
             yazisindanSec(gx - 30 + 4.2f * 7, gy - 20 + 13 + (float) Math.sin(4.9) * 4);
