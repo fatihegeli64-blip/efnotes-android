@@ -2,24 +2,23 @@
  "apk_calismasi": "51811845063",
  "isler": [
   {
-   "ad": "onaysifir-1",
-   "is": "denetim",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum onaysifir"
+   "ad": "dev",
+   "is": "dev",
+   "sure": "9000"
   },
   {
-   "ad": "onaysifir-2",
-   "is": "denetim",
-   "sure": "5400",
+   "ad": "dev-tamekran",
+   "is": "dev",
+   "sure": "9000",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum onaysifir"
+   "ek": "-e defterler Dev300"
   },
   {
-   "ad": "onaysifir-kucuk",
-   "is": "denetim",
-   "sure": "5400",
-   "ek": "-e bolum onaysifir"
+   "ad": "dev-4gb",
+   "is": "dev",
+   "sure": "9000",
+   "bellek": "4096",
+   "ek": "-e defterler Dev300"
   }
  ]
 }

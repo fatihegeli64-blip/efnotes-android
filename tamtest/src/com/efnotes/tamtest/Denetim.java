@@ -40,6 +40,7 @@ final class Denetim extends Ortak {
             case "guncelleme": guncelleme(); break;
             case "pdf": pdf(); break;
             case "pdfkal": pdfKal(); break;
+            case "dev": for (String k : a.getString("defterler", "Dev30,Dev300").split(",")) dev(k); break;
             case "onaysifir": onaySifir(); break;
             case "dolu2": doluKapat(); break;
             case "bozuk": bozuk(); break;
@@ -933,6 +934,141 @@ final class Denetim extends Ortak {
             de(p + "-ayakta", s.ayakta(p));
         }
     }
+
+    /** Defterdeki öge türlerinin sayısı; dosya belleğe alınmadan, akarken sayılır (yüzlerce megabaytlık defter için). */
+    private java.util.TreeMap<String, Integer> say(String ad) {
+        java.util.TreeMap<String, Integer> t = new java.util.TreeMap<>();
+        java.io.File f = new java.io.File(s.cikti, "gecici.efnotes");
+        String yol = "/data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/gecici.efnotes";
+        s.sh("su 0 cp " + Defter.KLASOR.replace("/sdcard/", "/data/media/0/") + ad + ".efnotes " + yol);
+        s.sh("su 0 chmod 666 " + yol);
+        t.put("bayt", (int) f.length());
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f); android.util.JsonReader j = new android.util.JsonReader(new java.io.InputStreamReader(new java.io.BufferedInputStream(z.getInputStream(z.getEntry("manifest.json")), 1 << 16), java.nio.charset.StandardCharsets.UTF_8))) {
+            j.beginObject();
+            while (j.hasNext()) {
+                if (!j.nextName().equals("pages")) { j.skipValue(); continue; }
+                j.beginArray();
+                while (j.hasNext()) {
+                    t.merge("sayfa", 1, Integer::sum);
+                    j.beginObject();
+                    while (j.hasNext()) {
+                        if (!j.nextName().equals("items")) { j.skipValue(); continue; }
+                        j.beginArray();
+                        while (j.hasNext()) {
+                            j.beginObject();
+                            while (j.hasNext()) if (j.nextName().equals("kind")) t.merge(j.nextString(), 1, Integer::sum); else j.skipValue();
+                            j.endObject();
+                        }
+                        j.endArray();
+                    }
+                    j.endObject();
+                }
+                j.endArray();
+            }
+            j.endObject();
+        } catch (Exception e) { t.put("HATA " + e, 1); }
+        f.delete();
+        return t;
+    }
+
+    /** Büyük defteri açar: dokunuştan araç çubuğuna kadar geçen süre; açılmazsa -1. */
+    private long acUzun(String k, long enCok) {
+        Surucu.Dugum d = kapak(k);
+        if (d == null) { s.not("kapak-yok", k); return -1; }
+        for (int i = 0; i < 12; i++) { bekle(300); Surucu.Dugum y = kapak(k); if (y == null) break; boolean ayni = y.r.equals(d.r); d = y; if (ayni) break; }
+        long t0 = simdi();
+        s.dokun(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0));
+        if (!defterBekle(enCok)) { s.resim("acilmadi-" + k); return -1; }
+        acik = k;
+        return simdi() - t0;
+    }
+
+    /** İki sayfanın da dolu göründüğü an (ms); [enCok] içinde dolmazsa -1. */
+    private long dolana(double esik, long enCok) {
+        long t0 = simdi();
+        while (simdi() - t0 < enCok) { double[] m = murekkep(); if (m[0] > esik && m[1] > esik) return simdi() - t0; bekle(30); }
+        return -1;
+    }
+
+    /** Her sayfasında bin çizgi, sticker, resim, metin ve yapışkan not olan defter: açma, çevirme, yakınlaştırma, kaydırma, yazma, silgi, kayıt. */
+    private void dev(String k) {
+        hazirla("Kucuk0");
+        s.not("yigin-siniri", (s.sh("getprop dalvik.vm.heapgrowthlimit").trim() + " " + s.sh("getprop dalvik.vm.heapsize").trim()));
+        ac("Kucuk0"); bekle(1500); kalem(); for (int i = 0; i < 4; i++) { yaz(4, w * .56f, h * (.39f + .05f * i)); ileri(); bekle(900); } yakin(); bekle(500); sigdir(); kapat(); bekle(1200);
+        kopyala(k, k);
+        s.baslat(true); kitaplikBekle(15000); bekle(6000);
+        s.resim(k + "-kitaplik");
+        java.util.TreeMap<String, Integer> once = say(k);
+        s.not("defter-" + k, once.toString());
+        s.not("bellek-once-" + k, s.bellek());
+        List<Double> acma = new ArrayList<>(), kap = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            long a = acUzun(k, 240000);
+            if (a < 0) { de(k + "-acilir", false, "deneme", i, "ayakta", s.ayakta(k)); return; }
+            acma.add((double) a); bekle(3000);
+            if (i == 0) s.not("bellek-acilinca-" + k, s.bellek());
+            if (i < 2) { kap.add((double) kapat()); bekle(2000); }
+        }
+        s.yaz(Surucu.j("tur", "dev-ac", "defter", k, "acma", seri(acma), "kapama", seri(kap)));
+        de(k + "-acilir", true);
+        panel(false);
+        // Her çevirmede yeni sayfanın görünmesi: iki sayfa da dolana kadar.
+        List<Double> dolma = new ArrayList<>(); int bos = 0;
+        for (int i = 0; i < 14; i++) { ileri(); long d = dolana(6, 12000); if (d < 0) { bos++; s.resim(k + "-dolmadi-" + i); } else if (i > 1) dolma.add((double) d); bekle(1200); }
+        s.yaz(Surucu.j("tur", "dev-gorunme", "defter", k, "ms", seri(dolma), "dolmayan", bos));
+        s.durul(3000); s.resim(k + "-sayfa");
+        de(k + "-her-sayfa-gorunur", bos == 0, "dolmayan", bos);
+        olc(k, "cevirme", 12, new Runnable() { int i; public void run() { if (i++ % 4 == 3) geriSayfa(); else ileri(); bekle(1500); } });
+        olc(k, "hizli-cevirme", 4, () -> { for (int i = 0; i < 10; i++) { ileri(); bekle(170); } bekle(1500); });
+        long d = dolana(6, 12000);
+        s.not("hizli-cevirince-dolu-" + k, d); s.not("bellek-cevirince-" + k, s.bellek());
+        de(k + "-hizli-cevirince-dolu", d >= 0, "ms", d);
+        olc(k, "yakinlastirma", 8, () -> { s.kistir(w / 2, h * .5f, 100, 320, .3, .3, 20, 30, 800); s.kistir(w / 2, h * .5f, 320, 100, .3, .3, -20, -30, 800); bekle(800); });
+        sigdir(); yakin(); bekle(1500);
+        olc(k, "yakinken-tek-parmak-kaydirma", 6, () -> { s.kaydir(w * .7f, h * .65f, w * .35f, h * .4f, 700); bekle(300); s.kaydir(w * .35f, h * .4f, w * .7f, h * .65f, 700); bekle(500); });
+        olc(k, "yakinken-iki-parmak-kaydirma", 6, () -> { s.kistir(w * .6f, h * .6f, 120, 120, .3, .3, -w * .25f, -h * .2f, 800); bekle(300); s.kistir(w * .35f, h * .4f, 120, 120, .3, .3, w * .25f, h * .2f, 800); bekle(500); });
+        long n0 = simdi(); s.durul(6000); s.not("kaydirinca-netlesme-" + k, simdi() - n0); s.resim(k + "-yakin");
+        yakin(); bekle(1200); yakin(); bekle(1500);
+        olc(k, "cok-yakinken-kaydirma", 5, () -> { s.kaydir(w * .7f, h * .65f, w * .35f, h * .4f, 600); bekle(300); s.kaydir(w * .35f, h * .4f, w * .7f, h * .65f, 600); bekle(500); });
+        kalem();
+        olc(k, "cok-yakinken-yazma", 3, new Runnable() { int i; public void run() { yaz(6, w * .2f, h * (.36f + .06f * i++)); bekle(300); } });
+        sigdir(); kalem();
+        int yazilan = 18;
+        olc(k, "yazma", 8, new Runnable() { int i; public void run() { yaz(6, w * .08f, h * (.36f + .045f * (i % 6))); i++; bekle(250); } }); yazilan += 48;
+        olc(k, "yazma-uzun-cizgi", 3, new Runnable() { int i; public void run() { s.kalem(egri(w * .06f, h * (.4f + .06f * i++), 50, 7, 26, .5), 1800); bekle(300); } }); yazilan += 3;
+        List<Double> net = new ArrayList<>();
+        for (int i = 0; i < 6; i++) { net.add((double) netlesme(egri(w * .56f, h * (.37f + .045f * i), 34, 6, 16, .7), 420)); bekle(500); } yazilan += 6;
+        s.yaz(Surucu.j("tur", "netlesme", "defter", k, "ms", seri(net)));
+        // Yazı sürerken kayıt: aradaki 1,5 saniyede kayıt başlar, sonraki çizgi onun üstüne gelir.
+        olc(k, "yazarken-kayit", 1, () -> { for (int i = 0; i < 10; i++) { yaz(4, w * .56f, h * (.38f + .03f * i)); bekle(1700); } }); yazilan += 40;
+        Surucu.Dugum g = s.bul("Geri al"), y = s.bul("Yinele");
+        if (g != null) olc(k, "geri-al", 5, () -> { s.dokun(g.x(), g.y()); bekle(700); });
+        if (y != null) olc(k, "yinele", 5, () -> { s.dokun(y.x(), y.y()); bekle(700); });
+        bekle(9000);
+        java.util.TreeMap<String, Integer> yazili = say(k);
+        de(k + "-yazilanlar-dosyada", sayi(yazili, "stroke") - sayi(once, "stroke") >= yazilan, "yazilan", yazilan, "dosyada", sayi(yazili, "stroke") - sayi(once, "stroke"));
+        arac.sec("Silgi"); bekle(500);
+        olc(k, "silme", 6, new Runnable() { int i; public void run() { float q = h * (.38f + .04f * i++); s.kalem(new float[][]{{w * .08f, q}, {w * .45f, q + 12}}, 700); bekle(600); } });
+        olc(k, "silgiyle-karalama", 2, new Runnable() { int i; public void run() { s.kalem(egri(w * .56f, h * (.42f + .1f * i++), 40, 6, 40, .9), 1500); bekle(800); } });
+        s.resim(k + "-silince");
+        kalem(); bekle(9000);
+        java.util.TreeMap<String, Integer> son = say(k);
+        s.not("defter-son-" + k, son.toString());
+        de(k + "-silgi-yalniz-cizgi-siler", sayi(son, "stroke") < sayi(yazili, "stroke") && sayi(son, "image") == sayi(once, "image") && sayi(son, "text") == sayi(once, "text") && sayi(son, "sayfa") == sayi(once, "sayfa"), "once", yazili.toString(), "sonra", son.toString());
+        s.not("bellek-is-bitince-" + k, s.bellek());
+        int[] gor = sayfaResmi();
+        long kp = kapat(); bekle(4000); s.not("bellek-kapaninca-" + k, s.bellek());
+        s.baslat(true); kitaplikBekle(20000); bekle(4000);
+        long a = acUzun(k, 240000); bekle(5000); panel(false); s.durul(5000);
+        double f = a < 0 ? 99 : Surucu.fark(gor, sayfaResmi());
+        s.yaz(Surucu.j("tur", "dev-son", "defter", k, "kapama", kp, "sifirdanAcma", a, "fark", f));
+        s.resim(k + "-yeniden");
+        de(k + "-yeniden-acinca-ayni", a >= 0 && f < 2.5, "fark", f, "acma", a);
+        de(k + "-ayakta", s.ayakta(k));
+        if (a >= 0) { kapat(); bekle(3000); }
+    }
+
+    private static int sayi(java.util.TreeMap<String, Integer> t, String k) { Integer x = t.get(k); return x == null ? 0 : x; }
 
     /** Uygulama yeni açılmışken sorulan ilk "Sıfırla" onayı: dokunuş işliyor mu, işlemediyse ikincisi işliyor mu? */
     private void onaySifir() {

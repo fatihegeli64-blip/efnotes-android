@@ -60,6 +60,7 @@ final class Senaryolar {
             case "altayar": new Alt(s).ayarSayfalari(); break;
             case "deneme": deneme(s); break;
             case "denetim": new Denetim(s).kos(a.getString("bolum", ""), a); break;
+            case "dev": new Denetim(s).kos("dev", a); break;
             default: throw new IllegalArgumentException("Bilinmeyen senaryo: " + is);
         }
     }

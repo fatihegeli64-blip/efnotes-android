@@ -159,5 +159,76 @@ def denetim(d):
     m["pages"][0]["items"].append({"kind": "image", "asset": "assets/image-000.png", "rect": [100, 500, 400, 300], "src_w": 400, "src_h": 300})
     paket("EksikResim", json.dumps(m))
 
+# ---- dev defter: her sayfasında bin çizgi, sticker, resim, metin ve yapışkan not ----
+
+KALEMLER = [("pen", 3.0, (30, 34, 46, 255))] * 13 + [("pencil", 2.6, (70, 72, 80, 255))] * 3 + [("calligraphy", 5.0, (40, 60, 120, 255))] * 2 + \
+           [("highlighter", 22.0, (255, 214, 64, 255))] + [("dashed", 3.0, (224, 69, 123, 255))]
+
+def yogun_sayfa(r, i, cizgi_sayisi=1000):
+    """Bir A4 sayfa: 28 sütun, 36 satır elyazısı; araya resim, sticker, metin ve üstüne yazılmış notlar."""
+    it = []
+    for k in range(cizgi_sayisi):
+        satir, sutun = divmod(k, 28)
+        x, y = 60 + sutun * 40 + r.random() * 5, 120 + satir * 43 + r.random() * 5
+        alet, genis, renk = KALEMLER[r.randrange(len(KALEMLER))]
+        f, boy = r.random() * 6, 7 + r.random() * 7
+        c = {"base_width": genis, "pressure_enabled": alet in ("pen", "pencil"), "pressure_min_factor": 0.35, "direction_strength": 0.0, "rgba": list(renk)}
+        if alet == "highlighter":
+            c["highlighter_alpha"] = 0.35
+        if alet == "dashed":
+            c["dash_length"], c["dash_gap"] = 10.0, 8.0
+        n = 14 + r.randrange(10)
+        it.append({"kind": "stroke", "tool": alet, "config": c,
+                   "samples": [[round(x + j * 33 / n, 2), round(y + boy * math.sin(j * 0.8 + f), 2), round(0.35 + 0.4 * math.sin(math.pi * j / n), 3)] for j in range(n)]})
+    resim = {"kind": "image", "asset": f"assets/image-{1000 + i}.jpg", "rect": [690, 1130, 420, 560], "src_w": 900, "src_h": 1200}
+    stickerlar = [{"kind": "image", "asset": f"assets/image-{(i * 3 + j) % 30:03d}.png", "rect": [120 + j * 370 + r.random() * 30, 300 + j * 270, 190, 190], "src_w": 512, "src_h": 512,
+                   "angle": round(r.uniform(-20, 20), 2)} for j in range(3)]
+    metinler = [{"kind": "text", "pos": [90, 1240 + j * 190], "width": 420.0, "text": f"Sayfa {i + 1}, metin {j + 1}: bugün yapılacaklar burada durur, iki üç satıra taşar.",
+                 "rgba": [30, 34, 46, 255], "point_size": 15.0, "box_fill": [255, 255, 255, 220]} for j in range(2)]
+    notlar, ustu = [], []
+    for j in range(2):
+        nx, ny = 560 + j * 300, 170 + j * 330
+        notlar.append({"kind": "image", "asset": f"assets/image-{100 + (i + j) % 7:03d}.png", "rect": [nx, ny, 230, 230], "src_w": 460, "src_h": 460})
+        ustu += [cizgi(r, nx + 25, ny + 50 + q * 32, n=16, adim=9) for q in range(5)]
+    return it[:600] + [resim] + stickerlar + it[600:] + metinler + notlar + ustu
+
+def dev(d, sayfa=300, ad="Dev300"):
+    import io, struct, zlib
+    import numpy as np
+    from PIL import Image, ImageDraw
+    r = random.Random(sayfa)
+    g = np.random.default_rng(5)
+    kum = g.normal(0, 14, (1200, 900, 3))
+    with zipfile.ZipFile(f"{d}/{ad}.efnotes", "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
+        with z.open("manifest.json", "w", force_zip64=True) as f:
+            f.write(json.dumps({"format": "xnote", "version": 1, "writer": 67, "dpi": DPI, "has_pdf": False, "bookmarks": []}, separators=(",", ":"))[:-1].encode() + b',"pages":[')
+            for i in range(sayfa):
+                f.write((b"," if i else b"") + json.dumps({"width": W, "height": H, "pdf_page": None, "items": yogun_sayfa(r, i)}, separators=(",", ":"), ensure_ascii=False).encode())
+            f.write(b"]}")
+        def koy(ad_, veri):
+            z.writestr(zipfile.ZipInfo("assets/" + ad_), veri, zipfile.ZIP_STORED)
+        for i in range(30):
+            im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+            c = ImageDraw.Draw(im)
+            c.ellipse((16, 16, 496, 496), fill=(255, 255, 255, 255))
+            c.ellipse((36, 36, 476, 476), fill=tuple(int(v) for v in g.integers(90, 250, 3)) + (255,))
+            a = np.asarray(im).astype(np.int16).copy()
+            a[..., :3] += (g.normal(0, 9, (512, 512, 1))).astype(np.int16)
+            b = io.BytesIO(); Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA").save(b, "PNG"); koy(f"image-{i:03d}.png", b.getvalue())
+        for i, renk in enumerate((0xFFE98A, 0xFFC4D3, 0xFFD0A3, 0xC4E7B8, 0xB9DBF5, 0xD7C9F3, 0xF6EFDF)):
+            im = Image.new("RGBA", (460, 460), (0, 0, 0, 0))
+            ImageDraw.Draw(im).rounded_rectangle((12, 12, 448, 448), 10, fill=(renk >> 16, renk >> 8 & 255, renk & 255, 255))
+            b = io.BytesIO(); im.save(b, "PNG"); v = b.getvalue()
+            # Yapışkan notu öteki resimlerden ayıran yazı: başlıktan hemen sonraki PNG metni.
+            yazi_ = b"tEXtefnotes-note\x001;classic;plain;%06X" % renk
+            koy(f"image-{100 + i:03d}.png", v[:33] + struct.pack(">I", len(yazi_) - 4) + yazi_ + struct.pack(">I", zlib.crc32(yazi_)) + v[33:])
+        for i in range(sayfa):
+            a = np.clip(np.roll(kum, i * 37, 0) + np.array([120 + i * 7 % 110, 150 + i * 5 % 80, 120 + i * 3 % 110]) + np.linspace(-40, 40, 1200)[:, None, None], 0, 255).astype(np.uint8)
+            b = io.BytesIO(); Image.fromarray(a).save(b, "JPEG", quality=70); koy(f"image-{1000 + i}.jpg", b.getvalue())
+    print(ad, sayfa, "sayfa", os.path.getsize(f"{d}/{ad}.efnotes"), "bayt")
+
+if len(sys.argv) > 2 and sys.argv[2] == "dev":
+    dev(sys.argv[1], 30, "Dev30")
+    dev(sys.argv[1], 300, "Dev300")
 if len(sys.argv) > 2 and sys.argv[2] in ("denetim", "yeniden"):
     denetim(sys.argv[1])
