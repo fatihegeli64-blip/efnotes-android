@@ -1631,11 +1631,11 @@ class CanvasState(
         }
     }
 
-    /** Efnotes: whether page [i] is one of the book's covers: a page made as one, or in Cover view the page that stands alone at either end. */
-    fun isCover(i: Int): Boolean = document.pages.getOrNull(i)?.cover == true || (
-        viewingMode == ViewingMode.COVER &&
-            (i == 0 || (i == document.pages.lastIndex && rowRanges().lastOrNull()?.let { it.first == it.last } == true))
-        )
+    /**
+     * Efnotes: whether page [i] is one of the book's covers: a page made as one, or in Cover view the first.
+     * A last page left alone is no back cover: it is a page like the others, and lies on the book's boards.
+     */
+    fun isCover(i: Int): Boolean = document.pages.getOrNull(i)?.cover == true || (viewingMode == ViewingMode.COVER && i == 0)
 
     /**
      * Efnotes: the page a notebook was left at, just restored, fits the screen's width again and keeps

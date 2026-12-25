@@ -4,6 +4,7 @@ import com.xnotes.core.FakeSurfaceFactory
 import com.xnotes.core.model.Document
 import com.xnotes.ui.theme.Palette
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,6 +58,15 @@ class ViewingModeLayoutTest {
     private fun covered(pages: Int, mode: ViewingMode): CanvasState = state(pages, mode).apply {
         document.pages[0].cover = true
         relayout()
+    }
+
+    @Test fun aLastPageLeftAloneIsNoCover() {
+        for (mode in listOf(ViewingMode.COVER, ViewingMode.DOUBLE)) {
+            val st = covered(6, mode)
+            assertTrue(st.isCover(0))
+            assertFalse(st.isCover(5))
+        }
+        assertFalse(state(6, ViewingMode.COVER).isCover(5))
     }
 
     @Test fun aNotebooksOwnCoverStandsAloneInDouble() {
