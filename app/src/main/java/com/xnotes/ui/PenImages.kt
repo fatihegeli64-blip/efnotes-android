@@ -30,7 +30,7 @@ internal val PEN_IMAGES: Map<Tool, PenImage> = mapOf(
     Tool.SPEED to PenImage(R.drawable.pen_fine, 47, 240),
     Tool.TAPER to PenImage(R.drawable.pen_marker, 57, 240),
     Tool.HIGHLIGHTER to PenImage(R.drawable.pen_highlighter, 60, 240),
-    Tool.ERASER to PenImage(R.drawable.pen_eraser, 67, 238),
+    Tool.ERASER to PenImage(R.drawable.pen_eraser, 66, 240),
 )
 
 /** Efnotes' names for the pens, shown as the pen menu's title. */
