@@ -126,7 +126,7 @@ private val SELECTION_BAR_ROOM = 60.dp
 private val PASTE_CARD_ROOM = 74.dp
 
 /** The place between two lines that takes the pages put by. */
-private val PASTE_STRIP = 34.dp
+private val PASTE_STRIP = 22.dp
 
 /** A page's corners, on the sides where it does not meet the page beside it. */
 private val CORNER = 5.dp
@@ -408,13 +408,14 @@ private fun PageLineRow(
                 (if (line.paired && facing) Modifier.pageShade() else Modifier).drawWithContent {
                     drawContent()
                     if (gap != null) dropMark((gap - line.first) * (size.width / line.pages.count()), accent, ground)
+                    if (pasting && line.paired) drawLine(accent, Offset(size.width / 2, 1.dp.toPx()), Offset(size.width / 2, size.height - 1.dp.toPx()), 2.dp.toPx(), StrokeCap.Round)
                 },
                 horizontalArrangement = Arrangement.spacedBy(apart),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 for (i in line.pages) key(pages[i].uid) {
                     val shape = if (!facing || !line.paired) WHOLE else if (i == line.first) LEFT_LEAF else RIGHT_LEAF
-                    PagePicture(editor, i, pages[i], pictures, shape, width, width * tall, selecting, settled, reading, lifted?.any { it === pages[i] } == true)
+                    PagePicture(editor, i, pages[i], pictures, shape, width, width * tall, selecting, settled, reading, pasting, lifted?.any { it === pages[i] } == true)
                 }
             }
             if (pasting && line.paired) PasteHere(Modifier.align(Alignment.Center)) { editor.pastePagesAfter(line.first) }
@@ -475,7 +476,7 @@ private fun Modifier.dashedPlace(color: Color, inset: Dp, corner: Dp): Modifier 
     )
 }
 
-/** One page's picture, [width] wide and centred in a line [height] tall; framed when it is the page in view. */
+/** One page's picture, [width] wide and centred in a line [height] tall; framed when it is the page in view, [pasting] aside, whose lines the frame would pass for. */
 @Composable
 private fun PagePicture(
     editor: Editor,
@@ -488,11 +489,12 @@ private fun PagePicture(
     selecting: Boolean,
     settled: Boolean,
     reading: Boolean,
+    pasting: Boolean,
     /** Lifted in a drag: its place stands empty while it is carried. */
     lifted: Boolean,
 ) {
     val palette = LocalPalette.current
-    val current = index == editor.pageIndex
+    val current = index == editor.pageIndex && !pasting
     val selected = editor.isPageSelected(page)
     val bitmap by key(editor.thumbnailVersion) {
         produceState(editor.cachedPageThumbnail(page) ?: pictures[page.uid], page, editor.contentVersion, editor.pdfThumbTick, settled) {
@@ -577,23 +579,21 @@ private fun PageCaption(editor: Editor, index: Int, page: Page, width: Dp, plain
 
 // --- pages put by -------------------------------------------------------------------------------
 
-/** The place between two lines, taking the pages put by when tapped. */
+/** The place between two lines, taking the pages put by when tapped: a line across with the words in it. */
 @Composable
 private fun PasteStrip(onClick: () -> Unit) {
     val accent = LocalPalette.current.accent.toComposeColor()
     Row(
-        Modifier.fillMaxWidth().height(PASTE_STRIP).clip(MaterialTheme.shapes.small).background(softAccent()).clickable(role = Role.Button, onClick = onClick)
-            .dashedPlace(accent, 0.8.dp, 8.dp),
-        horizontalArrangement = Arrangement.Center,
+        Modifier.fillMaxWidth().height(PASTE_STRIP).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(XnotesIcons.plus, null, tint = accent, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(6.dp))
-        PanelText(stringResource(R.string.paste_pages_here), size = 13f, color = accent, weight = FontWeight.Medium)
+        Box(Modifier.weight(1f).height(2.dp).background(accent, CircleShape))
+        PanelText(stringResource(R.string.paste_pages_here), Modifier.padding(horizontal = 8.dp), size = 12f, color = accent, weight = FontWeight.Medium)
+        Box(Modifier.weight(1f).height(2.dp).background(accent, CircleShape))
     }
 }
 
-/** The place between two pages of a line. */
+/** The place between two pages of a line, on the line drawn between them. */
 @Composable
 private fun PasteHere(modifier: Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
@@ -602,8 +602,8 @@ private fun PasteHere(modifier: Modifier, onClick: () -> Unit) {
         modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = says },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(34.dp).background(palette.accent.toComposeColor(), CircleShape).border(2.dp, palette.onAccent.toComposeColor(), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(XnotesIcons.plus, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(18.dp))
+        Box(Modifier.size(20.dp).background(palette.accent.toComposeColor(), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(XnotesIcons.plus, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(12.dp))
         }
     }
 }
