@@ -113,8 +113,12 @@ elif [ "$IS" = yeniden ]; then
     de "tur $t: açıldı ($i)"
     adb root > /dev/null; sleep 4; adb wait-for-device; sleep 10
     adb shell "input keyevent 82; wm dismiss-keyguard; settings put system screen_off_timeout 1800000; svc power stayon true"
+    # Dil seçimi yeniden başlatınca gidiyor; "önce kaç çizgi vardı" satırı da kesintide sürücünün kendi dosyasından silinebiliyor:
+    # o sayı, cihazın diskine hiç dokunmadan, buradaki günlükten geri verilir.
+    [ "$API" -lt 33 ] || adb shell cmd locale set-app-locales $PKT --user 0 --locales tr-TR
+    ONCE=$(grep -a "\"yeniden-once\",\"i\":$t," "$C/logcat.txt" | tail -1 | sed -E 's/.*"oge":([0-9]+),"ilk":(-?[0-9]+).*/-e once \1 -e ilk \2/')
     SN=21000 adb logcat -v time >> "$C/logcat.txt" 2>&1 &
-    SN=420 adb shell am instrument -w -e is denetim -e bolum yeniden-bak -e tur $t com.efnotes.tamtest/.Kosucu >> "$C/sonuc.txt" 2>&1
+    SN=420 adb shell am instrument -w -e is denetim -e bolum yeniden-bak -e tur $t $ONCE com.efnotes.tamtest/.Kosucu >> "$C/sonuc.txt" 2>&1
   done
 else
 SN="$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu > "$C/sonuc.txt" 2>&1

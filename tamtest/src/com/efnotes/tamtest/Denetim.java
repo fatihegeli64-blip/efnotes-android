@@ -35,7 +35,7 @@ final class Denetim extends Ortak {
             case "boyut": boyut(); break;
             case "dolu": dolu(); break;
             case "yeniden-yaz": yenidenYaz(Integer.parseInt(a.getString("tur", "0"))); break;
-            case "yeniden-bak": yenidenBak(Integer.parseInt(a.getString("tur", "0"))); break;
+            case "yeniden-bak": yenidenBak(Integer.parseInt(a.getString("tur", "0")), Long.parseLong(a.getString("once", "-1")), Long.parseLong(a.getString("ilk", "0"))); break;
             case "cevrimdisi": cevrimdisi(); break;
             case "disaaktar": disaAktar(); break;
             case "guncelleme": guncelleme(); break;
@@ -750,11 +750,8 @@ final class Denetim extends Ortak {
         bekle(60000);
     }
 
-    private void yenidenBak(int tur) {
-        long once = -1, ilk = 0;
-        try (java.io.BufferedReader b = new java.io.BufferedReader(new java.io.FileReader(new java.io.File(s.cikti, "rapor.jsonl")))) {
-            for (String x; (x = b.readLine()) != null; ) if (x.contains("\"yeniden-once\"")) { org.json.JSONObject o = new org.json.JSONObject(x); if (o.getInt("i") == tur) { once = o.getLong("oge"); ilk = o.getLong("ilk"); } }
-        } catch (Exception e) { s.not("okunamadi", e.toString()); }
+    /** [once]: yazmadan önceki sayı, [ilk]: ilk dört çizgiden dosyada görülen; ikisini de bilgisayardaki günlük verir. */
+    private void yenidenBak(int tur, long once, long ilk) {
         Defter ham = Defter.oku(s, "Kucuk0");
         s.baslat(true); boolean k = kitaplikBekle(30000); bekle(2500);
         Defter acilista = Defter.oku(s, "Kucuk0");
