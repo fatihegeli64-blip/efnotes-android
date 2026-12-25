@@ -50,16 +50,17 @@ final class Cekme extends Ortak {
         bekle(1200); s.durul(5000);
         int[] bas = bak();
         Rect b1 = yer(baslik);
+        int[] y1 = serit(b1);
         double ustte = cek(false, x, ad + "-basta-cekili");
         sona(x);
         double kaydi = Surucu.fark(bas, bak());
         double altta = cek(true, x, ad + "-sonda-cekili");
-        Rect b2 = yer(baslik);
+        double oynadi = Surucu.fark(y1, serit(b1));
         de(ad + "-basta-sabit", ustte < AYNI, "fark", iki(ustte));
         de(ad + "-sonda-sabit", altta < AYNI, "fark", iki(altta));
         if (SIGAN.contains(ad)) de(ad + "-tam-sigar", kaydi < AYNI, "fark", iki(kaydi));
         else s.not(ad + "-kaydi", iki(kaydi));
-        if (baslik != null) de(ad + "-baslik-yerinde", b1 != null && b1.equals(b2), "once", String.valueOf(b1), "sonra", String.valueOf(b2));
+        if (baslik != null) de(ad + "-baslik-yerinde", b1 != null && oynadi < AYNI, "yer", String.valueOf(b1), "fark", iki(oynadi));
     }
 
     /** Pencerenin başlığı: aynı adı taşıyanların en üstteki, ortada duranı. */
@@ -70,19 +71,35 @@ final class Cekme extends Ortak {
         return o;
     }
 
+    /** Başlığın durduğu şerit, olduğu gibi: başlık kaysaydı içindeki yazı ve düğmeler de kayardı. */
+    private int[] serit(Rect r) {
+        Bitmap b = r == null ? null : s.tamResim();
+        if (b == null) return new int[0];
+        int x = b.getWidth() / 5, en = b.getWidth() * 3 / 5, ust = Math.max(0, r.top - 6), boy = r.height() + 12;
+        int[] p = new int[en * boy];
+        b.getPixels(p, 0, en, x, ust, en, boy);
+        b.recycle();
+        return p;
+    }
+
     private void bolum(String ad, Runnable r) {
         try { r.run(); } catch (RuntimeException e) { de(ad + "-surucu-hatasi", false, "hata", String.valueOf(e), "yer", e.getStackTrace().length > 0 ? String.valueOf(e.getStackTrace()[0]) : ""); }
         de(ad + "-ayakta", s.ayakta(ad));
     }
 
+    private void cam(boolean acik) { ayarYaz("liquid_glass", acik); s.baslat(true); kitaplikBekle(15000); s.durul(4000); }
+
     void kos() {
         hazirla(K, "Kucuk1");
+        // Kullanıcının tabletindeki gibi: cam kapalı. Açıkken Görünüm'e bir satır eklenir, sayfa o kadar uzar.
+        cam(false);
         Ayarlar a = new Ayarlar(s);
         for (String p : Ayarlar.SAYFA) bolum(p, () -> {
             if (!a.sayfaAc(p) || s.bekle("Geri", 6000) == null) { de(p + "-acilir", false); return; }
             dene(p, p, w / 2);
             s.geri(); bekle(700);
         });
+        bolum("Görünüm, cam açık", () -> { cam(true); if (a.sayfaAc("Görünüm") && s.bekle("Geri", 6000) != null) dene("Görünüm, cam açık", "Görünüm", w / 2); else de("cam-acik-acilir", false); cam(false); });
         bolum("Ayarlar", () -> { if (a.ayarlaraGit()) dene("Ayarlar", "Ayarlar", w / 2); });
         String[][] yeniler = {{"Yeni defter", "Yeni defter"}, {"Ajanda", "Yeni ajanda"}, {"Günlük", "Yeni günlük"}};
         for (String[] y : yeniler) bolum(y[0], () -> {

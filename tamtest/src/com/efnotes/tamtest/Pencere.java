@@ -67,7 +67,7 @@ final class Pencere extends Ortak {
             s.dokunAd("Yeni", 4000); bekle(700); s.dokunAd(t, 6000);
             boolean v = s.bekle("Oluştur", 6000) != null;
             bekle(3500);
-            if (v) olc(t, true); else s.denetle("pencere", t + "-acilir", false);
+            if (v) olc(t, t.equals("Yeni defter")); else s.denetle("pencere", t + "-acilir", false);
             s.geri(); bekle(700);
         }
         kitapligaDon();
@@ -75,7 +75,7 @@ final class Pencere extends Ortak {
 
     /**
      * Sayfa parmak altında biraz yukarı kaydırılıp tutulur; resmi, kayma payı düşülünce dururken alınanla aynı olmalı.
-     * Gölge yerine göre değişiyorsa üst ve alt kenarlarda fark kalır. Ayar sayfaları pencereye neredeyse sığar, az kayar. Uçtan çekilince esneyen hâl göz için saklanır.
+     * Gölge yerine göre değişiyorsa üst ve alt kenarlarda fark kalır. Ayar sayfaları, Ajanda ve Günlük pencereye sığar, kaymaz. Uçtan çekilince esneyen hâl göz için saklanır.
      */
     private void olc(String ad, boolean kayar) {
         s.durul(2500);
