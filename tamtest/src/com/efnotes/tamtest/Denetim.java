@@ -1285,6 +1285,9 @@ final class Denetim extends Ortak {
         kitapligaDon();
         de("cihaz-acilir", ay.sayfaAc("Cihaz"));
         de("hakkinda-satirlari", kaydirBul("Lisanslar") && s.var("Gizlilik"));
+        String surum = "";
+        for (Surucu.Dugum x : s.ekran()) if (x.yazi.matches("\\d+\\.\\d+\\.\\d+ \\(\\d+\\)")) surum = x.yazi;
+        de("surum-numarasi-yazar", !surum.isEmpty(), "surum", surum);
         s.resim("cihaz-hakkinda");
         s.dokunAd("Gizlilik", 3000); bekle(700); s.durul(2000);
         s.resim("gizlilik");
