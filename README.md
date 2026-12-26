@@ -55,7 +55,7 @@ Bu sayfada yalnızca Efnotes'u ayıran özellikler var. Yazma, silme, PDF açma 
 
 ## Kalemler
 
-<p align="center"><img src="docs/resimler/kalemler.webp" width="820" alt="Araç çubuğundaki kalemler ve her birinin sayfadaki izi"></p>
+<p align="center"><img src="docs/resimler/kalemler.webp" alt="Araç çubuğundaki kalemler ve her birinin sayfadaki izi"></p>
 
 - Araç çubuğunda gerçek kalemler durur. Çubuğu alta ya da yana alırsan uçları yine sayfaya bakar.
 - Kurşun kalemin izi dokuludur, bastırışına göre değişir. Kesik çizgi ayrı bir kalemdir.
@@ -64,7 +64,7 @@ Bu sayfada yalnızca Efnotes'u ayıran özellikler var. Yazma, silme, PDF açma 
 
 ## Sayfalar
 
-<p align="center"><img src="docs/resimler/sayfalar.webp" alt="Sayfalar paneli, sayfa menüsü ve Sayfa ekle penceresi"></p>
+<p align="center"><img src="docs/resimler/sayfalar.webp" alt="Sayfalar paneli, sayfa menüsü ve Sayfa ekle menüsü"></p>
 
 - Sayfaları açık defter düzeninde görürsün. Uzun basıp taşır, kopyaladığını istediğin iki sayfanın arasına yapıştırırsın.
 - Yeni sayfayı otuz desenden seç ya da bir fotoğrafı doğrudan sayfa yap. Yıl planı, alışkanlık, öğün, bütçe, okuma günlüğü ve ruh hâli şablonları hazır.
@@ -115,6 +115,10 @@ JDK 17 ve Android SDK 36 gerekir:
 
 </details>
 
+## Teşekkür
+
+Efnotes, **Shardul Vikram Singh**'in yazdığı [xnotes](https://github.com/shardulvs/xnotes-android)'un üzerine kuruldu. Uygulamanın temeli onun emeği. Böyle güzel bir not uygulamasını açık kaynak olarak herkesle paylaştığı için kendisine çok teşekkür ederiz. 💜
+
 ## Lisans
 
-MIT, ayrıntısı [LICENSE](LICENSE) dosyasında. Efnotes, Shardul Vikram Singh'in MIT lisanslı açık kaynak not uygulaması xnotes'un üzerine kuruldu. Kapaklardaki eserler kamu malı ya da CC0'dır, kaynağı kapağı seçince altında yazar.
+xnotes gibi Efnotes da MIT lisanslıdır, ayrıntısı [LICENSE](LICENSE) dosyasında. Kapaklardaki eserler kamu malı ya da CC0'dır, kaynağı kapağı seçince altında yazar.

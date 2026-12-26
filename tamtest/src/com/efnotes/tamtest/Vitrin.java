@@ -324,7 +324,7 @@ final class Vitrin extends Ortak {
         Surucu.Dugum u = null; for (Surucu.Dugum x : s.ekran()) if (x.r.top > 700 && Surucu.uyar(x, "Sayfa seçenekleri")) { u = x; break; }
         if (u != null) {
             s.dokun(u.x(), u.y()); bekle(1500); cek("sayfa-menusu"); s.dok("sayfa-menusu");
-            if (pencerede("Ekle")) { bekle(2000); cek("sayfa-ekle-0"); s.dok("sayfa-ekle-0"); if (s.sonuncu("Bütün desenler") == null && dokun("Sayfa ekle")) bekle(2500); cek("sayfa-ekle"); s.dok("sayfa-ekle"); }
+            if (pencerede("Ekle")) { bekle(2000); cek("sayfa-ekle"); s.dok("sayfa-ekle"); }
             s.geri(); bekle(900); if (!panelAcik()) panel(true);
         } else s.not("sayfa-secenekleri-yok", 1);
         sekme("İçindekiler"); cek("panel-İçindekiler");

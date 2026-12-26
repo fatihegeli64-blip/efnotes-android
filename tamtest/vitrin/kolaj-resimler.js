@@ -12,13 +12,13 @@ ${tablet('yatay-linen', 1330, {yatay: 1, stil: 'position:absolute;left:900px;top
   R.kutuphane = {html: sira([kutu(parca('kutuphane', 0, 0, 1200, 1920, 640), 'Raf'), kutu(parca('kapagi-duzenle', 0, 0, 1200, 1920, 640), 'Kapağı düzenle'), kutu(parca('koyu-kutuphane', 0, 0, 1200, 1920, 640), 'Koyu görünüm')])};
   R.ajanda = {html: sira([defter('Ajanda-mart', 1000, 'Ay ve alışkanlık takibi'), defter('Ajanda-gun', 1000, 'Gün sayfaları')])};
   R.gunluk = {html: sira([defter('Günlük-gun', 1000, 'Günlük'), kutu(parca('Ajanda-icindekiler', 0, 0, 1200, 890, 1000), 'İçindekiler: ay, gün')])};
-  R.sticker = {html: sira([kutu(parca('fotograftan-kement', 60, 60, 1080, 1800, 560), 'Fotoğrafı seç'), ok, kutu(parca('fotograftan-onizle', 60, 60, 1080, 1800, 560), 'Arka plan gitsin'), ok, kutu(parca('sticker-dondu', 602, 575, 590, 890, 616), 'Sayfaya yapıştır')], 22)};
-  R.tabaka = {html: sira([kutu(parca('tabaka', 0, 0, 1200, 1920, 640), 'Sticker sayfası'), kutu(parca('sticker-Doğa', 0, 0, 1200, 1920, 640), 'Paketlerin')])};
+  R.sticker = {html: sira([kutu(parca('fotograftan-kement', 60, 60, 1080, 1800, 560), 'Fotoğrafı seç'), ok, kutu(parca('fotograftan-onizle', 60, 60, 1080, 1800, 560), 'Arka plan gitsin'), ok, kutu(parca('sticker-son', 602, 575, 590, 890, 616), 'Sayfaya yapıştır')], 22)};
+  R.tabaka = {html: sira([kutu(parca('tabaka', 0, 0, 1200, 1920, 640), 'Sticker sayfası'), kutu(parca('sticker-Doğa', 600, 0, 600, 960, 640), 'Paketlerin')])};
   R.not = {html: sira([kutu(parca('not-menusu', 780, 0, 420, 684, 540), 'Yapışkan not'), defter('pano', 1186, 'Sayfada')])};
-  R.kalemler = {html: `<div style="display:flex;flex-direction:column;gap:30px;align-items:center">${parca('kalemler', 225, 8, 420, 114, 1240)}${parca('kalemler-yakin', 0, 0, 1200, 1300, 1240)}</div>`};
-  R.sayfalar = {html: sira([kutu(parca('panel-Sayfalar', 0, 0, 1200, 1920, 640), 'Sayfalar'), kutu(parca('sayfa-menusu', 0, 0, 1200, 1920, 640), 'Sayfa menüsü'), kutu(parca('sayfa-ekle', 0, 0, 1200, 1920, 640), 'Sayfa ekle')])};
+  // Yakınlaştırılmış sayfa ikiye bölünür: solda ilk dört kalem, sağda çubuktaki kalemler ve kalan üçü.
+  R.kalemler = {html: sira([parca('kalemler-yakin', 30, 262, 1170, 942, 1000), `<div style="display:flex;flex-direction:column;gap:30px">${parca('kalemler', 130, 7, 630, 113, 1000)}${parca('kalemler-yakin', 30, 1204, 1170, 697, 1000)}</div>`])};
+  R.sayfalar = {html: sira([['panel-Sayfalar', 125, 'Sayfalar'], ['sayfa-menusu', 510, 'Sayfa menüsü'], ['sayfa-ekle', 510, 'Sayfa ekle']].map(([a, y, b]) => kutu(parca(a, 0, y, 700, 1180, 640), b)))};
   R.masa = {html: `<div style="display:grid;grid-template-columns:repeat(3,640px);gap:30px">${[['linen', 'Keten'], ['oak', 'Meşe'], ['walnut', 'Ceviz'], ['felt', 'Keçe'], ['leather', 'Deri'], ['daylight', 'Gün ışığı']].map(([m, a]) => kutu(parca('yatay-' + m, 0, 0, 1920, 1200, 640, {sayfa: 1920}), a)).join('')}</div>`};
   R.pdf = {html: sira(['Normal', 'Sıcak', 'Gece', 'Loş'].map(a => kutu(parca('yil-' + a, 0, 590, 606, 860, 470), a)), 28)};
-  R.koyu = {html: sira([defter('koyu-defter', 1000), defter('koyu-gece', 1000)])};
   return R;
 };
