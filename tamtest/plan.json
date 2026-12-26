@@ -2,25 +2,18 @@
  "apk_calismasi": "51878269759",
  "isler": [
   {
-   "ad": "vitrin-sticker",
+   "ad": "vitrin-pano",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum sticker"
+   "ek": "-e bolum pano"
   },
   {
-   "ad": "vitrin-panel",
+   "ad": "vitrin-pdf",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum panel"
-  },
-  {
-   "ad": "vitrin-kalemler",
-   "is": "vitrin",
-   "sure": "2700",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum kalemler"
+   "ek": "-e bolum pdf"
   }
  ]
 }

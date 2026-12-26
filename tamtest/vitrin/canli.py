@@ -1,7 +1,7 @@
 """Durak durak çekilmiş kapak ve yaprak ekranlarından README'nin hareketli resmini kurar: canli.py EKRANLAR ÇIKTI.webp"""
 import glob, os, sys
 from PIL import Image
-GIR, CIK = sys.argv[1:3]; EN = 820; KESIT = (0, 575, 1200, 1465)
+GIR, CIK = sys.argv[1:3]; EN = 820; KESIT = (0, 430, 1200, 1480)
 def al(ad):
     i = Image.open(ad).convert("RGB").crop(KESIT); return i.resize((EN, round(EN * i.height / i.width)), Image.LANCZOS)
 def dizi(on): return sorted(f for f in glob.glob(f"{GIR}/tam-{on}-[0-9][0-9].jpg"))

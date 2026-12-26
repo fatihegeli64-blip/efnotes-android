@@ -95,6 +95,8 @@ final class Vitrin extends Ortak {
         bolum(b, "raf", this::raf);
         bolum(b, "yatay", this::yatay);
         bolum(b, "kalemler", this::kalemler);
+        bolum(b, "pano", this::pano);
+        bolum(b, "pdf", this::pdf);
     }
 
     // ---- kütüphane ----
@@ -352,6 +354,28 @@ final class Vitrin extends Ortak {
         botanik(); ileri(); bekle(3500); cek("koyu-defter"); kapat();
         ayar("desk_style", "night"); botanik(); ileri(); bekle(3500); cek("koyu-gece"); kapat();
         ayar("desk_style", "plain", "ui_appearance", "light");
+    }
+
+    // ---- yapışkan notların sekiz biçimi, PDF renkleri ----
+
+    private void pano() {
+        ayar("desk_style", "oak");
+        s.sh("cp /data/local/tmp/veri/Notlar.efnotes " + Defter.KLASOR + "Notlar.efnotes"); s.baslat(true); kitaplikBekle(15000); s.durul(4000);
+        ac("Notlar"); bekle(2500); panel(false); ileri(); bekle(3500); cek("pano"); kapat();
+    }
+
+    /** Yazısız sayfada: el yazısı PDF renklerinden etkilenmez, resim yalnız sayfanın rengini göstersin. */
+    private void pdf() {
+        ayar("desk_style", "plain");
+        kitapligaDon(); yeni("Ajanda"); s.bekle("Oluştur", 9000); bekle(1500); pencerede("Oluştur");
+        if (s.bekle("Kütüphane", 90000) == null) { s.not("olusmadi", 1); return; }
+        bekle(6000); panel(false); ileri(); bekle(3500);
+        for (String r : new String[]{"Normal", "Sıcak", "Gece", "Loş"}) {
+            Surucu.Dugum a = s.cubukta("Defter ayarları"); if (a == null) break;
+            s.dokun(a.x(), a.y()); bekle(1500); dokun("Sayfa görünümü"); dokun("PDF renkleri"); dokun(r); bekle(800); menuKapat(); bekle(2500);
+            s.cubukta("Kalem"); bekle(700); cek("yil-" + r);
+        }
+        kapat();
     }
 
     // ---- kalemler ----

@@ -285,6 +285,36 @@ def tarif1():
     return s
 
 
+# ---- Yapışkan notlar ----
+
+PANO = {"pattern": "dots", "page_color": [253, 251, 246, 255]}
+
+def pano1():
+    s = Sayfa(PANO)
+    s.yaz("Bu hafta", 100, 80, 160, "#24523a", genis=7.5)
+    s.resim("not/sari-raptiye.png", 80, 330, 520, -3); 
+    for i, m in enumerate(("ödevi bitir", "kargoya git", "yürüyüş", "anneyi ara")): s.yaz(m, 214 + i * 3, 436 + i * 63, 70, egim=-.05)
+    s.resim("not/pembe-bantli.png", 640, 370, 520, 3)
+    for i, m in enumerate(("süt, yumurta", "domates", "kahve", "çiçek")): s.yaz(m, 640 + 520 * .262 - i * 3, 370 + 520 * (.302 + .1205 * i) - 72, 70, egim=.05)
+    s.resim("not/mor-etiket.png", 110, 930, 470, -2); s.yaz("önce bunlar", 162, 992, 76, "#5b3f94", egim=-.035)
+    s.resim("not/mavi-raptiye.png", 80, 1130, 520, 3); s.yaz("Su iç!", 200, 1240, 120, MAVI, egim=.05); s.resim("sticker/Kafe/s-1-000.png", 230, 1370, 210, 5)
+    s.resim("not/krem-yirtik.png", 640, 1060, 540, -3); s.yaz("Okunacak", 730, 1170, 92, "#a8434f", egim=-.05)
+    for i, m in enumerate(("Küçük Prens", "Kuyucaklı Yusuf", "Momo")): s.yaz(m, 734 + i * 4, 1290 + i * 78, 66, egim=-.05)
+    s.resim("sticker/Okul/s-1-001.png", 1010, 1450, 170, 8)
+    return s
+
+def pano2():
+    s = Sayfa(PANO)
+    s.yaz("Fikirler", 100, 80, 160, "#24523a", genis=7.5)
+    s.resim("not/yesil-atas.png", 70, 330, 540, -2); s.yaz("Balkon", 160, 450, 100, YESIL, egim=-.035); s.yaz("lavanta", 164, 575, 80, egim=-.035); s.yaz("fesleğen", 166, 665, 80, egim=-.035); s.resim("sticker/Doğa/s-1-000.png", 370, 570, 200, 6)
+    s.resim("not/seftali-balon.png", 650, 330, 530, 2); s.yaz("Ne dersin?", 740, 420, 96, "#b5562a", egim=.035); s.yaz("Pazar pikniği", 732, 550, 80, egim=.035)
+    s.resim("not/sari-kivrik.png", 90, 1010, 560, 3); s.yaz("Kapadokya", 185, 1115, 104, KIRMIZI, egim=.05); s.yaz("21 Mart", 182, 1240, 82, egim=.05); s.yaz("2 bilet", 178, 1335, 82, egim=.05); s.resim("sticker/Gezi/s-1-000.png", 432, 1262, 185, 6)
+    s.resim("sticker/Doğa/s-1-001.png", 800, 890, 260, 6)
+    s.resim("not/pembe-bantli.png", 680, 1180, 500, -3)
+    for i, m in enumerate(("fotoğraf seç", "albüm yap", "çerçevele")): s.yaz(m, 680 + 500 * .268 + i * 3, 1180 + 500 * (.302 + .1205 * i) - 46, 70, egim=-.05)
+    return s
+
+
 # ---- Kalemler ----
 
 def kalemler():
@@ -320,6 +350,7 @@ def hepsi(d):
     defter(d, "Kitaplar", [kapak("floe", "Kitaplar")], 40)
     for ad, k, y in (("Kimya", "book-cloth", "Kimya"), ("Tarih", "book-cloth", "Tarih"), ("Fikirler", "earthrise", "Fikirler")): defter(d, ad, [kapak(k, y)], 10)
     defter(d, "Kalemler", [kapak("book-cloth", "Kalemler", renkler={"cloth": "#c98a2b"}), kalemler(), botanik3()], 20)
+    defter(d, "Notlar", [kapak("book-cloth", "Notlar", renkler={"cloth": "#4b6fae"}), pano1(), pano2()], 20)
     defter(d, "Orman", [kapak("pine-forest", "Orman")], 30)
 
 
