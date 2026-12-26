@@ -120,6 +120,19 @@ elif [ "$IS" = yeniden ]; then
     SN=21000 adb logcat -v time >> "$C/logcat.txt" 2>&1 &
     SN=420 adb shell am instrument -w -e is denetim -e bolum yeniden-bak -e tur $t $ONCE com.efnotes.tamtest/.Kosucu >> "$C/sonuc.txt" 2>&1
   done
+elif [ -n "${IKILI:-}" ]; then
+  # Eski (apk2) ve yeni sürüm aynı makinede, aynı emülatörde sırayla ölçülür: makineden makineye değişen hız araya girmez.
+  mkdir -p "$C/cihaz"; n=0
+  for v in $IKILI; do
+    n=$((n + 1)); a=$APK; [ "$v" = eski ] && a=$A2
+    SN=240 adb install -r -g "$a" >> "$C/sonuc.txt" 2>&1 || { sleep 10; SN=240 adb install -r -g "$a" >> "$C/sonuc.txt" 2>&1; }
+    [ "$API" -lt 33 ] || adb shell cmd locale set-app-locales $PKT --user 0 --locales tr-TR
+    SN=240 adb shell cmd package compile -m ${DERLE:-speed-profile} -f $PKT > /dev/null 2>&1; sleep 8
+    de "tur $n: $v $(sha256sum "$a" | cut -c1-12)"
+    SN="$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu >> "$C/sonuc.txt" 2>&1
+    SN=600 adb pull "/sdcard/Android/data/com.efnotes.tamtest/files/$IS" "$C/cihaz/$n-$v" > /dev/null
+    adb shell "rm -rf /sdcard/Android/data/com.efnotes.tamtest/files/$IS"
+  done
 else
 SN="$SURE" adb shell am instrument -w -e is "$IS" ${EK:-} com.efnotes.tamtest/.Kosucu > "$C/sonuc.txt" 2>&1
 fi
