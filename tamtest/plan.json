@@ -1,37 +1,47 @@
 {
- "apk_calismasi": "51864025203",
+ "apk_calismasi": "51878269759",
  "isler": [
   {
-   "ad": "ikili-1",
-   "is": "denetim",
-   "sure": "2400",
-   "ek": "-e bolum kademe -e defter Cizgi2000,Cizgi10000",
-   "apk2": "51811845063",
-   "ikili": "eski yeni yeni eski"
+   "ad": "vitrin-1",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum klasor,ajanda"
   },
   {
-   "ad": "ikili-2",
-   "is": "denetim",
-   "sure": "2400",
-   "ek": "-e bolum kademe -e defter Cizgi2000,Cizgi10000",
-   "apk2": "51811845063",
-   "ikili": "yeni eski eski yeni"
+   "ad": "vitrin-2",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum pencere,raf,koyu"
   },
   {
-   "ad": "ikili-3",
-   "is": "denetim",
-   "sure": "2400",
-   "ek": "-e bolum kademe -e defter Cizgi2000,Cizgi10000",
-   "apk2": "51811845063",
-   "ikili": "eski yeni yeni eski"
+   "ad": "vitrin-3",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum defter,not"
   },
   {
-   "ad": "ikili-dev",
-   "is": "dev",
-   "sure": "2400",
-   "apk2": "51811845063",
-   "ikili": "eski yeni yeni eski",
-   "ek": "-e bolum dev -e defterler Dev300"
+   "ad": "vitrin-4",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum panel,gorunum"
+  },
+  {
+   "ad": "vitrin-5",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum sticker"
+  },
+  {
+   "ad": "vitrin-6",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum yatay"
   }
  ]
 }
