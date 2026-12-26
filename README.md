@@ -96,8 +96,8 @@ Bu sayfada yalnızca Efnotes'u ayıran özellikler var. Yazma, silme, PDF açma 
 
 ## Kurulum
 
-1. GitHub hesabınla giriş yap, [APK derlemelerini](https://github.com/fatihegeli64-blip/efnotes-android/actions/workflows/apk.yml?query=branch%3Amain+is%3Asuccess) aç ve en üsttekine dokun.
-2. Sayfanın altındaki **Efnotes-defter-apk** dosyasını indir. Zip'in içindeki APK'yı aç, sorarsa bu kaynaktan yüklemeye izin ver.
+1. Tabletinde [son sürümü](https://github.com/fatihegeli64-blip/efnotes-android/releases/latest) aç, **Assets** altındaki `.apk` dosyasını indir.
+2. İndirdiğin dosyayı aç, sorarsa bu kaynaktan yüklemeye izin ver.
 3. Yeni sürümü eskisinin **üstüne** kur. Uygulamayı kaldırırsan cihazdaki defterlerin de silinir.
 
 En iyi deneyim, büyük ekranlı bir tablet ve basınca duyarlı bir kalemle. Efnotes, Redmi Pad ve Xiaomi Smart Pen'e göre ayarlandı.
