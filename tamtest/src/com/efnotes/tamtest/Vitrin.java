@@ -290,7 +290,7 @@ final class Vitrin extends Ortak {
                 s.yol(n, 16000, Surucu.PARMAK, 0); bekle(2500);
             } catch (Exception e) { s.not("cevre-hata", e.toString()); }
             cek("fotograftan-1"); pencerede("Önizle"); bekle(9000); cek("fotograftan-onizle");
-            pencerede("Bitti"); bekle(4000); cek("sticker-kondu");
+            pencerede("Bitti"); for (int i = 0; i < 30 && s.var("Hassasiyet"); i++) bekle(1000); bekle(3500); cek("sticker-kondu");
             // Ortaya, cildin yanına konur: sağ sayfanın ortasına taşınır, iki parmakla büyütülüp hafifçe döndürülür.
             s.yol(new float[][]{{w * .455f, h * .5f}, {w * .6f, h * .52f}, {w * .745f, h * .53f}}, 900, Surucu.PARMAK, 200); bekle(1500); cek("sticker-tasindi");
             s.kistir(w * .745f, h * .53f, 70, 165, 0, -.22, 0, 0, 900); bekle(2000); cek("sticker-dondu"); s.dok("sticker-dondu");
@@ -324,7 +324,7 @@ final class Vitrin extends Ortak {
         Surucu.Dugum u = null; for (Surucu.Dugum x : s.ekran()) if (x.r.top > 700 && Surucu.uyar(x, "Sayfa seçenekleri")) { u = x; break; }
         if (u != null) {
             s.dokun(u.x(), u.y()); bekle(1500); cek("sayfa-menusu"); s.dok("sayfa-menusu");
-            if (dokun("Sayfa ekle")) { bekle(2500); cek("sayfa-ekle"); s.dok("sayfa-ekle"); }
+            if (pencerede("Ekle")) { bekle(2000); cek("sayfa-ekle-0"); s.dok("sayfa-ekle-0"); if (s.sonuncu("Bütün desenler") == null && dokun("Sayfa ekle")) bekle(2500); cek("sayfa-ekle"); s.dok("sayfa-ekle"); }
             s.geri(); bekle(900); if (!panelAcik()) panel(true);
         } else s.not("sayfa-secenekleri-yok", 1);
         sekme("İçindekiler"); cek("panel-İçindekiler");
