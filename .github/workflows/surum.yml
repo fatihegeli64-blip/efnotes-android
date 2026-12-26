@@ -1,6 +1,6 @@
 # GitHub sürümü (Releases): main'de derlenip testlerden geçmiş APK'yı yeniden derlemeden TASLAK sürüme koyar.
 # Taslağı herkes göremez; APK denetlendikten sonra elle yayınlanır.
-# Yeni sürüm için aşağıdaki üç değer ve .github/surum-notu.md değiştirilip bu dala gönderilir.
+# Yeni sürüm için aşağıdaki değerler ve .github/surum-notu.md değiştirilip bu dala gönderilir.
 name: Sürüm
 on:
   push:
@@ -17,10 +17,16 @@ jobs:
       SURUM: '1.0.0'
       DERLEME: '51878269759'
       KAYNAK: '869f397ddecd46b4b5ede4de606c0d9a249e9f86'
+      # Etiket main'in ucuna konur: iş dosyaları main'dekinden farklı bir kaydı bu işin izni etiketleyemez.
+      ETIKET: '023910da3d65956fad5c347cad3566b282b9cb1c'
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Etiketlenen kayıtta uygulama aynı mı
+        run: git diff --quiet "$KAYNAK" "$ETIKET" -- app gradle '*.kts' gradle.properties
       - name: APK'yı derlemeden al
         run: |
           # Derleme gerçekten main'den, bu kaynaktan ve başarılı mı
@@ -35,4 +41,4 @@ jobs:
           "$B/aapt2" dump badging "out/Efnotes-$SURUM.apk" | grep -E "^package|sdkVersion|targetSdk"
           "$B/aapt2" dump badging "out/Efnotes-$SURUM.apk" | grep -q "name='com.efnotes.defter'.*versionName='$SURUM'"
       - name: Taslak sürüm
-        run: gh release create "v$SURUM" "out/Efnotes-$SURUM.apk" --draft --target "$KAYNAK" --title "Efnotes $SURUM" --notes-file .github/surum-notu.md
+        run: gh release create "v$SURUM" "out/Efnotes-$SURUM.apk" --draft --target "$ETIKET" --title "Efnotes $SURUM" --notes-file .github/surum-notu.md
