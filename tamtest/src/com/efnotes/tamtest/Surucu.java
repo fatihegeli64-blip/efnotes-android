@@ -459,7 +459,7 @@ final class Surucu {
         return MotionEvent.obtain(bas, an, eylem, p.length, pp, pc, 0, 0, 1f, 1f, 0, 0, kaynak, 0);
     }
 
-    private boolean ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) { return ver(bas, SystemClock.uptimeMillis(), eylem, p, arac, basinc, bekle); }
+    boolean ver(long bas, int eylem, float[][] p, int arac, float basinc, boolean bekle) { return ver(bas, SystemClock.uptimeMillis(), eylem, p, arac, basinc, bekle); }
 
     private boolean ver(long bas, long an, int eylem, float[][] p, int arac, float basinc, boolean bekle) {
         MotionEvent e = olay(bas, an, eylem, p, arac, basinc);

@@ -4,8 +4,19 @@ import android.content.ContentValues;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.view.MotionEvent;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** README'nin resimleri: örnek defterlerle (tamtest/vitrin) ekranlar tam boyda çekilir. Ölçmez, denetlemez. */
 final class Vitrin extends Ortak {
@@ -24,6 +35,7 @@ final class Vitrin extends Ortak {
     /** Ekranın kendi boyunda, az sıkıştırılmış resmi. */
     private void cek(String ad) {
         Bitmap b = s.tamResim();
+        for (int i = 0; i < 5 && b == null; i++) { bekle(900); b = s.tamResim(); }
         if (b == null) { s.not("resim-yok", ad); return; }
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         b.compress(Bitmap.CompressFormat.JPEG, 94, o);
@@ -54,15 +66,19 @@ final class Vitrin extends Ortak {
         String kim = s.sh("su 0 stat -c %u /data/user/0/" + Surucu.PKT + "/files").trim();
         s.sh("su 0 chown -R " + kim + ":" + kim + " " + st);
         s.sh("su 0 restorecon -R " + st);
+        s.baslat(true); kitaplikBekle(15000); s.durul(4000);
+    }
+
+    private void galeriye(String ad) {
         try {
-            byte[] f = s.shHam("cat /data/local/tmp/veri/dunya.jpg");
+            byte[] f = s.shHam("cat /data/local/tmp/veri/" + ad);
             ContentValues v = new ContentValues();
-            v.put(MediaStore.Images.Media.DISPLAY_NAME, "dunya.jpg");
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, ad);
             v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             Uri u = s.kendisi.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
             try (OutputStream o = s.kendisi.getContentResolver().openOutputStream(u)) { o.write(f); }
+            bekle(2500);
         } catch (Exception e) { s.not("resim-konamadi", e.toString()); }
-        s.baslat(true); kitaplikBekle(15000); s.durul(4000);
     }
 
     void kos(String b) {
@@ -78,6 +94,7 @@ final class Vitrin extends Ortak {
         bolum(b, "koyu", this::koyu);
         bolum(b, "raf", this::raf);
         bolum(b, "yatay", this::yatay);
+        bolum(b, "kalemler", this::kalemler);
     }
 
     // ---- kütüphane ----
@@ -85,13 +102,16 @@ final class Vitrin extends Ortak {
     private void klasorler() {
         String[][] k = {{"Dersler", "Mavi"}, {"Projeler", "Turuncu"}, {"Arşiv", "Yeşil"}};
         for (String[] x : k) {
-            yeni("Yeni klasör"); bekle(900);
-            kit.adYaz(x[0]); dokun(x[1]); pencerede("Oluştur"); bekle(1500);
+            for (int i = 0; i < 3 && !s.sh("ls " + Defter.KLASOR).contains(x[0]); i++) {
+                kitapligaDon(); yeni("Yeni klasör"); bekle(1200);
+                kit.adYaz(x[0]); dokun(x[1]); if (i == 0) cek("klasor-" + x[0]); pencerede("Oluştur"); bekle(3500);
+            }
         }
         for (String[] x : new String[][]{{"Kimya", "Dersler"}, {"Tarih", "Dersler"}, {"Fikirler", "Projeler"}}) s.sh("cp /data/local/tmp/veri/" + x[0] + ".efnotes " + Defter.KLASOR + x[1] + "/" + x[0] + ".efnotes");
         s.baslat(true); kitaplikBekle(15000); s.durul(5000); bekle(2500);
         cek("kutuphane");
-        dokun("Yeni"); bekle(900); cek("yeni-menusu"); s.geri(); bekle(900);
+        for (int i = 0; i < 3 && !s.var("Yeni klasör"); i++) { s.dokunAd("Yeni", 3000); s.bekle("Yeni klasör", 3000); }
+        bekle(900); cek("yeni-menusu"); s.geri(); bekle(1200);
         Surucu.Dugum d = kapak("Botanik");
         if (d != null) { s.uzunBas(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0)); bekle(1500); cek("basili-tutma"); pencerede("Kapağı düzenle"); s.bekle("Bitti", 9000); bekle(3500); cek("kapagi-duzenle"); s.geri(); bekle(1200); }
         kitapligaDon();
@@ -115,17 +135,75 @@ final class Vitrin extends Ortak {
 
     // ---- hazır ajanda ve günlük ----
 
+    /** Uygulamanın ürettiği hazır defterin sayfalarına ek-[tur].json'daki yazı, çizim ve stickerları koyar. */
+    private void doldur(String tur) throws Exception {
+        String dosya = null;
+        for (String x : s.sh("ls " + Defter.KLASOR).split("\n")) if (x.trim().startsWith(tur) && x.trim().endsWith(".efnotes")) dosya = x.trim();
+        if (dosya == null) { s.not("doldurulamadi", tur); return; }
+        String nerede = dosya.replace(' ', '?');
+        byte[] b = s.shHam("find " + Defter.KLASOR + " -maxdepth 1 -name " + nerede + " -exec cat {} +");
+        LinkedHashMap<String, byte[]> ic = new LinkedHashMap<>();
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(b))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] t = new byte[65536]; for (int n; (n = z.read(t)) > 0; ) o.write(t, 0, n); ic.put(e.getName(), o.toByteArray()); }
+        }
+        JSONObject m = new JSONObject(new String(ic.remove("manifest.json"), "UTF-8")), ek = new JSONObject(s.sh("cat /data/local/tmp/veri/ek-" + tur + ".json"));
+        LinkedHashMap<String, String> adlar = new LinkedHashMap<>();
+        for (Iterator<String> it = ek.keys(); it.hasNext(); ) {
+            String no = it.next();
+            JSONArray yeni = ek.getJSONArray(no), eski = m.getJSONArray("pages").getJSONObject(Integer.parseInt(no)).getJSONArray("items");
+            for (int i = 0; i < yeni.length(); i++) {
+                JSONObject o = yeni.getJSONObject(i);
+                if (o.has("asset")) {
+                    String a = o.getString("asset"), y = adlar.get(a);
+                    if (y == null) { y = "assets/image-" + (900 + adlar.size()) + ".png"; adlar.put(a, y); ic.put(y, s.shHam("cat /data/local/tmp/veri/" + a)); }
+                    o.put("asset", y);
+                }
+                eski.put(o);
+            }
+        }
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(o)) {
+            for (Map.Entry<String, byte[]> x : ic.entrySet()) {
+                ZipEntry e = new ZipEntry(x.getKey());
+                if (x.getKey().startsWith("assets/")) { CRC32 c = new CRC32(); c.update(x.getValue()); e.setMethod(ZipEntry.STORED); e.setSize(x.getValue().length); e.setCrc(c.getValue()); }
+                z.putNextEntry(e); z.write(x.getValue()); z.closeEntry();
+            }
+            z.putNextEntry(new ZipEntry("manifest.json")); z.write(m.toString().getBytes("UTF-8")); z.closeEntry();
+        }
+        s.sh("am force-stop " + Surucu.PKT); bekle(800);
+        java.io.File f = new java.io.File(s.kendisi.getExternalFilesDir(null), "dolu.bin");
+        try (java.io.FileOutputStream y = new java.io.FileOutputStream(f)) { y.write(o.toByteArray()); }
+        s.not("dolduruldu-" + tur, dosya + " " + b.length + " > " + o.size() + s.sh("find " + Defter.KLASOR + " -maxdepth 1 -name " + nerede + " -exec cp " + f + " {} ;"));
+        s.baslat(true); kitaplikBekle(15000); s.durul(4000); bekle(1500);
+        acik = null;
+        String ad = dosya.substring(0, dosya.length() - 8);
+        ac(ad); bekle(3000); s.not("acilan", ad);
+    }
+
+    private void sekme(String ad) {
+        Surucu.Dugum x = s.bul(d -> d.r.top > 125 && d.r.left < 420 && Surucu.uyar(d, ad));
+        if (x != null) { s.dokun(x.x(), x.y()); bekle(2500); }
+    }
+
     private void ajanda() {
         for (String tur : new String[]{"Ajanda", "Günlük"}) {
             kitapligaDon(); yeni(tur); s.bekle("Oluştur", 9000); bekle(1500); pencerede("Oluştur");
             if (s.bekle("Kütüphane", 90000) == null) { s.not("olusmadi", tur); continue; }
             bekle(6000); cek(tur + "-0"); s.dok(tur + "-0");
-            panel(true);
-            s.dokunAd("İçindekiler", 1500); bekle(900);
-            Surucu.Dugum ic = s.bul(d -> d.r.top > 125 && Surucu.uyar(d, "İçindekiler")); if (ic != null) { s.dokun(ic.x(), ic.y()); bekle(1500); }
+            kapat(); bekle(1500);
+            try { doldur(tur); } catch (Exception e) { s.not("doldurma-hata", android.util.Log.getStackTraceString(e)); }
+            panel(true); sekme("İçindekiler");
+            Surucu.Dugum m = s.bul(d -> d.r.top > 125 && Surucu.uyar(d, "Mart"));
+            if (m != null) { s.dokun(260, m.y()); bekle(3000); if (!s.var("15")) { s.dokun(385, m.y()); bekle(2000); } }
             cek(tur + "-icindekiler"); s.dok(tur + "-icindekiler");
-            dokun("Mart"); bekle(3500); cek(tur + "-mart-panel"); panel(false); bekle(1500); cek(tur + "-mart");
-            for (int i = 1; i < 6; i++) { ileri(); bekle(2500); cek(tur + "-mart-" + i); }
+            panel(false); bekle(2000); cek(tur + "-mart");
+            for (int i = 0; i < (tur.equals("Ajanda") ? 5 : 10); i++) { ileri(); bekle(2500); }
+            bekle(1500); cek(tur + "-gun");
+            if (tur.equals("Ajanda")) for (String r : new String[]{"Sıcak", "Gece", "Loş"}) {
+                Surucu.Dugum a = s.cubukta("Defter ayarları"); if (a == null) break;
+                s.dokun(a.x(), a.y()); bekle(1500); dokun("Sayfa görünümü"); dokun("PDF renkleri"); dokun(r); bekle(800); s.dok("renk-" + r); menuKapat(); bekle(2500);
+                s.cubukta("Kalem"); bekle(700); cek("pdf-" + r);
+            }
             kapat(); bekle(1500);
         }
         s.not("dosyalar", s.sh("ls -la " + Defter.KLASOR));
@@ -136,31 +214,28 @@ final class Vitrin extends Ortak {
 
     private void botanik() { if (defterde() && "Botanik".equals(acik)) { panel(false); menuKapat(); return; } kitapligaDon(); ac("Botanik"); bekle(2500); panel(false); menuKapat(); }
 
-    /** Yaprak parmağın altındayken: her durak ayrı bir çekişle. */
-    private void cevirme(String ad, float sag, float ust, float alt, float en) {
-        float y0 = alt - (alt - ust) * .06f, x0 = sag - en * .03f;
-        float[] yer = {.78f, .56f, .36f, .18f};
-        for (int i = 0; i < yer.length; i++) {
-            int n = i;
-            float x1 = sag - en + en * yer[i], y1 = y0 - (alt - ust) * .05f;
-            s.kalkmadan = () -> { bekle(500); cek(ad + "-" + n); };
-            s.yol(new float[][]{{x0, y0}, {(x0 + x1) / 2, y0 - 14}, {x1, y1}}, 900, Surucu.PARMAK, 0);
-            bekle(2500);
-            geriSayfa(); bekle(2200);
+    /** Parmağı kaldırmadan yolun her durağında bir kare: README'deki hareketli resim için. */
+    private void duraklar(String ad, float[][] n) {
+        long t = simdi();
+        s.ver(t, MotionEvent.ACTION_DOWN, new float[][]{n[0]}, Surucu.PARMAK, .4f, true);
+        for (int i = 1; i < n.length; i++) {
+            for (int k = 1; k <= 12; k++) { s.ver(t, MotionEvent.ACTION_MOVE, new float[][]{{n[i - 1][0] + (n[i][0] - n[i - 1][0]) * k / 12, n[i - 1][1] + (n[i][1] - n[i - 1][1]) * k / 12}}, Surucu.PARMAK, .4f, false); bekle(12); }
+            bekle(700); cek(ad + "-" + (i < 10 ? "0" : "") + i);
         }
+        s.ver(t, MotionEvent.ACTION_UP, new float[][]{n[n.length - 1]}, Surucu.PARMAK, 0f, true);
     }
 
     private void defter() {
         ayar("desk_style", "linen");
         botanik(); cek("kapak");
-        s.kalkmadan = () -> { bekle(500); cek("kapak-acilirken"); };
-        s.yol(new float[][]{{w * .7f, h * .62f}, {w * .5f, h * .6f}, {w * .3f, h * .6f}}, 700, Surucu.PARMAK, 0);
-        bekle(3500); cek("yazim-keten");
-        cevirme("cevirme", w * .985f, h * .3f, h * .74f, w * .97f);
-        cek("cevirme-sonra");
+        float[][] k = new float[13][]; for (int i = 0; i < k.length; i++) k[i] = new float[]{w * (.72f - .055f * i), h * (.62f - .02f * (float) Math.sin(Math.PI * i / 12))};
+        duraklar("kapak", k); bekle(3500); cek("yazim-keten");
+        float[][] y = new float[21][]; for (int i = 0; i < y.length; i++) y[i] = new float[]{w * (.965f - .0465f * i), h * (.728f - .05f * (float) Math.sin(Math.PI * i / 20))};
+        duraklar("yaprak", y); bekle(3500); cek("yaprak-son");
+        geriSayfa(); bekle(2500);
         for (int i = 0; i < 2; i++) { yakin(); bekle(1200); cek("yakin-" + i); }
         sigdir();
-        for (String k : new String[]{"Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Sivrilen", "Fosforlu kalem"}) { arac.sec(k); arac(k, "kalem-" + k); }
+        for (String x : new String[]{"Kurşun kalem", "Kaligrafi"}) { arac.sec(x); arac(x, "kalem-" + x); }
         for (String[] x : new String[][]{{"Metin", "metin"}, {"Şekil", "sekil"}, {"Bant", "bant"}, {"Cetvel", "cetvel"}, {"Ekle", "ekle"}, {"Defter ayarları", "defter-ayarlari"}}) arac(x[0], x[1]);
         kapat();
     }
@@ -175,16 +250,16 @@ final class Vitrin extends Ortak {
 
     private boolean bizde() { String o = ""; for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l; return o.contains(Surucu.PKT); }
 
-    private boolean fotograftan() {
+    private boolean fotograftan(String hangi, String gelen) {
         for (int k = 0; k < 3; k++) {
-            s.dokunAd("Stickerlar", 2500); bekle(900); s.dokunAd("Fotoğraftan sticker", 2500);
+            s.dokunAd("Stickerlar", 2500); bekle(900); s.dokunAd(hangi, 2500);
             long son = simdi() + 8000;
             while (simdi() < son && bizde()) bekle(200);
             bekle(3500);
             Surucu.Dugum ilk = null;
             for (Surucu.Dugum x : s.ekran()) if ((x.ad.startsWith("Photo taken") || x.ad.toLowerCase(java.util.Locale.ROOT).contains("fotoğraf çekil")) && x.r.width() > 120) { ilk = x; break; }
             if (ilk == null) for (Surucu.Dugum x : s.ekran()) if (x.tik && x.r.width() > 200 && x.r.width() < 600 && Math.abs(x.r.width() - x.r.height()) < 20) { ilk = x; break; }
-            for (int g = 0; g < 3 && ilk != null; g++) { if (!bizde()) s.dokun(ilk.x(), ilk.y()); if (s.bekle("Bitti", 7000) != null) return true; }
+            for (int g = 0; g < 3 && ilk != null; g++) { if (!bizde()) s.dokun(ilk.x(), ilk.y()); bekle(1500); if (bizde() && s.bekle(gelen, 7000) != null) return true; }
             s.dok("secilemedi"); for (int g = 0; g < 4 && !bizde(); g++) { s.geri(); bekle(900); }
         }
         return false;
@@ -192,20 +267,36 @@ final class Vitrin extends Ortak {
 
     private void sticker() {
         ayar("desk_style", "linen");
-        kitapligaDon(); ac("Gezi"); bekle(2500); panel(false); ileri(); bekle(3000); ileri(); bekle(3000); cek("gezi-tatlar");
+        kitapligaDon(); ac("Gezi"); bekle(2500); panel(false); ileri(); bekle(3000); cek("gezi-1"); ileri(); bekle(3000); cek("gezi-2");
         arac.sec("Kaydır");
-        s.dokunAd("Stickerlar", 2500); bekle(2000); cek("sticker-menusu"); s.dok("sticker-menusu");
-        for (String p : new String[]{"Doga", "Okul"}) { if (dokun(p)) { bekle(1500); cek("sticker-" + p); s.dok("sticker-" + p); s.geri(); bekle(900); if (!s.var("Fotoğraftan sticker")) { s.dokunAd("Stickerlar", 2500); bekle(1500); } } }
+        s.dokunAd("Stickerlar", 2500); bekle(2000); cek("sticker-menusu");
+        dokun("Benimkiler"); bekle(1500); cek("sticker-benimkiler"); s.dok("sticker-benimkiler");
+        for (String p : new String[]{"Doğa", "Gezi", "Kafe"}) if (pencerede(p)) { bekle(1500); cek("sticker-" + p); s.dok("sticker-" + p); break; }
         menuKapat();
-        for (int i = 0; i < 3; i++) {
-            if (!fotograftan()) { s.not("fotograftan-olmadi", i); break; }
-            s.bekle("Önizle", 20000); bekle(4000); cek("fotograftan-" + i); s.dok("fotograftan-" + i);
-            if (i == 0) { dokun("Önizle"); bekle(1500); cek("fotograftan-onizle"); }
-            // Arka plan modeli ilk kullanımda iner: sonraki denemede hazır olabilir.
-            if (i < 2) { s.geri(); bekle(1200); menuKapat(); bekle(60000); }
-        }
-        pencerede("Bitti"); bekle(4000); cek("sticker-kondu");
-        s.kistir(w * .5f, h * .5f, 110, 170, 0, -.5, 0, 0, 800); bekle(1500); cek("sticker-dondu"); s.dok("sticker-dondu");
+        galeriye("kahve.jpg");
+        if (fotograftan("Fotoğraftan sticker", "Bitti")) {
+            s.bekle("Önizle", 20000); bekle(4000); cek("fotograftan-0"); s.dok("fotograftan-0");
+            pencerede("Kement");
+            try {
+                JSONArray c = new JSONArray(s.sh("cat /data/local/tmp/veri/kahve-cevre.json"));
+                Surucu.Dugum g = s.bul("Baştan");
+                float en = 944, boy = en * 788 / 860, x0 = 128, y0 = (g == null ? 1176 : g.r.top - 40) - 444 - boy / 2;
+                float[][] n = new float[c.length() + 1][];
+                for (int i = 0; i <= c.length(); i++) { JSONArray q = c.getJSONArray(i % c.length()); n[i] = new float[]{x0 + (float) q.getDouble(0) * en, y0 + (float) q.getDouble(1) * boy}; }
+                s.not("fincan", x0 + " " + y0 + " " + en + "x" + boy);
+                s.kalkmadan = () -> cek("fotograftan-kement");
+                s.yol(n, 3200, Surucu.PARMAK, 0); bekle(2500);
+            } catch (Exception e) { s.not("cevre-hata", e.toString()); }
+            cek("fotograftan-1"); pencerede("Önizle"); bekle(2000); cek("fotograftan-onizle");
+            pencerede("Bitti"); bekle(4000); cek("sticker-kondu");
+            // Ortaya, cildin yanına konur: sağ sayfanın ortasına taşınır, iki parmakla büyütülüp hafifçe döndürülür.
+            s.yol(new float[][]{{w * .455f, h * .5f}, {w * .6f, h * .52f}, {w * .745f, h * .53f}}, 900, Surucu.PARMAK, 200); bekle(1500); cek("sticker-tasindi");
+            s.kistir(w * .745f, h * .53f, 70, 165, 0, -.22, 0, 0, 900); bekle(2000); cek("sticker-dondu"); s.dok("sticker-dondu");
+            s.dokun(w * .5f, h * .9f); bekle(1500); cek("sticker-son");
+        } else s.not("fotograftan-olmadi", 1);
+        menuKapat();
+        galeriye("tabaka.jpg");
+        if (fotograftan("Sticker sayfası", "Kapat")) { bekle(9000); cek("tabaka"); s.dok("tabaka"); s.geri(); bekle(1000); } else s.not("tabaka-olmadi", 1);
         kapat();
     }
 
@@ -226,10 +317,15 @@ final class Vitrin extends Ortak {
     private void panelci() {
         ayar("desk_style", "plain");
         botanik(); ileri(); bekle(3000);
-        panel(true); s.dokunAd("Sayfalar", 1); bekle(500);
-        for (String t : new String[]{"Sayfalar", "İçindekiler"}) {
-            Surucu.Dugum x = s.bul(d -> d.r.top > 125 && Surucu.uyar(d, t)); if (x != null) s.dokun(x.x(), x.y()); bekle(2500); cek("panel-" + t); s.dok("panel-" + t);
-        }
+        panel(true); bekle(2500);
+        cek("panel-Sayfalar"); s.dok("panel-Sayfalar");
+        Surucu.Dugum u = null; for (Surucu.Dugum x : s.ekran()) if (x.r.top > 125 && Surucu.uyar(x, "Sayfa seçenekleri")) { u = x; break; }
+        if (u != null) {
+            s.dokun(u.x(), u.y()); bekle(1500); cek("sayfa-menusu"); s.dok("sayfa-menusu");
+            if (dokun("Sayfa ekle")) { bekle(2500); cek("sayfa-ekle"); s.dok("sayfa-ekle"); }
+            s.geri(); bekle(900); if (!panelAcik()) panel(true);
+        } else s.not("sayfa-secenekleri-yok", 1);
+        sekme("İçindekiler"); cek("panel-İçindekiler");
         panel(false);
         Surucu.Dugum a = s.cubukta("Defter ayarları"); if (a != null) { s.dokun(a.x(), a.y()); bekle(1200); }
         for (String t : new String[]{"Kâğıt", "Sayfa görünümü"}) { if (dokun(t)) { bekle(1500); cek("ayar-" + t); s.dok("ayar-" + t); s.geri(); bekle(900); } }
@@ -239,13 +335,14 @@ final class Vitrin extends Ortak {
     // ---- görünüm ----
 
     private void gorunum() {
-        for (String m : new String[]{"oak", "walnut", "felt"}) {
+        for (String m : new String[]{"oak", "walnut", "felt", "leather", "daylight"}) {
             ayar("desk_style", m, "ui_appearance", "light");
             botanik(); ileri(); bekle(3500); cek("masa-" + m); kapat();
         }
         Ayarlar a = new Ayarlar(s);
         a.ayarlaraGit(); bekle(900); cek("ayarlar"); dokun("Görünüm"); bekle(2500); cek("gorunum"); s.geri(); bekle(700); kitapligaDon();
-        for (String y : new String[]{"left", "bottom"}) { ayar("desk_style", "plain", "toolbar_position", y); botanik(); ileri(); bekle(3500); cek("cubuk-" + y); s.baslat(true); }
+        for (String y : new String[]{"left", "bottom"}) { ayar("desk_style", "plain", "toolbar_position", y); Surucu.Dugum k = kapak("Botanik"); if (k != null) s.dokun(k.x(), k.y() - (k.r.height() < 120 ? 150 : 0)); bekle(9000);
+            s.kaydir(w * .75f, h * .6f, w * .25f, h * .6f, 220); bekle(3500); cek("cubuk-" + y); s.baslat(true); kitaplikBekle(15000); }
         ayar("toolbar_position", "top");
     }
 
@@ -257,6 +354,29 @@ final class Vitrin extends Ortak {
         ayar("desk_style", "plain", "ui_appearance", "light");
     }
 
+    // ---- kalemler ----
+
+    /** Her satıra o kalemle gerçek bir çizgi: iki dalga, sonunda halka. */
+    private void kalemler() {
+        ayar("desk_style", "linen");
+        s.sh("cp /data/local/tmp/veri/Kalemler.efnotes " + Defter.KLASOR + "Kalemler.efnotes"); s.baslat(true); kitaplikBekle(15000); s.durul(4000);
+        ac("Kalemler"); bekle(2500); panel(false); ileri(); bekle(3500); cek("kalemler-bos");
+        String[] k = {"Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"};
+        float x0 = 13, y0 = 604, o = 588f / 1240;
+        for (int i = 0; i < k.length; i++) {
+            arac.sec(k[i]); bekle(700); menuKapat(); if (!defterde()) break;
+            float[][] n = new float[90][];
+            for (int j = 0; j < n.length; j++) {
+                double u = j / 89.0, a = u * Math.PI * 2 * 3.5;
+                n[j] = new float[]{x0 + (float) (470 + 640 * u - 46 * Math.sin(a * 1.0) * (u > .28 && u < .9 ? 1 : 0)) * o, y0 + (float) (338 + i * 196 - 46 * Math.sin(a - .6) * Math.min(1, u * 5)) * o};
+            }
+            s.kalem(n, 1500); bekle(900);
+        }
+        arac.sec("Kaydır"); menuKapat(); bekle(1500); cek("kalemler");
+        s.ciftDokun(w * .25f, h * .55f); bekle(2500); cek("kalemler-yakin");
+        kapat();
+    }
+
     // ---- yan duran tablet ----
 
     private void yatay() {
@@ -264,16 +384,12 @@ final class Vitrin extends Ortak {
         s.sh("settings put system accelerometer_rotation 0"); s.sh("settings put system user_rotation 1"); bekle(5000);
         cek("yatay-kutuphane");
         ac("Botanik"); bekle(3500); cek("yatay-kapak");
-        s.kaydir(h * .72f, w * .55f, h * .3f, w * .55f, 220); bekle(3500); cek("yatay-yazim"); s.dok("yatay-yazim");
-        for (int i = 0; i < 4; i++) {
-            int n = i; float x1 = h * new float[]{.68f, .54f, .42f, .3f}[i];
-            s.kalkmadan = () -> { bekle(500); cek("yatay-cevirme-" + n); };
-            s.yol(new float[][]{{h * .84f, w * .86f}, {(h * .84f + x1) / 2, w * .85f}, {x1, w * .82f}}, 900, Surucu.PARMAK, 0); bekle(2500);
-            s.kaydir(h * .3f, w * .55f, h * .72f, w * .55f, 220); bekle(2500);
-        }
-        cek("yatay-son");
-        for (String m : new String[]{"oak", "walnut", "felt"}) {
-            ayar("desk_style", m); ac("Botanik"); bekle(3000); s.kaydir(h * .72f, w * .55f, h * .3f, w * .55f, 220); bekle(3500); cek("yatay-" + m); s.baslat(true); kitaplikBekle(15000);
+        s.kaydir(h * .72f, w * .55f, h * .3f, w * .55f, 220); bekle(3500);
+        s.baslat(true); kitaplikBekle(15000);
+        for (String m : new String[]{"linen", "oak", "walnut", "felt", "daylight", "leather"}) {
+            ayar("desk_style", m); ac("Botanik"); bekle(3000); s.kaydir(h * .72f, w * .55f, h * .3f, w * .55f, 220); bekle(3500);
+            Surucu.Dugum a = s.cubukta("Defter ayarları"); if (a != null) { s.dokun(a.x(), a.y()); bekle(1500); dokun("Yükseklik"); menuKapat(); bekle(1500); }
+            s.cubukta("Kalem"); bekle(900); cek("yatay-" + m); if (m.equals("linen")) s.dok("yatay-linen"); s.baslat(true); kitaplikBekle(15000);
         }
         s.sh("settings put system user_rotation 0"); bekle(3000);
     }

@@ -2,42 +2,49 @@
  "apk_calismasi": "51878269759",
  "isler": [
   {
-   "ad": "vitrin-1",
+   "ad": "vitrin-klasor",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum klasor,ajanda"
+   "ek": "-e bolum klasor"
   },
   {
-   "ad": "vitrin-2",
+   "ad": "vitrin-ajanda",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum pencere,raf,koyu"
+   "ek": "-e bolum ajanda"
   },
   {
-   "ad": "vitrin-3",
+   "ad": "vitrin-defter",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum defter,not"
+   "ek": "-e bolum defter"
   },
   {
-   "ad": "vitrin-4",
-   "is": "vitrin",
-   "sure": "2700",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum panel,gorunum"
-  },
-  {
-   "ad": "vitrin-5",
+   "ad": "vitrin-sticker",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
    "ek": "-e bolum sticker"
   },
   {
-   "ad": "vitrin-6",
+   "ad": "vitrin-panel",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum panel,gorunum"
+  },
+  {
+   "ad": "vitrin-kalemler",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum kalemler"
+  },
+  {
+   "ad": "vitrin-yatay",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",

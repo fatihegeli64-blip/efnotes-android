@@ -2,7 +2,7 @@
 """README resimlerinin örnek defterleri: defterler.py KLASÖR
 Yazılar uygulamanın kendi el yazısı tipinden kalem izine çevrilir, kapaklar uygulamanın hazır kapaklarıdır, stickerlar ve
 çizimler bu klasördendir; hiçbiri bir kullanıcının defterinden değildir."""
-import hashlib, io, json, math, os, random, shutil, sys, zipfile
+import hashlib, json, math, os, random, shutil, sys, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from el import cizgi, kalem, yaz
 from PIL import Image
@@ -158,7 +158,7 @@ def botanik1():
     o, k = yaprak(s, 330, 1130, 800, 470, 218)
     for (x, y), m, (mx, my), (tx, ty) in ((o(.62), "orta damar", (915, 640), (905, 560)), (k(.55, -.5), "yan damar", (250, 610), (100, 520)), (k(.36, .62), "yaprak ayası", (850, 985), (868, 940)), ((296, 1190), "sap", (195, 1235), (112, 1190))):
         s.ok(mx, my, x, y, GRI, 3.2, .12); s.yaz(m, tx, ty, 74, MAVI)
-    s.resim("sticker/Doga/s-1-001.png", 930, 90, 220, 8)
+    s.resim("sticker/Doğa/s-1-001.png", 930, 90, 220, 8)
     s.maddeler(["Işığı üst yüzünden alır.", "Alt yüzünde gözenekler var.", "Damarlar su taşır."], 118, 1370)
     s.resim("not/sari-kivrik.png", 812, 1270, 372, 3)
     s.yaz("Unutma!", 872, 1322, 88, KIRMIZI, egim=.05); s.yaz("stoma =", 872, 1424, 78, egim=.05); s.yaz("gözenek", 880, 1500, 78, egim=.05)
@@ -172,13 +172,13 @@ def botanik2():
     s.yol([(x, y), (x + e, y - 4), (x + e + 2, y + b), (x + 3, y + b + 3), (x, y)], YESIL, 4.6)
     q = s.formul("6CO_2 + 6H_2O", 132, 352, 88); s.ok(q + 22, 414, q + 112, 414, TURUNCU, 5, 0); s.formul("C_6H_1_2O_6 + 6O_2", q + 138, 352, 88)
     # Saksıdaki bitki, ışık, su ve gazlar.
-    s.resim("sticker/Doga/s-1-000.png", 440, 640, 380); s.resim("sticker/Doga/s-1-001.png", 130, 560, 190, -10); s.resim("sticker/Doga/s-1-002.png", 900, 560, 230, 4)
+    s.resim("sticker/Doğa/s-1-000.png", 440, 640, 380); s.resim("sticker/Doğa/s-1-001.png", 130, 560, 190, -10); s.resim("sticker/Doğa/s-1-002.png", 900, 560, 230, 4)
     s.ok(330, 700, 470, 760, TURUNCU, 5); s.yaz("ışık", 330, 610, 82, TURUNCU)
     s.ok(905, 770, 800, 810, MAVI, 5, -.2); s.yaz("CO₂".replace("₂", ""), 900, 780, 82, MAVI); s.yaz("2", 990, 818, 50, MAVI)
     s.ok(240, 1040, 450, 985, "#3b8fc4", 5, -.18); s.yaz("su", 160, 1010, 82, "#3b8fc4")
     s.ok(815, 985, 985, 1035, YESIL, 5, -.18); s.yaz("O", 1005, 1005, 82, YESIL); s.yaz("2", 1048, 1043, 50, YESIL)
     s.yaz("Hangi rengi yansıtır?", 112, 1176, 80); s.yaz("yeşil", 740, 1172, 86, YESIL)
-    s.bant(712, 1236, 960, 1236, en=100)
+    s.bant(764, 1236, 1000, 1236, en=100)
     s.resim("not/pembe-bantli.png", 712, 1286, 450, -3)
     for i, m in enumerate(("özet çıkar", "deneyi çiz", "soru çöz", "tekrar et")): s.yaz(m, 712 + 450 * .315 + i * 2, 1286 + 450 * (.302 + .1205 * i) - 42, 62, egim=-.05)
     s.maddeler(["Kloroplastta olur.", "Gündüz gerçekleşir.", "Besin ve oksijen verir."], 118, 1370, renk=YESIL)
@@ -207,7 +207,7 @@ def botanik3():
     for x, y, m, tx, ty in ((840, 470, "taç yaprak", 900, 330), (640, 660, "dişi organ", 960, 700), (570, 640, "erkek organ", 80, 330), (610, 1010, "çiçek sapı", 150, 1060)):
         s.yaz(m, tx, ty, 74, MAVI); s.ok(tx + (0 if tx > 600 else 290), ty + 60, x, y, GRI, 3.2, .1 if tx > 600 else -.1)
     s.maddeler(["Renk ve koku böcekleri çağırır.", "Tohum, dişi organda oluşur."], 118, 1430, renk=MOR)
-    s.resim("sticker/Doga/s-1-003.png", 960, 1380, 200, 12)
+    s.resim("sticker/Doğa/s-1-003.png", 960, 1380, 200, 12)
     return s
 
 
@@ -217,7 +217,7 @@ def botanik4():
     for x, y, e, b, renk, ad in ((130, 340, 440, 380, "#c6e6b5", "marul"), (640, 340, 470, 380, "#ffc9b8", "mantar"), (130, 790, 440, 380, "#ffe6a0", "ayçiçeği"), (640, 790, 470, 380, "#d9cdf5", "lavanta")):
         p = [(x, y), (x + e, y + 3), (x + e - 2, y + b), (x + 3, y + b - 2)]
         s.boya(p, renk, 26, 0, .55); s.yol(p + p[:1], MUREKKEP, 4, "pencil"); s.yaz(ad, x + 34, y + 24, 86)
-    s.resim("sticker/Doga/s-1-000.png", 380, 480, 180); s.resim("sticker/Doga/s-1-005.png", 900, 500, 180, -6); s.resim("sticker/Doga/s-1-001.png", 370, 950, 180); s.resim("sticker/Doga/s-1-003.png", 900, 950, 180)
+    s.resim("sticker/Doğa/s-1-000.png", 380, 480, 180); s.resim("sticker/Doğa/s-1-005.png", 900, 500, 180, -6); s.resim("sticker/Doğa/s-1-001.png", 370, 950, 180); s.resim("sticker/Doğa/s-1-003.png", 900, 950, 180)
     s.liste(["toprağı havalandır", "tohumları ek", "akşam sula"], 140, 1280, tik=2)
     s.resim("not/yesil-atas.png", 790, 1250, 380, 4)
     s.yaz("tohum", 850, 1330, 80); s.yaz("12 paket", 850, 1410, 80); s.yaz("Mart sonu", 846, 1490, 68, KIRMIZI)
@@ -265,6 +265,15 @@ def gezi3():
     return s
 
 
+def gezi4():
+    s = Sayfa({"pattern": "none", "page_color": [255, 250, 240, 255]})
+    s.yaz("Kahve molası", 108, 80, 170, "#b0503c", yol=SUS, genis=9, alet="calligraphy")
+    s.yaz("Avanos, nehir kenarı", 122, 320, 84)
+    s.maddeler(["yanında lokum", "manzarası bedava", "bir daha gelinir"], 122, 1330, renk=TURUNCU, ara=110, boy=84)
+    s.resim("sticker/Doğa/s-1-003.png", 900, 1380, 200, 8)
+    return s
+
+
 # ---- Tarifler ----
 
 def tarif1():
@@ -276,23 +285,45 @@ def tarif1():
     return s
 
 
+# ---- Kalemler ----
+
+def kalemler():
+    """Adlar hazır; çizgileri sürücü uygulamanın kendi kalemleriyle çeker."""
+    s = Sayfa({"pattern": "none", "page_color": [254, 252, 246, 255]})
+    s.yaz("Kalemler", 96, 70, 150, "#24523a")
+    for i, m in enumerate(("tükenmez", "kurşun", "kesik çizgi", "dolma", "ince uç", "keçeli", "fosforlu")): s.yaz(m, 100, 300 + i * 196, 78, GRI)
+    return s
+
+
+def tabaka(d):
+    """Sticker sayfası denemesinin resmi: tek beyaz kâğıtta on iki sticker."""
+    k = [f"{BURA}/sticker/{x}.png" for x in ("Doğa/s-1-000", "Kafe/s-1-000", "Gezi/s-1-000", "Okul/s-1-000", "Doğa/s-1-001", "Kafe/s-1-001", "Gezi/s-1-001", "Okul/s-1-002", "Doğa/s-1-004", "Kafe/s-1-002", "Gezi/s-1-002", "Okul/s-1-004")]
+    z = Image.new("RGB", (1600, 1260), "white")
+    for i, a in enumerate(k):
+        r = Image.open(a).convert("RGBA"); r.thumbnail((290, 290)); z.paste(r, (200 + i % 4 * 400 - r.width // 2, 210 + i // 4 * 420 - r.height // 2), r)
+    z.save(d + "/tabaka.jpg", quality=94)
+
+
 def hepsi(d):
     os.makedirs(d, exist_ok=True)
-    shutil.copytree(BURA + "/sticker", d + "/sticker", dirs_exist_ok=True)
-    # Fotoğraftan sticker denemesinin fotoğrafı: NASA'nın Dünya doğuşu (kamu malı), uygulamanın kapağından kırpılır.
-    with zipfile.ZipFile(f"{VARLIK}/templates/examples/cover-earthrise.xtemplate") as z:
-        Image.open(io.BytesIO(z.read("images/earthrise.webp"))).convert("RGB").crop((760, 110, 1400, 750)).resize((1280, 1280), Image.LANCZOS).save(d + "/dunya.jpg", quality=95)
+    for k in ("sticker", "not"): shutil.copytree(f"{BURA}/{k}", f"{d}/{k}", dirs_exist_ok=True)
+    # Fotoğraftan sticker denemesi: Rachel Michetti'nin kahve fotoğrafı (CC0, scikit-image örnekleri) ve fincanın çevresi.
+    for k in ("kahve.jpg", "kahve-cevre.json"): shutil.copy(f"{BURA}/foto/{k}", d)
+    tabaka(d)
     defter(d, "Botanik", [kapak("almond-blossom", "Botanik"), botanik1(), botanik2(), botanik3(), botanik4()], 60,
            ((1, "Yaprağın yapısı", 0), (2, "Fotosentez", 0), (3, "Çiçeğin bölümleri", 0), (4, "Bahçe planı", 0)))
-    defter(d, "Gezi", [kapak("saint-tropez", "Gezi"), gezi1(), gezi2(), gezi3()], 40)
+    defter(d, "Gezi", [kapak("saint-tropez", "Gezi"), gezi1(), gezi2(), gezi3(), gezi4()], 40)
     defter(d, "Tarifler", [kapak("strawberry-thief", "Tarifler"), tarif1()], 90)
     defter(d, "Müzik", [kapak("kanagawa", "Müzik")], 24)
     defter(d, "Astronomi", [kapak("cosmic-cliffs", "Astronomi")], 120)
     defter(d, "Fizik", [kapak("book-cloth", "Fizik", renkler={"cloth": "#2f6b52"})], 160)
     defter(d, "Kitaplar", [kapak("floe", "Kitaplar")], 40)
     for ad, k, y in (("Kimya", "book-cloth", "Kimya"), ("Tarih", "book-cloth", "Tarih"), ("Fikirler", "earthrise", "Fikirler")): defter(d, ad, [kapak(k, y)], 10)
+    defter(d, "Kalemler", [kapak("book-cloth", "Kalemler", renkler={"cloth": "#c98a2b"}), kalemler(), botanik3()], 20)
     defter(d, "Orman", [kapak("pine-forest", "Orman")], 30)
 
 
 if __name__ == "__main__":
     hepsi(sys.argv[1])
+    import ajanda
+    ajanda.yazdir(sys.argv[1])
