@@ -1,0 +1,38 @@
+# GitHub sürümü (Releases): main'de derlenip testlerden geçmiş APK'yı yeniden derlemeden TASLAK sürüme koyar.
+# Taslağı herkes göremez; APK denetlendikten sonra elle yayınlanır.
+# Yeni sürüm için aşağıdaki üç değer ve .github/surum-notu.md değiştirilip bu dala gönderilir.
+name: Sürüm
+on:
+  push:
+    branches: [claude/akici-gecisler]
+    paths: ['.github/workflows/surum.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  taslak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SURUM: '1.0.0'
+      DERLEME: '51878269759'
+      KAYNAK: '869f397ddecd46b4b5ede4de606c0d9a249e9f86'
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: APK'yı derlemeden al
+        run: |
+          # Derleme gerçekten main'den, bu kaynaktan ve başarılı mı
+          test "$(gh run view "$DERLEME" --json headSha,headBranch,conclusion,workflowName --jq '[.headSha,.headBranch,.conclusion,.workflowName]|join(" ")')" = "$KAYNAK main success APK"
+          gh run download "$DERLEME" -n Efnotes-defter-apk -D in
+          mkdir out && mv in/Efnotes-defter.apk "out/Efnotes-$SURUM.apk"
+          sha256sum out/*.apk
+      - name: İmza ve sürüm
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --print-certs "out/Efnotes-$SURUM.apk"
+          "$B/aapt2" dump badging "out/Efnotes-$SURUM.apk" | grep -E "^package|sdkVersion|targetSdk"
+          "$B/aapt2" dump badging "out/Efnotes-$SURUM.apk" | grep -q "name='com.efnotes.defter'.*versionName='$SURUM'"
+      - name: Taslak sürüm
+        run: gh release create "v$SURUM" "out/Efnotes-$SURUM.apk" --draft --target "$KAYNAK" --title "Efnotes $SURUM" --notes-file .github/surum-notu.md
