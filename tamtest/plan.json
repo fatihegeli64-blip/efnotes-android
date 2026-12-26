@@ -2,27 +2,6 @@
  "apk_calismasi": "51878269759",
  "isler": [
   {
-   "ad": "vitrin-klasor",
-   "is": "vitrin",
-   "sure": "2700",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum klasor"
-  },
-  {
-   "ad": "vitrin-ajanda",
-   "is": "vitrin",
-   "sure": "2700",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum ajanda"
-  },
-  {
-   "ad": "vitrin-defter",
-   "is": "vitrin",
-   "sure": "2700",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum defter"
-  },
-  {
    "ad": "vitrin-sticker",
    "is": "vitrin",
    "sure": "2700",
@@ -34,7 +13,7 @@
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum panel,gorunum"
+   "ek": "-e bolum panel"
   },
   {
    "ad": "vitrin-kalemler",
@@ -42,13 +21,6 @@
    "sure": "2700",
    "ekran": "1200 1920 270",
    "ek": "-e bolum kalemler"
-  },
-  {
-   "ad": "vitrin-yatay",
-   "is": "vitrin",
-   "sure": "2700",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum yatay"
   }
  ]
 }

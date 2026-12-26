@@ -276,7 +276,7 @@ final class Vitrin extends Ortak {
         galeriye("kahve.jpg");
         if (fotograftan("Fotoğraftan sticker", "Bitti")) {
             s.bekle("Önizle", 20000); bekle(4000); cek("fotograftan-0"); s.dok("fotograftan-0");
-            pencerede("Kement");
+            dokun("Baştan"); bekle(1500); pencerede("Kement");
             try {
                 JSONArray c = new JSONArray(s.sh("cat /data/local/tmp/veri/kahve-cevre.json"));
                 Surucu.Dugum g = s.bul("Baştan");
@@ -285,9 +285,9 @@ final class Vitrin extends Ortak {
                 for (int i = 0; i <= c.length(); i++) { JSONArray q = c.getJSONArray(i % c.length()); n[i] = new float[]{x0 + (float) q.getDouble(0) * en, y0 + (float) q.getDouble(1) * boy}; }
                 s.not("fincan", x0 + " " + y0 + " " + en + "x" + boy);
                 s.kalkmadan = () -> cek("fotograftan-kement");
-                s.yol(n, 3200, Surucu.PARMAK, 0); bekle(2500);
+                s.yol(n, 16000, Surucu.PARMAK, 0); bekle(2500);
             } catch (Exception e) { s.not("cevre-hata", e.toString()); }
-            cek("fotograftan-1"); pencerede("Önizle"); bekle(2000); cek("fotograftan-onizle");
+            cek("fotograftan-1"); pencerede("Önizle"); bekle(9000); cek("fotograftan-onizle");
             pencerede("Bitti"); bekle(4000); cek("sticker-kondu");
             // Ortaya, cildin yanına konur: sağ sayfanın ortasına taşınır, iki parmakla büyütülüp hafifçe döndürülür.
             s.yol(new float[][]{{w * .455f, h * .5f}, {w * .6f, h * .52f}, {w * .745f, h * .53f}}, 900, Surucu.PARMAK, 200); bekle(1500); cek("sticker-tasindi");
@@ -319,7 +319,7 @@ final class Vitrin extends Ortak {
         botanik(); ileri(); bekle(3000);
         panel(true); bekle(2500);
         cek("panel-Sayfalar"); s.dok("panel-Sayfalar");
-        Surucu.Dugum u = null; for (Surucu.Dugum x : s.ekran()) if (x.r.top > 125 && Surucu.uyar(x, "Sayfa seçenekleri")) { u = x; break; }
+        Surucu.Dugum u = null; for (Surucu.Dugum x : s.ekran()) if (x.r.top > 700 && Surucu.uyar(x, "Sayfa seçenekleri")) { u = x; break; }
         if (u != null) {
             s.dokun(u.x(), u.y()); bekle(1500); cek("sayfa-menusu"); s.dok("sayfa-menusu");
             if (dokun("Sayfa ekle")) { bekle(2500); cek("sayfa-ekle"); s.dok("sayfa-ekle"); }
@@ -365,15 +365,17 @@ final class Vitrin extends Ortak {
         float x0 = 13, y0 = 604, o = 588f / 1240;
         for (int i = 0; i < k.length; i++) {
             arac.sec(k[i]); bekle(700); menuKapat(); if (!defterde()) break;
-            float[][] n = new float[90][];
+            float[][] n = new float[170][];
             for (int j = 0; j < n.length; j++) {
-                double u = j / 89.0, a = u * Math.PI * 2 * 3.5;
-                n[j] = new float[]{x0 + (float) (470 + 640 * u - 46 * Math.sin(a * 1.0) * (u > .28 && u < .9 ? 1 : 0)) * o, y0 + (float) (338 + i * 196 - 46 * Math.sin(a - .6) * Math.min(1, u * 5)) * o};
+                double u = j / 169.0, a = u * Math.PI * 2 * 6;
+                // El yazısındaki "eeee": düz giren, altı halka çizip düz çıkan bir iz.
+                double halka = Math.min(1, Math.min(u, 1 - u) * 7), yer = 470 + 620 * u;
+                n[j] = new float[]{x0 + (float) (yer - 40 * halka * Math.sin(a)) * o, y0 + (float) (330 + i * 196 - 52 * halka * Math.cos(a)) * o};
             }
-            s.kalem(n, 1500); bekle(900);
+            s.kalem(n, 5000); bekle(900);
         }
         arac.sec("Kaydır"); menuKapat(); bekle(1500); cek("kalemler");
-        s.ciftDokun(w * .25f, h * .55f); bekle(2500); cek("kalemler-yakin");
+        s.ciftDokun(w * .25f, h * .55f); bekle(2500); s.kaydir(w * .3f, h * .8f, w * .62f, h * .8f, 900); bekle(1500); cek("kalemler-yakin"); s.kaydir(w * .3f, h * .8f, w * .55f, h * .8f, 900); bekle(1500); cek("kalemler-yakin2");
         kapat();
     }
 

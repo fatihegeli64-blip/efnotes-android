@@ -296,12 +296,12 @@ def kalemler():
 
 
 def tabaka(d):
-    """Sticker sayfası denemesinin resmi: tek beyaz kâğıtta on iki sticker."""
-    k = [f"{BURA}/sticker/{x}.png" for x in ("Doğa/s-1-000", "Kafe/s-1-000", "Gezi/s-1-000", "Okul/s-1-000", "Doğa/s-1-001", "Kafe/s-1-001", "Gezi/s-1-001", "Okul/s-1-002", "Doğa/s-1-004", "Kafe/s-1-002", "Gezi/s-1-002", "Okul/s-1-004")]
-    z = Image.new("RGB", (1600, 1260), "white")
+    """Sticker sayfası denemesinin resmi: tek kâğıtta on iki sticker. Kâğıt renkli: beyaz kenarlar beyaz kâğıda karışınca güneşin ışınları ayrı parça sayılıyor."""
+    k = [f"{BURA}/sticker/{x}.png" for x in ("Doğa/s-1-000", "Kafe/s-1-000", "Gezi/s-1-000", "Okul/s-1-000", "Doğa/s-1-001", "Kafe/s-1-001", "Gezi/s-1-001", "Okul/s-1-002", "Doğa/s-1-004", "Kafe/s-1-002", "Doğa/s-1-003", "Okul/s-1-004")]
+    z = Image.new("RGB", (1600, 1260), (198, 217, 238))
     for i, a in enumerate(k):
         r = Image.open(a).convert("RGBA"); r.thumbnail((290, 290)); z.paste(r, (200 + i % 4 * 400 - r.width // 2, 210 + i // 4 * 420 - r.height // 2), r)
-    z.save(d + "/tabaka.jpg", quality=94)
+    z.save(d + "/tabaka.jpg", quality=97, subsampling=0)
 
 
 def hepsi(d):
