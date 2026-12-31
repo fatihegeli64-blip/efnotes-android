@@ -3,7 +3,7 @@
 name: Tam test
 on:
   push:
-    branches: [claude/akici-gecisler]
+    branches: [claude/akici-gecisler, claude/project-thread-j76095]
     paths: ['tamtest/**', '.github/workflows/tam-test.yml']
 permissions:
   contents: read

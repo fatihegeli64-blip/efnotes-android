@@ -2,18 +2,68 @@
  "apk_calismasi": "51878269759",
  "isler": [
   {
-   "ad": "vitrin-sticker",
+   "ad": "vitrin-kitaplik",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum sticker"
+   "ek": "-e bolum klasor,gorunum,raf"
   },
   {
-   "ad": "vitrin-panel",
+   "ad": "vitrin-defter",
    "is": "vitrin",
    "sure": "2700",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum panel"
+   "ek": "-e bolum defter,kalemler,panel"
+  },
+  {
+   "ad": "vitrin-ekler",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum sticker,not,pano"
+  },
+  {
+   "ad": "vitrin-pencere",
+   "is": "vitrin",
+   "sure": "2700",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ajanda,pencere,koyu,pdf"
+  },
+  {
+   "ad": "ayar-sayfalari",
+   "is": "altayar",
+   "sure": "2700",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "menu-kitaplik",
+   "is": "menukitaplik",
+   "sure": "2700",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "menu-defter",
+   "is": "menudefter",
+   "sure": "2700",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "alt-kitaplik",
+   "is": "altkitaplik",
+   "sure": "2700",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "alt-defter",
+   "is": "altdefter",
+   "sure": "2700",
+   "ekran": "1200 1920 270"
+  },
+  {
+   "ad": "kesif",
+   "is": "kesif",
+   "sure": "2700",
+   "ekran": "1200 1920 270"
   }
  ]
 }

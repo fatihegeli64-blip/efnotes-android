@@ -400,8 +400,8 @@ final class Surucu {
     String resimYaz(String ad, Bitmap b) {
         String f = String.format(Locale.ROOT, "%03d-%s.jpg", resimNo++, temiz(ad));
         try (FileOutputStream o = new FileOutputStream(new File(cikti, f))) {
-            Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false), k = Bitmap.createScaledBitmap(y, 600, 600 * y.getHeight() / y.getWidth(), true);
-            k.compress(Bitmap.CompressFormat.JPEG, 66, o);
+            Bitmap y = b.copy(Bitmap.Config.ARGB_8888, false), k = Bitmap.createScaledBitmap(y, y.getWidth(), y.getHeight(), true);
+            k.compress(Bitmap.CompressFormat.JPEG, 90, o);
             if (k != y) k.recycle();
             y.recycle();
         } catch (Exception ignored) { }
