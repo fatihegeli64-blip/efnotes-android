@@ -21,7 +21,7 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.toComposeColor
 
 /** Which tool a toolbar item arms, for the items that are simply a tool button. */
-private val CANVAS_TOOL_OF: Map<ToolbarItem, Tool> = mapOf(
+internal val CANVAS_TOOL_OF: Map<ToolbarItem, Tool> = mapOf(
     ToolbarItem.PEN to Tool.PEN,
     ToolbarItem.PENCIL to Tool.PENCIL,
     ToolbarItem.DASHED to Tool.DASHED,

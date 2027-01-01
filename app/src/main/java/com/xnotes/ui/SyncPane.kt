@@ -7,22 +7,17 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.DateUtils
 import android.text.format.Formatter
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,11 +28,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,52 +42,60 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
+import com.xnotes.core.model.Rgba
 import com.xnotes.core.sync.Answer
 import com.xnotes.core.sync.Direction
 import com.xnotes.core.sync.LogBlock
 import com.xnotes.core.sync.LogEntry
 import com.xnotes.core.sync.LogKind
 import com.xnotes.core.sync.Mark
-import com.xnotes.core.sync.Queued
 import com.xnotes.core.sync.Question
+import com.xnotes.core.sync.Queued
 import com.xnotes.core.sync.SyncIgnore
 import com.xnotes.core.sync.SyncPaths
 import com.xnotes.core.sync.SyncRecord
 import com.xnotes.core.sync.WaitReason
 import com.xnotes.core.sync.Waiting
 import com.xnotes.core.util.DocumentKind
+import com.xnotes.platform.sync.DriveCloud
 import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.Preferences
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Palette
+import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.toComposeColor
-import kotlinx.coroutines.delay
+import kotlin.math.min
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Opens Google's sign-in page in a Custom Tab where the browser offers one, else in the browser itself. */
 internal fun openSignIn(context: Context, url: String): Boolean {
@@ -111,308 +114,201 @@ private fun shownName(path: String): String = DocumentKind.stripSuffix(SyncPaths
 private fun shownFolder(path: String): String =
     SyncPaths.parent(path).ifEmpty { stringResource(R.string.sync_folder_top) }
 
-/** Which notes a list on the Sync page holds. */
-private enum class SyncList { SYNCED, DRIVE_ONLY, IGNORED }
-
-/** What the page beside the front page shows. */
-private enum class SyncView(val list: SyncList? = null) {
-    CHANGES, NEEDS_YOU, SYNCED(SyncList.SYNCED), DRIVE_ONLY(SyncList.DRIVE_ONLY), IGNORED(SyncList.IGNORED), RECENT, SETTINGS,
-}
-
-/** The width from which the front page and the one picked sit side by side, and the front page's share of it. */
-private val TWO_PANES = 720.dp
-private val RAIL_WIDTH = 296.dp
-
-/** The page width from which rows lay out as a table with columns. */
-private val TABLE_WIDTH = 520.dp
-
-/** How many lines a block of Recent shows before Show more. */
-private const val BLOCK_ROWS = 8
-
-/**
- * The Sync page. Before connecting: the button that starts it. After: a front page with the state,
- * the lists and the settings, and the one picked beside it; on a narrow screen the front page, then the pick.
- * While a note covers it ([live] false) it holds still, so nothing under the note recomposes or animates.
- */
-@Composable
-internal fun SyncPane(editor: Editor, onClose: () -> Unit, live: Boolean = true) {
-    val palette = LocalPalette.current
-    val context = LocalContext.current
-    val s by remember(live) { if (live) SyncEngine.state else emptyFlow<SyncEngine.State>() }.collectAsState(SyncEngine.state.value)
-    val prefs = remember(editor.prefsVersion) { editor.preferences }
-    // Null shows the front page alone on a narrow screen, and Changes beside it on a wide one.
-    var view by remember { mutableStateOf<SyncView?>(null) }
-    var confirmDisconnect by remember { mutableStateOf(false) }
-    var confirmIgnoreAll by remember { mutableStateOf(false) }
-    val ignoreAll = { on: Boolean ->
-        SyncEngine.ignore("", folder = true, on = on) { ok -> if (!ok) editor.say(editor.string(R.string.sync_action_failed)) }
-    }
-    var deleting by remember { mutableStateOf<String?>(null) }
-    val connect = {
-        SyncEngine.connect { url -> if (!openSignIn(context, url)) SyncEngine.cancelSignIn() }
-    }
-    LaunchedEffect(s.connected) { if (!s.connected) view = null }
-    LaunchedEffect(s.questions.isEmpty()) { if (s.questions.isEmpty() && view == SyncView.NEEDS_YOU) view = SyncView.CHANGES }
-
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= TWO_PANES
-        val shown = view ?: if (wide) SyncView.CHANGES else null
-        Column(Modifier.fillMaxWidth()) {
-            ScreenHeader(
-                stringResource(R.string.sync),
-                leading = { WindowClose(onClose) },
-                beside = { AboutSync() },
-            ) {
-                if (s.connected) {
-                    // The front page has its own Sync now, on the state's card.
-                    if (!wide && shown != null) BarButton(stringResource(R.string.sync_now_button), enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
-                    SyncOverflow(s.allIgnored, onIgnoreAll = { if (s.allIgnored) ignoreAll(false) else confirmIgnoreAll = true }, onDisconnect = { confirmDisconnect = true })
-                }
-            }
-            if (!s.connected) {
-                NotConnected(s, connect, Modifier.weight(1f).fillMaxWidth())
-            } else {
-                // Worked out again when a list changes, not on every step of a transfer.
-                val rows = remember(s.queue, s.waiting, s.behind, s.transfers.keys) { queueRows(s) }
-                val open = { v: SyncView -> view = v }
-                val page = @Composable { v: SyncView, onBack: (() -> Unit)?, modifier: Modifier ->
-                    SyncPage(editor, s, prefs, rows, v, onBack, open, { deleting = it }, connect, modifier)
-                }
-                Box(Modifier.weight(1f, fill = false).fillMaxWidth().padding(top = 4.dp)) {
-                    when {
-                        wide -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            SyncFront(s, prefs, rows, shown, live, Modifier.width(RAIL_WIDTH).fillMaxHeight(), open)
-                            page(shown ?: SyncView.CHANGES, null, Modifier.weight(1f).fillMaxHeight())
-                        }
-                        shown == null -> SyncFront(s, prefs, rows, null, live, Modifier.fillMaxWidth(), open)
-                        else -> {
-                            BackHandler { view = null }
-                            page(shown, { view = null }, Modifier.fillMaxWidth().padding(bottom = 16.dp))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (confirmDisconnect) {
-        SheetDialog(
-            title = stringResource(R.string.sync_disconnect_title),
-            onDismiss = { confirmDisconnect = false },
-            text = stringResource(R.string.sync_disconnect_body),
-            foot = {
-                ConfirmButtons(stringResource(R.string.sync_disconnect), { confirmDisconnect = false }, ButtonKind.DESTROY) {
-                    confirmDisconnect = false
-                    SyncEngine.disconnect()
-                }
-            },
-        )
-    }
-    if (confirmIgnoreAll) {
-        SheetDialog(
-            title = stringResource(R.string.sync_dont_sync_all_title),
-            onDismiss = { confirmIgnoreAll = false },
-            text = stringResource(R.string.sync_dont_sync_all_body),
-            foot = {
-                ConfirmButtons(stringResource(R.string.sync_dont_sync), { confirmIgnoreAll = false }, ButtonKind.DESTROY) {
-                    confirmIgnoreAll = false
-                    ignoreAll(true)
-                }
-            },
-        )
-    }
-    deleting?.let { DeleteFromDriveDialog(editor, it) { deleting = null } }
-}
-
-/** The (i) beside the title: what sync does, for whoever wants to read it. */
-@Composable
-private fun AboutSync() {
-    val palette = LocalPalette.current
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Tooltip(stringResource(R.string.sync_about)) {
-            IconButton(onClick = { open = true }) {
-                Icon(XnotesIcons.info, stringResource(R.string.sync_about), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(380.dp)) {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.sync_intro), color = palette.text.toComposeColor(), fontSize = 14.sp, lineHeight = 20.sp)
-                for (point in listOf(R.string.sync_point_upload, R.string.sync_point_cloud, R.string.sync_point_conflict, R.string.sync_point_scope, R.string.sync_connect_hint)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(XnotesIcons.dot, null, tint = palette.accent.toComposeColor(), modifier = Modifier.padding(top = 3.dp).size(14.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(stringResource(point), color = palette.textDim.toComposeColor(), fontSize = 13.sp, lineHeight = 18.sp)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The header's ⋮: a look at Drive, reading all of it again, the whole folder's Don't sync, and disconnecting. */
-@Composable
-private fun SyncOverflow(allIgnored: Boolean, onIgnoreAll: () -> Unit, onDisconnect: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        HeaderButton(XnotesIcons.moreH, stringResource(R.string.more)) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            MenuItem(stringResource(R.string.sync_fetch), XnotesIcons.fetch, onClick = { open = false; SyncEngine.run(Direction.FETCH) })
-            MenuItem(stringResource(R.string.sync_read_all), XnotesIcons.cloud, onClick = { open = false; SyncEngine.check(full = true) })
-            MenuDivider()
-            if (allIgnored) MenuItem(stringResource(R.string.sync_sync_all), XnotesIcons.sync, onClick = { open = false; onIgnoreAll() })
-            else MenuItem(stringResource(R.string.sync_dont_sync_all), XnotesIcons.thisDevice, danger = true, onClick = { open = false; onIgnoreAll() })
-            MenuItem(stringResource(R.string.sync_disconnect), XnotesIcons.close, danger = true, onClick = { open = false; onDisconnect() })
-        }
-    }
-}
-
-/** Before sync is connected: the circular arrows, one line, and the button. */
-@Composable
-private fun NotConnected(s: SyncEngine.State, onConnect: () -> Unit, modifier: Modifier) {
-    val palette = LocalPalette.current
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 420.dp).padding(24.dp).padding(bottom = 48.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Icon(XnotesIcons.cloud, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(40.dp))
-            Text(stringResource(R.string.sync_lead), color = palette.text.toComposeColor(), fontSize = 16.sp, textAlign = TextAlign.Center)
-            if (s.status == SyncEngine.Status.SIGNING_IN) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.accent.toComposeColor())
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.sync_signing_in), color = palette.text.toComposeColor(), fontSize = 14.sp)
-                    Spacer(Modifier.width(4.dp))
-                    TextAction(stringResource(R.string.cancel)) { SyncEngine.cancelSignIn() }
-                }
-            } else {
-                BarButton(stringResource(R.string.sync_connect_drive), enabled = SyncEngine.configured, onClick = onConnect)
-            }
-            if (!SyncEngine.configured) {
-                Text(stringResource(R.string.sync_no_client), color = palette.textDim.toComposeColor(), fontSize = 13.sp, textAlign = TextAlign.Center)
-            }
-            s.trouble?.takeIf { it == SyncEngine.Trouble.NOT_GRANTED || it == SyncEngine.Trouble.FAILED }?.let {
-                Text(troubleText(it), color = palette.danger.toComposeColor(), fontSize = 13.sp, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
-
-// --- the front page ---
+/** Google's sign-in, opened in the browser. */
+private fun connect(context: Context) = SyncEngine.connect { url -> if (!openSignIn(context, url)) SyncEngine.cancelSignIn() }
 
 private fun busy(s: SyncEngine.State): Boolean = s.status == SyncEngine.Status.CHECKING || s.status == SyncEngine.Status.SIGNING_IN
 
-/** How many notes Changes lists, each once. */
-private fun QueueRows.count(s: SyncEngine.State): Int = s.transfers.size + pushNext.size + pushWaits.size + pullNext.size + pullWaits.size
-
-/** The width from which the front page sets its counts side by side. */
-private val FRONT_TILES = 480.dp
-
-/**
- * The front page: the state on its card, how many notes are where, a row for each thing the page
- * shows, and Drive's space. As the rail beside a page, the one [shown] is marked and the words are fewer.
- */
+/** What sync is doing; while the screen the page is on is covered it holds still, so nothing under it is drawn again. */
 @Composable
-private fun SyncFront(s: SyncEngine.State, prefs: Preferences, rows: QueueRows, shown: SyncView?, live: Boolean, modifier: Modifier, onOpen: (SyncView) -> Unit) {
-    val rail = shown != null
-    val counts = listOf(
-        SyncCount(SyncView.SYNCED, XnotesIcons.synced, R.string.sync_count_synced, R.string.sync_tile_synced, s.synced.size),
-        SyncCount(SyncView.DRIVE_ONLY, XnotesIcons.cloud, R.string.sync_count_drive, R.string.sync_tile_drive, s.driveOnly.size),
-        SyncCount(SyncView.IGNORED, XnotesIcons.thisDevice, R.string.sync_count_ignored, R.string.sync_tile_ignored, s.ignored.size),
+private fun syncState(): SyncEngine.State {
+    val live = LocalPageLive.current
+    val s by remember(live) { if (live) SyncEngine.state else emptyFlow<SyncEngine.State>() }.collectAsState(SyncEngine.state.value)
+    return s
+}
+
+/** When notebooks come down, how often Drive is asked and over what. Signed out, the way in, for the search to find. */
+@Composable
+internal fun driveGroups(s: PrefsState): List<PrefGroup> {
+    val p = s.prefs
+    val sync = SyncEngine.state.collectAsState()
+    val connected by remember(sync) { derivedStateOf { sync.value.connected } }
+    if (!connected) return listOf(PrefGroup(listOf(navItem(stringResource(R.string.sync_connect_drive)) { s.open(PrefCategory.SYNC, null) })))
+    val downloads = listOf("open" to stringResource(R.string.sync_download_open), "auto" to stringResource(R.string.sync_download_auto))
+    val intervals = Preferences.SYNC_INTERVALS.map { it to intervalLabel(it) }
+    return listOf(
+        PrefGroup(
+            listOf(
+                valueItem(stringResource(R.string.pref_drive_folder), DriveCloud.APP_FOLDER),
+                choiceItem(stringResource(R.string.sync_download_label), downloads, p.syncDownloads) {
+                    s.updateHome(p.copy(syncDownloads = it))
+                    if (it == "auto") SyncEngine.check()
+                },
+                choiceItem(stringResource(R.string.sync_interval), intervals, p.syncInterval) { s.updateHome(p.copy(syncInterval = it)) },
+                switchItem(stringResource(R.string.sync_wifi_only), p.syncWifiOnly) { s.updateHome(p.copy(syncWifiOnly = it)) },
+            ),
+        ),
     )
-    BoxWithConstraints(modifier) {
-        val roomy = maxWidth >= FRONT_TILES
-        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            StatusCard(s, prefs, live, roomy)
-            PrefCaption(stringResource(R.string.prefcat_notes))
-            if (roomy) TileGrid(counts.size, counts.size, gap = 12.dp) { i, m -> CountTile(counts[i], m) { onOpen(counts[i].view) } }
-            else PanelCard(padding = PaddingValues(0.dp)) {
-                counts.forEachIndexed { i, c ->
-                    if (i > 0) CardDivider(ICON_ROW_INSET)
-                    FrontRow(c.icon, stringResource(c.name), if (rail) null else stringResource(c.about), shown == c.view, c.count) { onOpen(c.view) }
+}
+
+/** Google Drive: how the notebooks stand with it, where each is, when they move, and what Drive has room for. */
+@Composable
+internal fun DrivePage(p: PrefsState, onBack: (() -> Unit)?) {
+    val editor = p.editor
+    val s = syncState()
+    val drive = stringResource(R.string.sync_drive)
+    if (!s.connected) {
+        PrefPage(drive, onBack) { NotConnected(s) }
+        return
+    }
+    val rows = remember(s.queue, s.waiting, s.behind, s.transfers.keys) { queueRows(s) }
+    val open = { to: PrefSub -> p.open(PrefCategory.SYNC, to) }
+    var disconnecting by remember { mutableStateOf(false) }
+    PrefPage(drive, onBack, trailing = { DriveMenu(editor, s.allIgnored) }) {
+        DriveState(s)
+        s.trouble?.let { Trouble(it) }
+        if (s.syncthing) Warning(stringResource(R.string.sync_syncthing))
+        if (s.upLeft > 0L) UploadLeft(s)
+        val asked = s.questions.distinctBy { SyncPaths.key(it.path) }.size
+        val changes = rows.count(s)
+        PrefCard(
+            listOfNotNull(
+                if (asked > 0) countItem(stringResource(R.string.sync_state_needs_you), asked, alert = true) { open(PrefSub.DRIVE_QUESTIONS) } else null,
+                // Checked by hand, one way or the other may be wanted alone.
+                if (changes > 0 || p.prefs.syncInterval <= 0) countItem(stringResource(R.string.sync_changes), changes) { open(PrefSub.DRIVE_CHANGES) } else null,
+                countItem(stringResource(R.string.sync_count_synced), s.synced.size) { open(PrefSub.DRIVE_SYNCED) },
+                countItem(stringResource(R.string.sync_count_drive), s.driveOnly.size) { open(PrefSub.DRIVE_ONLY) },
+                countItem(stringResource(R.string.sync_count_ignored), s.ignored.size) { open(PrefSub.DRIVE_IGNORED) },
+                navItem(stringResource(R.string.sync_recent)) { open(PrefSub.DRIVE_LOG) },
+            ),
+        )
+        Spacer(Modifier.height(DRIVE_GAP))
+        PrefGroups(driveGroups(p))
+        Spacer(Modifier.height(DRIVE_GAP))
+        DriveSpace(s)
+        PrefCard(listOf(actionItem(stringResource(R.string.sync_disconnect), danger = true) { disconnecting = true }))
+    }
+    if (disconnecting) SheetDialog(
+        title = stringResource(R.string.sync_disconnect_title),
+        onDismiss = { disconnecting = false },
+        text = stringResource(R.string.sync_disconnect_body),
+        foot = {
+            ConfirmButtons(stringResource(R.string.sync_disconnect), { disconnecting = false }, ButtonKind.DESTROY) {
+                disconnecting = false
+                SyncEngine.disconnect()
+            }
+        },
+    )
+}
+
+/** A page behind one of Google Drive's rows. */
+@Composable
+internal fun DriveSubPage(p: PrefsState, sub: PrefSub, onBack: () -> Unit) {
+    val s = syncState()
+    LaunchedEffect(s.connected) { if (!s.connected) onBack() }
+    when (sub) {
+        PrefSub.DRIVE_CHANGES -> ChangesPage(s, p.prefs, onBack)
+        PrefSub.DRIVE_QUESTIONS -> QuestionsPage(p, s, onBack)
+        PrefSub.DRIVE_LOG -> LogPage(s, onBack)
+        else -> ListPage(p.editor, s, sub, onBack)
+    }
+}
+
+/** The air between two cards without a caption. */
+private val DRIVE_GAP = 16.dp
+
+/** A row for how many notebooks there are of something, over the page that lists them; red while it waits for the user. */
+private fun countItem(title: String, count: Int, alert: Boolean = false, onClick: () -> Unit) = PrefItem(title) {
+    PrefRow(onClick = onClick, role = Role.Button) {
+        PrefLabel(title, Modifier.weight(1f))
+        if (alert) {
+            val palette = LocalPalette.current
+            Box(Modifier.height(24.dp).widthIn(min = 24.dp).background(palette.danger.toComposeColor(), CircleShape).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                PanelText("$count", size = 15f, color = palette.materialColors.onError.toComposeColor(), weight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.width(6.dp))
+        } else PrefValue("$count", Modifier.padding(end = 6.dp))
+        RowArrow()
+    }
+}
+
+/** The page's ⋮: a look at Drive, reading all of it again, every notebook's Don't sync, and what sync does. */
+@Composable
+private fun DriveMenu(editor: Editor, allIgnored: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    var about by remember { mutableStateOf(false) }
+    val ignoreAll = { on: Boolean ->
+        SyncEngine.ignore("", folder = true, on = on) { ok -> if (!ok) editor.say(editor.string(R.string.sync_action_failed)) }
+    }
+    Box {
+        HeaderButton(XnotesIcons.moreH, stringResource(R.string.more)) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MenuItem(stringResource(R.string.sync_fetch), XnotesIcons.fetch) { open = false; SyncEngine.run(Direction.FETCH) }
+            MenuItem(stringResource(R.string.sync_read_all), XnotesIcons.cloud) { open = false; SyncEngine.check(full = true) }
+            MenuItem(stringResource(R.string.sync_about), XnotesIcons.info) { open = false; about = true }
+            MenuDivider()
+            if (allIgnored) MenuItem(stringResource(R.string.sync_sync_all), XnotesIcons.sync) { open = false; ignoreAll(false) }
+            else MenuItem(stringResource(R.string.sync_dont_sync_all), XnotesIcons.thisDevice, danger = true) { open = false; asking = true }
+        }
+    }
+    if (about) AboutSync { about = false }
+    if (asking) SheetDialog(
+        title = stringResource(R.string.sync_dont_sync_all_title),
+        onDismiss = { asking = false },
+        text = stringResource(R.string.sync_dont_sync_all_body),
+        foot = {
+            ConfirmButtons(stringResource(R.string.sync_dont_sync), { asking = false }, ButtonKind.DESTROY) {
+                asking = false
+                ignoreAll(true)
+            }
+        },
+    )
+}
+
+/** What sync does, for whoever wants to read it. */
+@Composable
+private fun AboutSync(onDismiss: () -> Unit) {
+    val palette = LocalPalette.current
+    SheetDialog(stringResource(R.string.sync_about), onDismiss, width = 420.dp, text = stringResource(R.string.sync_intro)) {
+        Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (point in listOf(R.string.sync_point_upload, R.string.sync_point_cloud, R.string.sync_point_conflict, R.string.sync_point_scope)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.padding(top = 7.dp).size(6.dp).background(palette.accent.toComposeColor(), CircleShape))
+                    PanelText(stringResource(point), size = 15f, maxLines = Int.MAX_VALUE)
                 }
             }
-            PrefCaption(stringResource(R.string.sync_caption))
-            PanelCard(padding = PaddingValues(0.dp)) {
-                FrontRow(XnotesIcons.sync, stringResource(R.string.sync_changes), if (rail) null else changesText(s, rows), shown == SyncView.CHANGES, rows.count(s).takeIf { it > 0 }) { onOpen(SyncView.CHANGES) }
-                if (s.questions.isNotEmpty()) {
-                    CardDivider(ICON_ROW_INSET)
-                    val asked = s.questions.distinctBy { SyncPaths.key(it.path) }.size
-                    FrontRow(XnotesIcons.conflict, stringResource(R.string.sync_state_needs_you), if (rail) null else stringResource(R.string.sync_front_needs_you), shown == SyncView.NEEDS_YOU, asked, alert = true) { onOpen(SyncView.NEEDS_YOU) }
-                }
-                CardDivider(ICON_ROW_INSET)
-                FrontRow(XnotesIcons.history, stringResource(R.string.sync_recent), if (rail) null else stringResource(R.string.sync_front_recent), shown == SyncView.RECENT) { onOpen(SyncView.RECENT) }
-                CardDivider(ICON_ROW_INSET)
-                FrontRow(XnotesIcons.settings, stringResource(R.string.sync_settings), if (rail) null else stringResource(R.string.sync_front_settings), shown == SyncView.SETTINGS) { onOpen(SyncView.SETTINGS) }
-            }
-            SpaceCard(s, roomy)
         }
     }
 }
 
-/** Notes counted by where they are: the list they open, its [name] and what being in it means. */
-private class SyncCount(val view: SyncView, val icon: ImageVector, val name: Int, val about: Int, val count: Int)
-
-/** What the next pass moves, in a line. */
+/** Before Drive is connected: its cloud, one line, and the button. */
 @Composable
-private fun changesText(s: SyncEngine.State, rows: QueueRows): String {
-    val send = rows.pushNext.size + rows.pushWaits.size + s.transfers.values.count { it.up }
-    val fetch = rows.count(s) - send
-    val sending = pluralStringResource(R.plurals.sync_state_to_send, send, send)
-    val fetching = pluralStringResource(R.plurals.sync_state_to_fetch, fetch, fetch)
-    return when {
-        send > 0 && fetch > 0 -> stringResource(R.string.sync_state_send_fetch, sending, fetching)
-        send > 0 -> sending
-        fetch > 0 -> fetching
-        else -> stringResource(R.string.sync_front_no_changes)
-    }
-}
-
-/** A count as a tile of its own: the number large, dim at none. */
-@Composable
-private fun CountTile(c: SyncCount, modifier: Modifier, onClick: () -> Unit) {
+private fun NotConnected(s: SyncEngine.State) {
     val palette = LocalPalette.current
-    val dim = palette.textDim.toComposeColor()
-    Column(
-        modifier.clip(MaterialTheme.shapes.large).background(cardFill()).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(c.icon)
-            Spacer(Modifier.weight(1f))
-            Icon(XnotesIcons.next, null, tint = dim, modifier = Modifier.size(18.dp))
-        }
-        Text("${c.count}", color = if (c.count > 0) palette.text.toComposeColor() else dim.copy(alpha = 0.7f), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-        Text(stringResource(c.name), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(stringResource(c.about), color = dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
+    val context = LocalContext.current
+    var about by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(XnotesIcons.cloud, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(CLOUD))
+        PanelText(stringResource(R.string.sync_lead), Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 22.dp), align = TextAlign.Center, maxLines = 3)
+        if (s.status == SyncEngine.Status.SIGNING_IN) Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = palette.accent.toComposeColor())
+            PanelText(stringResource(R.string.sync_signing_in), Modifier.padding(start = 12.dp), color = palette.textDim.toComposeColor())
+            AccentWord(stringResource(R.string.cancel)) { SyncEngine.cancelSignIn() }
+        } else BarButton(stringResource(R.string.sync_connect_drive), enabled = SyncEngine.configured) { connect(context) }
+        val trouble = s.trouble?.takeIf { it == SyncEngine.Trouble.NOT_GRANTED || it == SyncEngine.Trouble.FAILED }
+        PanelText(
+            when {
+                !SyncEngine.configured -> stringResource(R.string.sync_no_client)
+                trouble != null -> troubleText(trouble)
+                else -> stringResource(R.string.sync_connect_hint)
+            },
+            Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 20.dp), size = NOTE_TEXT.value,
+            color = (if (trouble != null) palette.danger else palette.textDim).toComposeColor(), align = TextAlign.Center, maxLines = 4,
+        )
+        AccentWord(stringResource(R.string.sync_about)) { about = true }
     }
-}
-
-/** A row of the front page; washed in the accent while its page shows beside it; a red badge when it needs the user. */
-@Composable
-private fun FrontRow(icon: ImageVector, label: String, about: String?, selected: Boolean, count: Int? = null, alert: Boolean = false, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val dim = palette.textDim.toComposeColor()
-    val danger = palette.danger.toComposeColor()
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = if (about != null) 66.dp else 56.dp)
-            .then(if (selected) Modifier.background(softAccent()) else Modifier)
-            .selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconTile(icon, ink = if (alert) danger else null)
-        Spacer(Modifier.width(14.dp))
-        PrefLabel(label, about, modifier = Modifier.weight(1f))
-        if (count != null && alert) {
-            Box(Modifier.height(22.dp).widthIn(min = 22.dp).clip(CircleShape).background(danger).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                Text("$count", color = palette.materialColors.onError.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        } else if (count != null) {
-            Text("$count", color = dim, fontSize = 14.sp)
-        }
-        Icon(XnotesIcons.next, null, tint = dim, modifier = Modifier.padding(start = 10.dp).size(18.dp))
-    }
+    if (about) AboutSync { about = false }
 }
 
 /** The state in a few words, its mark (none while a pass runs, for the spinner) and whether it is trouble. */
@@ -446,146 +342,95 @@ internal fun stateView(s: SyncEngine.State): StateView {
     }
 }
 
-/** The state on its card: Drive's cloud with the state's mark on it, when sync last ran and runs next, Sync now, and what is left to upload. */
+/** The cloud at the page's head. */
+private val CLOUD = 66.dp
+
+/** The state at the page's head: Drive's cloud with the state's mark on it, when sync last ran, and Sync now. */
 @Composable
-private fun StatusCard(s: SyncEngine.State, prefs: Preferences, live: Boolean, roomy: Boolean) {
+private fun DriveState(s: SyncEngine.State) {
     val palette = LocalPalette.current
-    val state = stateView(s)
-    val good = state.icon == XnotesIcons.synced
-    val sync = @Composable { modifier: Modifier ->
-        BarButton(stringResource(R.string.sync_now_button), modifier, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
-    }
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(cardFill()).padding(if (roomy) 20.dp else 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                Box(Modifier.size(if (roomy) 76.dp else 56.dp).clip(MaterialTheme.shapes.large).background(softAccent()), contentAlignment = Alignment.Center) {
-                    Icon(XnotesIcons.cloud, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(if (roomy) 40.dp else 30.dp))
-                }
-                StateBadge(state, good, live, Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp))
-            }
-            Spacer(Modifier.width(if (roomy) 22.dp else 18.dp))
-            Column(Modifier.weight(1f).padding(end = if (roomy) 12.dp else 0.dp)) {
-                Text(
-                    state.text, color = if (state.danger) state.tint else palette.text.toComposeColor(),
-                    fontSize = if (roomy) 21.sp else 17.sp, lineHeight = if (roomy) 27.sp else 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                for (line in whenLines(s, prefs, live)) {
-                    Text(line, color = palette.textDim.toComposeColor(), fontSize = if (roomy) 13.sp else 12.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 1.dp))
-                }
-            }
-            if (roomy) sync(Modifier)
-        }
-        if (!roomy) sync(Modifier.padding(top = 16.dp).fillMaxWidth())
-        if (s.upLeft > 0L) UploadLeft(s)
-    }
-}
-
-/** The state's mark on the cloud's corner: green while all is well, turning while a pass runs. */
-@Composable
-private fun StateBadge(state: StateView, good: Boolean, live: Boolean, modifier: Modifier) {
-    val card = cardFill()
-    if (good) ChosenBadge(modifier, fill = goodGreen(), size = 26.dp)
-    else Box(modifier.size(30.dp).background(card, CircleShape), contentAlignment = Alignment.Center) {
-        if (state.icon != null) {
-            Box(Modifier.size(26.dp).background(state.tint, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(state.icon, null, tint = card, modifier = Modifier.size(16.dp))
-            }
-        } else if (live) {
-            // Under a note the spinner would keep asking for frames nobody sees.
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp, color = state.tint)
-        }
-    }
-}
-
-/** When sync last ran, and when it runs next, counting down each second; or that it waits for Sync. */
-@Composable
-private fun whenLines(s: SyncEngine.State, prefs: Preferences, live: Boolean): List<String> {
     val context = LocalContext.current
+    val state = stateView(s)
     val at = s.lastPass?.at ?: s.lastChecked
-    val last = if (at > 0L) stringResource(R.string.sync_last_sync, clockOf(context, at)) else stringResource(R.string.sync_last_never)
-    val next = when {
-        prefs.syncInterval <= 0 -> stringResource(R.string.sync_checks_manual)
-        s.status == SyncEngine.Status.CHECKING || s.nextCheck <= 0L -> null
-        else -> {
-            val now = if (live) rememberNow(1_000L) else System.currentTimeMillis()
-            val left = ((s.nextCheck - now + 999L) / 1000L).coerceAtLeast(0L)
-            stringResource(R.string.sync_next_in, "%d:%02d".format(left / 60, left % 60))
+    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
+            Icon(XnotesIcons.cloud, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(CLOUD))
+            StateBadge(state, Modifier.align(Alignment.BottomEnd).offset(x = 7.dp, y = 3.dp))
         }
+        PanelText(
+            state.text, Modifier.padding(horizontal = 24.dp).padding(top = 6.dp), size = 22f, weight = FontWeight.Bold, align = TextAlign.Center, maxLines = 2,
+            color = if (state.danger) state.tint else palette.text.toComposeColor(),
+        )
+        PanelText(
+            if (at > 0L) stringResource(R.string.sync_last_sync, clockOf(context, at)) else stringResource(R.string.sync_last_never),
+            size = CAPTION_TEXT.value, color = palette.textDim.toComposeColor(),
+        )
+        BarButton(stringResource(R.string.sync_now_button), Modifier.padding(top = 14.dp), enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
     }
-    return listOfNotNull(last, next)
+}
+
+/** The state's mark on the cloud's corner: green while all is well, turning while a pass runs; ringed in the page. */
+@Composable
+private fun StateBadge(state: StateView, modifier: Modifier) {
+    val ground = LocalPalette.current.ground.toComposeColor()
+    val good = state.icon == XnotesIcons.synced
+    Box(modifier.size(32.dp).background(ground, CircleShape), contentAlignment = Alignment.Center) {
+        if (state.icon != null) Box(Modifier.size(26.dp).background(if (good) goodGreen() else state.tint, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(if (good) XnotesIcons.check else if (state.icon == XnotesIcons.alert) XnotesIcons.exclaim else state.icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+        } else if (LocalPageLive.current) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = state.tint)
+    }
+}
+
+/** A [name] at the start of a line in a card and its [value] at the end, over a bar. */
+@Composable
+private fun Measured(name: String, value: String, bar: @Composable () -> Unit) {
+    PanelCard(padding = PaddingValues(start = ROW_IN, end = ROW_IN, top = 13.dp, bottom = 15.dp)) {
+        Row(Modifier.padding(bottom = 10.dp)) {
+            PanelText(name, Modifier.weight(1f))
+            PrefValue(value)
+        }
+        bar()
+    }
 }
 
 /** How much is left to upload, and one bar for all of it: what moves now, what this pass sends next and what waits. */
 @Composable
 private fun UploadLeft(s: SyncEngine.State) {
-    val palette = LocalPalette.current
-    val context = LocalContext.current
     val done = s.upDone
     val fraction = (done.toFloat() / (done + s.upLeft)).coerceIn(0f, 1f)
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.sync_up_left), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
-            Text(Formatter.formatShortFileSize(context, s.upLeft) + " · " + percentText((fraction * 100).toInt()), color = palette.text.toComposeColor(), fontSize = 12.sp, maxLines = 1)
-        }
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(CircleShape),
-            color = palette.accent.toComposeColor(),
-            trackColor = softAccent(),
-        )
-    }
+    val left = Formatter.formatShortFileSize(LocalContext.current, s.upLeft)
+    Measured(stringResource(R.string.sync_up_left), left + " · " + percentText((fraction * 100).toInt())) { Bar { listOf(fraction to it.accent) } }
+    Spacer(Modifier.height(DRIVE_GAP))
 }
 
-/** Drive's space: what the notes take, and how much of its limit the account uses. */
+/** Drive's space: how much of its limit the account uses, the notebooks' part of it in the accent. */
 @Composable
-private fun SpaceCard(s: SyncEngine.State, roomy: Boolean) {
-    if (s.driveUsed < 0L && s.notesSize < 0L) return
-    val palette = LocalPalette.current
+private fun DriveSpace(s: SyncEngine.State) {
+    if (s.driveUsed < 0L || s.driveLimit <= 0L) return
     val context = LocalContext.current
-    val account = if (s.driveUsed < 0L) null else {
-        val used = Formatter.formatShortFileSize(context, s.driveUsed)
-        if (s.driveLimit > 0L) stringResource(R.string.sync_space_account_of, used, Formatter.formatShortFileSize(context, s.driveLimit))
-        else stringResource(R.string.sync_space_account, used)
+    fun size(n: Long) = Formatter.formatShortFileSize(context, n)
+    val notes = s.notesSize.coerceIn(0L, s.driveUsed).toFloat() / s.driveLimit
+    val rest = s.driveUsed.toFloat() / s.driveLimit - notes
+    Measured(stringResource(R.string.sync_space), "${size(s.driveUsed)} / ${size(s.driveLimit)}") {
+        Bar { listOf((if (notes > 0f) notes.coerceAtLeast(0.012f) else 0f) to it.accent, rest to Rgba(0xa9, 0xa9, 0xb2)) }
     }
-    PrefCaption(stringResource(R.string.sync_space))
-    PanelCard(padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(XnotesIcons.space, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            val size = if (s.notesSize >= 0L) Formatter.formatShortFileSize(context, s.notesSize) else null
-            val words = if (size != null) stringResource(R.string.sync_space_notes, size) else stringResource(R.string.sync_drive)
-            Text(
-                buildAnnotatedString {
-                    append(words)
-                    val at = if (size != null) words.indexOf(size) else -1
-                    if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), at, at + size!!.length)
-                },
-                color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f),
-            )
-            if (roomy && account != null) Text(account, color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1)
-        }
-        if (s.driveUsed >= 0L && s.driveLimit > 0L) {
-            LinearProgressIndicator(
-                progress = { (s.driveUsed.toFloat() / s.driveLimit).coerceIn(0f, 1f) },
-                modifier = Modifier.padding(top = 14.dp).fillMaxWidth().height(8.dp).clip(CircleShape),
-                color = palette.accent.toComposeColor(),
-                trackColor = panelColors().well,
-            )
-        }
-        if (!roomy && account != null) Text(account, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-    }
+    Spacer(Modifier.height(DRIVE_GAP))
 }
 
-/** The wall clock, moving on every [everyMs] on the dot. */
+/** A bar filled from its start by [parts], each as much of it as it says. */
 @Composable
-private fun rememberNow(everyMs: Long): Long {
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(everyMs - System.currentTimeMillis() % everyMs)
-            value = System.currentTimeMillis()
+private fun Bar(parts: (Palette) -> List<Pair<Float, Rgba>>) {
+    val palette = LocalPalette.current
+    Canvas(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)) {
+        drawRect(palette.fill.toComposeColor())
+        var x = 0f
+        for ((share, colour) in parts(palette)) {
+            if (share <= 0f) continue
+            val to = (x + share * size.width).coerceAtMost(size.width)
+            drawRect(colour.toComposeColor(), Offset(x, 0f), Size(to - x, size.height))
+            x = to + 2.dp.toPx()
         }
     }
-    return now
 }
 
 /** A time of day for today, a date before. */
@@ -599,44 +444,7 @@ private fun clockOf(context: Context, at: Long): String =
 internal fun intervalLabel(minutes: Int): String =
     if (minutes <= 0) stringResource(R.string.sync_interval_manual) else pluralStringResource(R.plurals.sync_interval_minutes, minutes, minutes)
 
-/** A figure: its name dim at the start, its value at the end. */
-@Composable
-private fun Figure(label: String, value: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
-        Text(label, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        value()
-    }
-}
-
-/** A one-of-many setting: its value on a raised field that opens its choices. */
-@Composable
-private fun Picker(label: String, value: String, items: @Composable (close: () -> Unit) -> Unit) {
-    val palette = LocalPalette.current
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 2, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        Box {
-            PickerField(value, open, Modifier.widthIn(max = 190.dp)) { open = !open }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(190.dp), offset = DpOffset((-40).dp, 4.dp)) {
-                items { open = false }
-            }
-        }
-    }
-}
-
-/** A setting that is on or off, the whole row its target. */
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(MaterialTheme.shapes.small).switches(checked, onChange = onChange).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = LocalPalette.current.text.toComposeColor(), fontSize = 14.sp, modifier = Modifier.weight(1f))
-        RowSwitch(checked)
-    }
-}
-
-// --- the lists ---
+// --- the pages behind its rows ---
 
 /** Below what moves now, each way: what this pass moves next, then what waits and why; each note once. */
 private class QueueRows(val pushNext: List<Queued>, val pushWaits: List<Waiting>, val pullNext: List<Queued>, val pullWaits: List<Waiting>)
@@ -649,103 +457,68 @@ private fun queueRows(s: SyncEngine.State): QueueRows {
     return QueueRows(next.filter { it.up }, pushWaits, next.filter { !it.up }, pullWaits)
 }
 
-/** The notes a count lists, each once. */
-private fun listedPaths(s: SyncEngine.State, listing: SyncList): List<String> = when (listing) {
-    SyncList.SYNCED -> s.synced
-    SyncList.DRIVE_ONLY -> s.driveOnly
-    SyncList.IGNORED -> s.ignored
-}.distinctBy { SyncPaths.key(it) }
+/** How many notes wait to move or are moving, each once. */
+private fun QueueRows.count(s: SyncEngine.State): Int = s.transfers.size + pushNext.size + pushWaits.size + pullNext.size + pullWaits.size
 
-// --- the pages the front page opens ---
-
-/** The card showing [view]; [onBack], on a narrow screen, goes back to the front page. */
+/** A page of cards that may hold more rows than are set up at once. */
 @Composable
-private fun SyncPage(
-    editor: Editor,
-    s: SyncEngine.State,
-    prefs: Preferences,
-    rows: QueueRows,
-    view: SyncView,
-    onBack: (() -> Unit)?,
-    onOpen: (SyncView) -> Unit,
-    onDelete: (String) -> Unit,
-    onConnect: () -> Unit,
-    modifier: Modifier,
-) {
-    BoxWithConstraints(modifier.clip(MaterialTheme.shapes.large).background(cardFill())) {
-        val table = maxWidth >= TABLE_WIDTH
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
-            val list = view.list
-            when {
-                view == SyncView.CHANGES -> ChangesPage(s, prefs, rows, table, onBack, onOpen, onConnect)
-                view == SyncView.NEEDS_YOU -> {
-                    PageHead(stringResource(R.string.sync_state_needs_you), stringResource(R.string.sync_needs_you_sub), table, onBack)
-                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                        items(s.questions.distinctBy { SyncPaths.key(it.path) }, key = { "q:${SyncPaths.key(it.path)}" }) { r -> QuestionRow(editor, r, table) }
-                    }
-                }
-                list != null -> {
-                    val paths = remember(list, s.synced, s.driveOnly, s.ignored) { listedPaths(s, list) }
-                    PageHead(listTitle(list), listSub(list), table, onBack)
-                    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                        if (paths.isEmpty()) item(key = "empty") { EmptyRow(stringResource(R.string.sync_list_empty)) }
-                        items(paths, key = { "l:${SyncPaths.key(it)}" }) { path ->
-                            ListRow(editor, list, path, SyncIgnore.lineFor(path, false) in s.ignoreLines, table, onDelete)
-                        }
-                    }
-                }
-                view == SyncView.RECENT -> RecentPage(s, table, onBack)
-                else -> SettingsPage(editor, s, prefs, table, onBack)
-            }
-        }
+private fun LongPage(title: String, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        PrefPageTitle(title, onBack, trailing = trailing)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = PAGE_IN, end = PAGE_IN, bottom = 24.dp), content = content)
     }
 }
 
-/** A page's title, a line on what it shows, and its actions: at its end on a wide page, under it on a narrow one. */
+/** How far a listed notebook's words stand from its card's edge, its mark before them. */
+private val NOTE_LINE = 52.dp
+
+/** One row of a card that is listed a row at a time, the first and last of them with its corners. */
 @Composable
-private fun PageHead(title: String, sub: String, wide: Boolean, onBack: (() -> Unit)?, actions: (@Composable RowScope.() -> Unit)? = null) {
-    val palette = LocalPalette.current
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                Tooltip(stringResource(R.string.back)) {
-                    IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) {
-                        Icon(XnotesIcons.prev, stringResource(R.string.back), tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(title, color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sub, color = palette.textDim.toComposeColor(), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
-            }
-            if (wide && actions != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
-        }
-        if (!wide && actions != null) {
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
-        }
+private fun CardPart(first: Boolean, last: Boolean, line: Dp = NOTE_LINE, content: @Composable () -> Unit) {
+    val whole = MaterialTheme.shapes.medium
+    val none = CornerSize(0.dp)
+    val shape = whole.copy(
+        topStart = if (first) whole.topStart else none, topEnd = if (first) whole.topEnd else none,
+        bottomStart = if (last) whole.bottomStart else none, bottomEnd = if (last) whole.bottomEnd else none,
+    )
+    Column(Modifier.fillMaxWidth().clip(shape).background(cardFill())) {
+        if (!first) CardDivider(line)
+        content()
     }
 }
 
-/** Changes: what the next Sync moves each way, the one-way passes, and a word when checks are manual. */
+/** A card of one line that says there is nothing. */
+private fun LazyListScope.nothing(key: String, text: @Composable () -> String) = item(key) {
+    CardPart(first = true, last = true) { PrefRow { PanelText(text(), color = LocalPalette.current.textDim.toComposeColor(), maxLines = 2) } }
+}
+
+/** A notebook by its name, after its [icon] and over what is [said] of it, with what can be done to it at the [end] or [below]. */
 @Composable
-private fun ColumnScope.ChangesPage(
-    s: SyncEngine.State,
-    prefs: Preferences,
-    rows: QueueRows,
-    table: Boolean,
-    onBack: (() -> Unit)?,
-    onOpen: (SyncView) -> Unit,
-    onConnect: () -> Unit,
-) {
-    PageHead(stringResource(R.string.sync_changes), stringResource(R.string.sync_changes_sub), table, onBack) {
-        OutlineButton(XnotesIcons.push, stringResource(R.string.sync_push_only), enabled = !busy(s)) { SyncEngine.run(Direction.PUSH) }
-        OutlineButton(XnotesIcons.pull, stringResource(R.string.sync_pull_only), enabled = !busy(s)) { SyncEngine.run(Direction.PULL) }
+private fun NoteRow(path: String, icon: ImageVector, tint: Color, said: String, end: (@Composable RowScope.() -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 16.dp, end = if (end != null) 8.dp else ROW_IN, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f).padding(start = NOTE_LINE - 36.dp, end = 4.dp)) {
+            PanelText(shownName(path))
+            PanelText(said, size = NOTE_TEXT.value, color = LocalPalette.current.textDim.toComposeColor(), maxLines = 3)
+            below?.invoke()
+        }
+        if (end != null) end()
     }
+}
+
+/** [path]'s folder and then the [parts] there are. */
+@Composable
+private fun said(path: String, vararg parts: String?): String = (listOf(shownFolder(path)) + parts.filterNot { it.isNullOrEmpty() }).joinToString(" · ")
+
+@Composable
+private fun sizeText(bytes: Long): String? = bytes.takeIf { it > 0L }?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
+
+/** What the next Sync moves each way, and the passes that go one way only. */
+@Composable
+private fun ChangesPage(s: SyncEngine.State, prefs: Preferences, onBack: () -> Unit) {
+    val rows = remember(s.queue, s.waiting, s.behind, s.transfers.keys) { queueRows(s) }
     val running = s.transfers.values.sortedBy { it.path.lowercase() }
-    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        s.trouble?.let { t -> item(key = "trouble") { Trouble(t, onConnect) } }
-        if (s.syncthing) item(key = "syncthing") { Banner(stringResource(R.string.sync_syncthing), danger = false) }
-        // Each way: what moves now, what this pass moves next, and what waits and why.
+    LongPage(stringResource(R.string.sync_changes), onBack) {
         for (up in listOf(true, false)) {
             val moving = running.filter { it.up == up }
             val next = if (up) rows.pushNext else rows.pullNext
@@ -753,121 +526,193 @@ private fun ColumnScope.ChangesPage(
             val count = moving.size + next.size + waits.size
             val bytes = moving.sumOf { it.total.coerceAtLeast(0L) } + next.sumOf { it.size.coerceAtLeast(0L) } + waits.sumOf { it.size.coerceAtLeast(0L) }
             val tag = if (up) "u" else "d"
-            item(key = "$tag-head") { WayHead(up, count, bytes, first = up) }
-            if (count == 0) {
-                item(key = "$tag-empty") { EmptyRow(stringResource(if (up) R.string.sync_push_empty else R.string.sync_pull_empty)) }
-                continue
+            item("$tag-head") {
+                val words = listOfNotNull(stringResource(if (up) R.string.sync_to_push else R.string.sync_to_pull), count.takeIf { it > 0 }?.toString(), sizeText(bytes))
+                PrefCaption(words.joinToString(" · "), top = if (up) 4.dp else 22.dp)
             }
-            if (table) item(key = "$tag-cols") { TableHead(stringResource(R.string.sync_col_change)) }
-            items(moving, key = { "$tag-t:${SyncPaths.key(it.path)}" }) { t -> TransferRow(t, table) }
-            items(next, key = { "$tag-p:${SyncPaths.key(it.path)}" }) { q -> PlannedRow(q, table) }
-            items(waits, key = { "$tag-w:${SyncPaths.key(it.path)}" }) { w -> WaitingRow(w, up, s.status, prefs, table) }
+            itemsIndexed(moving, key = { _, t -> "$tag-t:${SyncPaths.key(t.path)}" }) { i, t -> CardPart(i == 0, last = false) { TransferRow(t) } }
+            itemsIndexed(next, key = { _, q -> "$tag-p:${SyncPaths.key(q.path)}" }) { i, q ->
+                CardPart(moving.isEmpty() && i == 0, last = false) {
+                    NoteRow(q.path, if (up) XnotesIcons.push else XnotesIcons.pull, LocalPalette.current.accent.toComposeColor(), said(q.path, sizeText(q.size), stringResource(R.string.sync_wait_queued)))
+                }
+            }
+            itemsIndexed(waits, key = { _, w -> "$tag-w:${SyncPaths.key(w.path)}" }) { i, w -> CardPart(moving.isEmpty() && next.isEmpty() && i == 0, last = false) { WaitingRow(w, up, s.status, prefs) } }
+            item("$tag-foot") {
+                CardPart(first = count == 0, last = true, line = ROW_IN) {
+                    if (count == 0) {
+                        PrefRow { PanelText(stringResource(if (up) R.string.sync_push_empty else R.string.sync_pull_empty), color = LocalPalette.current.textDim.toComposeColor(), maxLines = 2) }
+                        CardDivider(ROW_IN)
+                    }
+                    actionItem(stringResource(if (up) R.string.sync_push_only else R.string.sync_pull_only), enabled = !busy(s)) { SyncEngine.run(if (up) Direction.PUSH else Direction.PULL) }.row()
+                }
+            }
+        }
+        if (prefs.syncInterval <= 0) item("manual") { PrefFoot(stringResource(R.string.sync_manual_hint)) }
+    }
+}
+
+/** A transfer moving now: how much of it, how fast. */
+@Composable
+private fun TransferRow(t: SyncEngine.Transfer) {
+    val palette = LocalPalette.current
+    val elapsed = SystemClock.elapsedRealtime() - t.since
+    val speed = if (elapsed > 600L && t.done > 0L) stringResource(R.string.sync_speed, Formatter.formatShortFileSize(LocalContext.current, t.done * 1000L / elapsed)) else null
+    NoteRow(t.path, if (t.up) XnotesIcons.push else XnotesIcons.pull, palette.accent.toComposeColor(), said(t.path, sizeText(t.total), percentText((t.fraction * 100).toInt()), speed)) {
+        LinearProgressIndicator(progress = { t.fraction }, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(CircleShape), color = palette.accent.toComposeColor(), trackColor = palette.fill.toComposeColor())
+    }
+}
+
+/** A note that has not moved yet, either way, with why; a delete says so, with the trash for its mark. */
+@Composable
+private fun WaitingRow(w: Waiting, up: Boolean, status: SyncEngine.Status, prefs: Preferences) {
+    val why = when {
+        status == SyncEngine.Status.NO_WIFI -> stringResource(R.string.sync_wait_wifi)
+        status == SyncEngine.Status.OFFLINE -> stringResource(R.string.sync_wait_offline)
+        else -> stringResource(
+            when (w.reason) {
+                WaitReason.QUEUED -> R.string.sync_wait_queued
+                WaitReason.OPEN -> R.string.sync_wait_open
+                WaitReason.SAVING -> R.string.sync_wait_saving
+                WaitReason.EXPORTING -> R.string.sync_wait_exporting
+                WaitReason.NEXT_CHECK -> if (prefs.syncInterval <= 0) R.string.sync_wait_sync_now else R.string.sync_wait_next
+            },
+        )
+    }
+    val what = if (w.delete) stringResource(if (up) R.string.sync_wait_delete_there else R.string.sync_wait_trash_here) else null
+    val icon = if (w.delete) XnotesIcons.trash else if (up) XnotesIcons.push else XnotesIcons.pull
+    NoteRow(w.path, icon, navInk(), said(w.path, sizeText(w.size), what, why))
+}
+
+/** The notebooks changed in two places or deleted in one, each with its answers. */
+@Composable
+private fun QuestionsPage(p: PrefsState, s: SyncEngine.State, onBack: () -> Unit) {
+    val asked = s.questions.distinctBy { SyncPaths.key(it.path) }
+    LaunchedEffect(asked.isEmpty()) { if (asked.isEmpty()) onBack() }
+    LongPage(stringResource(R.string.sync_state_needs_you), onBack) {
+        itemsIndexed(asked, key = { _, r -> SyncPaths.key(r.path) }) { i, r ->
+            CardPart(i == 0, i == asked.lastIndex) {
+                NoteRow(r.path, XnotesIcons.conflict, LocalPalette.current.danger.toComposeColor(), said(r.path, questionTitle(r))) { Answers(p, r) }
+            }
         }
     }
-    if (prefs.syncInterval <= 0) ManualHint { onOpen(SyncView.SETTINGS) }
 }
 
-/** To push or To pull, with how many notes and how much they weigh. */
-@Composable
-private fun WayHead(up: Boolean, count: Int, bytes: Long, first: Boolean) {
-    val palette = LocalPalette.current
-    val context = LocalContext.current
-    val parts = arrayListOf(stringResource(if (up) R.string.sync_to_push else R.string.sync_to_pull))
-    if (count > 0) parts += "$count"
-    if (bytes > 0L) parts += Formatter.formatShortFileSize(context, bytes)
-    Row(Modifier.fillMaxWidth().padding(top = if (first) 8.dp else 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (up) XnotesIcons.push else XnotesIcons.pull, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(parts.joinToString(" · "), color = palette.textDim.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
-}
-
-/** The foot of Changes while checks are manual, with the way to Settings. */
-@Composable
-private fun ManualHint(onSettings: () -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.padding(bottom = 16.dp).fillMaxWidth().clip(MaterialTheme.shapes.small).background(panelColors().raised).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(XnotesIcons.stopwatch, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(R.string.sync_manual_hint), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.weight(1f))
-        TextAction(stringResource(R.string.sync_settings), onClick = onSettings)
-    }
-}
-
-/** Recent: what sync did, newest first, one block a pass; the newest open, the rest a tap away. */
+/** What can be answered for [r], in a line that starts under its name. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.RecentPage(s: SyncEngine.State, table: Boolean, onBack: (() -> Unit)?) {
+private fun Answers(p: PrefsState, r: SyncRecord) {
+    val editor = p.editor
+    val danger = LocalPalette.current.danger.toComposeColor()
+    @Composable
+    fun word(name: Int, color: Color? = null, onClick: () -> Unit) = AccentWord(stringResource(name), size = 16f, color = color, onClick = onClick)
+    FlowRow(Modifier.offset(x = (-12).dp)) {
+        when (r.question) {
+            Question.CONFLICT -> {
+                word(R.string.sync_mine) { answer(editor, r.path, Answer.MINE) }
+                word(R.string.sync_theirs) { answer(editor, r.path, Answer.THEIRS) }
+                word(R.string.sync_both) { answer(editor, r.path, Answer.BOTH) }
+                // It opens both as notes of their own, behind the window the page is in.
+                word(R.string.sync_compare) { p.onLeave(); editor.compareSync(r.path) }
+            }
+            Question.DELETED_THERE, Question.EDITED_THERE -> {
+                word(if (r.question == Question.DELETED_THERE) R.string.sync_keep else R.string.sync_keep_theirs) { answer(editor, r.path, Answer.KEEP) }
+                word(R.string.delete, danger) { answer(editor, r.path, Answer.DELETE) }
+            }
+            null -> Unit
+        }
+    }
+}
+
+/** The notebooks one of the page's counts stands for, each with what can be done to it. */
+@Composable
+private fun ListPage(editor: Editor, s: SyncEngine.State, sub: PrefSub, onBack: () -> Unit) {
+    val (title, listed) = when (sub) {
+        PrefSub.DRIVE_ONLY -> R.string.sync_count_drive to s.driveOnly
+        PrefSub.DRIVE_IGNORED -> R.string.sync_count_ignored to s.ignored
+        else -> R.string.sync_count_synced to s.synced
+    }
+    val paths = remember(listed) { listed.distinctBy { SyncPaths.key(it) } }
+    var deleting by remember { mutableStateOf<String?>(null) }
+    val failed = { ok: Boolean -> if (!ok) editor.say(editor.string(R.string.sync_action_failed)) }
+    LongPage(stringResource(title), onBack) {
+        if (paths.isEmpty()) nothing("empty") { stringResource(R.string.sync_list_empty) }
+        itemsIndexed(paths, key = { _, path -> SyncPaths.key(path) }) { i, path ->
+            CardPart(i == 0, i == paths.lastIndex) {
+                when (sub) {
+                    PrefSub.DRIVE_ONLY -> NoteRow(path, XnotesIcons.cloud, navInk(), said(path), end = {
+                        AccentWord(stringResource(R.string.sync_download), size = 16f) { SyncEngine.fetch(path) { uri -> if (uri == null) editor.say(editor.string(R.string.sync_fetch_failed)) } }
+                        IconButton({ deleting = path }) { Icon(XnotesIcons.trash, stringResource(R.string.sync_delete_from_drive), tint = LocalPalette.current.danger.toComposeColor(), modifier = Modifier.size(20.dp)) }
+                    })
+                    // Only a note's own line can be taken out here; a folder's or a pattern's covers it still.
+                    PrefSub.DRIVE_IGNORED -> NoteRow(path, XnotesIcons.thisDevice, navInk(), said(path), end = {
+                        if (SyncIgnore.lineFor(path, false) in s.ignoreLines) AccentWord(stringResource(R.string.sync_do_sync), size = 16f) { SyncEngine.ignore(path, false, false, failed) }
+                    })
+                    else -> NoteRow(path, XnotesIcons.synced, navInk(), said(path), end = {
+                        AccentWord(stringResource(R.string.sync_dont_sync), size = 16f) { SyncEngine.ignore(path, false, true, failed) }
+                    })
+                }
+            }
+        }
+    }
+    deleting?.let { DeleteFromDriveDialog(editor, it) { deleting = null } }
+}
+
+/** What sync did, newest first, a card a pass; the newest open, the rest a tap away. */
+@Composable
+private fun LogPage(s: SyncEngine.State, onBack: () -> Unit) {
     val blocks = remember(s.log) { LogBlock.of(s.log) }
     // Flipped from how each block starts: the newest open, the rest shut; keyed by when a block began.
     var flipped by remember { mutableStateOf(emptySet<Long>()) }
     var whole by remember { mutableStateOf(emptySet<Long>()) }
-    PageHead(stringResource(R.string.sync_recent), stringResource(R.string.sync_recent_sub), table, onBack) {
-        if (s.log.isNotEmpty()) OutlineButton(null, stringResource(R.string.sync_clear)) { SyncEngine.clearLog() }
-    }
-    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        if (blocks.isEmpty()) item { EmptyRow(stringResource(R.string.sync_log_empty)) }
+    LongPage(
+        stringResource(R.string.sync_recent), onBack,
+        trailing = if (s.log.isEmpty()) null else ({ Box(Modifier.offset(x = 8.dp)) { AccentWord(stringResource(R.string.sync_clear)) { SyncEngine.clearLog() } } }),
+    ) {
+        if (blocks.isEmpty()) nothing("empty") { stringResource(R.string.sync_log_empty) }
         blocks.forEachIndexed { i, b ->
             val id = b.startedAt
             val open = (i == 0) != (id in flipped)
-            item { BlockHead(b, open, first = i == 0) { flipped = if (id in flipped) flipped - id else flipped + id } }
-            if (!open) return@forEachIndexed
-            if (b.byUser && b.newest.kind != LogKind.ANSWERED) {
-                if (b.newest.path.isNotEmpty()) item {
-                    FlowRow(Modifier.padding(start = 28.dp, top = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (e in b.entries) PathChip(e.path)
-                    }
-                }
-                return@forEachIndexed
+            val rows = when {
+                !open -> emptyList()
+                id in whole -> b.entries
+                else -> b.entries.take(BLOCK_ROWS)
             }
-            val shown = if (id in whole) b.entries else b.entries.take(BLOCK_ROWS)
-            if (table) item { TableHead(stringResource(R.string.sync_col_what)) }
-            items(shown.size) { j -> LogRow(shown[j], table) }
-            if (shown.size < b.entries.size) item {
-                Box(Modifier.padding(top = 4.dp)) { TextAction(stringResource(R.string.sync_show_more, b.entries.size - shown.size)) { whole = whole + id } }
-            }
+            val more = if (open) b.entries.size - rows.size else 0
+            if (i > 0) item { Spacer(Modifier.height(DRIVE_GAP)) }
+            item { CardPart(first = true, last = rows.isEmpty()) { BlockHead(b, open) { flipped = if (id in flipped) flipped - id else flipped + id } } }
+            items(rows.size) { j -> CardPart(first = false, last = more == 0 && j == rows.lastIndex) { LogRow(rows[j]) } }
+            if (more > 0) item { CardPart(first = false, last = true, line = ROW_IN) { actionItem(stringResource(R.string.sync_show_more, more)) { whole = whole + id }.row() } }
         }
     }
 }
 
-/** A block's head: what it was and when, what it did, and the chevron that opens or shuts it. */
+/** How many lines a pass shows before the rest are asked for. */
+private const val BLOCK_ROWS = 8
+
+/** A pass's head: what it was and when, over what it did, and the chevron that opens or shuts it. */
 @Composable
-private fun BlockHead(b: LogBlock, open: Boolean, first: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val context = LocalContext.current
+private fun BlockHead(b: LogBlock, open: Boolean, onClick: () -> Unit) {
     val e = b.newest
-    val at = clockOf(context, b.startedAt)
+    val at = clockOf(LocalContext.current, b.startedAt)
     val everything = e.path.isEmpty()
-    val (icon, title) = when {
-        !b.byUser -> XnotesIcons.sync to stringResource(R.string.sync_block_pass, at)
-        e.kind == LogKind.ANSWERED -> XnotesIcons.conflict to stringResource(R.string.sync_block_answered, at)
-        e.kind == LogKind.IGNORED && everything -> XnotesIcons.thisDevice to stringResource(R.string.sync_block_ignored_all, at)
-        e.kind == LogKind.IGNORED -> XnotesIcons.thisDevice to stringResource(R.string.sync_block_ignored, at)
-        everything -> XnotesIcons.sync to stringResource(R.string.sync_block_synced_all, at)
-        else -> XnotesIcons.sync to stringResource(R.string.sync_block_synced, at)
-    }
-    val what = if (b.byUser) stringResource(R.string.sync_block_by_you) else blockSummary(b)
-    Column(Modifier.fillMaxWidth().padding(top = if (first) 4.dp else 8.dp)) {
-        if (!first) Hairline(Modifier.padding(bottom = 8.dp))
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, null, tint = if (b.byUser) palette.textDim.toComposeColor() else palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                buildAnnotatedString {
-                    append(title)
-                    if (what.isNotEmpty()) withStyle(SpanStyle(color = palette.textDim.toComposeColor(), fontWeight = FontWeight.Normal)) { append(" · $what") }
-                },
-                color = palette.text.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp,
-                modifier = Modifier.weight(1f).padding(vertical = 6.dp),
-            )
-            Icon(if (open) XnotesIcons.chevronUp else XnotesIcons.chevronDown, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.padding(start = 8.dp).size(16.dp))
+    val title = stringResource(
+        when {
+            !b.byUser -> R.string.sync_block_pass
+            e.kind == LogKind.ANSWERED -> R.string.sync_block_answered
+            e.kind == LogKind.IGNORED && everything -> R.string.sync_block_ignored_all
+            e.kind == LogKind.IGNORED -> R.string.sync_block_ignored
+            everything -> R.string.sync_block_synced_all
+            else -> R.string.sync_block_synced
+        },
+        at,
+    )
+    val what = if (b.byUser) "" else blockSummary(b)
+    PrefRow(onClick = onClick, role = Role.Button) {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            PanelText(title, weight = FontWeight.SemiBold, maxLines = 2)
+            if (what.isNotEmpty()) PanelText(what, size = NOTE_TEXT.value, color = LocalPalette.current.textDim.toComposeColor(), maxLines = 3)
         }
+        Icon(if (open) XnotesIcons.chevronUp else XnotesIcons.chevronDown, null, tint = navInk(), modifier = Modifier.padding(start = 8.dp).size(20.dp))
     }
 }
 
@@ -886,196 +731,21 @@ private fun blockSummary(b: LogBlock): String {
     return parts.joinToString(" · ")
 }
 
-/** A note or folder a Don't sync block names, by its path without the document extension. */
+/** One line of the log: what happened to which note. */
 @Composable
-private fun PathChip(path: String) {
-    Box(Modifier.height(28.dp).clip(MaterialTheme.shapes.small).background(panelColors().raised).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-        Text(DocumentKind.stripSuffix(path), color = LocalPalette.current.text.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Settings: the account, when new notes come down, how often sync checks, and on which networks. */
-@Composable
-private fun ColumnScope.SettingsPage(editor: Editor, s: SyncEngine.State, prefs: Preferences, table: Boolean, onBack: (() -> Unit)?) {
-    PageHead(stringResource(R.string.sync_settings), stringResource(R.string.sync_settings_sub), table, onBack)
-    Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        Figure(stringResource(R.string.sync_account)) {
-            Text(s.email.ifEmpty { stringResource(R.string.sync_drive) }, color = LocalPalette.current.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        val auto = prefs.syncDownloads == "auto"
-        Picker(stringResource(R.string.sync_download_label), stringResource(if (auto) R.string.sync_download_auto else R.string.sync_download_open)) { close ->
-            DropdownMenuItem(text = { Text(stringResource(R.string.sync_download_open)) }, selected = !auto, onClick = {
-                close()
-                editor.applyHomePreferences(prefs.copy(syncDownloads = "open"))
-            })
-            DropdownMenuItem(text = { Text(stringResource(R.string.sync_download_auto)) }, selected = auto, onClick = {
-                close()
-                editor.applyHomePreferences(prefs.copy(syncDownloads = "auto"))
-                SyncEngine.check()
-            })
-        }
-        Picker(stringResource(R.string.sync_interval), intervalLabel(prefs.syncInterval)) { close ->
-            for (minutes in Preferences.SYNC_INTERVALS) {
-                DropdownMenuItem(text = { Text(intervalLabel(minutes)) }, selected = minutes == prefs.syncInterval, onClick = {
-                    close()
-                    editor.applyHomePreferences(prefs.copy(syncInterval = minutes))
-                })
-            }
-        }
-        SwitchRow(stringResource(R.string.sync_wifi_only), prefs.syncWifiOnly) { editor.applyHomePreferences(prefs.copy(syncWifiOnly = it)) }
-    }
-}
-
-@Composable
-private fun EmptyRow(text: String) {
-    Text(text, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
-}
-
-/** The shares of a table row: the note with its mark, its folder, what is said of it, and its size. */
-private const val NOTE_SHARE = 0.32f
-private const val FOLDER_SHARE = 0.16f
-private const val DETAIL_SHARE = 0.40f
-private const val SIZE_SHARE = 0.12f
-
-/** The column names over a table's rows; [detail] names the third. */
-@Composable
-private fun TableHead(detail: String) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-            HeadCell(stringResource(R.string.sync_col_note), NOTE_SHARE)
-            HeadCell(stringResource(R.string.sync_col_folder), FOLDER_SHARE)
-            HeadCell(detail, DETAIL_SHARE)
-            HeadCell(stringResource(R.string.sync_col_size), SIZE_SHARE, end = true)
-        }
-        Hairline()
-    }
-}
-
-@Composable
-private fun RowScope.HeadCell(text: String, share: Float, end: Boolean = false) {
-    Text(
-        text, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1,
-        textAlign = if (end) TextAlign.End else TextAlign.Start,
-        modifier = Modifier.weight(share).padding(end = if (end) 0.dp else 12.dp),
-    )
-}
-
-/**
- * One row of a table: a mark, the name, the folder, what is said of it and its size, each in its
- * column ([table]), or the folder under the name and the size before what is said when narrow.
- * Without [sized], what is said takes the size's column too, at its end, as a list's actions do.
- */
-@Composable
-private fun TableRow(icon: ImageVector?, tint: Color, path: String, table: Boolean, size: Long = -1L, sized: Boolean = true, detail: @Composable RowScope.() -> Unit) {
+private fun LogRow(e: LogEntry) {
     val palette = LocalPalette.current
-    val context = LocalContext.current
-    val sizeText = if (size >= 0L) Formatter.formatShortFileSize(context, size) else ""
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = if (table) 40.dp else 50.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val mark = @Composable {
-                Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                    if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-            }
-            if (table) {
-                Row(Modifier.weight(NOTE_SHARE).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    mark()
-                    Text(shownName(path), color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Text(shownFolder(path), color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(FOLDER_SHARE).padding(end = 12.dp))
-                if (sized) {
-                    Row(Modifier.weight(DETAIL_SHARE).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically, content = detail)
-                    DetailText(sizeText, end = true, modifier = Modifier.weight(SIZE_SHARE))
-                } else {
-                    Row(Modifier.weight(DETAIL_SHARE + SIZE_SHARE), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, content = detail)
-                }
-            } else {
-                mark()
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(shownName(path), color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(shownFolder(path), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (sizeText.isNotEmpty()) DetailText("$sizeText · ")
-                Row(verticalAlignment = Alignment.CenterVertically, content = detail)
-            }
-        }
-        Hairline()
+    val icon = when (e.kind) {
+        LogKind.UPLOADED -> XnotesIcons.push
+        LogKind.DOWNLOADED -> XnotesIcons.pull
+        LogKind.MOVED_HERE, LogKind.MOVED_THERE -> XnotesIcons.moveToFolder
+        LogKind.TRASHED_HERE, LogKind.DELETED_HERE, LogKind.DELETED_THERE -> XnotesIcons.trash
+        LogKind.ASKED, LogKind.ANSWERED -> XnotesIcons.conflict
+        LogKind.MERGED, LogKind.SYNCED_AGAIN -> XnotesIcons.sync
+        LogKind.IGNORED -> XnotesIcons.thisDevice
     }
-}
-
-@Composable
-private fun DetailText(text: String, color: Color = LocalPalette.current.textDim.toComposeColor(), width: Dp? = null, end: Boolean = width != null, modifier: Modifier = Modifier) {
-    Text(
-        text, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        textAlign = if (end) TextAlign.End else TextAlign.Start,
-        modifier = if (width != null) modifier.width(width) else modifier,
-    )
-}
-
-/** A transfer moving now: how much of it, how fast. */
-@Composable
-private fun TransferRow(t: SyncEngine.Transfer, table: Boolean) {
-    val palette = LocalPalette.current
-    val context = LocalContext.current
-    val accent = palette.accent.toComposeColor()
-    TableRow(XnotesIcons.dot, accent, t.path, table, size = t.total.takeIf { it > 0L } ?: -1L) {
-        val elapsed = SystemClock.elapsedRealtime() - t.since
-        LinearProgressIndicator(progress = { t.fraction }, modifier = Modifier.width(if (table) 72.dp else 56.dp).height(4.dp).clip(CircleShape), color = accent, trackColor = palette.border.toComposeColor())
-        DetailText(percentText((t.fraction * 100).toInt()), palette.text.toComposeColor(), 44.dp)
-        if (elapsed > 600L && t.done > 0L) DetailText(stringResource(R.string.sync_speed, Formatter.formatShortFileSize(context, t.done * 1000L / elapsed)), width = 72.dp)
-    }
-}
-
-/** A transfer this pass will make next. */
-@Composable
-private fun PlannedRow(q: Queued, table: Boolean) {
-    TableRow(XnotesIcons.dot, LocalPalette.current.accent.toComposeColor(), q.path, table, size = q.size) {
-        DetailText(stringResource(R.string.sync_wait_queued))
-    }
-}
-
-/** A note that has not moved yet, either way, with why; a delete says so, with the trash for its mark. */
-@Composable
-private fun WaitingRow(w: Waiting, up: Boolean, status: SyncEngine.Status, prefs: Preferences, table: Boolean) {
-    val why = when {
-        status == SyncEngine.Status.NO_WIFI -> stringResource(R.string.sync_wait_wifi)
-        status == SyncEngine.Status.OFFLINE -> stringResource(R.string.sync_wait_offline)
-        else -> stringResource(
-            when (w.reason) {
-                WaitReason.QUEUED -> R.string.sync_wait_queued
-                WaitReason.OPEN -> R.string.sync_wait_open
-                WaitReason.SAVING -> R.string.sync_wait_saving
-                WaitReason.EXPORTING -> R.string.sync_wait_exporting
-                WaitReason.NEXT_CHECK -> if (prefs.syncInterval <= 0) R.string.sync_wait_sync_now else R.string.sync_wait_next
-            },
-        )
-    }
-    val icon = if (w.delete) XnotesIcons.trash else XnotesIcons.dot
-    val what = if (!w.delete) "" else stringResource(if (up) R.string.sync_wait_delete_there else R.string.sync_wait_trash_here) + " · "
-    TableRow(icon, LocalPalette.current.textDim.toComposeColor(), w.path, table, size = w.size.takeIf { it > 0L } ?: -1L) {
-        DetailText(what + why)
-    }
-}
-
-/** One line of the log: what happened to which note, and its size when it went up. */
-@Composable
-private fun LogRow(e: LogEntry, table: Boolean) {
-    val palette = LocalPalette.current
-    val (icon, tint) = when (e.kind) {
-        LogKind.UPLOADED -> XnotesIcons.push to palette.accent
-        LogKind.DOWNLOADED -> XnotesIcons.pull to palette.accent
-        LogKind.MOVED_HERE, LogKind.MOVED_THERE -> XnotesIcons.moveToFolder to palette.textDim
-        LogKind.TRASHED_HERE, LogKind.DELETED_HERE, LogKind.DELETED_THERE -> XnotesIcons.trash to palette.textDim
-        LogKind.ASKED -> XnotesIcons.conflict to palette.danger
-        LogKind.ANSWERED -> XnotesIcons.conflict to palette.textDim
-        LogKind.MERGED, LogKind.SYNCED_AGAIN -> XnotesIcons.sync to palette.textDim
-        LogKind.IGNORED -> XnotesIcons.thisDevice to palette.textDim
-    }
-    val size = if (e.kind == LogKind.UPLOADED) e.detail.toLongOrNull() ?: -1L else -1L
-    TableRow(icon, tint.toComposeColor(), e.path, table, size = size) {
-        DetailText(if (size >= 0L) stringResource(R.string.sync_log_uploaded) else logText(e))
-    }
+    if (e.path.isEmpty()) PrefRow { PanelText(logText(e), maxLines = 2) }
+    else NoteRow(e.path, icon, if (e.kind == LogKind.ASKED) palette.danger.toComposeColor() else navInk(), said(e.path, logText(e)))
 }
 
 /** What a log line says happened. */
@@ -1124,47 +794,6 @@ private fun logText(e: LogEntry): String {
 }
 
 @Composable
-private fun listTitle(listing: SyncList): String = stringResource(
-    when (listing) {
-        SyncList.SYNCED -> R.string.sync_count_synced
-        SyncList.DRIVE_ONLY -> R.string.sync_count_drive
-        SyncList.IGNORED -> R.string.sync_count_ignored
-    },
-)
-
-@Composable
-private fun listSub(listing: SyncList): String = stringResource(
-    when (listing) {
-        SyncList.SYNCED -> R.string.sync_synced_sub
-        SyncList.DRIVE_ONLY -> R.string.sync_drive_sub
-        SyncList.IGNORED -> R.string.sync_ignored_sub
-    },
-)
-
-/** A note or folder a count lists, with what can be done to it. */
-@Composable
-private fun ListRow(editor: Editor, listing: SyncList, path: String, own: Boolean, table: Boolean, onDelete: (String) -> Unit) {
-    val dim = LocalPalette.current.textDim.toComposeColor()
-    val icon = when (listing) {
-        SyncList.SYNCED -> XnotesIcons.synced
-        SyncList.DRIVE_ONLY -> XnotesIcons.cloud
-        SyncList.IGNORED -> XnotesIcons.thisDevice
-    }
-    TableRow(icon, dim, path, table, sized = false) {
-        val failed = { ok: Boolean -> if (!ok) editor.say(editor.string(R.string.sync_action_failed)) }
-        when (listing) {
-            SyncList.SYNCED -> TextAction(stringResource(R.string.sync_dont_sync)) { SyncEngine.ignore(path, false, true, failed) }
-            SyncList.DRIVE_ONLY -> {
-                TextAction(stringResource(R.string.sync_download)) { SyncEngine.fetch(path) { uri -> if (uri == null) editor.say(editor.string(R.string.sync_fetch_failed)) } }
-                TextAction(stringResource(R.string.delete), danger = true) { onDelete(path) }
-            }
-            // Only a note's own line can be taken out here; a folder's or a pattern's covers it still.
-            SyncList.IGNORED -> if (own) TextAction(stringResource(R.string.sync_do_sync)) { SyncEngine.ignore(path, false, false, failed) }
-        }
-    }
-}
-
-@Composable
 internal fun troubleText(t: SyncEngine.Trouble): String = stringResource(
     when (t) {
         SyncEngine.Trouble.SIGNED_OUT -> R.string.sync_trouble_signed_out
@@ -1178,62 +807,34 @@ internal fun troubleText(t: SyncEngine.Trouble): String = stringResource(
     },
 )
 
-/** A problem that stops sync, in red, with what fixes it. */
+/** What stands in sync's way, over what puts it right. */
 @Composable
-private fun Trouble(t: SyncEngine.Trouble, onConnect: () -> Unit) {
-    Banner(troubleText(t), danger = t != SyncEngine.Trouble.FAILED) {
+private fun Trouble(t: SyncEngine.Trouble) {
+    val context = LocalContext.current
+    Warning(troubleText(t)) {
         when (t) {
-            SyncEngine.Trouble.SIGNED_OUT, SyncEngine.Trouble.NOT_GRANTED -> TextAction(stringResource(R.string.sync_sign_in_again), onClick = onConnect)
-            SyncEngine.Trouble.OTHER_FOLDER -> {
-                TextAction(stringResource(R.string.sync_follow_folder)) { SyncEngine.followRoot() }
-                TextAction(stringResource(R.string.sync_disconnect), danger = true) { SyncEngine.disconnect() }
-            }
-            else -> Unit
+            SyncEngine.Trouble.SIGNED_OUT, SyncEngine.Trouble.NOT_GRANTED -> listOf(actionItem(stringResource(R.string.sync_sign_in_again)) { connect(context) })
+            SyncEngine.Trouble.OTHER_FOLDER -> listOf(actionItem(stringResource(R.string.sync_follow_folder)) { SyncEngine.followRoot() })
+            else -> emptyList()
         }
     }
 }
 
-/** A note with a question waiting: what happened to it, and the answers. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A card with a warning in it and the rows that answer it. */
 @Composable
-private fun QuestionRow(editor: Editor, r: SyncRecord, table: Boolean) {
+private fun Warning(text: String, actions: @Composable () -> List<PrefItem> = { emptyList() }) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.conflict, null, tint = palette.danger.toComposeColor(), modifier = Modifier.size(16.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(shownName(r.path), color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(shownFolder(r.path) + " · " + questionTitle(r), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (table) Row { Answers(editor, r) }
+    PanelCard(padding = PaddingValues(0.dp)) {
+        Row(Modifier.padding(start = 16.dp, end = ROW_IN, top = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(XnotesIcons.alert, null, tint = palette.danger.toComposeColor(), modifier = Modifier.size(24.dp))
+            PanelText(text, size = 16f, maxLines = Int.MAX_VALUE)
         }
-        if (!table) FlowRow(Modifier.padding(start = 26.dp, bottom = 6.dp)) { Answers(editor, r) }
-        Hairline()
+        for (a in actions()) {
+            CardDivider(ROW_IN)
+            a.row()
+        }
     }
-}
-
-@Composable
-private fun Answers(editor: Editor, r: SyncRecord) {
-    when (r.question) {
-        Question.CONFLICT -> {
-            TextAction(stringResource(R.string.sync_mine)) { answer(editor, r.path, Answer.MINE) }
-            TextAction(stringResource(R.string.sync_theirs)) { answer(editor, r.path, Answer.THEIRS) }
-            TextAction(stringResource(R.string.sync_both)) { answer(editor, r.path, Answer.BOTH) }
-            TextAction(stringResource(R.string.sync_compare)) { editor.compareSync(r.path) }
-        }
-        Question.DELETED_THERE -> {
-            TextAction(stringResource(R.string.sync_keep)) { answer(editor, r.path, Answer.KEEP) }
-            TextAction(stringResource(R.string.delete), danger = true) { answer(editor, r.path, Answer.DELETE) }
-        }
-        Question.EDITED_THERE -> {
-            TextAction(stringResource(R.string.sync_keep_theirs)) { answer(editor, r.path, Answer.KEEP) }
-            TextAction(stringResource(R.string.delete), danger = true) { answer(editor, r.path, Answer.DELETE) }
-        }
-        null -> Unit
-    }
+    Spacer(Modifier.height(DRIVE_GAP))
 }
 
 @Composable
@@ -1315,52 +916,7 @@ internal fun DeleteFromDriveDialog(editor: Editor, path: String, onDone: () -> U
     )
 }
 
-// --- pieces ---
-
-/** A message over the lists, outlined in red when it needs the user, with its actions at its end. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Banner(text: String, danger: Boolean, actions: (@Composable () -> Unit)? = null) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val edge = if (danger) palette.danger.toComposeColor() else palette.border.toComposeColor()
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Column(
-            Modifier.fillMaxWidth().clip(shape).border(1.dp, edge, shape).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(XnotesIcons.alert, null, tint = if (danger) edge else palette.textDim.toComposeColor(), modifier = Modifier.padding(top = 1.dp).size(16.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(text, color = palette.text.toComposeColor(), fontSize = 13.sp, lineHeight = 19.sp)
-            }
-            if (actions != null) FlowRow(Modifier.padding(start = 18.dp)) { actions() }
-        }
-    }
-}
-
-/** A text button in the accent, or red when [danger]. */
-@Composable
-private fun TextAction(label: String, danger: Boolean = false, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Text(
-        label,
-        color = (if (danger) palette.danger else palette.accent).toComposeColor(),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
-        maxLines = 1,
-        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
-    )
-}
-
-/** A second way to go on: [label] after its [icon]. */
-@Composable
-private fun OutlineButton(icon: ImageVector?, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    RowButton(enabled = enabled, onClick = onClick) { ink ->
-        if (icon != null) Icon(icon, null, tint = if (enabled) LocalPalette.current.accent.toComposeColor() else ink, modifier = Modifier.size(16.dp))
-        Text(label, color = ink, fontSize = 13.sp, maxLines = 1)
-    }
-}
+// --- marks ---
 
 /** The colour a sync mark is drawn in. */
 @Composable

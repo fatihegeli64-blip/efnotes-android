@@ -362,7 +362,7 @@ private fun BackstageContent(
         if (trash) Box(Modifier.fillMaxSize().efnotesDesk(palette).solid().padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp)) {
             CompositionLocalProvider(LocalOnDesk provides true) { TrashPane(editor, { drawerOpen = true }) { selectView(BackstageView.HOME) } }
         }
-        LibraryWindows(editor, view, selectView, onImportCodeTheme, onImportFont, onBackup)
+        LibraryWindows(editor, view, selectView, onImportCodeTheme, onImportFont, onBackup, calls.pickRoot)
         if (drawerOpen) {
             Box(
                 Modifier.fillMaxSize().background(palette.materialColors.scrim.toComposeColor().copy(alpha = 0.26f))
@@ -401,7 +401,7 @@ private fun BackstageMain(
     }
 }
 
-/** Efnotes: Settings, Cloud and About, each in a window over the library while [view] is on it. */
+/** Efnotes: the settings in a window over the library while [view] is on them, opened at the page it names. */
 @Composable
 private fun LibraryWindows(
     editor: Editor,
@@ -410,6 +410,7 @@ private fun LibraryWindows(
     onImportCodeTheme: () -> Unit,
     onImportFont: () -> Unit,
     onBackup: (Boolean) -> Unit,
+    onPickRoot: () -> Unit,
 ) {
     val close = { onSelectView(BackstageView.HOME) }
     // What was put back or brought in from a window stands in the library behind it.
@@ -419,12 +420,12 @@ private fun LibraryWindows(
         before[0] = view
     }
     FloatWindow(view != BackstageView.HOME && view != BackstageView.TRASH, close) {
-        when (view) {
-            BackstageView.HOME, BackstageView.TRASH -> Unit
-            BackstageView.PREFERENCES -> PreferencesPane(editor, close, onImportCodeTheme, onImportFont, onBackup, onOpenSync = { onSelectView(BackstageView.SYNC) })
-            BackstageView.SYNC -> SyncPane(editor, close, live = !editor.homeCovered)
-            BackstageView.ABOUT -> AboutPane(close)
+        val start = when (view) {
+            BackstageView.SYNC -> PrefCategory.SYNC
+            BackstageView.ABOUT -> PrefCategory.ABOUT
+            else -> null
         }
+        PreferencesPane(editor, close, onImportCodeTheme, onImportFont, onBackup, onPickRoot, live = !editor.homeCovered, start = start)
     }
 }
 

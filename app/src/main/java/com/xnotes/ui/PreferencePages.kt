@@ -1,87 +1,79 @@
 package com.xnotes.ui
 
 import android.os.Build
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import com.xnotes.ui.icons.XnotesIcons
 import androidx.compose.runtime.Composable
-import com.xnotes.platform.sync.SyncEngine
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import com.xnotes.core.tools.ToolbarItem
-import com.xnotes.core.tools.ToolbarLayout
-import com.xnotes.settings.ToolbarLook
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.toComposeColor
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.model.Orientation
 import com.xnotes.core.model.PageSize
+import com.xnotes.core.model.PageTemplates
+import com.xnotes.core.model.withTemplate
+import com.xnotes.core.tabs.TabBudget
+import com.xnotes.core.tools.ToolbarLayout
 import com.xnotes.core.util.NameTemplate
-import com.xnotes.settings.SwatchRole
-import com.xnotes.core.model.Rgba
+import com.xnotes.platform.FontCatalog
+import com.xnotes.platform.TemplateLibrary
+import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.CornerStyle
 import com.xnotes.settings.Desk
 import com.xnotes.settings.ExplorerLayout
-import com.xnotes.core.tools.InkPalette
 import com.xnotes.settings.Preferences
-import com.xnotes.settings.Settings
+import com.xnotes.settings.SwatchRole
+import com.xnotes.settings.ToolbarLook
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.settings.ToolbarSize
+import com.xnotes.ui.glass.glass
+import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.toComposeColor
+import java.time.DayOfWeek
+import java.time.LocalTime
+import java.time.Month
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /*
- * What each Preferences page holds. A page is a list of groups, each a card of rows, so the pane
- * can draw it whole or pull single rows out for search.
+ * What each page of the settings holds. A page is a list of groups, each a card of rows, so the pane can draw it
+ * whole or pull single rows out for the search.
  */
 
 /** [c]'s cards. */
@@ -95,12 +87,19 @@ internal fun prefGroups(s: PrefsState, c: PrefCategory): List<PrefGroup> = when 
     PrefCategory.NEW_NOTES -> newNotesGroups(s)
     PrefCategory.TEXT -> textGroups(s)
     PrefCategory.HOME -> homeGroups(s)
-    PrefCategory.SYNC -> syncGroups(s)
+    PrefCategory.SYNC -> driveGroups(s)
     PrefCategory.DEVICE -> deviceGroups(s)
+    PrefCategory.ABOUT -> aboutGroups(s)
 }
 
-/** What a page's Reset puts back: the defaults of what it holds. Device has a card of its own for it, beside the one for everything. */
-internal fun pageReset(s: PrefsState, c: PrefCategory): (() -> Unit)? = if (c == PrefCategory.DEVICE) null else ({ resetPage(s, c) })
+/**
+ * What a page's Reset puts back: the defaults of what it holds. Device has a card of its own for it, beside the
+ * one for everything; where the library and its files are concerned the word would say more than it does.
+ */
+internal fun pageReset(s: PrefsState, c: PrefCategory): (() -> Unit)? = when (c) {
+    PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.DEVICE, PrefCategory.ABOUT -> null
+    else -> ({ resetPage(s, c) })
+}
 
 /** A page a row opens. */
 @Composable
@@ -108,8 +107,10 @@ internal fun SubPage(s: PrefsState, sub: PrefSub, onBack: () -> Unit) {
     when (sub) {
         PrefSub.NOTE_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = false, onBack)
         PrefSub.CANVAS_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = true, onBack)
+        PrefSub.PAPER -> PaperPage(s.editor, onBack)
         PrefSub.PRIVACY -> PrivacyPage(onBack)
         PrefSub.LICENCES -> LicencesPage(onBack)
+        else -> DriveSubPage(s, sub, onBack)
     }
 }
 
@@ -132,10 +133,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 glassIntensity = d.glassIntensity,
             ),
         )
-        PrefCategory.TOOLBAR -> {
-            s.updateHome(p.copy(toolbarLook = d.toolbarLook))
-            s.editor.applyToolbarColorCount(Settings().toolbarColorCount)
-        }
+        PrefCategory.TOOLBAR -> s.updateHome(p.copy(toolbarLook = d.toolbarLook))
         PrefCategory.PEN -> s.update(
             p.copy(
                 penButtonTool = d.penButtonTool,
@@ -189,26 +187,6 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
             s.editor.setSlashCommandsPref(d.slashCommands)
             s.update(s.editor.preferences.copy(defaultCodeLanguage = d.defaultCodeLanguage))
         }
-        PrefCategory.HOME -> s.updateHome(
-            p.copy(
-                homeOpensTo = d.homeOpensTo,
-                sidebarRecent = d.sidebarRecent,
-                sidebarPinned = d.sidebarPinned,
-                sidebarTrash = d.sidebarTrash,
-                sidebarSync = d.sidebarSync,
-                switcherLayouts = d.switcherLayouts,
-                tapPreviews = d.tapPreviews,
-                dateStyle = d.dateStyle,
-                showFolderCounts = d.showFolderCounts,
-                showExtensions = d.showExtensions,
-                trashDays = d.trashDays,
-                importPdfAs = d.importPdfAs,
-                pdfHeadingBookmarks = d.pdfHeadingBookmarks,
-            ),
-        )
-        PrefCategory.SYNC -> s.updateHome(
-            p.copy(syncDownloads = d.syncDownloads, syncInterval = d.syncInterval, syncWifiOnly = d.syncWifiOnly),
-        )
         PrefCategory.DEVICE -> s.update(
             p.copy(
                 cacheMemoryMb = d.cacheMemoryMb,
@@ -216,6 +194,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 disableFrontBuffering = d.disableFrontBuffering,
             ),
         )
+        PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.ABOUT -> Unit
     }
 }
 
@@ -227,6 +206,13 @@ private fun resetEverything(s: PrefsState) {
     e.setSlashCommandsPref(d.slashCommands)
     s.updateAll(d.copy(codeThemePath = e.preferences.codeThemePath, codeThemeName = e.preferences.codeThemeName))
 }
+
+/** Asks before [what] is put back to its defaults. */
+@Composable
+private fun AskReset(title: String, text: String, onDismiss: () -> Unit, onReset: () -> Unit) = SheetDialog(
+    title = title, onDismiss = onDismiss, text = text,
+    foot = { ConfirmButtons(stringResource(R.string.reset), onDismiss, ButtonKind.DESTROY) { onDismiss(); onReset() } },
+)
 
 // Appearance
 
@@ -245,11 +231,8 @@ private fun deskName(desk: Desk): Int = when (desk) {
     Desk.NIGHT -> R.string.look_desk_night
 }
 
-/** The space between the cards of a page meant to be seen whole. */
-private val CLOSE_CARDS = 8.dp
-
-/** The air within such a card. */
-private val CLOSE_CARD = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
+/** The air between two lines of desks. */
+private val DESK_LINES = 12.dp
 
 @Composable
 private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
@@ -257,91 +240,57 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     val modes = listOf("light" to R.string.look_mode_light, "dark" to R.string.look_mode_dark, "oled" to R.string.look_mode_black, "system" to R.string.look_mode_auto)
         .map { (id, name) -> id to stringResource(name) }
     val desks = Desk.entries.map { it to stringResource(deskName(it)) }
-    val corners = listOf(
-        Triple(CornerStyle.SHARP, stringResource(R.string.corners_sharp), 0.dp),
-        Triple(CornerStyle.ROUNDED, stringResource(R.string.corners_rounded), 6.dp),
-        Triple(CornerStyle.SOFT, stringResource(R.string.corners_soft), 14.dp),
-    )
+    val corners = listOf(CornerStyle.SHARP to R.string.corners_sharp, CornerStyle.ROUNDED to R.string.corners_rounded, CornerStyle.SOFT to R.string.corners_soft)
+        .map { (id, name) -> id to stringResource(name) }
     val colour = stringResource(R.string.look_theme_colour)
-    val mode = stringResource(R.string.look_mode)
     val desk = stringResource(R.string.look_desk)
-    val corner = stringResource(R.string.pref_corners)
-    @Composable
-    fun modeChoice() = PictureSegments(modes.map { it.second }, modes.indexOfFirst { it.first == p.uiAppearance }, { s.update(p.copy(uiAppearance = modes[it].first)) }) { i, ink ->
-        when (modes[i].first) {
-            "light" -> Icon(XnotesIcons.sun, null, tint = ink, modifier = Modifier.size(17.dp))
-            "dark" -> Icon(XnotesIcons.moon, null, tint = ink, modifier = Modifier.size(17.dp))
-            "oled" -> Dot(ink, 14.dp)
-            else -> Icon(XnotesIcons.contrast, null, tint = ink, modifier = Modifier.size(17.dp))
-        }
-    }
-    @Composable
-    fun deskChoice() = Later(2, deskTileHeight() * 2 + 8.dp) {
-        TileGrid(desks.size, 4, gap = 8.dp) { i, m ->
-            val (id, name) = desks[i]
-            DeskTile(id, name, p.deskStyle == id, m) { s.update(p.copy(deskStyle = id)) }
-        }
-    }
-    @Composable
-    fun cornerChoice() = PictureSegments(corners.map { it.second }, corners.indexOfFirst { it.first == p.cornerStyle }, { s.updateHome(p.copy(cornerStyle = corners[it].first)) }) { i, ink ->
-        CornerPicture(corners[i].third, ink)
-    }
     // Below Android 12 nothing can blur behind the chrome, so glass is not offered there.
-    val glass = if (Build.VERSION.SDK_INT >= 31) glassItem(p) { s.updateHome(it) } else null
+    val glass = Build.VERSION.SDK_INT >= 31
     return listOf(
-        PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true, body = { LookPreview(p) }),
-        PrefGroup(listOf(blockItem(colour, words = stringResource(R.string.pref_theme)) { ThemeColours(p, s::update) }), top = CLOSE_CARDS) {
-            Column(Modifier.padding(CLOSE_CARD)) {
-                CardLabel(colour, end = themeColourName(p))
-                ThemeColours(p, s::update)
-            }
-        },
-        PrefGroup(listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskChoice() }), top = CLOSE_CARDS) {
-            Column(Modifier.padding(CLOSE_CARD)) {
-                CardLabel(desk)
-                deskChoice()
-            }
-        },
-        PrefGroup(listOf(blockItem(mode, words = modes.joinToString(" ") { it.second } + " OLED") { modeChoice() }), top = CLOSE_CARDS) {
-            Column(Modifier.padding(CLOSE_CARD)) {
-                CardLabel(mode)
-                modeChoice()
-            }
-        },
-        PrefGroup(listOfNotNull(blockItem(corner, words = corners.joinToString(" ") { it.second }) { cornerChoice() }, glass), top = CLOSE_CARDS) {
-            Column(Modifier.padding(CLOSE_CARD)) {
-                CardLabel(corner)
-                cornerChoice()
-            }
-            glass?.row?.invoke()
-        },
+        PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true),
+        PrefGroup(
+            listOf(
+                PrefItem(colour, words = stringResource(R.string.pref_theme)) {
+                    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 13.dp, bottom = 9.dp)) {
+                        Row(Modifier.padding(horizontal = ROW_IN - 12.dp).padding(bottom = 7.dp)) {
+                            PrefLabel(colour, Modifier.weight(1f))
+                            PrefValue(themeColourName(p))
+                        }
+                        ThemeColours(p, s::update)
+                    }
+                },
+            ),
+        ),
+        PrefGroup(
+            listOf(
+                PrefItem(desk, words = desks.joinToString(" ") { it.second }) {
+                    Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 14.dp).selectableGroup()) {
+                        Later(2, deskTileHeight() * 2 + DESK_LINES) {
+                            TileGrid(desks.size, 4, gap = 8.dp, rowGap = DESK_LINES) { i, m ->
+                                val (id, name) = desks[i]
+                                DeskTile(id, name, p.deskStyle == id, m) { s.update(p.copy(deskStyle = id)) }
+                            }
+                        }
+                    }
+                },
+            ),
+            caption = desk,
+        ),
+        PrefGroup(
+            buildList {
+                add(choiceItem(stringResource(R.string.look_mode), modes, p.uiAppearance, about = "OLED") { s.update(p.copy(uiAppearance = it)) })
+                add(choiceItem(stringResource(R.string.pref_corners), corners, p.cornerStyle) { s.updateHome(p.copy(cornerStyle = it)) })
+                if (glass) add(switchItem(stringResource(R.string.pref_glass), p.liquidGlass) { s.updateHome(p.copy(liquidGlass = it)) })
+                if (glass && p.liquidGlass) add(glassStrength(p) { s.updateHome(it) })
+            },
+            foot = if (glass && p.liquidGlass && Build.VERSION.SDK_INT < 33) stringResource(R.string.glass_blur_only) else null,
+        ),
     )
 }
 
-private val SEGMENT_HIGH = 40.dp
-
-/** A few short answers side by side, each a [picture] in the ink it is given beside its name; a narrow page leaves the pictures out. */
+/** How clear or tinted the glass is: one sweep from the one to the other, as iOS has it, held at Default near the middle. */
 @Composable
-private fun PictureSegments(names: List<String>, selected: Int, onSelect: (Int) -> Unit, picture: @Composable (index: Int, ink: Color) -> Unit) {
-    val palette = LocalPalette.current
-    val narrow = LocalPrefNarrow.current
-    Later(3, SEGMENT_HIGH + 6.dp) {
-        PanelSegmented(names.size, selected, onSelect, height = SEGMENT_HIGH) { i, on ->
-            val ink = (if (on) palette.accent else palette.textDim).toComposeColor()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!narrow) picture(i, ink)
-                Text(names[i], color = ink, fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-/** Liquid glass on one row: whether the bar and the menus are glass, and, while they are, how clear or tinted. */
-@Composable
-private fun glassItem(p: Preferences, update: (Preferences) -> Unit): PrefItem {
-    val title = stringResource(R.string.pref_glass)
-    val desc = stringResource(R.string.pref_glass_desc)
-    val strength = stringResource(R.string.pref_intensity)
+private fun glassStrength(p: Preferences, update: (Preferences) -> Unit): PrefItem {
     val name = stringResource(
         when {
             p.glassIntensity == Preferences.GLASS_DEFAULT -> R.string.glass_default
@@ -349,31 +298,9 @@ private fun glassItem(p: Preferences, update: (Preferences) -> Unit): PrefItem {
             else -> R.string.glass_more_tinted
         },
     )
-    return PrefItem(title, desc, words = strength) {
-        val palette = LocalPalette.current
-        val dim = palette.textDim.toComposeColor()
-        PrefRow(onClick = { update(p.copy(liquidGlass = !p.liquidGlass)) }, checked = p.liquidGlass) {
-            PrefLabel(title, desc, stringResource(R.string.pref_glass_info), modifier = Modifier.weight(1f))
-            RowSwitch(p.liquidGlass)
-        }
-        if (p.liquidGlass) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.glass_clear), color = dim, fontSize = 12.sp, maxLines = 1)
-                Slider(
-                    value = p.glassIntensity.toFloat(),
-                    onValueChange = { v ->
-                        // One sweep from more clear to more tinted, as iOS has it, held at Default near the middle.
-                        val at = Math.round(v)
-                        update(p.copy(glassIntensity = if (kotlin.math.abs(at - Preferences.GLASS_DEFAULT) <= GLASS_DETENT) Preferences.GLASS_DEFAULT else at))
-                    },
-                    valueRange = 0f..100f,
-                    modifier = Modifier.weight(1f).height(36.dp).semanticsLabel(strength),
-                )
-                Text(stringResource(R.string.glass_tinted), color = dim, fontSize = 12.sp, maxLines = 1)
-                Text(name, color = palette.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(92.dp))
-            }
-            if (Build.VERSION.SDK_INT < 33) Text(stringResource(R.string.glass_blur_only), color = dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
-        }
+    return sliderItem(stringResource(R.string.pref_intensity), name, p.glassIntensity.toFloat(), 0f..100f) { v ->
+        val at = Math.round(v)
+        update(p.copy(glassIntensity = if (kotlin.math.abs(at - Preferences.GLASS_DEFAULT) <= GLASS_DETENT) Preferences.GLASS_DEFAULT else at))
     }
 }
 
@@ -383,9 +310,9 @@ private fun glassItem(p: Preferences, update: (Preferences) -> Unit): PrefItem {
 private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val e = s.editor
-    // The look, like the colour count, is one setting for both bars.
+    // The look is one setting for both bars.
     val look = p.toolbarLook
-    val styles = listOf(false to stringResource(R.string.toolbar_docked), true to stringResource(R.string.toolbar_floating))
+    val styles = listOf(true to stringResource(R.string.toolbar_floating), false to stringResource(R.string.toolbar_docked))
     val positions = listOf(
         ToolbarPosition.TOP to stringResource(R.string.edge_top),
         ToolbarPosition.BOTTOM to stringResource(R.string.edge_bottom),
@@ -398,90 +325,42 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
         ToolbarSize.COMFORTABLE to stringResource(R.string.toolbar_size_comfortable),
     )
     val setLook = { l: ToolbarLook -> s.updateHome(p.copy(toolbarLook = l)) }
-    val style = stringResource(R.string.pref_toolbar_style)
     val place = stringResource(R.string.pref_toolbar_position)
-    val size = stringResource(R.string.pref_toolbar_size)
-    val styleInfo = stringResource(R.string.pref_toolbar_style_desc)
-    val placeInfo = stringResource(R.string.pref_toolbar_position_info)
-    fun tools(l: ToolbarLayout) = l.sections.flatMap { sec -> sec.visibleEntries.map { it.item } }
-    val sizeItem = segmentItem(size, sizes, look.size, width = 330.dp) { setLook(look.copy(size = it)) }
-    // How many colours a bar shows only matters on a bar that shows them: the notes' keeps them in the pen menu unless asked for.
-    val noteColours = ToolbarItem.COLORS in tools(e.toolbarLayout)
-    val countItem = if (!noteColours && ToolbarItem.COLORS !in tools(e.canvasToolbarLayout)) null else sliderItem(
-        stringResource(if (noteColours) R.string.pref_toolbar_colours else R.string.pref_toolbar_colours_canvas),
-        "${e.toolbarColorCount}",
-        e.toolbarColorCount.toFloat(),
-        1f..InkPalette.MAX_SWATCHES.toFloat(),
-        steps = InkPalette.MAX_SWATCHES - 2,
-    ) { e.applyToolbarColorCount(Math.round(it)) }
+    @Composable
+    fun tools(l: ToolbarLayout) = l.sections.sumOf { it.visibleEntries.size }.let { pluralStringResource(R.plurals.pref_tools, it, it) }
     return listOf(
         PrefGroup(
-            listOfNotNull(
-                choiceItem(style, styles, look.floating, styleInfo) { setLook(look.copy(floating = it)) },
-                choiceItem(place, positions, look.position, info = placeInfo) { setLook(look.copy(position = it)) },
-                sizeItem,
-                countItem,
+            listOf(
+                segmentItem(stringResource(R.string.pref_toolbar_style), styles, look.floating) { setLook(look.copy(floating = it)) },
+                choiceItem(stringResource(R.string.pref_toolbar_size), sizes, look.size) { setLook(look.copy(size = it)) },
             ),
-            // The page shows the bar as it will stand, over a picture of every choice.
-            body = {
-                ToolbarPreview(look, if (noteColours) e.toolbarColors.take(e.toolbarColorCount).map { it.toComposeColor() } else emptyList())
-                val narrow = LocalPrefNarrow.current
-                @Composable
-                fun stylePart(m: Modifier) = Column(m) {
-                    CardLabel(style, info = styleInfo)
-                    TileGrid(2, 2) { i, tile ->
-                        val floating = i == 0
-                        PictureTile(styles.first { it.first == floating }.second, look.floating == floating, tile, onClick = { setLook(look.copy(floating = floating)) }) { BarEdgePicture(ToolbarPosition.TOP, docked = !floating) }
-                    }
-                }
-                @Composable
-                fun placePart(m: Modifier) = Column(m) {
-                    CardLabel(place, info = placeInfo)
-                    TileGrid(positions.size, positions.size) { i, tile ->
-                        val (edge, name) = positions[i]
-                        PictureTile(name, look.position == edge, tile, onClick = { setLook(look.copy(position = edge)) }) { BarEdgePicture(edge) }
-                    }
-                }
-                Part(1) {
-                    if (narrow) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        stylePart(Modifier.fillMaxWidth())
-                        placePart(Modifier.fillMaxWidth())
-                    } else Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                        stylePart(Modifier.weight(1f))
-                        placePart(Modifier.weight(2f))
-                    }
-                }
-                Part(2) {
-                    CardDivider()
-                    sizeItem.row()
-                    if (countItem != null) {
-                        CardDivider()
-                        countItem.row()
-                    }
-                }
-            },
         ),
         PrefGroup(
             listOf(
-                navItem(
-                    stringResource(R.string.pref_note_toolbar), toolbarSummary(e.toolbarLayout), XnotesIcons.notebook,
-                    trailing = { if (!LocalPrefNarrow.current) ToolStrip(tools(e.toolbarLayout)) },
-                ) { s.open(PrefCategory.TOOLBAR, PrefSub.NOTE_TOOLBAR) },
-                navItem(
-                    stringResource(R.string.pref_canvas_toolbar), toolbarSummary(e.canvasToolbarLayout), XnotesIcons.canvas,
-                    trailing = { if (!LocalPrefNarrow.current) ToolStrip(tools(e.canvasToolbarLayout)) },
-                ) { s.open(PrefCategory.TOOLBAR, PrefSub.CANVAS_TOOLBAR) },
+                PrefItem(place, words = positions.joinToString(" ") { it.second }) {
+                    TileGrid(positions.size, positions.size, Modifier.padding(horizontal = 6.dp, vertical = 14.dp).selectableGroup(), gap = 0.dp) { i, m ->
+                        val (edge, name) = positions[i]
+                        PictureChoice(name, look.position == edge, m, height = 114.dp, onClick = { setLook(look.copy(position = edge)) }) { EdgePicture(edge) }
+                    }
+                },
+            ),
+            caption = place,
+        ),
+        PrefGroup(
+            listOf(
+                navItem(stringResource(R.string.pref_note_toolbar), tools(e.toolbarLayout)) { s.open(PrefCategory.TOOLBAR, PrefSub.NOTE_TOOLBAR) },
+                navItem(stringResource(R.string.pref_canvas_toolbar), tools(e.canvasToolbarLayout)) { s.open(PrefCategory.TOOLBAR, PrefSub.CANVAS_TOOLBAR) },
             ),
             caption = stringResource(R.string.pref_arrange_tools),
-            part = 3,
         ),
     )
 }
 
-// Pen and stylus
+// Pen
 
 /** What a side button can arm while held. */
 private val penButtonOptions = listOf("eraser" to R.string.tool_eraser, "pan" to R.string.tool_pan, "select" to R.string.tool_select, "none" to R.string.none)
+
 /** What a click, a tap of fingers or a double-tap can run. */
 private val tapGestureOptions = listOf(
     "none" to R.string.none,
@@ -495,20 +374,6 @@ private val tapGestureOptions = listOf(
     "debug" to R.string.tap_debug,
 )
 
-/** The icon a held or tapped choice is led by; None has none. */
-private fun gestureIcon(id: String): ImageVector? = when (id) {
-    "eraser", "toggle_eraser" -> XnotesIcons.eraser
-    "pan", "toggle_pan" -> XnotesIcons.pan
-    "select" -> XnotesIcons.select
-    "undo" -> XnotesIcons.undo
-    "redo" -> XnotesIcons.redo
-    "toggle_lasso" -> XnotesIcons.lasso
-    "toggle_previous" -> XnotesIcons.restore
-    "hide_tabs" -> XnotesIcons.tabs
-    "debug" -> XnotesIcons.bug
-    else -> null
-}
-
 @Composable
 private fun penGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
@@ -516,65 +381,43 @@ private fun penGroups(s: PrefsState): List<PrefGroup> {
     val clicks = tapGestureOptions.map { (id, res) -> id to stringResource(res) }
     val held = stringResource(R.string.pref_while_held)
     val clicked = stringResource(R.string.pref_on_a_click)
-    @Composable
-    fun hold(first: Boolean, m: Modifier = Modifier.width(prefFieldWidth())) = (if (first) p.penButtonTool else p.penButton2Tool).let { now ->
-        ChoiceField(holds, now, m, icon = gestureIcon(now)) { s.update(if (first) p.copy(penButtonTool = it) else p.copy(penButton2Tool = it)) }
-    }
-    @Composable
-    fun click(first: Boolean, m: Modifier = Modifier.width(prefFieldWidth())) = (if (first) p.stylusButtonTap else p.stylusButton2Tap).let { now ->
-        ChoiceField(clicks, now, m, icon = gestureIcon(now)) { s.update(if (first) p.copy(stylusButtonTap = it) else p.copy(stylusButton2Tap = it)) }
-    }
-    // Each side button arms a tool while held, and runs an action on a click of it.
-    val names = listOf(stringResource(R.string.pref_side_button_1), stringResource(R.string.pref_side_button_2))
-    val buttons = listOf(true, false).mapIndexed { i, first -> pairItem(names[i], words = "$held $clicked", first = { hold(first) }, second = { click(first) }) }
-    // Only the eraser and pan work from a hover, so the switch shows once a button holds one.
-    val hover = if (listOf(p.penButtonTool, p.penButton2Tool).any { it == "eraser" || it == "pan" }) {
-        switchItem(stringResource(R.string.pref_hover), p.penButtonHover, stringResource(R.string.pref_hover_desc), stringResource(R.string.pref_hover_info), XnotesIcons.penHover) {
-            s.update(p.copy(penButtonHover = it))
-        }
-    } else null
-    return listOf(
-        PrefGroup(
-            buttons + listOfNotNull(hover),
-            caption = stringResource(R.string.pref_side_buttons),
-            head = { TableHead(held, clicked) },
-            body = {
-                val accent = LocalPalette.current.accent.toComposeColor()
-                val second = accent.copy(alpha = 0.55f).compositeOver(cardFill())
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) { StylusPicture(second) }
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                    @Composable
-                    fun button(n: Int, m: Modifier) = Column(m.clip(MaterialTheme.shapes.medium).background(panelColors().well).padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            NumberDot(n, if (n == 1) accent else second)
-                            Text(names[n - 1], color = LocalPalette.current.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        }
-                        FieldCaption(held, top = 12.dp)
-                        hold(n == 1, Modifier.fillMaxWidth())
-                        FieldCaption(clicked, top = 12.dp)
-                        click(n == 1, Modifier.fillMaxWidth())
-                    }
-                    SideBySide(a = { button(1, it) }, b = { button(2, it) })
-                }
-                if (hover != null) {
-                    CardDivider()
-                    hover.row()
-                }
-            },
-        ),
-        PrefGroup(
-            listOf(
-                choiceItem(stringResource(R.string.pref_stylus_double_tap), clicks, p.stylusDoubleTap, stringResource(R.string.pref_double_tap_desc), icon = XnotesIcons.stylus, lead = gestureIcon(p.stylusDoubleTap)) {
-                    s.update(p.copy(stylusDoubleTap = it))
-                },
-                switchItem(
-                    stringResource(R.string.pref_snap_shapes), p.detectShapes, stringResource(R.string.pref_snap_shapes_desc), icon = XnotesIcons.shape,
-                    picture = { if (!LocalPrefNarrow.current) SnapPicture() },
-                ) { s.update(p.copy(detectShapes = it)) },
+    val first = stringResource(R.string.pref_side_button_1)
+    val second = stringResource(R.string.pref_side_button_2)
+    return buildList {
+        add(PrefGroup(listOf(PrefItem("", searchable = false) { StylusPicture() }), bare = true))
+        // Each side button arms a tool while held, and runs an action on a click of it.
+        add(
+            PrefGroup(
+                listOf(
+                    choiceItem(held, holds, p.penButtonTool, about = first) { s.update(p.copy(penButtonTool = it)) },
+                    choiceItem(clicked, clicks, p.stylusButtonTap, about = first) { s.update(p.copy(stylusButtonTap = it)) },
+                ),
+                caption = first,
             ),
-            caption = stringResource(R.string.pref_pen_tip),
-        ),
-    )
+        )
+        add(
+            PrefGroup(
+                listOf(
+                    choiceItem(held, holds, p.penButton2Tool, about = second) { s.update(p.copy(penButton2Tool = it)) },
+                    choiceItem(clicked, clicks, p.stylusButton2Tap, about = second) { s.update(p.copy(stylusButton2Tap = it)) },
+                ),
+                caption = second,
+            ),
+        )
+        // Only the eraser and pan work from a hover, so the switch shows once a button holds one.
+        if (listOf(p.penButtonTool, p.penButton2Tool).any { it == "eraser" || it == "pan" }) add(
+            PrefGroup(listOf(switchItem(stringResource(R.string.pref_hover), p.penButtonHover) { s.update(p.copy(penButtonHover = it)) })),
+        )
+        add(
+            PrefGroup(
+                listOf(
+                    choiceItem(stringResource(R.string.pref_stylus_double_tap), clicks, p.stylusDoubleTap) { s.update(p.copy(stylusDoubleTap = it)) },
+                    switchItem(stringResource(R.string.pref_snap_shapes), p.detectShapes) { s.update(p.copy(detectShapes = it)) },
+                ),
+                caption = stringResource(R.string.pref_pen_tip),
+            ),
+        )
+    }
 }
 
 // Touch and keys
@@ -583,68 +426,35 @@ private fun penGroups(s: PrefsState): List<PrefGroup> {
 private fun touchGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val taps = tapGestureOptions.map { (id, res) -> id to stringResource(res) }
-    val pans = listOf(
-        "single" to stringResource(R.string.pref_pan_one),
-        "double" to stringResource(R.string.pref_pan_two),
-        "none" to stringResource(R.string.off),
-    )
-    // The page names the fingers on their pictures; search has only the row to say it in.
-    val names = listOf(stringResource(R.string.pref_two_finger_tap), stringResource(R.string.pref_three_finger_tap), stringResource(R.string.pref_four_finger_tap))
-    val fingers = listOf(stringResource(R.string.pref_fingers_2), stringResource(R.string.pref_fingers_3), stringResource(R.string.pref_fingers_4))
-    val now = listOf(p.twoFingerTap, p.threeFingerTap, p.fourFingerTap)
-    fun set(i: Int, id: String) = s.update(when (i) { 0 -> p.copy(twoFingerTap = id); 1 -> p.copy(threeFingerTap = id); else -> p.copy(fourFingerTap = id) })
+    val pans = listOf("single" to R.string.pref_pan_one, "double" to R.string.pref_pan_two, "none" to R.string.off).map { (id, res) -> id to stringResource(res) }
+    val shortcuts = stringResource(R.string.pref_taps)
     return listOf(
         PrefGroup(
             listOf(
-                switchItem(stringResource(R.string.pref_draw_finger), p.fingerDraws, stringResource(R.string.pref_draw_finger_desc), icon = XnotesIcons.touch) { s.update(p.copy(fingerDraws = it)) },
-                switchItem(stringResource(R.string.pref_scroll_momentum), p.scrollMomentum, stringResource(R.string.pref_scroll_momentum_desc), icon = XnotesIcons.glide) { s.update(p.copy(scrollMomentum = it)) },
-                segmentItem(stringResource(R.string.pref_zoom_lock_pan), pans, p.zoomLockPan, stringResource(R.string.pref_zoom_lock_pan_desc), icon = XnotesIcons.lock, width = 300.dp) { s.update(p.copy(zoomLockPan = it)) },
+                switchItem(stringResource(R.string.pref_draw_finger), p.fingerDraws) { s.update(p.copy(fingerDraws = it)) },
+                switchItem(stringResource(R.string.pref_scroll_momentum), p.scrollMomentum) { s.update(p.copy(scrollMomentum = it)) },
+                choiceItem(stringResource(R.string.pref_zoom_lock_pan), pans, p.zoomLockPan) { s.update(p.copy(zoomLockPan = it)) },
             ),
             caption = stringResource(R.string.pref_finger),
         ),
         PrefGroup(
-            names.mapIndexed { i, name -> choiceItem(name, taps, now[i], lead = gestureIcon(now[i])) { set(i, it) } },
-            caption = stringResource(R.string.pref_taps),
-            hint = stringResource(R.string.pref_taps_hint),
-            bare = true,
-            body = {
-                @Composable
-                fun count(i: Int, modifier: Modifier) = Text(fingers[i], color = LocalPalette.current.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = modifier)
-
-                @Composable
-                fun choice(i: Int, modifier: Modifier) = ChoiceField(taps, now[i], modifier, icon = gestureIcon(now[i])) { set(i, it) }
-                // Beside each other the three are pictures over a field; one under the other they are rows.
-                if (LocalPrefNarrow.current) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (i in names.indices) PanelCard(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            FingersPicture(i + 2)
-                            Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                                count(i, Modifier.padding(bottom = 8.dp))
-                                choice(i, Modifier.fillMaxWidth())
-                            }
-                        }
-                    }
-                } else TileGrid(names.size, names.size, gap = 12.dp) { i, m ->
-                    PanelCard(m, padding = PaddingValues(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 14.dp)) {
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            FingersPicture(i + 2)
-                            count(i, Modifier.padding(top = 8.dp, bottom = 12.dp))
-                            choice(i, Modifier.fillMaxWidth())
-                        }
-                    }
-                }
-            },
+            listOf(
+                choiceItem(stringResource(R.string.pref_fingers_2), taps, p.twoFingerTap, about = shortcuts) { s.update(p.copy(twoFingerTap = it)) },
+                choiceItem(stringResource(R.string.pref_fingers_3), taps, p.threeFingerTap, about = shortcuts) { s.update(p.copy(threeFingerTap = it)) },
+                choiceItem(stringResource(R.string.pref_fingers_4), taps, p.fourFingerTap, about = shortcuts) { s.update(p.copy(fourFingerTap = it)) },
+            ),
+            caption = shortcuts,
         ),
         PrefGroup(
-            listOf(switchItem(stringResource(R.string.pref_volume_keys_turn_pages), p.volumeKeysTurnPages, stringResource(R.string.pref_volume_keys_desc), icon = XnotesIcons.volume) { s.update(p.copy(volumeKeysTurnPages = it)) }),
+            listOf(switchItem(stringResource(R.string.pref_volume_keys_turn_pages), p.volumeKeysTurnPages) { s.update(p.copy(volumeKeysTurnPages = it)) }),
             caption = stringResource(R.string.pref_keys),
         ),
     )
 }
 
-// Notes
+// Notebooks
 
-/** A zoom limit's choices: [none] first when the limit can be off, then [stops] in [range], with [current] kept among them. */
+/** A zoom limit's choices: none first when the limit can be off ([none]), then [stops] in [range], with [current] kept among them. */
 @Composable
 private fun zoomStops(none: Boolean, stops: List<Int>, range: IntRange, current: Int): List<Pair<Int, String>> {
     val off = if (none) listOf(0 to stringResource(R.string.pref_no_limit)) else emptyList()
@@ -669,106 +479,52 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
     val canvases = stringResource(R.string.pref_zoom_canvases)
     val smallest = stringResource(R.string.pref_smallest)
     val largest = stringResource(R.string.pref_largest)
-    @Composable
-    fun noteLow(m: Modifier = Modifier.width(prefFieldWidth())) = ChoiceField(noteSmallest, if (p.minZoomEnabled) p.minZoomPercent else 0, m) {
-        s.update(if (it == 0) p.copy(minZoomEnabled = false) else p.copy(minZoomEnabled = true, minZoomPercent = it))
-    }
-    @Composable
-    fun noteHigh(m: Modifier = Modifier.width(prefFieldWidth())) = ChoiceField(noteLargest, if (p.maxZoomEnabled) p.maxZoomPercent else 0, m) {
-        s.update(if (it == 0) p.copy(maxZoomEnabled = false) else p.copy(maxZoomEnabled = true, maxZoomPercent = it))
-    }
-    @Composable
-    fun canvasLow(m: Modifier = Modifier.width(prefFieldWidth())) = ChoiceField(canvasSmallest, p.canvasMinZoomPercent, m) { s.update(p.copy(canvasMinZoomPercent = it)) }
-    @Composable
-    fun canvasHigh(m: Modifier = Modifier.width(prefFieldWidth())) = ChoiceField(canvasLargest, p.canvasMaxZoomPercent, m) { s.update(p.copy(canvasMaxZoomPercent = it)) }
-
-    val margin = stringResource(R.string.pref_page_margin)
-    val marginInfo = stringResource(R.string.pref_page_margin_info)
-    val marginText = stringResource(R.string.pref_px, p.sideMargin.toInt())
-    fun setMargin(v: Float) = s.update(p.copy(sideMargin = Math.round(v).toDouble()))
-    val borders = switchItem(stringResource(R.string.pref_hide_page_borders), p.hidePageBorders, stringResource(R.string.pref_hide_page_borders_desc)) { s.update(p.copy(hidePageBorders = it)) }
-    // Efnotes: it colours every notebook without a colour of its own, the old ones too, so it stands here and not under New notebooks.
-    val colour = stringResource(R.string.pref_page_colour)
-    val colourDesc = stringResource(R.string.pref_page_colour_desc)
-    val paper = PrefItem(colour, colourDesc) {
-        PrefRow {
-            PrefLabel(colour, colourDesc, modifier = Modifier.weight(1f))
-            Box(Modifier.width(if (LocalPrefNarrow.current) 200.dp else 270.dp)) { PageColourSegments(p.pageColor, e.swatches(SwatchRole.PAPER).first()) { s.update(p.copy(pageColor = it)) } }
-        }
-    }
+    val paper = e.swatches(SwatchRole.PAPER).first()
     return listOf(
         PrefGroup(
             listOf(
-                switchItem(stringResource(R.string.pref_start_fullscreen), e.fullscreen, stringResource(R.string.pref_start_fullscreen_desc), icon = XnotesIcons.fullscreen) { e.setFullscreenPref(it) },
-                switchItem(stringResource(R.string.pref_open_in_tabs), p.openInTabs, stringResource(R.string.pref_open_in_tabs_desc), icon = XnotesIcons.tabs) { s.update(p.copy(openInTabs = it)) },
-                switchItem(stringResource(R.string.pref_keep_screen_on_title), p.keepScreenOn, stringResource(R.string.pref_keep_screen_on_desc), icon = XnotesIcons.eye) {
-                    s.update(p.copy(keepScreenOn = it))
-                },
+                switchItem(stringResource(R.string.pref_start_fullscreen), e.fullscreen) { e.setFullscreenPref(it) },
+                switchItem(stringResource(R.string.pref_open_in_tabs), p.openInTabs) { s.update(p.copy(openInTabs = it)) },
+                switchItem(stringResource(R.string.pref_keep_screen_on_title), p.keepScreenOn) { s.update(p.copy(keepScreenOn = it)) },
             ),
-            caption = stringResource(R.string.pref_when_opened),
-        ),
-        PrefGroup(
-            listOf(sliderItem(margin, marginText, p.sideMargin.toFloat(), 0f..64f, info = marginInfo, onChange = { setMargin(it) }), borders, paper),
-            caption = stringResource(R.string.pref_pages),
-            // The page shows the margin on an open book as it is dragged.
-            body = {
-                @Composable
-                fun settings(m: Modifier) = Column(m) {
-                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PrefLabel(margin, info = marginInfo, modifier = Modifier.weight(1f))
-                            Text(marginText, color = LocalPalette.current.accent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Slider(value = p.sideMargin.toFloat().coerceIn(0f, 64f), onValueChange = { setMargin(it) }, valueRange = 0f..64f, modifier = Modifier.fillMaxWidth().height(36.dp).semanticsLabel(margin))
-                    }
-                    CardDivider()
-                    borders.row()
-                }
-                @Composable
-                fun picture(m: Modifier) = Box(m.background(panelColors().well).padding(vertical = 16.dp), contentAlignment = Alignment.Center) { MarginPicture(p.sideMargin.toFloat(), !p.hidePageBorders) }
-                if (LocalPrefNarrow.current) {
-                    picture(Modifier.fillMaxWidth())
-                    settings(Modifier.fillMaxWidth())
-                } else Row(Modifier.height(IntrinsicSize.Min)) {
-                    picture(Modifier.width(196.dp).fillMaxHeight())
-                    settings(Modifier.weight(1f))
-                }
-                CardDivider()
-                paper.row()
-            },
         ),
         PrefGroup(
             listOf(
-                pairItem(notes, words = "$smallest $largest", first = { noteLow() }, second = { noteHigh() }),
-                pairItem(canvases, words = "$smallest $largest", first = { canvasLow() }, second = { canvasHigh() }),
+                sliderItem(stringResource(R.string.pref_page_margin), stringResource(R.string.pref_px, p.sideMargin.toInt()), p.sideMargin.toFloat(), 0f..64f) {
+                    s.update(p.copy(sideMargin = Math.round(it).toDouble()))
+                },
+                switchItem(stringResource(R.string.pref_hide_page_borders), p.hidePageBorders) { s.update(p.copy(hidePageBorders = it)) },
+                // Efnotes: it colours every notebook without a colour of its own, the old ones too, so it stands here and not under New notebooks.
+                controlItem(stringResource(R.string.pref_page_colour)) {
+                    ColorOrNone(stringResource(R.string.pref_follow_theme), p.pageColor, paper, { s.update(p.copy(pageColor = it)) }) { dismiss, pick ->
+                        PageColorGridPopup(p.pageColor ?: paper, dismiss, pick)
+                    }
+                },
             ),
-            caption = stringResource(R.string.title_zoom_limits),
-            info = stringResource(R.string.pref_zoom_limits_info),
-            head = { TableHead(smallest, largest) },
-            body = {
-                @Composable
-                fun limits(icon: ImageVector, name: String, m: Modifier, low: @Composable (Modifier) -> Unit, high: @Composable (Modifier) -> Unit) = Column(m.clip(MaterialTheme.shapes.medium).background(panelColors().well).padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(icon, null, tint = LocalPalette.current.accent.toComposeColor(), modifier = Modifier.size(19.dp))
-                        Text(name, color = LocalPalette.current.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    }
-                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) { FieldCaption(smallest); low(Modifier.fillMaxWidth()) }
-                        Column(Modifier.weight(1f)) { FieldCaption(largest); high(Modifier.fillMaxWidth()) }
-                    }
-                }
-                Box(Modifier.padding(14.dp)) {
-                    SideBySide(
-                        a = { m -> limits(XnotesIcons.notebook, notes, m, { noteLow(it) }, { noteHigh(it) }) },
-                        b = { m -> limits(XnotesIcons.canvas, canvases, m, { canvasLow(it) }, { canvasHigh(it) }) },
-                    )
-                }
-            },
+            caption = stringResource(R.string.pref_pages),
+        ),
+        PrefGroup(
+            listOf(
+                choiceItem(smallest, noteSmallest, if (p.minZoomEnabled) p.minZoomPercent else 0, about = notes) {
+                    s.update(if (it == 0) p.copy(minZoomEnabled = false) else p.copy(minZoomEnabled = true, minZoomPercent = it))
+                },
+                choiceItem(largest, noteLargest, if (p.maxZoomEnabled) p.maxZoomPercent else 0, about = notes) {
+                    s.update(if (it == 0) p.copy(maxZoomEnabled = false) else p.copy(maxZoomEnabled = true, maxZoomPercent = it))
+                },
+            ),
+            caption = notes,
+        ),
+        PrefGroup(
+            listOf(
+                choiceItem(smallest, canvasSmallest, p.canvasMinZoomPercent, about = canvases) { s.update(p.copy(canvasMinZoomPercent = it)) },
+                choiceItem(largest, canvasLargest, p.canvasMaxZoomPercent, about = canvases) { s.update(p.copy(canvasMaxZoomPercent = it)) },
+            ),
+            caption = canvases,
         ),
     )
 }
 
-// New notes
+// New notebooks
 
 /** One-tap filename templates offered beside the typed one. */
 private val NAME_PRESETS = listOf(NameTemplate.DEFAULT, "Defter YYYY-MM-DD", "Defter YYYY-MM-DD HH-mm")
@@ -780,173 +536,76 @@ private val PAGE_SIZES = PageSize.entries.filter { it != PageSize.CUSTOM } + Pag
 private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val e = s.editor
-    val filename = stringResource(R.string.pref_filename)
-    val size = stringResource(R.string.pref_page_size)
-    val turn = stringResource(R.string.pref_orientation)
-    val landscape = p.defaultPageOrientation == Orientation.LANDSCAPE
+    val name = stringResource(R.string.pref_filename)
+    val own = p.newNoteNameTemplate !in NAME_PRESETS
     val custom = p.defaultPageSize == PageSize.CUSTOM
-    val turns = listOf(
-        Orientation.PORTRAIT to stringResource(R.string.orientation_portrait),
-        Orientation.LANDSCAPE to stringResource(R.string.orientation_landscape),
-    )
-
-    @Composable
-    fun sizeTiles() = Column {
-        TileGrid(PAGE_SIZES.size, if (LocalPrefNarrow.current) 4 else PAGE_SIZES.size, gap = 8.dp) { i, m ->
-            val it = PAGE_SIZES[i]
-            // The slides go by their proportion here; the picture says the rest.
-            val name = when (it) { PageSize.SLIDE_16_9 -> "16:9"; PageSize.SLIDE_4_3 -> "4:3"; else -> pageSizeLabel(it) }
-            val on = p.defaultPageSize == it
-            PictureTile(name, on, m, onClick = { s.update(p.copy(defaultPageSize = it)) }) {
-                if (it == PageSize.CUSTOM) PageShape(228.0, 290.0, on, dashed = true)
-                else PageShape(if (landscape) it.longMm else it.shortMm, if (landscape) it.shortMm else it.longMm, on)
-            }
-        }
-        // A custom page is taken as typed, so its sides stand in for the orientation.
-        if (custom) Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                FieldCaption(stringResource(R.string.width_mm))
-                MmField(p.customPageWidthMm, stringResource(R.string.width_mm)) { s.update(p.copy(customPageWidthMm = it)) }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                FieldCaption(stringResource(R.string.height_mm))
-                MmField(p.customPageHeightMm, stringResource(R.string.height_mm)) { s.update(p.copy(customPageHeightMm = it)) }
-            }
-        }
-    }
-    val sizeItem = blockItem(size, words = PAGE_SIZES.joinToString(" ") { it.displayName }) { sizeTiles() }
-    val rest = buildList {
-        if (!custom) add(PrefItem(turn, words = turns.joinToString(" ") { it.second }) {
-            PrefRow {
-                PrefLabel(turn, modifier = Modifier.weight(1f))
-                Box(Modifier.width(if (LocalPrefNarrow.current) 200.dp else 270.dp)) {
-                    PanelSegmented(turns.size, turns.indexOfFirst { it.first == p.defaultPageOrientation }, { s.update(p.copy(defaultPageOrientation = turns[it].first)) }) { i, on ->
-                        SegmentLabel(turns[i].second, on) { ink -> Icon(XnotesIcons.sheet, null, tint = ink, modifier = Modifier.size(16.dp).rotate(if (i == 1) 90f else 0f)) }
-                    }
-                }
-            }
-        })
-    }
-
-    @Composable
-    fun nameFields(m: Modifier) = Column(m) {
-        CardLabel(filename, info = stringResource(R.string.pref_filename_template_help))
-        PrefTextInput(p.newNoteNameTemplate, { s.update(p.copy(newNoteNameTemplate = it)) }, Modifier.fillMaxWidth(), placeholder = NameTemplate.DEFAULT)
-        Text(
-            stringResource(R.string.pref_next_note, "${e.newNoteStem(emptySet())}${com.xnotes.core.util.DocumentKind.NOTE.suffix}"),
-            color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 16.dp),
-        )
-        CardLabel(stringResource(R.string.pref_presets))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            NAME_PRESETS.forEach { t -> PresetName(e.noteStem(t, emptySet()), t == p.newNoteNameTemplate) { s.update(p.copy(newNoteNameTemplate = t)) } }
-        }
-    }
-    val pageLine = if (custom) stringResource(R.string.page_size_mm, formatMm(p.customPageWidthMm), formatMm(p.customPageHeightMm))
-    else stringResource(R.string.pref_page_look, pageSizeLabel(p.defaultPageSize), turns.first { it.first == p.defaultPageOrientation }.second.lowercase())
+    val sizes = PAGE_SIZES.map { it to pageSizeLabel(it) }
+    val turns = listOf(Orientation.PORTRAIT to stringResource(R.string.orientation_portrait), Orientation.LANDSCAPE to stringResource(R.string.orientation_landscape))
+    val width = stringResource(R.string.width_mm)
+    val height = stringResource(R.string.height_mm)
+    val paper = paperName(e)
     return listOf(
         PrefGroup(
-            listOf(PrefItem(filename, words = stringResource(R.string.pref_presets)) { nameFields(Modifier.fillMaxWidth().padding(16.dp)) }),
-            // The page the next note opens on, beside its name.
-            body = {
-                @Composable
-                fun preview(m: Modifier) = Column(
-                    m.background(panelColors().well).padding(vertical = 20.dp, horizontal = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    val (w, h) = when {
-                        custom -> p.customPageWidthMm to p.customPageHeightMm
-                        landscape -> p.defaultPageSize.longMm to p.defaultPageSize.shortMm
-                        else -> p.defaultPageSize.shortMm to p.defaultPageSize.longMm
-                    }
-                    val k = minOf(168.0 / w.coerceAtLeast(1.0), 172.0 / h.coerceAtLeast(1.0))
-                    val paper = p.pageColor?.toComposeColor() ?: LocalPalette.current.let { if (it.isDark) it.surface.toComposeColor() else PREVIEW_PAPER }
-                    Box(Modifier.size((w * k).dp.coerceAtLeast(6.dp), (h * k).dp.coerceAtLeast(6.dp)).paintedShade(8.dp, RoundedCornerShape(4.dp)).background(paper, RoundedCornerShape(4.dp)))
-                    Text(
-                        e.newNoteStem(emptySet()), color = LocalPalette.current.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 14.dp),
-                    )
-                    Text(pageLine, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
-                }
-                if (LocalPrefNarrow.current) {
-                    preview(Modifier.fillMaxWidth())
-                    nameFields(Modifier.fillMaxWidth().padding(16.dp))
-                } else Row(Modifier.height(IntrinsicSize.Min)) {
-                    preview(Modifier.width(236.dp).fillMaxHeight())
-                    nameFields(Modifier.weight(1f).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp))
-                }
-            },
+            // Each as the next notebook would really be called.
+            NAME_PRESETS.map { t -> tickItem(e.noteStem(t, emptySet()), t == p.newNoteNameTemplate) { s.update(p.copy(newNoteNameTemplate = t)) } } +
+                controlItem(stringResource(R.string.page_size_custom), words = name) {
+                    PrefTextInput(p.newNoteNameTemplate, { s.update(p.copy(newNoteNameTemplate = it)) }, Modifier.width(prefFieldWidth()).semantics { contentDescription = name }, placeholder = NameTemplate.DEFAULT)
+                    if (own) ChosenTick(true)
+                },
+            caption = name,
+            foot = if (own) stringResource(R.string.pref_filename_template_help) else null,
         ),
         PrefGroup(
-            listOf(sizeItem) + rest,
-            caption = stringResource(R.string.pref_page),
-            body = {
-                Column(Modifier.padding(16.dp)) {
-                    CardLabel(stringResource(R.string.pref_size))
-                    sizeTiles()
-                }
-                rest.forEach { CardDivider(); it.row() }
-                // The rest of what a new note starts with is set from a note, where it can be seen.
-                CardDivider()
-                Text(
-                    stringResource(R.string.pref_new_notes_style_hint), color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+            buildList {
+                add(choiceItem(stringResource(R.string.pref_size), sizes, p.defaultPageSize) { s.update(p.copy(defaultPageSize = it)) })
+                // A custom page is taken as typed, so its sides stand in for the orientation.
+                if (custom) {
+                    add(controlItem(width) { MmField(p.customPageWidthMm, width) { s.update(p.copy(customPageWidthMm = it)) } })
+                    add(controlItem(height) { MmField(p.customPageHeightMm, height) { s.update(p.copy(customPageHeightMm = it)) } })
+                } else add(segmentItem(stringResource(R.string.pref_orientation), turns, p.defaultPageOrientation) { s.update(p.copy(defaultPageOrientation = it)) })
+                add(navItem(stringResource(R.string.title_paper), paper) { s.open(PrefCategory.NEW_NOTES, PrefSub.PAPER) })
             },
+            caption = stringResource(R.string.pref_page),
         ),
     )
 }
 
-/** A segment's words, its [icon] before them. */
+/** What the paper a new notebook starts with is called. */
 @Composable
-private fun SegmentLabel(text: String, on: Boolean, icon: @Composable (ink: Color) -> Unit) {
-    val ink = LocalPalette.current.let { if (on) it.selectionForeground else it.textDim }.toComposeColor()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        icon(ink)
-        Text(text, color = ink, fontSize = 13.sp, letterSpacing = 0.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+private fun paperName(e: Editor): String {
+    val version = TemplateLibraryUi.version
+    val key = e.newNoteStyle.template
+    val entry = remember(version, key) { if (key == null || key == PageTemplates.NONE) null else e.templateChoices().firstOrNull { it.key == key } }
+    return if (entry == null) stringResource(R.string.paper_plain) else templateName(entry.template)
 }
 
-/**
- * A new page's colour: the theme's, or one of your own. The first tap on the colour takes the one last
- * used here, else [suggested]; a tap while it is chosen opens the picker.
- */
+/** The paper a new notebook starts with, picked from every template there is. */
 @Composable
-private fun PageColourSegments(value: Rgba?, suggested: Rgba, onChange: (Rgba?) -> Unit) {
-    var kept by remember { mutableStateOf<Rgba?>(null) }
-    var picking by remember { mutableStateOf(false) }
-    val shown = value ?: kept ?: suggested
-    PanelSegmented(2, if (value == null) 0 else 1, { i ->
-        when {
-            i == 0 -> { kept = value ?: kept; onChange(null) }
-            value == null -> onChange(shown)
-            else -> picking = true
+private fun PaperPage(e: Editor, onBack: () -> Unit) {
+    val version = TemplateLibraryUi.version
+    val entries = remember(version) { e.templateChoices().filter { it.source != TemplateLibrary.Source.NOTE }.sortedBy { templatePlace(it.template) } }
+    val style = e.newNoteStyle
+    val p = e.preferences
+    val paper = style.pageColor ?: p.pageColor ?: LocalPalette.current.paper
+    val mm = p.defaultPageChoice.pixels(e.documentDpi).let { (w, h) -> PageSize.pxToMm(w, e.documentDpi) to PageSize.pxToMm(h, e.documentDpi) }
+    val width = GRID_THUMB_W
+    val tall = width * (mm.second / mm.first).coerceIn(0.5, 2.0).toFloat()
+    val shown = style.template ?: PageTemplates.NONE
+    fun pick(key: String?) = e.saveNewNoteStyle(style.withTemplate(key, PageTemplates.NONE))
+    PrefPage(stringResource(R.string.title_paper), onBack) {
+        PanelCard(padding = PaddingValues(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)) {
+            TileGrid(entries.size + 1, 4, Modifier.selectableGroup(), gap = 0.dp, rowGap = 9.dp) { i, m ->
+                val entry = entries.getOrNull(i - 1)
+                SheetChoice(if (entry == null) stringResource(R.string.paper_plain) else templateName(entry.template), (entry?.key ?: PageTemplates.NONE) == shown, m, onClick = { pick(entry?.key) }) {
+                    Box(Modifier.size(width, tall).background(paper.toComposeColor())) {
+                        if (entry != null) {
+                            val drawn = TemplateDrawing.inStrip(entry, style, shown, null, null, paper, e.documentDpi)
+                            rememberTemplateThumb(entry.template, TemplateThumbs.spec(entry.key, mm, drawn, thumbPx(width)), keep = true)?.let { Image(it, null, Modifier.size(width, tall)) }
+                        }
+                    }
+                }
+            }
         }
-    }) { i, on ->
-        if (i == 0) SegmentLabel(stringResource(R.string.pref_follow_theme), on) {}
-        else SegmentLabel(stringResource(R.string.pref_pick_colour), on) { ink ->
-            Box(Modifier.size(16.dp).clip(CircleShape).background(shown.toComposeColor()).border(1.dp, ink.copy(alpha = 0.5f), CircleShape))
-        }
-    }
-    // The picker edits live across several taps, so it stays until a tap outside.
-    if (picking) PageColorGridPopup(value ?: shown, { picking = false }) { onChange(it) }
-}
-
-/** One of the ready-made names, as the next note would really be called. */
-@Composable
-private fun PresetName(name: String, on: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val accent = palette.accent.toComposeColor()
-    Row(
-        Modifier.fillMaxWidth().height(38.dp).clip(shape)
-            .then(if (on) Modifier.background(softAccent()) else Modifier)
-            .border(1.dp, if (on) accent else palette.border.toComposeColor(), shape)
-            .selectable(on, role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, color = if (on) accent else palette.text.toComposeColor().copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (on) Icon(XnotesIcons.check, null, tint = accent, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -965,14 +624,10 @@ private fun MmField(value: Double, label: String, onChange: (Double) -> Unit) {
             text = raw
             parseMm(raw)?.let(onChange)
         },
-        Modifier.width(prefFieldWidth()).semanticsLabel(label),
-        suffix = stringResource(R.string.pref_mm),
+        Modifier.width(110.dp).semantics { contentDescription = label },
         keyboardType = KeyboardType.Decimal,
     )
 }
-
-private fun Modifier.semanticsLabel(label: String): Modifier =
-    this.then(Modifier.semantics { contentDescription = label })
 
 // Text and code
 
@@ -984,15 +639,24 @@ private fun textGroups(s: PrefsState): List<PrefGroup> {
         add(
             PrefGroup(
                 listOf(
-                    switchItem(stringResource(R.string.markdown_shortcuts), e.markdownInput, stringResource(R.string.pref_markdown_desc), icon = XnotesIcons.fontFace) {
+                    switchItem(stringResource(R.string.markdown_shortcuts), e.markdownInput) {
                         e.setMarkdownInputPref(it)
                         s.prefs = e.preferences
                     },
-                    switchItem(stringResource(R.string.slash_commands), e.slashCommands, stringResource(R.string.pref_slash_desc), icon = XnotesIcons.list) {
+                    switchItem(stringResource(R.string.slash_commands), e.slashCommands) {
                         e.setSlashCommandsPref(it)
                         s.prefs = e.preferences
                     },
                 ),
+                foot = stringResource(R.string.pref_markdown_foot),
+            ),
+        )
+        add(
+            PrefGroup(
+                e.customFonts.map { font ->
+                    PrefItem(font.label, searchable = false) { FontRow(font) { e.removeCustomFont(font.face) } }
+                } + actionItem(stringResource(R.string.pref_import_font), onClick = s.onImportFont),
+                caption = stringResource(R.string.pref_fonts),
             ),
         )
         if (e.treeSitterAvailable) {
@@ -1001,10 +665,8 @@ private fun textGroups(s: PrefsState): List<PrefGroup> {
             add(
                 PrefGroup(
                     listOf(
-                        choiceItem(stringResource(R.string.pref_default_code_language), languages, p.defaultCodeLanguage, info = stringResource(R.string.pref_code_language_help), icon = XnotesIcons.code) {
-                            s.update(p.copy(defaultCodeLanguage = it))
-                        },
-                        controlItem(stringResource(R.string.pref_code_theme), info = stringResource(R.string.pref_code_theme_help), icon = XnotesIcons.palette) {
+                        choiceItem(stringResource(R.string.pref_default_code_language), languages, p.defaultCodeLanguage) { s.update(p.copy(defaultCodeLanguage = it)) },
+                        controlItem(stringResource(R.string.pref_code_theme)) {
                             PrefField(themeName) { close ->
                                 ChoiceMenuItem(!e.hasCustomCodeTheme, onClick = { close(); if (e.hasCustomCodeTheme) e.resetCodeTheme() }) { fg ->
                                     Text(stringResource(R.string.pref_code_theme_default), color = fg)
@@ -1019,19 +681,10 @@ private fun textGroups(s: PrefsState): List<PrefGroup> {
                 ),
             )
         }
-        add(
-            PrefGroup(
-                e.customFonts.map { font ->
-                    PrefItem(font.label, searchable = false) { FontRow(font) { e.removeCustomFont(font.face) } }
-                } + PrefItem(stringResource(R.string.pref_import_font)) { AddRow(stringResource(R.string.pref_import_font), s.onImportFont) },
-                caption = stringResource(R.string.pref_fonts),
-                info = stringResource(R.string.pref_fonts_help),
-            ),
-        )
     }
 }
 
-/** An imported font: its name set in itself, a Mono tag on a monospaced one, and a way to remove it. */
+/** An imported font: its name set in itself, and a way to remove it. */
 @Composable
 private fun FontRow(font: com.xnotes.platform.FontCatalog.Choice, onRemove: () -> Unit) {
     val palette = LocalPalette.current
@@ -1039,60 +692,29 @@ private fun FontRow(font: com.xnotes.platform.FontCatalog.Choice, onRemove: () -
         Text(
             font.label,
             color = palette.text.toComposeColor(),
-            fontSize = 16.sp,
+            fontSize = ROW_TEXT,
             style = TextStyle(fontFamily = font.face.toComposeFamily()),
             maxLines = 1,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
-        if (font.mono) {
-            Box(
-                Modifier.padding(start = 10.dp).clip(MaterialTheme.shapes.extraSmall).background(panelColors().raised).padding(horizontal = 6.dp, vertical = 2.dp),
-            ) { Text(stringResource(R.string.pref_mono), color = palette.textDim.toComposeColor(), fontSize = 11.sp, fontWeight = FontWeight.Medium) }
-        }
-        Spacer(Modifier.weight(1f))
+        if (font.mono) PrefValue(stringResource(R.string.pref_mono), Modifier.padding(horizontal = 8.dp))
         val remove = stringResource(R.string.pref_remove_font, font.label)
         Tooltip(remove) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRemove),
-                contentAlignment = Alignment.Center,
-            ) { Icon(XnotesIcons.trash, remove, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp)) }
+            Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onRemove), contentAlignment = Alignment.Center) {
+                Icon(XnotesIcons.trash, remove, tint = navInk(), modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
 
-/** A card's last row that adds one more of what the card lists. */
-@Composable
-internal fun AddRow(label: String, onClick: () -> Unit) {
-    val accent = LocalPalette.current.accent.toComposeColor()
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(start = 16.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(XnotesIcons.plus, null, tint = accent, modifier = Modifier.size(20.dp))
-        Text(label, color = accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    }
-}
+// Library and files
 
-// Home and files
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun homeGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val e = s.editor
     val words = rememberExplorerWords()
-    val opens = listOf(
-        "top" to stringResource(R.string.top_folder),
-        "last" to stringResource(R.string.last_folder),
-        "shelves" to stringResource(R.string.recent_and_pinned),
-    )
-    // The sidebar's sections. Efnotes: no Recent or Trash in the sidebar.
-    val sections = buildList {
-        add(Triple(stringResource(R.string.pinned), p.sidebarPinned) { q: Preferences -> q.copy(sidebarPinned = !q.sidebarPinned) })
-        add(Triple(stringResource(R.string.sync), p.sidebarSync) { q: Preferences -> q.copy(sidebarSync = !q.sidebarSync) })
-    }
-    val layouts = ExplorerLayout.entries.map { it to stringResource(it.labelRes) }
+    val opens = listOf("top" to R.string.top_folder, "last" to R.string.last_folder, "shelves" to R.string.recent_and_pinned).map { (id, res) -> id to stringResource(res) }
     val dates = listOf(
         "relative" to words.daysAgo(2),
         "day" to "${words.shortWeekday(java.time.DayOfWeek.WEDNESDAY)} ${clockText(words, java.time.LocalTime.of(17, 30), true)}",
@@ -1104,339 +726,132 @@ private fun homeGroups(s: PrefsState): List<PrefGroup> {
         30 to pluralStringResource(R.plurals.days_count, 30, 30),
         Preferences.TRASH_FOREVER to stringResource(R.string.until_emptied),
     ).let { known -> if (known.any { it.first == p.trashDays }) known else known + (p.trashDays to pluralStringResource(R.plurals.days_count, p.trashDays, p.trashDays)) }
-    val pdfs = listOf(
-        "ask" to stringResource(R.string.import_ask_short),
-        "pdf" to stringResource(R.string.import_as_pdf),
-        "note" to stringResource(R.string.import_as_note),
-    )
-    val icons = listOf(XnotesIcons.pin, XnotesIcons.cloud)
+    val pdfs = listOf("ask" to R.string.import_ask_short, "pdf" to R.string.import_as_pdf, "note" to R.string.import_as_note).map { (id, res) -> id to stringResource(res) }
+    // Efnotes: notebooks in the app's own storage go with the app, which nothing else says.
+    val own = e.browseRoot?.let { e.inAppStorage(it) } == true
     return listOf(
         PrefGroup(
             listOfNotNull(
-                e.browseRoot?.let { root ->
-                    // Efnotes: notes in the app's own storage go with the app, which nothing else says.
-                    val own = e.inAppStorage(root)
-                    val name = if (own) stringResource(R.string.app_storage) else e.cachedRootName(root).orEmpty()
-                    val title = stringResource(R.string.pref_notes_place)
-                    val warning = if (own) stringResource(R.string.pref_notes_place_app) else null
-                    @Composable
-                    fun place(m: Modifier) = Text(name, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = m)
-                    // On a phone the place goes under the words: beside them it would leave them a sliver.
-                    if (LocalConfiguration.current.screenWidthDp < COMPACT_WIDTH_DP) blockItem(title, warning, icon = XnotesIcons.database) { place(Modifier.padding(start = ICON_ROW_INSET - 16.dp)) }
-                    else controlItem(title, warning, icon = XnotesIcons.database) { place(Modifier.widthIn(max = 200.dp)) }
-                },
-                choiceItem(stringResource(R.string.pref_home_opens_to), opens, p.homeOpensTo, stringResource(R.string.pref_home_opens_to_desc), icon = XnotesIcons.home) { s.updateHome(p.copy(homeOpensTo = it)) },
-                blockItem(stringResource(R.string.pref_sidebar_sections), icon = XnotesIcons.sidebar, words = sections.joinToString(" ") { it.first }, beside = true) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        sections.forEachIndexed { i, (label, on, flip) -> CheckPill(label, on, icons[i]) { s.updateHome(flip(s.prefs)) } }
-                    }
-                },
-                blockItem(stringResource(R.string.pref_switcher_layouts), stringResource(R.string.pref_switcher_layouts_desc), icon = XnotesIcons.layoutGrid, words = layouts.joinToString(" ") { it.second }) {
-                    TileGrid(layouts.size, layouts.size, gap = 8.dp) { i, m ->
-                        val (l, label) = layouts[i]
-                        LayoutToggle(layoutIcon(l), if (l == ExplorerLayout.TIMELINE) stringResource(R.string.layout_timeline_short) else label, l in p.switcherLayouts, m) {
-                            // The switcher keeps at least one layout.
-                            val now = s.prefs.switcherLayouts
-                            val next = if (l in now) now - l else now + l
-                            if (next.isNotEmpty()) s.updateHome(s.prefs.copy(switcherLayouts = ExplorerLayout.entries.filter { it in next }))
-                        }
-                    }
-                },
+                e.browseRoot?.let { root -> placeItem(s, if (own) stringResource(R.string.app_storage) else e.cachedRootName(root).orEmpty()) },
+                choiceItem(stringResource(R.string.pref_home_opens_to), opens, p.homeOpensTo) { s.updateHome(p.copy(homeOpensTo = it)) },
             ),
-            caption = stringResource(R.string.pref_library),
-        ),
-        PrefGroup(
-            buildList {
-                add(segmentItem(stringResource(R.string.pref_tapping_file), listOf(false to stringResource(R.string.tap_opens), true to stringResource(R.string.tap_previews)), p.tapPreviews, icon = XnotesIcons.touch, width = 220.dp) {
-                    s.updateHome(p.copy(tapPreviews = it))
-                })
-                add(segmentItem(stringResource(R.string.pref_dates), dates, p.dateStyle, stringResource(R.string.pref_dates_desc), icon = XnotesIcons.calendar, width = 330.dp) { s.updateHome(p.copy(dateStyle = it)) })
-                add(switchItem(stringResource(R.string.pref_show_folder_counts), p.showFolderCounts, icon = XnotesIcons.folder) { s.updateHome(p.copy(showFolderCounts = it)) })
-                add(switchItem(stringResource(R.string.pref_show_extensions_title), p.showExtensions, stringResource(R.string.pref_show_extensions_desc), icon = XnotesIcons.file) {
-                    s.updateHome(p.copy(showExtensions = it))
-                })
-            },
-            caption = stringResource(R.string.pref_files),
+            foot = if (own) stringResource(R.string.pref_notes_place_app) else null,
         ),
         PrefGroup(
             listOf(
-                choiceItem(stringResource(R.string.pref_keep_deleted), trash, p.trashDays, stringResource(R.string.pref_keep_deleted_desc), icon = XnotesIcons.trash) { s.updateHome(p.copy(trashDays = it)) },
-                segmentItem(stringResource(R.string.pref_import_pdfs), pdfs, p.importPdfAs, stringResource(R.string.pref_import_pdfs_desc), icon = XnotesIcons.pdf) { s.updateHome(p.copy(importPdfAs = it)) },
-                switchItem(stringResource(R.string.pref_pdf_heading_bookmarks), p.pdfHeadingBookmarks, stringResource(R.string.pref_bookmarks_desc), icon = XnotesIcons.bookmark) {
-                    s.updateHome(p.copy(pdfHeadingBookmarks = it))
-                },
+                switchItem(stringResource(R.string.pinned_folders), p.sidebarPinned) { s.updateHome(p.copy(sidebarPinned = it)) },
+                switchItem(stringResource(R.string.sync), p.sidebarSync) { s.updateHome(p.copy(sidebarSync = it)) },
+            ),
+            caption = stringResource(R.string.pref_sidebar_sections),
+        ),
+        PrefGroup(
+            ExplorerLayout.entries.map { l ->
+                tickItem(stringResource(l.labelRes), l in p.switcherLayouts, layoutIcon(l), several = true) {
+                    // The switcher keeps at least one layout.
+                    val now = s.prefs.switcherLayouts
+                    val next = if (l in now) now - l else now + l
+                    if (next.isNotEmpty()) s.updateHome(s.prefs.copy(switcherLayouts = ExplorerLayout.entries.filter { it in next }))
+                }
+            },
+            caption = stringResource(R.string.pref_switcher_layouts),
+        ),
+        PrefGroup(
+            listOf(
+                choiceItem(stringResource(R.string.pref_tapping_file), listOf(false to stringResource(R.string.tap_opens), true to stringResource(R.string.tap_previews)), p.tapPreviews) { s.updateHome(p.copy(tapPreviews = it)) },
+                choiceItem(stringResource(R.string.pref_dates), dates, p.dateStyle) { s.updateHome(p.copy(dateStyle = it)) },
+                switchItem(stringResource(R.string.pref_show_folder_counts), p.showFolderCounts) { s.updateHome(p.copy(showFolderCounts = it)) },
+                switchItem(stringResource(R.string.pref_show_extensions_title), p.showExtensions) { s.updateHome(p.copy(showExtensions = it)) },
+            ),
+            caption = stringResource(R.string.pref_files),
+            part = 1,
+        ),
+        PrefGroup(
+            listOf(
+                choiceItem(stringResource(R.string.pref_keep_deleted), trash, p.trashDays) { s.updateHome(p.copy(trashDays = it)) },
+                choiceItem(stringResource(R.string.pref_import_pdfs), pdfs, p.importPdfAs) { s.updateHome(p.copy(importPdfAs = it)) },
+                switchItem(stringResource(R.string.pref_pdf_heading_bookmarks), p.pdfHeadingBookmarks) { s.updateHome(p.copy(pdfHeadingBookmarks = it)) },
             ),
             caption = stringResource(R.string.pref_trash_pdfs),
+            part = 1,
         ),
     )
 }
 
-/** One of the layouts the library's quick buttons can offer, washed in the accent while it is among them. */
+/** Where the notebooks are, and, over the library, the way to another folder; Google Drive follows the folder, so it is asked first. */
 @Composable
-private fun LayoutToggle(icon: ImageVector, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val ink = (if (on) palette.accent else palette.textDim).toComposeColor()
-    Column(
-        modifier.clip(shape)
-            .then(if (on) Modifier.background(softAccent()) else Modifier)
-            .border(1.dp, if (on) palette.accent.toComposeColor().copy(alpha = 0.35f) else palette.border.toComposeColor(), shape)
-            .toggleable(on, role = Role.Checkbox, onValueChange = { onClick() })
-            .padding(horizontal = 4.dp, vertical = 9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
-        Text(label, color = ink, fontSize = 12.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun placeItem(s: PrefsState, name: String): PrefItem {
+    val title = stringResource(R.string.pref_notes_place)
+    val pick = s.onPickRoot ?: return valueItem(title, name)
+    return PrefItem(title, words = name) {
+        val sync by SyncEngine.state.collectAsState()
+        var asking by remember { mutableStateOf(false) }
+        navItem(title, name) { if (sync.connected) asking = true else pick() }.row()
+        if (asking) SheetDialog(
+            title = stringResource(R.string.sync_change_folder_title),
+            onDismiss = { asking = false },
+            text = stringResource(R.string.sync_change_folder_body),
+            foot = { ConfirmButtons(stringResource(R.string.sync_continue), { asking = false }) { asking = false; pick() } },
+        )
     }
 }
 
 // Device
 
-/**
- * A memory slider: Automatic first, then from [min] by [step] to [max] MB. [mb] is the setting, 0
- * for Automatic, and [auto] what Automatic comes to on this device.
- */
+/** How much memory something may take: Automatic, or from [min] by doubling to [max] MB. [mb] is the setting, 0 for Automatic. */
 @Composable
-private fun memoryItem(title: String, info: String, mb: Int, min: Int, step: Int, max: Int, auto: Long, icon: ImageVector, onSet: (Int) -> Unit): PrefItem {
-    val stops = (max - min) / step + 1
-    val stop = if (mb <= 0) 0 else ((mb - min) / step + 1).coerceIn(1, stops)
-    return sliderItem(
-        title,
-        if (stop == 0) stringResource(R.string.pref_automatic) else stringResource(R.string.pref_mb, min + (stop - 1) * step),
-        stop.toFloat(),
-        0f..stops.toFloat(),
-        steps = (stops - 1).coerceAtLeast(0),
-        desc = stringResource(R.string.pref_automatic_is, (auto shr 20).toInt()),
-        info = info,
-    ) {
-        val at = Math.round(it)
-        onSet(if (at == 0) 0 else min + (at - 1) * step)
-    }
+private fun memoryItem(title: String, mb: Int, min: Int, max: Int, onSet: (Int) -> Unit): PrefItem {
+    val stops = generateSequence(min) { it * 2 }.takeWhile { it < max }.toList() + max + listOfNotNull(mb.takeIf { it > 0 })
+    return choiceItem(title, listOf(0 to stringResource(R.string.pref_automatic)) + stops.distinct().sorted().map { it to stringResource(R.string.pref_mb, it) }, mb.coerceAtLeast(0), onSelect = onSet)
 }
 
 @Composable
 private fun deviceGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
     val e = s.editor
-    val context = LocalContext.current
-    val danger = LocalPalette.current.danger.toComposeColor()
+    val page = stringResource(PrefCategory.DEVICE.title)
     return listOf(
         PrefGroup(
             listOfNotNull(
-                memoryItem(
-                    stringResource(R.string.pref_cache_memory),
-                    stringResource(R.string.pref_cache_help),
-                    p.cacheMemoryMb,
-                    com.xnotes.canvas.CacheBudget.MIN_MB,
-                    com.xnotes.canvas.CacheBudget.STEP_MB,
-                    e.maxCacheMemoryMb(),
-                    e.automaticCacheBudget(),
-                    XnotesIcons.layers,
-                ) { s.update(p.copy(cacheMemoryMb = it)) },
+                memoryItem(stringResource(R.string.pref_cache_memory), p.cacheMemoryMb, com.xnotes.canvas.CacheBudget.MIN_MB, e.maxCacheMemoryMb()) { s.update(p.copy(cacheMemoryMb = it)) },
                 // Without tabs nothing is kept off screen for it to bound.
-                if (p.openInTabs) memoryItem(
-                    stringResource(R.string.pref_tab_memory),
-                    stringResource(R.string.pref_tab_memory_help),
-                    p.tabMemoryMb,
-                    com.xnotes.core.tabs.TabBudget.MIN_MB,
-                    com.xnotes.core.tabs.TabBudget.STEP_MB,
-                    e.maxTabMemoryMb(),
-                    e.automaticTabBudget(),
-                    XnotesIcons.tabs,
-                ) { s.update(p.copy(tabMemoryMb = it)) } else null,
+                if (p.openInTabs) memoryItem(stringResource(R.string.pref_tab_memory), p.tabMemoryMb, com.xnotes.core.tabs.TabBudget.MIN_MB, e.maxTabMemoryMb()) { s.update(p.copy(tabMemoryMb = it)) } else null,
+                switchItem(stringResource(R.string.pref_front_buffering), !p.disableFrontBuffering) { s.update(p.copy(disableFrontBuffering = !it)) },
             ),
+            foot = stringResource(R.string.pref_front_buffering_foot),
         ),
         PrefGroup(
             listOf(
-                switchItem(
-                    stringResource(R.string.pref_front_buffering),
-                    !p.disableFrontBuffering,
-                    stringResource(R.string.pref_front_buffering_desc),
-                    stringResource(R.string.pref_front_buffering_help),
-                    XnotesIcons.stylus,
-                ) { s.update(p.copy(disableFrontBuffering = !it)) },
-            ),
-            caption = stringResource(R.string.pref_drawing),
-        ),
-        PrefGroup(
-            listOf(
-                navItem(stringResource(R.string.pref_export_settings), stringResource(R.string.pref_export_settings_desc), XnotesIcons.exportDoc) { s.onBackup(true) },
-                navItem(stringResource(R.string.pref_import_settings), stringResource(R.string.pref_import_settings_desc), XnotesIcons.importDoc) { s.onBackup(false) },
+                actionItem(stringResource(R.string.pref_export_settings)) { s.onBackup(true) },
+                actionItem(stringResource(R.string.pref_import_settings)) { s.onBackup(false) },
             ),
             caption = stringResource(R.string.pref_backup),
-            info = stringResource(R.string.pref_backup_help),
         ),
         PrefGroup(
             listOf(
-                controlItem(stringResource(R.string.pref_reset_this_page), stringResource(R.string.pref_reset_this_page_desc), icon = XnotesIcons.restore) {
-                    PrefTextButton(stringResource(R.string.reset)) { resetPage(s, PrefCategory.DEVICE) }
-                },
-                controlItem(stringResource(R.string.pref_reset_everything_row), stringResource(R.string.pref_reset_everything_desc), icon = XnotesIcons.alert) {
-                    PrefTextButton(stringResource(R.string.pref_reset_everything), color = danger) { resetEverything(s) }
-                },
+                askedItem(stringResource(R.string.pref_reset_this_page), stringResource(R.string.pref_reset_ask, page), stringResource(R.string.pref_reset_ask_body), danger = false) { resetPage(s, PrefCategory.DEVICE) },
+                askedItem(stringResource(R.string.pref_reset_everything), stringResource(R.string.pref_reset_everything_ask), stringResource(R.string.pref_reset_everything_body), danger = true) { resetEverything(s) },
             ),
             caption = stringResource(R.string.reset),
-        ),
-        PrefGroup(
-            listOf(
-                navItem(stringResource(R.string.privacy), icon = XnotesIcons.lock) { s.open(PrefCategory.DEVICE, PrefSub.PRIVACY) },
-                navItem(stringResource(R.string.licences), icon = XnotesIcons.info) { s.open(PrefCategory.DEVICE, PrefSub.LICENCES) },
-            ),
-            caption = stringResource(R.string.about),
-            hint = remember { appVersion(context) },
-            hintFits = true,
+            foot = stringResource(R.string.pref_reset_everything_foot),
         ),
     )
 }
 
-// Sync
-
-@Composable
-private fun syncGroups(s: PrefsState): List<PrefGroup> {
-    val p = s.prefs
-    val sync by SyncEngine.state.collectAsState()
-    val dim = LocalPalette.current.textDim.toComposeColor()
-    val downloads = listOf(
-        "open" to stringResource(R.string.sync_download_open),
-        "auto" to stringResource(R.string.sync_download_auto),
-    )
-    val intervals = Preferences.SYNC_INTERVALS.map { it to intervalLabel(it) }
-    val state = stateView(sync)
-    val intervalTitle = stringResource(R.string.sync_interval)
-    val intervalDesc = stringResource(R.string.sync_interval_desc)
-    fun setInterval(m: Int) = s.updateHome(p.copy(syncInterval = m))
-    val good = goodGreen()
-    return listOf(
-        PrefGroup(
-            listOf(PrefItem(stringResource(R.string.sync_account), stringResource(R.string.sync_drive), words = stringResource(R.string.pref_drive_folder)) { AccountRow(sync) }),
-            body = { AccountCard(sync) },
-        ),
-        PrefGroup(
-            listOf(
-                segmentItem(
-                    stringResource(R.string.sync_download_label), downloads, p.syncDownloads, stringResource(R.string.sync_download_desc), stringResource(R.string.pref_sync_download_info),
-                    XnotesIcons.fromDrive, width = 250.dp,
-                ) {
-                    s.updateHome(p.copy(syncDownloads = it))
-                    if (it == "auto") SyncEngine.check()
-                },
-                if (LocalPrefNarrow.current) choiceItem(intervalTitle, intervals, p.syncInterval, intervalDesc, icon = XnotesIcons.clock) { setInterval(it) }
-                else blockItem(intervalTitle, intervalDesc, icon = XnotesIcons.clock, words = intervals.joinToString(" ") { it.second }) {
-                    val stops = Preferences.SYNC_INTERVALS
-                    PanelSegmented(
-                        stops.map { if (it <= 0) stringResource(R.string.sync_interval_manual) else stringResource(R.string.pref_minutes_short, it) },
-                        stops.indexOf(p.syncInterval), { setInterval(stops[it]) }, weight = { if (stops[it] <= 0) 1.7f else 1f },
-                    )
-                },
-                switchItem(stringResource(R.string.sync_wifi_only), p.syncWifiOnly, stringResource(R.string.pref_wifi_only_desc), icon = XnotesIcons.wifi) {
-                    s.updateHome(p.copy(syncWifiOnly = it))
-                },
-            ),
-            caption = stringResource(R.string.pref_on_this_device),
-            info = stringResource(R.string.pref_on_this_device_info),
-        ),
-        PrefGroup(
-            listOf(
-                PrefItem(stringResource(R.string.pref_sync_page), stringResource(R.string.pref_status_desc), inset = ICON_ROW_INSET) {
-                    val fresh = sync.connected && state.icon == XnotesIcons.synced
-                    val accent = LocalPalette.current.accent.toComposeColor()
-                    val ink = if (fresh) good else if (state.danger) state.tint else accent
-                    PrefRow(onClick = s.onOpenSync, role = Role.Button) {
-                        IconTile((if (sync.connected) state.icon else null) ?: XnotesIcons.sync, ink = ink)
-                        Spacer(Modifier.width(14.dp))
-                        // Signed out, the Sync page's state would read Up to date over nothing.
-                        PrefLabel(if (sync.connected) state.text else stringResource(R.string.sync_lead), if (sync.connected) stringResource(R.string.pref_status_desc) else null, modifier = Modifier.weight(1f))
-                        Text(stringResource(R.string.pref_open_sync_page), color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Icon(XnotesIcons.next, null, tint = accent, modifier = Modifier.padding(start = 4.dp).size(16.dp))
-                    }
-                },
-            ),
-            caption = stringResource(R.string.pref_status),
-        ),
-    )
+/** An [actionItem] that asks [title] before it does what it says. */
+private fun askedItem(label: String, title: String, text: String, danger: Boolean, onReset: () -> Unit) = PrefItem(label) {
+    var asking by remember { mutableStateOf(false) }
+    actionItem(label, danger) { asking = true }.row()
+    if (asking) AskReset(title, text, { asking = false }, onReset)
 }
 
-/** The account the notes go to, over the folder there they are kept in; signed out, the way in. */
-@Composable
-private fun AccountCard(sync: SyncEngine.State) {
-    val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
-    Column(Modifier.fillMaxWidth().background(cardFill())) {
-        AccountRow(sync, hero = true)
-        if (sync.connected) {
-            CardDivider(20.dp)
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 13.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(XnotesIcons.folder, null, tint = accent, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.drive_my), color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 8.dp))
-                Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(12.dp))
-                Text(com.xnotes.platform.sync.DriveCloud.APP_FOLDER, color = palette.text.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
-                Text(
-                    if (LocalPrefNarrow.current) "" else stringResource(R.string.pref_drive_folder_desc), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 12.dp),
-                )
-            }
-        }
-    }
-}
+// About
 
-/** The Google account sync uses, with a way out; signed out, a way in, as the Sync page offers. */
 @Composable
-private fun AccountRow(sync: SyncEngine.State, hero: Boolean = false) {
-    val palette = LocalPalette.current
-    val context = LocalContext.current
-    val accent = palette.accent.toComposeColor()
-    var confirm by remember { mutableStateOf(false) }
-    Row(
-        if (hero) Modifier.fillMaxWidth().padding(start = 20.dp, end = 18.dp, top = 18.dp, bottom = 18.dp) else Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val letter = sync.email.firstOrNull()?.uppercaseChar()
-        val signed = sync.connected && letter != null
-        Box {
-            Box(
-                Modifier.size(if (hero) 54.dp else 40.dp).clip(CircleShape).background(if (signed) accent else softAccent()),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (signed) Text(letter.toString(), color = palette.onAccent.toComposeColor(), fontSize = if (hero) 22.sp else 16.sp, fontWeight = FontWeight.Medium)
-                else Icon(XnotesIcons.cloud, null, tint = accent, modifier = Modifier.size(if (hero) 26.dp else 20.dp))
-            }
-            if (hero && sync.connected) ChosenBadge(Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp), fill = goodGreen())
-        }
-        Spacer(Modifier.width(16.dp))
-        if (sync.connected) {
-            val email = sync.email.ifEmpty { null }
-            val on = stringResource(R.string.sync_drive_on)
-            PrefLabel(email ?: on, if (email != null) on else null, modifier = Modifier.weight(1f))
-            PrefTextButton(stringResource(R.string.sync_disconnect), color = palette.danger.toComposeColor()) { confirm = true }
-        } else {
-            val trouble = sync.trouble?.takeIf { it == SyncEngine.Trouble.NOT_GRANTED || it == SyncEngine.Trouble.FAILED }
-            val desc = when {
-                !SyncEngine.configured -> stringResource(R.string.sync_no_client)
-                sync.status == SyncEngine.Status.SIGNING_IN -> stringResource(R.string.sync_signing_in)
-                trouble != null -> troubleText(trouble)
-                else -> stringResource(R.string.sync_connect_hint)
-            }
-            PrefLabel(stringResource(R.string.sync_drive), desc, modifier = Modifier.weight(1f))
-            when {
-                sync.status == SyncEngine.Status.SIGNING_IN -> PrefTextButton(stringResource(R.string.cancel)) { SyncEngine.cancelSignIn() }
-                SyncEngine.configured -> PrefTextButton(stringResource(R.string.pref_connect)) {
-                    SyncEngine.connect { url -> if (!openSignIn(context, url)) SyncEngine.cancelSignIn() }
-                }
-            }
-        }
-    }
-    if (confirm) {
-        SheetDialog(
-            title = stringResource(R.string.sync_disconnect_title),
-            onDismiss = { confirm = false },
-            text = stringResource(R.string.sync_disconnect_body),
-            foot = {
-                ConfirmButtons(stringResource(R.string.sync_disconnect), { confirm = false }, ButtonKind.DESTROY) {
-                    confirm = false
-                    SyncEngine.disconnect()
-                }
-            },
-        )
-    }
-}
+internal fun aboutGroups(s: PrefsState): List<PrefGroup> = listOf(
+    PrefGroup(
+        listOf(
+            navItem(stringResource(R.string.privacy)) { s.open(PrefCategory.ABOUT, PrefSub.PRIVACY) },
+            navItem(stringResource(R.string.licences)) { s.open(PrefCategory.ABOUT, PrefSub.LICENCES) },
+        ),
+    ),
+)

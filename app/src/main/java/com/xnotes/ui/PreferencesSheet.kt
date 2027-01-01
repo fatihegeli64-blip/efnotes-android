@@ -16,7 +16,6 @@ internal fun PreferencesSheet(
     onImportCodeTheme: () -> Unit,
     onImportFont: () -> Unit,
     onBackup: (export: Boolean) -> Unit,
-    onOpenSync: () -> Unit,
 ) {
     val tray = editor.tray
     val close = { tray.preferencesOpen = false }
@@ -24,7 +23,7 @@ internal fun PreferencesSheet(
     DisposableEffect(Unit) { onDispose { tray.preferencesOpen = false } }
     Box(Modifier.fillMaxSize().padding(top = top)) {
         FloatWindow(tray.preferencesOpen, close) {
-            PreferencesPane(editor, close, onImportCodeTheme, onImportFont, onBackup, onOpenSync = { close(); onOpenSync() })
+            PreferencesPane(editor, close, onImportCodeTheme, onImportFont, onBackup, onLeave = close)
         }
     }
 }

@@ -3,36 +3,14 @@ package com.xnotes.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,189 +18,45 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.platform.AppIcons
-import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-private const val REPO_URL = "https://github.com/shardulvs/xnotes-android"
-private const val SPONSOR_URL = "https://github.com/sponsors/shardulvs"
-private const val ISSUES_URL = "https://github.com/shardulvs/xnotes-android/issues/new"
-private const val FDROID_URL = "https://f-droid.org/en/packages/com.xnotes"
-private const val LICENSE_URL = "https://github.com/shardulvs/xnotes-android/blob/master/LICENSE"
-private const val MIN_FILL_MS = 120L
-
-/**
- * The About backstage pane: app identity + the one place that points users back at the
- * project. Since the app ships with no accounts or telemetry, these links are the only
- * feedback channel. The bug/feature links open GitHub's new-issue form with the body
- * pre-filled (app version + device + OS for bug reports). Back from here returns to Home.
- */
+/** What the app is: its icon, its version and the pages on what it keeps to itself and whose work it stands on. */
 @Composable
-fun AboutPane(onClose: () -> Unit) {
+internal fun AboutPage(s: PrefsState, onBack: (() -> Unit)?) {
     val palette = LocalPalette.current
-    val ctx = LocalContext.current
-
-    var icon by remember { mutableStateOf(AppIcons.current(ctx)) }
+    val context = LocalContext.current
+    var icon by remember { mutableStateOf(AppIcons.current(context)) }
     var picking by remember { mutableStateOf(false) }
     val openPicker = remember { { picking = true } }
-    val version = remember {
-        runCatching {
-            val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pi.longVersionCode else pi.versionCode.toLong()
-            "${pi.versionName} ($code)"
-        }.getOrDefault("")
-    }
-
-    fun open(url: String) {
-        runCatching {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-    }
-
-    Column(Modifier.fillMaxWidth()) {
-    ScreenHeader(stringResource(R.string.about), leading = { WindowClose(onClose) })
-    Column(
-        Modifier.weight(1f).fillMaxWidth().wrapContentHeight().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 16.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            AppIconImage(icon, 72.dp, "Efnotes", Modifier.holdForIconPicker(openPicker))
-            Spacer(Modifier.height(16.dp))
-            Text("Efnotes", color = palette.text.toComposeColor(), fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                stringResource(R.string.app_tagline),
-                color = palette.textDim.toComposeColor(), fontSize = 13.sp, textAlign = TextAlign.Center,
+    val version = remember { appVersion(context) }
+    PrefPage(stringResource(R.string.about), onBack) {
+        Column(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            AppIconImage(icon, 84.dp, "Efnotes", Modifier.holdForIconPicker(openPicker))
+            PanelText("Efnotes", Modifier.padding(top = 18.dp), size = 28f, weight = FontWeight.Bold)
+            // Tap to copy, so a version is easy to paste into a report.
+            if (version.isNotEmpty()) PanelText(
+                stringResource(R.string.version_n, version.substringBefore(' ')),
+                Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.copy_version)) { copyVersion(context, version) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                color = palette.textDim.toComposeColor(),
             )
-            if (version.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                // Tap to copy, so a version string is easy to paste into a report.
-                Tooltip(stringResource(R.string.copy_version)) {
-                    Row(
-                        Modifier.clickable { copyVersion(ctx, version) }.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.version_n, version), color = palette.textDim.toComposeColor(), fontSize = 12.sp)
-                        Spacer(Modifier.width(6.dp))
-                        Icon(XnotesIcons.copy, stringResource(R.string.copy_version), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(12.dp))
-                    }
-                }
-            }
-
-            // Efnotes: no links to the original app's issues, sponsor page or listing; the licence stays.
-            Spacer(Modifier.height(28.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.mit_license), color = palette.textDim.toComposeColor(), fontSize = 11.sp, modifier = Modifier.clickable { open(LICENSE_URL) })
-            }
         }
+        PrefGroups(aboutGroups(s))
+        PrefFoot(stringResource(R.string.about_foot))
     }
-    }
-    if (picking) IconPicker(icon, onPick = { AppIcons.apply(ctx, it); icon = it }, onDismiss = { picking = false })
+    if (picking) IconPicker(icon, onPick = { AppIcons.apply(context, it); icon = it }, onDismiss = { picking = false })
 }
 
-/** A link button: line glyph above a label. Fills with the selection container while pressed. */
-@Composable
-private fun RowScope.AboutButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    // Keep the pressed fill visible for a minimum time so even a millisecond tap registers.
-    var pressed by remember { mutableStateOf(false) }
-    LaunchedEffect(interaction) {
-        val scope = this
-        var pressedAt = 0L
-        var clearJob: Job? = null
-        interaction.interactions.collect { event ->
-            when (event) {
-                is PressInteraction.Press -> {
-                    clearJob?.cancel()
-                    pressedAt = System.currentTimeMillis()
-                    pressed = true
-                }
-                is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    val remaining = MIN_FILL_MS - (System.currentTimeMillis() - pressedAt)
-                    clearJob?.cancel()
-                    clearJob = scope.launch {
-                        if (remaining > 0) delay(remaining)
-                        pressed = false
-                    }
-                }
-            }
-        }
-    }
-    val accent = palette.accent.toComposeColor()
-    val onAccent = palette.selectionForeground.toComposeColor()
-    Column(
-        Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (pressed) palette.selectionBackground.toComposeColor() else Color.Transparent)
-            .border(1.dp, if (pressed) accent else palette.border.toComposeColor(), MaterialTheme.shapes.medium)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(icon, null, tint = if (pressed) onAccent else accent, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(8.dp))
-        Text(
-            label,
-            color = if (pressed) onAccent else palette.text.toComposeColor(),
-            fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
-        )
-    }
-}
-
-private fun copyVersion(ctx: Context, version: String) {
+private fun copyVersion(context: Context, version: String) {
     runCatching {
-        val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clip.setPrimaryClip(ClipData.newPlainText("xnotes version", "xnotes $version"))
-        Toast.makeText(ctx, ctx.getString(R.string.version_copied), Toast.LENGTH_SHORT).show()
+        val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clip.setPrimaryClip(ClipData.newPlainText("Efnotes", "Efnotes $version"))
+        Toast.makeText(context, context.getString(R.string.version_copied), Toast.LENGTH_SHORT).show()
     }
-}
-
-/** GitHub new-issue link with a bug template and the reporter's version/device/OS pre-filled. */
-private fun bugReportUrl(version: String): String {
-    val body = """
-        **What happened?**
-
-
-        **Steps to reproduce**
-        1.
-        2.
-
-        **What did you expect instead?**
-
-
-        ---
-        xnotes ${version.ifEmpty { "(unknown)" }}
-        ${Build.MANUFACTURER} ${Build.MODEL}
-        Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
-    """.trimIndent()
-    return "$ISSUES_URL?title=${Uri.encode("[Bug] ")}&body=${Uri.encode(body)}"
-}
-
-/** GitHub new-issue link with a lightweight feature template. */
-private fun featureRequestUrl(): String {
-    val body = """
-        **What would you like xnotes to do?**
-
-    """.trimIndent()
-    return "$ISSUES_URL?title=${Uri.encode("[Feature] ")}&body=${Uri.encode(body)}"
 }

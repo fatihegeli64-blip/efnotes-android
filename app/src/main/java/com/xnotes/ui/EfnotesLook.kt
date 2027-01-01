@@ -1,17 +1,10 @@
 package com.xnotes.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,23 +13,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.MaterialColourMode
 import com.xnotes.settings.Preferences
-import com.xnotes.ui.icons.XnotesIcons
-import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Efnotes: the theme colours: three calm, professional ones first, then the web app's, in its order. */
 private val EFNOTES_THEMES = listOf(
@@ -53,51 +43,31 @@ internal fun themeColourName(p: Preferences): String {
     return stringResource(if (named != null) named.first else R.string.look_custom)
 }
 
-/** The theme colours to pick from, and a wheel for one of your own; on one line where they fit. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The theme colours to pick from, and every other for one of your own, seven to a line. */
 @Composable
 internal fun ThemeColours(p: Preferences, update: (Preferences) -> Unit) {
-    val accent = LocalPalette.current.accent.toComposeColor()
-    val custom = p.materialMode == MaterialColourMode.SYSTEM || EFNOTES_THEMES.none { it.second == p.materialAccent }
+    val preset = p.materialMode == MaterialColourMode.CUSTOM
+    val custom = !preset || EFNOTES_THEMES.none { it.second == p.materialAccent }
     var picking by remember { mutableStateOf(false) }
     fun pick(c: Rgba) = update(p.copy(materialMode = MaterialColourMode.CUSTOM, materialAccent = c, materialSurface = null))
-    @Composable
-    fun dots() {
-        for ((name, c) in EFNOTES_THEMES) ThemeDot(p.materialMode == MaterialColourMode.CUSTOM && p.materialAccent == c, accent, c.toComposeColor(), stringResource(name)) { pick(c) }
-        Box {
-            ThemeDot(custom, accent, null, stringResource(R.string.material_custom_colour)) { picking = true }
-            if (picking) ColorPickerPopup(p.materialAccent, emptyList(), { picking = false }) { pick(it) }
-        }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // A full line spreads to both edges; a broken one keeps its dots together.
-        if (maxWidth >= 44.dp * (EFNOTES_THEMES.size + 1)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { dots() }
-        else FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { dots() }
-    }
-}
-
-/** A round theme colour called [name], ringed in the accent and ticked while chosen; with no [fill] it is the custom colour's +. */
-@Composable
-internal fun ThemeDot(on: Boolean, ring: Color, fill: Color?, name: String? = null, onClick: () -> Unit) {
-    val dim = LocalPalette.current.textDim.toComposeColor()
-    Box(
-        Modifier.size(38.dp).clip(CircleShape)
-            .then(if (on) Modifier.border(2.dp, ring, CircleShape) else Modifier)
-            .then(if (name != null) Modifier.semantics { contentDescription = name } else Modifier)
-            .selectable(on, role = Role.RadioButton, onClick = onClick)
-            .padding(4.dp).clip(CircleShape)
-            .then(
-                if (fill != null) Modifier.background(fill)
-                else Modifier.background(Brush.sweepGradient(listOf(Color(0xFFE0457B), Color(0xFFE07B2E), Color(0xFF0F9D74), Color(0xFF0B7FD6), Color(0xFF7C4DCE), Color(0xFFE0457B)))),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (fill != null) {
-            if (on) Icon(XnotesIcons.check, null, tint = if (fill.luminance() > 0.6f) Color(0xFF2B2830) else Color.White, modifier = Modifier.size(17.dp))
-        } else {
-            Box(Modifier.size(18.dp).background(Color.White.copy(alpha = 0.9f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(XnotesIcons.plus, null, tint = dim, modifier = Modifier.size(13.dp))
+    TileGrid(EFNOTES_THEMES.size + 1, THEMES_A_LINE, Modifier.selectableGroup(), gap = 0.dp, rowGap = 2.dp) { i, m ->
+        Box(m, contentAlignment = Alignment.Center) {
+            if (i < EFNOTES_THEMES.size) {
+                val (name, c) = EFNOTES_THEMES[i]
+                val on = preset && p.materialAccent == c
+                ThemeDot(stringResource(name), on, { pick(c) }) { ColourDot(c.toComposeColor(), on, THEME_DOT) }
+            } else {
+                ThemeDot(stringResource(R.string.material_custom_colour), custom, { picking = true }) { RainbowDot(p.materialAccent.toComposeColor().takeIf { custom }, THEME_DOT) }
+                if (picking) ColorPickerPopup(p.materialAccent, emptyList(), { picking = false }) { pick(it) }
             }
         }
     }
 }
+
+private const val THEMES_A_LINE = 7
+private val THEME_DOT = 30.dp
+
+/** The touch round a theme colour called [name]. */
+@Composable
+private fun ThemeDot(name: String, on: Boolean, onClick: () -> Unit, dot: @Composable () -> Unit) =
+    Box(Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = name }.selectable(on, role = Role.RadioButton, onClick = onClick), contentAlignment = Alignment.Center) { dot() }

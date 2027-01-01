@@ -139,8 +139,8 @@ internal fun Slider(
     )
 }
 
-/** What a button says it does: a way among others, the way ahead, or one that takes something away. */
-internal enum class CapsuleKind { QUIET, AHEAD, DANGER, PLATE }
+/** What a button says it does: a way among others, one of them in the accent, the way ahead, or one that takes something away. */
+internal enum class CapsuleKind { QUIET, CHOICE, AHEAD, DANGER, PLATE }
 
 /** The app's button: a capsule with a word on it, [icon] before the word where it has one. [busy] turns the icon into a spinner. */
 @Composable
@@ -168,6 +168,7 @@ internal fun Capsule(
     val ink = when {
         !live -> palette.textFaint
         kind == CapsuleKind.AHEAD -> palette.onAccent
+        kind == CapsuleKind.CHOICE -> palette.accentInk
         kind == CapsuleKind.DANGER -> palette.danger
         else -> palette.text
     }.toComposeColor()

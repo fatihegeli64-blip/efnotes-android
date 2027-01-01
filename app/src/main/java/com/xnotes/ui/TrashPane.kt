@@ -176,7 +176,7 @@ internal fun TrashPane(editor: Editor, onShowSidebar: () -> Unit, onClose: () ->
         SheetDialog(
             title = stringResource(R.string.empty_trash_confirm),
             onDismiss = { confirmEmpty = false },
-            text = stringResource(R.string.empty_trash_body),
+            text = items.orEmpty().size.let { pluralStringResource(R.plurals.empty_trash_body, it, it) },
             foot = {
                 ConfirmButtons(stringResource(R.string.empty_short), { confirmEmpty = false }, ButtonKind.DESTROY) {
                     confirmEmpty = false

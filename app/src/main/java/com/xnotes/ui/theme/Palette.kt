@@ -41,7 +41,7 @@ data class Palette(
     val disabled: Rgba get() = materialColors.onSurface.withAlpha(97)
 
     /** The destructive tint, for delete actions sat among ordinary ones. */
-    val danger: Rgba get() = materialColors.error
+    val danger: Rgba get() = if (isDark) Rgba(0xff, 0x69, 0x61) else Rgba(0xd7, 0x00, 0x15)
 
     companion object {
         /** Stands in wherever no theme is provided yet (and in tests). */
@@ -208,6 +208,9 @@ val Palette.plate: Rgba get() = when {
     pitch -> materialColors.surfaceContainerHigh
     else -> materialColors.surfaceContainerHighest
 }
+
+/** The list down the side of a window, beside the [ground] of what it opens. */
+val Palette.side: Rgba get() = if (isDark) ground.mixTo(BLACK, 0.1) else Rgba(0xfb, 0xfb, 0xfd)
 
 /** The sheet of a menu of plain rows, or of a question. */
 val Palette.sheet: Rgba get() = if (isDark) ground else WHITE

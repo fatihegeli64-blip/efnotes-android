@@ -3,91 +3,108 @@ package com.xnotes.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.key
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
+import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.Preferences
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.plate
+import com.xnotes.ui.theme.rule
+import com.xnotes.ui.theme.side
 import com.xnotes.ui.theme.toComposeColor
 
-/** The categories down the Preferences list, in its order. */
-internal enum class PrefCategory(@StringRes val title: Int, @StringRes val subtitle: Int) {
-    APPEARANCE(R.string.prefcat_appearance, R.string.prefcat_appearance_sub),
-    TOOLBAR(R.string.prefcat_toolbar, R.string.prefcat_toolbar_sub),
-    PEN(R.string.prefcat_pen, R.string.prefcat_pen_sub),
-    TOUCH(R.string.prefcat_touch, R.string.prefcat_touch_sub),
-    NOTES(R.string.prefcat_notes, R.string.prefcat_notes_sub),
-    NEW_NOTES(R.string.prefcat_new_notes, R.string.prefcat_new_notes_sub),
-    TEXT(R.string.prefcat_text, R.string.prefcat_text_sub),
-    HOME(R.string.prefcat_home, R.string.prefcat_home_sub),
-    SYNC(R.string.prefcat_sync, R.string.prefcat_sync_sub),
-    DEVICE(R.string.prefcat_device, R.string.prefcat_device_sub),
+/** The pages of the settings. */
+internal enum class PrefCategory(@StringRes val title: Int) {
+    APPEARANCE(R.string.prefcat_appearance),
+    TOOLBAR(R.string.prefcat_toolbar),
+    PEN(R.string.prefcat_pen),
+    TOUCH(R.string.prefcat_touch),
+    NOTES(R.string.prefcat_notes),
+    NEW_NOTES(R.string.prefcat_new_notes),
+    TEXT(R.string.prefcat_text),
+    HOME(R.string.prefcat_home),
+    SYNC(R.string.prefcat_sync),
+    DEVICE(R.string.prefcat_device),
+    ABOUT(R.string.about),
 }
 
 internal val PrefCategory.icon: ImageVector
     get() = when (this) {
-        PrefCategory.APPEARANCE -> XnotesIcons.theme
+        PrefCategory.APPEARANCE -> XnotesIcons.sun
         PrefCategory.TOOLBAR -> XnotesIcons.toolbarPrefs
         PrefCategory.PEN -> XnotesIcons.stylus
         PrefCategory.TOUCH -> XnotesIcons.touch
@@ -97,17 +114,23 @@ internal val PrefCategory.icon: ImageVector
         PrefCategory.HOME -> XnotesIcons.folder
         PrefCategory.SYNC -> XnotesIcons.cloud
         PrefCategory.DEVICE -> XnotesIcons.tablet
+        PrefCategory.ABOUT -> XnotesIcons.info
     }
 
-/** The list's three parts on a screen with room for only the list, each a card under its name. */
+/** The list's three parts: how it looks and draws, the notebooks, the files and the device. Google Drive has the account's own row over them. */
 private val PREF_PARTS = listOf(
-    R.string.prefs_look_tools to listOf(PrefCategory.APPEARANCE, PrefCategory.TOOLBAR, PrefCategory.PEN, PrefCategory.TOUCH),
-    R.string.prefs_note to listOf(PrefCategory.NOTES, PrefCategory.NEW_NOTES, PrefCategory.TEXT),
-    R.string.prefs_files_device to listOf(PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.DEVICE),
+    listOf(PrefCategory.APPEARANCE, PrefCategory.TOOLBAR, PrefCategory.PEN, PrefCategory.TOUCH),
+    listOf(PrefCategory.NOTES, PrefCategory.NEW_NOTES, PrefCategory.TEXT),
+    listOf(PrefCategory.HOME, PrefCategory.DEVICE, PrefCategory.ABOUT),
 )
 
-/** A page a category's row opens, one level under the category's own. */
-internal enum class PrefSub { NOTE_TOOLBAR, CANVAS_TOOLBAR, PRIVACY, LICENCES }
+/** A page a row opens, one level under its category's own. */
+internal enum class PrefSub {
+    NOTE_TOOLBAR, CANVAS_TOOLBAR, PAPER, PRIVACY, LICENCES,
+
+    /** Google Drive's: what has still to move, what waits for an answer, its three lists, and what it did. */
+    DRIVE_CHANGES, DRIVE_QUESTIONS, DRIVE_SYNCED, DRIVE_ONLY, DRIVE_IGNORED, DRIVE_LOG,
+}
 
 /** The preferences being edited, and how a page reaches the editor and the rest of the pane. */
 @Stable
@@ -116,7 +139,10 @@ internal class PrefsState(
     val onImportCodeTheme: () -> Unit,
     val onImportFont: () -> Unit,
     val onBackup: (export: Boolean) -> Unit,
-    val onOpenSync: () -> Unit,
+    /** Picks another folder for the library; null where it cannot be done. */
+    val onPickRoot: (() -> Unit)?,
+    /** What a page opening a note of its own does first. */
+    val onLeave: () -> Unit,
     val open: (PrefCategory, PrefSub?) -> Unit,
 ) {
     var prefs by mutableStateOf(editor.preferences)
@@ -171,29 +197,36 @@ private fun ShowChanges(s: PrefsState) {
     DisposableEffect(s) { onDispose { s.show() } }
 }
 
-/** How wide a page's cards grow, so a row never stretches across a wide screen. */
-private val PAGE_MAX = 720.dp
+/** How wide the list beside a page is, and how wide the window must be to have the two side by side. */
+private val LIST_W = 252.dp
+private val TWO_PANES = 600.dp
+
+/** How far a page's cards stand in from its edges. */
+internal val PAGE_IN = 16.dp
 
 /**
- * Preferences: the categories, with search over them, beside the chosen category's page. Narrow
- * (the tray's sheet, a phone) shows the list first, and a category's page takes its place.
- * Edits apply live, each pushed straight to the [Editor] and saved.
+ * The settings: their list, with a search over it, beside the chosen page. On a phone the list comes first and a
+ * page takes its place. [start] is the page it opens on. Edits apply live, each pushed straight to the [Editor]
+ * and saved. [live] is false while the screen it lies on is covered, when nothing in it need keep time.
  */
 @Composable
-fun PreferencesPane(
+internal fun PreferencesPane(
     editor: Editor,
     onClose: () -> Unit,
-    onImportCodeTheme: () -> Unit = {},
-    onImportFont: () -> Unit = {},
-    onBackup: (export: Boolean) -> Unit = {},
-    onOpenSync: () -> Unit = {},
+    onImportCodeTheme: () -> Unit,
+    onImportFont: () -> Unit,
+    onBackup: (export: Boolean) -> Unit,
+    onPickRoot: (() -> Unit)? = null,
+    onLeave: () -> Unit = {},
+    live: Boolean = true,
+    start: PrefCategory? = null,
 ) {
     val focusManager = LocalFocusManager.current
-    var category by rememberSaveable { mutableStateOf<PrefCategory?>(null) }
-    var sub by rememberSaveable { mutableStateOf<PrefSub?>(null) }
+    var category by rememberSaveable(start) { mutableStateOf(start) }
+    var sub by rememberSaveable(start) { mutableStateOf<PrefSub?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val s = remember(editor) {
-        PrefsState(editor, onImportCodeTheme, onImportFont, onBackup, onOpenSync) { c, p ->
+        PrefsState(editor, onImportCodeTheme, onImportFont, onBackup, onPickRoot, onLeave) { c, p ->
             category = c
             sub = p
             query = ""
@@ -206,79 +239,144 @@ fun PreferencesPane(
     // The desks' pictures are read while the list is looked at, so the page of them opens whole.
     val context = LocalContext.current
     LaunchedEffect(Unit) { readDeskPictures(context, editor.preferences.deskStyle) }
-
-    val leading = @Composable { WindowClose(onClose) }
     // The list is found again where it was left.
     val listAt = rememberScrollState()
 
-    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
+        val wide = maxWidth >= TWO_PANES
+        // Beside the list a page always stands; without room for both, the list does until one is picked.
+        val c = category ?: PrefCategory.APPEARANCE.takeIf { wide }
+        val searching = query.isNotBlank()
+        BackHandler(enabled = !wide && category != null) { category = null }
+        BackHandler(enabled = sub != null) { sub = null }
         BackHandler(enabled = query.isNotEmpty()) { query = "" }
-        BackHandler(enabled = query.isEmpty() && category != null) { if (sub != null) sub = null else category = null }
-        val c = category
-        if (query.isNotBlank() || c == null) {
-            Column(Modifier.fillMaxWidth()) {
-                ScreenHeader(stringResource(R.string.preferences), leading)
-                SearchField(query) { query = it }
-                if (query.isNotBlank()) {
-                    PrefScroll("search") { SearchResults(s, query.trim()) }
-                } else {
-                    Column(Modifier.weight(1f).verticalScroll(listAt)) {
-                        PREF_PARTS.forEachIndexed { i, (name, cats) ->
-                            PrefCaption(stringResource(name), top = if (i == 0) 10.dp else 20.dp)
-                            PrefCard(cats.map { cat -> navItem(stringResource(cat.title), stringResource(cat.subtitle), cat.icon) { s.open(cat, null) } })
-                        }
-                        Spacer(Modifier.height(24.dp))
-                    }
-                }
+        @Composable
+        fun page(c: PrefCategory) = key(c, sub) {
+            val back = if (sub != null) ({ sub = null }) else if (wide) null else ({ category = null })
+            CompositionLocalProvider(LocalPageLive provides live) { PageContent(s, c, sub, back) }
+        }
+        if (wide) Row(Modifier.fillMaxSize()) {
+            val edge = LocalPalette.current.rule.toComposeColor()
+            Column(Modifier.width(LIST_W).fillMaxHeight().background(LocalPalette.current.side.toComposeColor()).drawBehind { drawRect(edge, Offset(size.width - 1.dp.toPx(), 0f), Size(1.dp.toPx(), size.height)) }) {
+                ListHead(query, { query = it }, onClose)
+                Column(Modifier.weight(1f).verticalScroll(listAt)) { PageList(c.takeIf { !searching }, s.open) }
             }
-        } else {
-            key(c, sub) { PageContent(s, c, sub, onBack = { if (sub != null) sub = null else category = null }) }
+            Box(Modifier.weight(1f).fillMaxHeight()) { if (searching) Found(s, query.trim()) else if (c != null) page(c) }
+        } else if (searching || c == null) Column(Modifier.fillMaxSize()) {
+            ListHead(query, { query = it }, onClose)
+            if (searching) Found(s, query.trim()) else Column(Modifier.weight(1f).verticalScroll(listAt)) { PageList(null, s.open) }
+        } else page(c)
+    }
+}
+
+/** Whether the page is in sight, so what it counts down need keep counting. */
+internal val LocalPageLive = compositionLocalOf { true }
+
+/** The window's ✕ over its name, and the search over the list. */
+@Composable
+private fun ListHead(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+    Box(Modifier.padding(start = 14.dp, top = 14.dp)) { WindowClose(onClose) }
+    PanelText(stringResource(R.string.preferences), Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp), size = 28f, weight = FontWeight.Bold)
+    SearchField(query, onQuery)
+}
+
+/** The account the notebooks go to, then the pages' names in their three parts, the one that stands beside them [chosen]. */
+@Composable
+private fun PageList(chosen: PrefCategory?, open: (PrefCategory, PrefSub?) -> Unit) {
+    AccountEntry(chosen == PrefCategory.SYNC) { open(PrefCategory.SYNC, null) }
+    PREF_PARTS.forEach { part ->
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp).selectableGroup()) {
+            part.forEach { c -> ListEntry(c.icon, stringResource(c.title), c == chosen) { open(c, null) } }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+/** What the chosen line of the list lies on, as one colour: an icon's gaps are drawn in it. */
+@Composable
+private fun chosenGround(): Color = chosenWash(true).compositeOver(LocalPalette.current.side.toComposeColor())
+
+@Composable
+private fun ListEntry(icon: ImageVector, name: String, on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).clip(MaterialTheme.shapes.medium).background(if (on) chosenGround() else Color.Transparent)
+            .selectable(on, role = Role.Tab, onClick = onClick).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        BarGlyph(icon, null, on, if (on) chosenInk(true) else navInk(), chosenGround(), 21.dp)
+        PanelText(name, Modifier.weight(1f), size = 16f, color = chosenInk(on), weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+/** Google Drive's own line of the list: whose it is, and a red dot while it waits for an answer. */
+@Composable
+private fun AccountEntry(on: Boolean, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val sync by SyncEngine.state.collectAsState()
+    val drive = stringResource(R.string.sync_drive)
+    val who = sync.email.takeIf { sync.connected && it.isNotEmpty() }
+    Row(
+        Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(chosenWash(on))
+            .selectable(on, role = Role.Tab, onClick = onClick).padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background((if (sync.connected) palette.accent else palette.fill).toComposeColor()), contentAlignment = Alignment.Center) {
+            if (who != null) PanelText(who.take(1).uppercase(), size = 18f, color = palette.onAccent.toComposeColor(), weight = FontWeight.SemiBold)
+            else Icon(XnotesIcons.cloudFilled, null, tint = (if (sync.connected) palette.onAccent else palette.textDim).toComposeColor(), modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            PanelText(who ?: drive, size = 15f, weight = FontWeight.SemiBold)
+            PanelText(if (who != null) drive else stringResource(if (sync.connected) R.string.sync_drive_on else R.string.sync_not_connected), size = 13f, color = palette.textDim.toComposeColor())
+        }
+        if (sync.needsYou) {
+            val waits = stringResource(R.string.sync_needs_you)
+            Box(Modifier.size(10.dp).background(palette.danger.toComposeColor(), CircleShape).semantics { contentDescription = waits })
         }
     }
 }
 
-/** Search over every setting; ringed in the accent while it holds a search. */
+/** Search over every setting. */
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit) {
     val palette = LocalPalette.current
-    SearchBox(Modifier.padding(bottom = 10.dp)) {
+    SearchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp), height = 40.dp) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) Text(stringResource(R.string.pref_search), color = palette.textDim.toComposeColor(), fontSize = 15.sp, maxLines = 1)
+            if (query.isEmpty()) PanelText(stringResource(R.string.pref_search), color = palette.textDim.toComposeColor())
             BasicTextField(
                 value = query,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = 15.sp),
+                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (query.isNotEmpty()) {
-            val clear = stringResource(R.string.pref_clear_search)
-            IconButton(onClick = { onChange("") }, modifier = Modifier.size(40.dp)) {
-                Icon(XnotesIcons.close, clear, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
+        if (query.isNotEmpty()) ClearMark { onChange("") }
+    }
+}
+
+/** A page's scrolling column; [id] gives each page its own scroll. */
+@Composable
+internal fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 380.dp
+        val scroll = key(id) { rememberScrollState() }
+        CompositionLocalProvider(LocalPrefNarrow provides narrow) {
+            // Ending at the keyboard's edge scrolls a focused field up out from under it.
+            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(scroll)) {
+                Column(Modifier.fillMaxWidth().padding(start = PAGE_IN, end = PAGE_IN, bottom = 24.dp), content = content)
             }
-        } else {
-            Spacer(Modifier.width(10.dp))
         }
     }
 }
 
-/** A page's scrolling column, its cards held to [PAGE_MAX]; [id] gives each page its own scroll. */
+/** A page's [title] in its head over its scrolling column. */
 @Composable
-private fun PrefScroll(id: Any, content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val narrow = maxWidth < 520.dp
-        val scroll = key(id) { rememberScrollState() }
-        CompositionLocalProvider(LocalPrefNarrow provides narrow) {
-            Column(
-                // Ending at the keyboard's edge scrolls a focused field up out from under it.
-                Modifier.fillMaxWidth().imePadding().verticalScroll(scroll),
-            ) {
-                Column(Modifier.widthIn(max = PAGE_MAX).fillMaxWidth().padding(bottom = 12.dp), content = content)
-            }
-        }
+internal fun PrefPage(title: String, onBack: (() -> Unit)?, onReset: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        PrefPageTitle(title, onBack, onReset, trailing)
+        PrefScroll(title, content)
     }
 }
 
@@ -288,6 +386,11 @@ private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, onBack: (
     if (sub != null) {
         SubPage(s, sub, onBack ?: {})
         return
+    }
+    when (c) {
+        PrefCategory.SYNC -> return DrivePage(s, onBack)
+        PrefCategory.ABOUT -> return AboutPage(s, onBack)
+        else -> Unit
     }
     val groups = prefGroups(s, c)
     // One brought back with the app comes whole, or it would lose its place while it is still short.
@@ -301,42 +404,25 @@ private fun PageContent(s: PrefsState, c: PrefCategory, sub: PrefSub?, onBack: (
         stood = true
     }
     CompositionLocalProvider(LocalPageParts provides parts) {
-        Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.widthIn(max = PAGE_MAX)) { PrefPageTitle(stringResource(c.title), onBack, onReset = pageReset(s, c)) }
-            PrefScroll(c) { PrefGroups(groups) }
-        }
+        PrefPage(stringResource(c.title), onBack, pageReset(s, c)) { PrefGroups(groups) }
     }
 }
 
-/** Every setting whose name or line matches [query], under the category it lives in. */
+/** Every setting whose name or choices match [query], under the page it is on. */
 @Composable
-private fun SearchResults(s: PrefsState, query: String) {
-    val palette = LocalPalette.current
+private fun Found(s: PrefsState, query: String) {
     val hits = PrefCategory.entries.mapNotNull { c ->
-        val groups = prefGroups(s, c).mapNotNull { g ->
-            val items = g.items.filter { it.matches(query) }
-            if (items.isEmpty()) null else PrefGroup(items, head = g.head)
-        }
-        if (groups.isEmpty()) null else c to groups
+        val items = prefGroups(s, c).flatMap { it.items }.filter { it.matches(query) }
+        if (items.isEmpty()) null else c to items
     }
-    val count = hits.sumOf { (_, groups) -> groups.sumOf { it.items.size } }
-    PrefPageTitle(if (count == 0) stringResource(R.string.pref_no_matches) else pluralStringResource(R.plurals.pref_matches, count, count))
-    CompositionLocalProvider(LocalPrefQuery provides query) {
-        for ((c, groups) in hits) {
-            PrefCaption(stringResource(c.title), onClick = { s.open(c, null) })
-            groups.forEachIndexed { i, g ->
-                if (i > 0) Spacer(Modifier.height(8.dp))
-                PrefCard(g.items, g.head)
+    val count = hits.sumOf { it.second.size }
+    PrefPage(if (count == 0) stringResource(R.string.pref_no_matches) else pluralStringResource(R.plurals.pref_matches, count, count), onBack = null) {
+        CompositionLocalProvider(LocalPrefQuery provides query) {
+            hits.forEachIndexed { i, (c, items) ->
+                PrefCaption(stringResource(c.title), top = if (i == 0) 4.dp else 22.dp, onClick = { s.open(c, null) })
+                PrefCard(items)
             }
         }
-    }
-    if (count > 0) {
-        Text(
-            stringResource(R.string.pref_search_hint),
-            color = palette.textDim.toComposeColor(),
-            fontSize = 12.sp,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp),
-        )
     }
 }
 

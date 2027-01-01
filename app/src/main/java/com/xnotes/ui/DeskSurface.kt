@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -47,14 +47,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -70,13 +71,18 @@ import com.xnotes.settings.Preferences
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Palette
+import com.xnotes.ui.theme.accentWash
+import com.xnotes.ui.theme.barChosen
 import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.deskLight
 import com.xnotes.ui.theme.deskPart
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /*
  * Efnotes: the desks as the settings show them: the writing screen in small over the page, and a tile
@@ -149,13 +155,12 @@ private fun DeskSurface(desk: Desk, modifier: Modifier = Modifier) {
 /** The writing screen as [p] has it, in small: the desk, the bar and an open book. */
 @Composable
 internal fun LookPreview(p: Preferences) {
-    val narrow = LocalPrefNarrow.current
     val palette = LocalPalette.current
     val (pages) = picturesOf(LOOK_BOOK)
     // A picture of the screen: nothing in it can be pressed, so nothing in it is read out.
-    Box(Modifier.fillMaxWidth().height(if (narrow) 194.dp else 190.dp).clip(MaterialTheme.shapes.large).clearAndSetSemantics {}) {
+    Box(Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.large).clearAndSetSemantics {}) {
         DeskSurface(p.deskStyle, Modifier.matchParentSize())
-        Box(Modifier.matchParentSize().drawBehind { drawOpenBook(palette, pages, 158.dp.toPx(), 55.dp.toPx(), rings = 14) })
+        Box(Modifier.matchParentSize().drawBehind { drawOpenBook(palette, pages, 176.dp.toPx(), 68.dp.toPx(), rings = 14) })
         Later(1, 60.dp) { LookBar(p, Modifier.align(Alignment.TopCenter).padding(top = 10.dp)) }
     }
 }
@@ -233,11 +238,11 @@ private fun LookBar(p: Preferences, modifier: Modifier) {
 @Composable
 private fun LookButton(icon: ImageVector, name: String, on: Boolean = false) {
     val palette = LocalPalette.current
-    val ink = (if (on) palette.selectionForeground else palette.text).toComposeColor()
+    val ink = (if (on) palette.barChosen else palette.text).toComposeColor()
     // Part of a picture, so its letters do not grow with the system's.
     val letters = with(LocalDensity.current) { 6.5.dp.toSp() }
     Column(
-        Modifier.then(if (on) Modifier.background(palette.selectionBackground.toComposeColor(), RoundedCornerShape(6.dp)) else Modifier).padding(horizontal = 5.dp, vertical = 4.dp),
+        Modifier.then(if (on) Modifier.background(palette.accentWash.toComposeColor(), RoundedCornerShape(6.dp)) else Modifier).padding(horizontal = 5.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
@@ -250,15 +255,14 @@ private fun LookButton(icon: ImageVector, name: String, on: Boolean = false) {
 @Composable
 internal fun deskTileHeight(): Dp = TILE_HIGH + 8.dp + 2.dp + with(LocalDensity.current) { TILE_LINE.toDp() }
 
-private val TILE_HIGH = 62.dp
-private val TILE_LINE = 18.sp
+private val TILE_HIGH = 56.dp
+private val TILE_LINE = 17.sp
+private val TILE_SHAPE = RoundedCornerShape(12.dp)
 
 /** One surface to choose: a corner of it with a book on, over its [name]. */
 @Composable
 internal fun DeskTile(desk: Desk, name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
-    val shape = MaterialTheme.shapes.medium
     val touches = remember { MutableInteractionSource() }
     val pictures = picturesOf(remember(desk) { listOfNotNull(R.drawable.desk_book_small, desk.smallPicture) })
     val edge = (if (palette.isDark) Color.White else Color.Black).copy(alpha = 0.1f)
@@ -267,21 +271,16 @@ internal fun DeskTile(desk: Desk, name: String, on: Boolean, modifier: Modifier 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            // The ring stands off the picture, so it reads on a dark desk and a light one.
+        // The ring stands off the picture, so it reads on a dark desk and a light one.
+        Box(Modifier.fillMaxWidth().ringed(on, gap = 4.dp, corner = 15.dp)) {
             Box(
-                Modifier.fillMaxWidth().then(if (on) Modifier.border(2.dp, accent, shape) else Modifier).padding(4.dp).height(TILE_HIGH)
-                    .border(1.dp, edge, shape).clip(shape).indication(touches, ripple())
+                Modifier.fillMaxWidth().height(TILE_HIGH).border(1.dp, edge, TILE_SHAPE).clip(TILE_SHAPE).indication(touches, ripple())
                     .drawBehind {
                         drawSurface(palette, desk, pictures.getOrNull(1))
-                        drawOpenBook(palette, pictures[0], minOf(82.dp.toPx(), size.width * 0.8f), 18.dp.toPx(), rings = 6)
+                        drawOpenBook(palette, pictures[0], minOf(82.dp.toPx(), size.width * 0.76f), 15.dp.toPx(), rings = 6)
                     },
             )
-            if (on) ChosenBadge(Modifier.align(Alignment.TopEnd).offset(5.dp, (-5).dp))
         }
-        Text(
-            name, color = if (on) accent else palette.text.toComposeColor().copy(alpha = 0.8f),
-            fontSize = 13.sp, lineHeight = TILE_LINE, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        PictureName(name, on, size = 13f, top = 0.dp)
     }
 }

@@ -1,205 +1,192 @@
 package com.xnotes.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.core.tools.ToolbarLayout
 import com.xnotes.core.tools.ToolbarSection
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.min
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+
+/** What a row of the arranger is made of, from its edge: a round button, the tool's icon or pen, its name. Its line starts under the name. */
+private val TOOL_IN = 16.dp
+private val TOOL_GAP = 12.dp
+private val TOOL_MARK = 22.dp
+private val TOOL_ICON = 24.dp
+private val TOOL_ROW = 44.dp
+private val TOOL_LINE = TOOL_IN + TOOL_MARK + TOOL_GAP + TOOL_ICON + TOOL_GAP
+
+/** The green a tool is put back on the bar with, as the plus of a list is everywhere. */
+private val ADD_GREEN = Color(0xFF248A3D)
+
+/** The tool being dragged: where the finger has it, and the slot it would land in, as (section, entry). Only drawing reads what moves. */
+@Stable
+private class ToolDrag {
+    var item by mutableStateOf<ToolbarItem?>(null)
+    var finger by mutableFloatStateOf(0f)
+    var grab = 0f
+    var to by mutableStateOf<Pair<Int, Int>?>(null)
+
+    // Plain maps, read only while dragging.
+    val rows = mutableMapOf<ToolbarItem, Rect>()
+    val sections = mutableMapOf<Int, Rect>()
+
+    fun aim(layout: ToolbarLayout) {
+        if (item != null) to = toolbarDropTarget(layout, finger, rows, sections)
+    }
+
+    fun end() {
+        item = null
+        to = null
+    }
+}
 
 /**
- * One bar's arranger, a Preferences page of its own: a row per section, its tools as chips. A tap
- * shows or hides a tool and a long press drags it, within or across sections; a section moves by
- * its grip. The lifted chip or section floats at the page's root, over the scroll, so nothing clips it.
+ * One bar's arranger, a page of the settings: a card for each section of the bar, a row for each tool on it. A
+ * row's minus takes its tool off the bar, into the last card, whose plus puts it back; its handle drags it, in
+ * its own card or to another; a press held on it opens what its section can do.
  */
 @Composable
 internal fun ToolbarArrangePage(editor: Editor, canvas: Boolean, onBack: () -> Unit) {
-    val palette = LocalPalette.current
-    val layout = if (canvas) editor.canvasToolbarLayout else editor.toolbarLayout
     fun current(): ToolbarLayout = if (canvas) editor.canvasToolbarLayout else editor.toolbarLayout
     fun apply(next: ToolbarLayout) {
         if (canvas) editor.applyCanvasToolbarLayout(next) else editor.applyToolbarLayout(next)
     }
+    val layout = current()
     val scroll = rememberScrollState()
-    // Bounds are plain maps read only at drag time; what is observed is the lifted thing, the finger and the slot.
-    var dragItem by remember { mutableStateOf<ToolbarItem?>(null) }
-    var dragSection by remember { mutableStateOf<Int?>(null) }
-    var dragFinger by remember { mutableStateOf(Offset.Zero) }
-    var dragGrab by remember { mutableStateOf(Offset.Zero) }
-    var dropTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var sectionDropTarget by remember { mutableStateOf<Int?>(null) }
-    val chipBounds = remember { mutableMapOf<ToolbarItem, Rect>() }
-    val sectionBounds = remember { mutableMapOf<Int, Rect>() }
-    val gripBounds = remember { mutableMapOf<Int, Rect>() }
-    var pageTopLeft by remember { mutableStateOf(Offset.Zero) }
+    val drag = remember { ToolDrag() }
+    var page by remember { mutableStateOf(Offset.Zero) }
     var viewport by remember { mutableStateOf(Rect.Zero) }
-    fun retarget() {
-        if (dragItem != null) dropTarget = toolbarDropTarget(current(), dragFinger, chipBounds, sectionBounds)
-        if (dragSection != null) sectionDropTarget = sectionDropTarget(current(), dragFinger, sectionBounds)
-    }
+    // A card a frame: thirty rows at once are more than one frame holds.
+    var up by remember { mutableIntStateOf(2) }
+    LaunchedEffect(Unit) { while (up <= current().sections.size) withFrameNanos { up++ } }
 
-    Box(Modifier.fillMaxSize().onGloballyPositioned { pageTopLeft = it.boundsInRoot().topLeft }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { page = it.boundsInRoot().topLeft }) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.widthIn(max = 720.dp)) {
-                PrefPageTitle(
-                    stringResource(if (canvas) R.string.pref_canvas_toolbar else R.string.pref_note_toolbar),
-                    onBack,
-                    stringResource(R.string.pref_arrange_info),
-                    onReset = { apply(if (canvas) ToolbarLayout.CANVAS_DEFAULT else ToolbarLayout.DEFAULT) },
-                )
-            }
+            PrefPageTitle(
+                stringResource(if (canvas) R.string.pref_canvas_toolbar else R.string.pref_note_toolbar), onBack,
+                onReset = { apply(if (canvas) ToolbarLayout.CANVAS_DEFAULT else ToolbarLayout.DEFAULT) },
+            )
             Column(
                 Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { viewport = it.boundsInRoot() }.verticalScroll(scroll)
-                    .wrapContentWidth(Alignment.Start).widthIn(max = 720.dp).fillMaxWidth().padding(bottom = 48.dp),
+                    .padding(start = PAGE_IN, end = PAGE_IN, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                PanelCard(padding = PaddingValues(0.dp)) {
-                    layout.sections.forEachIndexed { sec, section ->
-                        if (dragSection != null && sectionDropTarget == sec) SectionCaret() else if (sec > 0) CardDivider()
-                        SectionRow(
-                            index = sec,
-                            section = section,
-                            canDelete = layout.sections.size > 1,
-                            dimmed = dragSection == sec,
-                            dragItem = dragItem,
-                            dropTarget = dropTarget,
-                            onBounds = { sectionBounds[sec] = it },
-                            onGripBounds = { gripBounds[sec] = it },
-                            onChipBounds = { item, r -> chipBounds[item] = r },
-                            onToggle = { i -> apply(current().toggleVisible(sec, i)) },
-                            onDelete = { apply(current().removeSection(sec)) },
-                            onChipDragStart = { item, local ->
-                                dragItem = item
-                                dragGrab = local
-                                dragFinger = (chipBounds[item]?.topLeft ?: Offset.Zero) + local
-                                retarget()
-                            },
-                            onChipDrop = {
-                                val target = dropTarget
-                                val moving = dragItem
-                                if (target != null && moving != null) {
-                                    val cur = current()
-                                    val from = cur.sections.indexOfFirst { s -> s.entries.any { it.item == moving } }
-                                    val at = if (from >= 0) cur.sections[from].entries.indexOfFirst { it.item == moving } else -1
-                                    if (from >= 0 && at >= 0) apply(cur.moveItem(from, at, target.first, target.second))
-                                }
-                                dragItem = null
-                                dropTarget = null
-                            },
-                            onSectionDragStart = { local ->
-                                dragSection = sec
-                                val grip = gripBounds[sec]?.topLeft ?: Offset.Zero
-                                dragFinger = grip + local
-                                dragGrab = dragFinger - (sectionBounds[sec]?.topLeft ?: Offset.Zero)
-                                retarget()
-                            },
-                            onSectionDrop = {
-                                val from = dragSection
-                                val insertAt = sectionDropTarget
-                                if (from != null && insertAt != null) {
-                                    val cur = current()
-                                    val to = (if (insertAt > from) insertAt - 1 else insertAt).coerceIn(0, cur.sections.lastIndex)
-                                    if (to != from) apply(cur.moveSection(from, to))
-                                }
-                                dragSection = null
-                                sectionDropTarget = null
-                            },
-                            onDrag = { delta -> dragFinger += delta; retarget() },
-                            onCancel = {
-                                dragItem = null
-                                dropTarget = null
-                                dragSection = null
-                                sectionDropTarget = null
-                            },
-                        )
-                    }
-                    if (dragSection != null && sectionDropTarget == layout.sections.size) SectionCaret() else CardDivider()
-                    AddSectionRow { apply(current().addSection()) }
+                layout.sections.forEachIndexed { sec, section ->
+                    if (sec < up) SectionCard(
+                        sec, section, layout.sections.size, drag,
+                        onHide = { i -> apply(current().toggleVisible(sec, i)) },
+                        onRemove = { apply(current().removeSection(sec)) },
+                        onMove = { to -> apply(current().moveSection(sec, to)) },
+                        onLift = { item, at ->
+                            drag.item = item
+                            drag.grab = at
+                            drag.finger = (drag.rows[item]?.top ?: 0f) + at
+                            drag.aim(current())
+                        },
+                        onDrag = { drag.finger += it; drag.aim(current()) },
+                        onDrop = {
+                            val to = drag.to
+                            val now = current()
+                            val from = now.sections.indexOfFirst { s -> s.entries.any { it.item == drag.item } }
+                            if (to != null && from >= 0) apply(now.moveItem(from, now.sections[from].entries.indexOfFirst { it.item == drag.item }, to.first, to.second))
+                            drag.end()
+                        },
+                    )
                 }
-                Text(
-                    stringResource(R.string.pref_arrange_hint),
-                    color = palette.textDim.toComposeColor(),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                )
+                if (up >= layout.sections.size) {
+                    PanelCard(padding = PaddingValues(0.dp)) { actionItem(stringResource(R.string.add_section)) { apply(current().addSection()) }.row() }
+                    HiddenCard(layout) { sec, i -> apply(current().toggleVisible(sec, i)) }
+                    PrefFoot(stringResource(R.string.pref_arrange_hint))
+                }
             }
         }
-        val gx = (dragFinger.x - dragGrab.x - pageTopLeft.x).toInt()
-        val gy = (dragFinger.y - dragGrab.y - pageTopLeft.y).toInt()
-        val chip = dragItem
-        val lifted = dragSection?.let { layout.sections.getOrNull(it) }
-        val liftedWidth = dragSection?.let { sectionBounds[it]?.width }
-        if (chip != null) {
-            Box(Modifier.offset { IntOffset(gx, gy) }) { ChipFace(chip, visible = true, lifted = true) }
-        } else if (lifted != null && liftedWidth != null) {
-            Box(Modifier.offset { IntOffset(gx, gy) }) { SectionGhost(lifted, liftedWidth) }
-        }
+        val item = drag.item
+        val width = item?.let { drag.rows[it]?.width }
+        if (item != null && width != null) LiftedTool(
+            item,
+            Modifier.padding(start = PAGE_IN).width(with(LocalDensity.current) { width.toDp() }).graphicsLayer { translationY = drag.finger - drag.grab - page.y },
+        )
     }
 
     // Near the top or bottom of the page while dragging, ease the page along so every slot can be reached.
-    LaunchedEffect(dragItem != null || dragSection != null) {
-        while (dragItem != null || dragSection != null) {
+    LaunchedEffect(drag.item != null) {
+        while (drag.item != null) {
             val band = 90f
-            val y = dragFinger.y
+            val y = drag.finger
             val delta = when {
                 y < viewport.top + band -> -((viewport.top + band - y) / band) * 14f
                 y > viewport.bottom - band -> ((y - (viewport.bottom - band)) / band) * 14f
@@ -207,303 +194,199 @@ internal fun ToolbarArrangePage(editor: Editor, canvas: Boolean, onBack: () -> U
             }
             if (delta != 0f) {
                 scroll.scrollBy(delta)
-                retarget()
+                drag.aim(current())
             }
             delay(16L)
         }
     }
 }
 
-/** "26 tools in 9 sections": what [layout] puts on its bar. */
-@Composable
-internal fun toolbarSummary(layout: ToolbarLayout): String {
-    val tools = layout.sections.sumOf { it.visibleEntries.size }
-    val sections = layout.visibleSections.size
-    return stringResource(
-        R.string.pref_tools_in,
-        androidx.compose.ui.res.pluralStringResource(R.plurals.pref_tools, tools, tools),
-        androidx.compose.ui.res.pluralStringResource(R.plurals.pref_sections, sections, sections),
-    )
-}
-
 /**
- * Resolve the drop slot (sectionIndex, entryIndex) for a finger position in root coordinates. The
- * section is the row the finger is inside, else the nearest row. Within it, the first chip the
- * finger sits "before" (an earlier line, or left of its centre on the same line) wins; an empty row
- * takes slot 0. Returns null only when no row has been measured yet.
+ * The slot (section, entry) a finger at [y] would drop a tool in, in root coordinates: the section it is in, else
+ * the nearest, before the first tool on the bar whose middle is below it. Null while no section has been measured.
  */
-internal fun toolbarDropTarget(
-    layout: ToolbarLayout,
-    finger: Offset,
-    chipBounds: Map<ToolbarItem, Rect>,
-    sectionBounds: Map<Int, Rect>,
-): Pair<Int, Int>? {
-    var sec = layout.sections.indices.firstOrNull { sectionBounds[it]?.contains(finger) == true } ?: -1
-    if (sec < 0) {
-        var best = Float.MAX_VALUE
-        for (i in layout.sections.indices) {
-            val r = sectionBounds[i] ?: continue
-            val dx = maxOf(r.left - finger.x, 0f, finger.x - r.right)
-            val dy = maxOf(r.top - finger.y, 0f, finger.y - r.bottom)
-            val d = dx * dx + dy * dy
-            if (d < best) { best = d; sec = i }
-        }
-    }
-    if (sec < 0) return null
+internal fun toolbarDropTarget(layout: ToolbarLayout, y: Float, rows: Map<ToolbarItem, Rect>, sections: Map<Int, Rect>): Pair<Int, Int>? {
+    val sec = layout.sections.indices.filter { it in sections }.minByOrNull { i -> sections.getValue(i).let { maxOf(it.top - y, 0f, y - it.bottom) } } ?: return null
     val entries = layout.sections[sec].entries
-    if (entries.isEmpty()) return sec to 0
-    fun before(r: Rect): Boolean = finger.y < r.top || (finger.y <= r.bottom && finger.x < r.center.x)
-    for (idx in entries.indices) {
-        val r = chipBounds[entries[idx].item] ?: continue
-        if (before(r)) return sec to idx
-    }
-    return sec to entries.size
+    val before = entries.indexOfFirst { e -> e.visible && rows[e.item]?.let { y < it.center.y } == true }
+    return sec to if (before >= 0) before else entries.size
 }
 
-/** The section insertion index (0..size) for a finger position in root coordinates: before the first row whose middle is below it. */
-private fun sectionDropTarget(layout: ToolbarLayout, finger: Offset, sectionBounds: Map<Int, Rect>): Int {
-    for (sec in layout.sections.indices) {
-        val r = sectionBounds[sec] ?: continue
-        if (finger.y < r.center.y) return sec
-    }
-    return layout.sections.size
-}
-
-/** One section: its grip, its tools, and a way to remove it while others are left. */
-@OptIn(ExperimentalLayoutApi::class)
+/** One section's tools, or where its first would go. */
 @Composable
-private fun SectionRow(
-    index: Int,
+private fun SectionCard(
+    sec: Int,
     section: ToolbarSection,
-    canDelete: Boolean,
-    dimmed: Boolean,
-    dragItem: ToolbarItem?,
-    dropTarget: Pair<Int, Int>?,
-    onBounds: (Rect) -> Unit,
-    onGripBounds: (Rect) -> Unit,
-    onChipBounds: (ToolbarItem, Rect) -> Unit,
-    onToggle: (Int) -> Unit,
-    onDelete: () -> Unit,
-    onChipDragStart: (ToolbarItem, Offset) -> Unit,
-    onChipDrop: () -> Unit,
-    onSectionDragStart: (Offset) -> Unit,
-    onSectionDrop: () -> Unit,
-    onDrag: (Offset) -> Unit,
-    onCancel: () -> Unit,
+    count: Int,
+    drag: ToolDrag,
+    onHide: (Int) -> Unit,
+    onRemove: () -> Unit,
+    onMove: (Int) -> Unit,
+    onLift: (ToolbarItem, Float) -> Unit,
+    onDrag: (Float) -> Unit,
+    onDrop: () -> Unit,
 ) {
-    val palette = LocalPalette.current
-    val dragging = dragItem != null
-    val targeted = dragging && dropTarget?.first == index
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .alpha(if (dimmed) 0.35f else 1f)
-            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .background(if (targeted) panelColors().raised.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent)
-            .heightIn(min = 60.dp)
-            .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Grip(index, onGripBounds, onSectionDragStart, onDrag, onSectionDrop, onCancel)
-        Spacer(Modifier.width(6.dp))
-        if (section.entries.isEmpty()) {
-            Text(
-                stringResource(R.string.drop_here),
-                color = (if (dragging && dropTarget == index to 0) palette.accent else palette.textDim).toComposeColor(),
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-            )
-        } else {
-            FlowRow(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                section.entries.forEachIndexed { i, entry ->
-                    if (dragging && dropTarget == index to i) InsertionCaret()
-                    ChipCell(
-                        item = entry.item,
-                        visible = entry.visible,
-                        dragging = dragItem == entry.item,
-                        onTap = { onToggle(i) },
-                        onDragStart = { local -> onChipDragStart(entry.item, local) },
-                        onDrag = onDrag,
-                        onDrop = onChipDrop,
-                        onCancel = onCancel,
-                        onBounds = { onChipBounds(entry.item, it) },
+    val line = LocalPalette.current.accent.toComposeColor()
+    val shown = section.entries.withIndex().filter { it.value.visible }
+    // A tool let go past the last of those on the bar lands behind the hidden ones too.
+    val end = section.entries.size
+    DisposableEffect(sec) { onDispose { drag.sections.remove(sec) } }
+    Box(Modifier.onGloballyPositioned { drag.sections[sec] = it.boundsInRoot() }) {
+        PanelCard(padding = PaddingValues(0.dp)) {
+            if (shown.isEmpty()) EmptySection(Modifier.dropLine(line, { drag.to == sec to end }), onRemove.takeIf { count > 1 && section.entries.isEmpty() })
+            shown.forEachIndexed { n, (i, entry) ->
+                if (n > 0) CardDivider(TOOL_LINE)
+                key(entry.item) {
+                    ToolRow(
+                        entry.item,
+                        Modifier.dropLine(line, { drag.to == sec to i }, { n == shown.lastIndex && drag.to == sec to end }),
+                        sec, count, drag,
+                        onHide = { onHide(i) }, onRemove = onRemove, onMove = onMove, onLift = onLift, onDrag = onDrag, onDrop = onDrop,
                     )
                 }
-                if (dragging && dropTarget == index to section.entries.size) InsertionCaret()
-            }
-        }
-        if (canDelete) {
-            val delete = stringResource(R.string.delete_section)
-            Tooltip(delete) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onDelete),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(XnotesIcons.close, delete, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp)) }
             }
         }
     }
 }
 
-/** The handle a section moves by: a drag on it starts at once, with no long press. */
+/** Where a dragged tool would land: a bar of [colour] at the row's head or foot. */
+private fun Modifier.dropLine(colour: Color, head: () -> Boolean, foot: () -> Boolean = { false }): Modifier = drawWithContent {
+    drawContent()
+    val thick = 3.dp.toPx()
+    val from = TOOL_IN.toPx()
+    fun line(y: Float) = drawRoundRect(colour, Offset(from, y), Size(size.width - 2 * from, thick), CornerRadius(thick / 2))
+    if (head()) line(0f)
+    if (foot()) line(size.height - thick)
+}
+
 @Composable
-private fun Grip(
-    index: Int,
-    onBounds: (Rect) -> Unit,
-    onDragStart: (Offset) -> Unit,
-    onDrag: (Offset) -> Unit,
-    onDrop: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    val dStart by rememberUpdatedState(onDragStart)
-    val dMove by rememberUpdatedState(onDrag)
-    val dEnd by rememberUpdatedState(onDrop)
-    val dCancel by rememberUpdatedState(onCancel)
-    val label = stringResource(R.string.pref_move_section, index + 1)
-    Box(
-        Modifier
-            .size(32.dp, 40.dp)
-            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .semantics { contentDescription = label }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { dStart(it) },
-                    onDrag = { change, delta -> change.consume(); dMove(delta) },
-                    onDragEnd = { dEnd() },
-                    onDragCancel = { dCancel() },
-                )
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(XnotesIcons.grip, null, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
+private fun EmptySection(modifier: Modifier, onRemove: (() -> Unit)?) {
+    Row(modifier.fillMaxWidth().heightIn(min = TOOL_ROW).padding(horizontal = TOOL_IN), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TOOL_GAP)) {
+        if (onRemove != null) ToolMark(stringResource(R.string.delete_section), LocalPalette.current.danger.toComposeColor(), XnotesIcons.minus, onRemove)
+        PanelText(stringResource(R.string.drop_here), color = LocalPalette.current.textDim.toComposeColor())
     }
 }
 
 @Composable
-private fun ChipCell(
+private fun ToolRow(
     item: ToolbarItem,
-    visible: Boolean,
-    dragging: Boolean,
-    onTap: () -> Unit,
-    onDragStart: (Offset) -> Unit,
-    onDrag: (Offset) -> Unit,
+    modifier: Modifier,
+    sec: Int,
+    count: Int,
+    drag: ToolDrag,
+    onHide: () -> Unit,
+    onRemove: () -> Unit,
+    onMove: (Int) -> Unit,
+    onLift: (ToolbarItem, Float) -> Unit,
+    onDrag: (Float) -> Unit,
     onDrop: () -> Unit,
-    onCancel: () -> Unit,
-    onBounds: (Rect) -> Unit,
 ) {
-    // The pointerInput blocks key on the stable item, so they capture the first-composition
-    // lambdas; rememberUpdatedState keeps the gestures calling the latest callbacks instead.
-    val tap by rememberUpdatedState(onTap)
-    val dStart by rememberUpdatedState(onDragStart)
-    val dMove by rememberUpdatedState(onDrag)
-    val dEnd by rememberUpdatedState(onDrop)
-    val dCancel by rememberUpdatedState(onCancel)
-    ChipFace(
-        item = item,
-        visible = visible,
-        modifier = Modifier
-            .alpha(if (dragging) 0.15f else 1f)
-            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .pointerInput(item) { detectTapGestures(onTap = { tap() }) }
-            .pointerInput(item) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { dStart(it) },
-                    onDrag = { _, delta -> dMove(delta) },
-                    onDragEnd = { dEnd() },
-                    onDragCancel = { dCancel() },
-                )
-            },
-    )
+    val name = stringResource(item.labelRes)
+    val options = stringResource(R.string.pref_section_options)
+    var menu by remember { mutableStateOf(false) }
+    // The gestures below are set up once for a tool, so they ask for the latest of what they call.
+    val lift by rememberUpdatedState(onLift)
+    val move by rememberUpdatedState(onDrag)
+    val drop by rememberUpdatedState(onDrop)
+    DisposableEffect(item) { onDispose { drag.rows.remove(item) } }
+    Box {
+        ToolFace(
+            item,
+            modifier.onGloballyPositioned { drag.rows[item] = it.boundsInRoot() }
+                .graphicsLayer { alpha = if (drag.item == item) 0.3f else 1f }
+                .semantics { onLongClick(options) { menu = true; true } }
+                .pointerInput(item) { detectTapGestures(onLongPress = { menu = true }) },
+            mark = { ToolMark(stringResource(R.string.pref_hide_tool, name), LocalPalette.current.danger.toComposeColor(), XnotesIcons.minus, onHide) },
+        ) {
+            val says = stringResource(R.string.pref_move_tool, name)
+            Box(
+                Modifier.size(TOOL_ROW).offset(x = 12.dp).semantics { contentDescription = says }.pointerInput(item) {
+                    // Measured where the row itself stands, whose top the handle's is.
+                    detectDragGestures(onDragStart = { lift(item, it.y) }, onDragEnd = { drop() }, onDragCancel = { drag.end() }) { change, by ->
+                        change.consume()
+                        move(by.y)
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) { Icon(XnotesIcons.dragHandle, null, tint = LocalPalette.current.textFaint.toComposeColor(), modifier = Modifier.size(20.dp)) }
+        }
+        DropdownMenu(menu, { menu = false }) {
+            MenuItem(stringResource(R.string.section_up), XnotesIcons.arrowUp, enabled = sec > 0) { menu = false; onMove(sec - 1) }
+            MenuItem(stringResource(R.string.section_down), XnotesIcons.arrowDown, enabled = sec < count - 1) { menu = false; onMove(sec + 1) }
+            if (count > 1) {
+                MenuDivider()
+                MenuItem(stringResource(if (sec > 0) R.string.section_merge_up else R.string.section_merge_down), XnotesIcons.group) { menu = false; onRemove() }
+            }
+        }
+    }
 }
 
-/** A tool's chip: raised while it is on the bar, an outline while it is hidden, ringed in the accent while lifted. */
+/** The tools that are off the bar, each with the plus that puts it back where it was. */
 @Composable
-private fun ChipFace(item: ToolbarItem, visible: Boolean, modifier: Modifier = Modifier, lifted: Boolean = false) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    Box(
-        modifier
-            .height(36.dp)
-            .then(if (lifted) Modifier.shadow(8.dp, shape) else Modifier)
-            .clip(shape)
-            .then(
-                when {
-                    lifted -> Modifier.background(panelColors().raised).border(1.dp, palette.accent.toComposeColor(), shape)
-                    visible -> Modifier.background(panelColors().raised)
-                    else -> Modifier.border(1.dp, palette.border.toComposeColor(), shape)
-                },
-            )
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
+private fun HiddenCard(layout: ToolbarLayout, onShow: (section: Int, entry: Int) -> Unit) {
+    val hidden = layout.sections.flatMapIndexed { sec, s -> s.entries.mapIndexedNotNull { i, e -> if (e.visible) null else Triple(e.item, sec, i) } }
+    if (hidden.isEmpty()) return
+    Column {
+        PrefCaption(stringResource(R.string.pref_hidden_tools), top = 8.dp)
+        PanelCard(padding = PaddingValues(0.dp)) {
+            hidden.forEachIndexed { n, (item, sec, i) ->
+                if (n > 0) CardDivider(TOOL_LINE)
+                ToolFace(item, mark = { ToolMark(stringResource(R.string.pref_show_tool, stringResource(item.labelRes)), ADD_GREEN, XnotesIcons.plus) { onShow(sec, i) } })
+            }
+        }
+    }
+}
+
+/** A tool's row: its [mark], its icon or the pen it is, its name and the [end]. */
+@Composable
+private fun ToolFace(item: ToolbarItem, modifier: Modifier = Modifier, mark: @Composable () -> Unit = {}, end: @Composable () -> Unit = {}) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = TOOL_ROW).padding(horizontal = TOOL_IN),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TOOL_GAP),
     ) {
-        Text(
-            stringResource(item.labelRes),
-            color = (if (visible) palette.text else palette.textDim).toComposeColor(),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
+        Box(Modifier.size(TOOL_MARK)) { mark() }
+        Box(Modifier.size(TOOL_ICON, 32.dp), contentAlignment = Alignment.Center) {
+            val pen = CANVAS_TOOL_OF[item]?.let { PEN_IMAGES[it] }
+            val icon = item.glyph
+            if (pen != null) PenTip(pen) else if (icon != null) Icon(icon, null, tint = LocalPalette.current.text.toComposeColor(), modifier = Modifier.size(21.dp))
+        }
+        PanelText(stringResource(item.labelRes), Modifier.weight(1f))
+        end()
+    }
+}
+
+/** The upper third of a pen as it stands in the bar. */
+@Composable
+private fun PenTip(pen: PenImage) {
+    val high = 96.dp
+    Box(Modifier.size(TOOL_ICON, 32.dp).clipToBounds(), contentAlignment = Alignment.TopCenter) {
+        Image(
+            painterResource(pen.res), null, contentScale = ContentScale.FillBounds,
+            modifier = Modifier.padding(top = 3.dp).wrapContentHeight(Alignment.Top, unbounded = true).size(high * (pen.w.toFloat() / pen.h), high),
         )
     }
 }
 
-/** A lifted section, as wide as its row was so its chips wrap the same way. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A row's round button, a [sign] on [colour]; its touch is twice its size. */
 @Composable
-private fun SectionGhost(section: ToolbarSection, widthPx: Float) {
-    val palette = LocalPalette.current
+private fun ToolMark(says: String, colour: Color, sign: ImageVector, onClick: () -> Unit) {
+    Box(
+        Modifier.requiredSize(TOOL_ROW).clip(CircleShape).semantics { contentDescription = says }.clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(TOOL_MARK).background(colour, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(sign, null, tint = Color.White, modifier = Modifier.size(14.dp))
+        }
+    }
+}
+
+/** The dragged tool under the finger, as its row looks. */
+@Composable
+private fun LiftedTool(item: ToolbarItem, modifier: Modifier) {
     val shape = MaterialTheme.shapes.medium
-    val width = with(LocalDensity.current) { widthPx.toDp() }
-    Row(
-        Modifier
-            .width(width)
-            .shadow(8.dp, shape)
-            .clip(shape)
-            .background(panelColors().card)
-            .border(1.dp, palette.accent.toComposeColor(), shape)
-            .heightIn(min = 60.dp)
-            .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(32.dp, 40.dp), contentAlignment = Alignment.Center) {
-            Icon(XnotesIcons.grip, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(6.dp))
-        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            section.entries.forEach { e -> ChipFace(e.item, e.visible) }
+    ToolFace(item, modifier.shadow(10.dp, shape).background(cardFill(), shape)) {
+        Box(Modifier.size(TOOL_ROW).offset(x = 12.dp), contentAlignment = Alignment.Center) {
+            Icon(XnotesIcons.dragHandle, null, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
         }
     }
-}
-
-/** The card's last row: a new, empty section at the end. */
-@Composable
-private fun AddSectionRow(onClick: () -> Unit) {
-    val accent = LocalPalette.current.accent.toComposeColor()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 12.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.size(32.dp, 40.dp), contentAlignment = Alignment.Center) {
-            Icon(XnotesIcons.plus, null, tint = accent, modifier = Modifier.size(20.dp))
-        }
-        Text(stringResource(R.string.add_section), color = accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun InsertionCaret() {
-    Box(Modifier.width(2.dp).height(36.dp).background(LocalPalette.current.accent.toComposeColor()))
-}
-
-/** Where a lifted section will land, in place of the hairline between two rows. */
-@Composable
-private fun SectionCaret() {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(3.dp).clip(CircleShape).background(LocalPalette.current.accent.toComposeColor()))
 }

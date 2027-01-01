@@ -1,5 +1,6 @@
 package com.xnotes.ui.icons
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -8,10 +9,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.unit.dp
+import com.xnotes.ui.icons.BarGlyphs
+import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.theme.fill
 import java.util.IdentityHashMap
 
 /**
- * How a toolbar draws the line set: a lighter line at rest, and the chosen button's icon filled in.
+ * How a toolbar, and the settings' list, draw the line set: a lighter line at rest, and the chosen one's icon filled in.
  * A glyph that is filled is two pictures laid over each other: its [body], and the lines inside it
  * ([cut]), which are drawn in the colour of the tile behind so they read as gaps. One with nothing
  * to fill (a cross of arrows, a dashed loop) only takes a heavier line.
@@ -56,9 +60,21 @@ internal object BarGlyphs {
                 line(nodes("M9.81 12.7C9.81 11.41 8.93 10.05 7.84 9.66C6.75 9.28 5.87 10.01 5.87 11.3C5.87 12.59 6.75 13.95 7.84 14.33C8.93 14.72 9.81 13.99 9.81 12.7Z"), 0.2f, fill = true)
             }.build(),
         )
+        // The settings' own list.
+        XnotesIcons.sun, XnotesIcons.folder -> Chosen(lined(icon, REST, full = true))
+        XnotesIcons.toolbarPrefs -> Chosen(solid("M5 4h14a3 3 0 0 1 0 6H5a3 3 0 0 1 0-6Z", "M5 15h14", "M5 19h9"), lines(CUT, "M8 7h.01", "M12 7h.01", "M16 7h.01"))
+        XnotesIcons.stylus -> Chosen(solid(STYLUS), lines(CUT, "M15 5l4 4"))
+        XnotesIcons.touch -> Chosen(solid(HAND), lines(CUT, "M10 9.5v2.5", "M14 10v2.5", "M18 11v2"))
+        XnotesIcons.bookOpen -> Chosen(solid(BOOK), lines(CUT, "M12 8v12"))
+        XnotesIcons.filePlus -> Chosen(solid("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"), lines(CUT, "M14 2v6h6", "M12 12v6", "M9 15h6"))
+        XnotesIcons.tablet -> Chosen(solid("M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"), lines(CUT, "M12 18h.01"))
+        XnotesIcons.info -> Chosen(solid("M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0"), lines(CUT, "M12 16v-4", "M12 8h.01"))
         else -> null
     }
 
+    private const val STYLUS = "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497Z"
+    private const val HAND = "M6 14V4a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0V10a2 2 0 0 1 4 0V11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82Z"
+    private const val BOOK = "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3Z"
     private const val SIDEBAR = "M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"
     private const val PEELED = "M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z"
     private const val NOTE = "M15 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z"

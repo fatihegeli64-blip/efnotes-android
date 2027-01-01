@@ -372,6 +372,8 @@ object XnotesIcons {
         circle(12.0, 13.0, 3.0),
     )
     val menu = icon("M4 6h16", "M4 12h16", "M4 18h16")
+    /** Three near lines: takes hold of a row to drag it. */
+    val dragHandle = icon("M4 8h16", "M4 12h16", "M4 16h16")
     val search = icon(circle(11.0, 11.0, 8.0), "M21 21l-4.35-4.35")
 
     // Explorer layouts and view options.

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -51,6 +53,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -61,26 +64,27 @@ import com.xnotes.ui.glass.GlassMenuLayer
 import com.xnotes.ui.glass.GlassMenus
 import com.xnotes.ui.glass.LocalGlassBackdrop
 import com.xnotes.ui.glass.LocalGlassMenus
-import com.xnotes.ui.glass.LocalOnGlass
 import com.xnotes.ui.glass.LocalMenuMark
+import com.xnotes.ui.glass.LocalOnGlass
 import com.xnotes.ui.glass.MenuHost
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.max
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /*
  * Efnotes: short business is done in a window in the middle of the screen, with the library or the note
- * still there behind it: Settings, Cloud, Trash and About in a small one of one size whatever it holds, making a
- * notebook, a planner or stickers in a large one. A tap beside it, its ✕ and Back all close it.
+ * still there behind it: the settings in one that keeps its size whatever it holds, making a notebook, a planner
+ * or stickers in a large one. A tap beside it, its ✕ and Back all close it.
  */
 
-/** The room a small window takes, less where the screen has less. */
-private val WINDOW_W = 540.dp
-private val WINDOW_H = 972.dp
+/** The room the settings' window takes, less where the screen has less. */
+private val WINDOW_W = 760.dp
+private val WINDOW_H = 1000.dp
 
 /** The room a [TaskWindow]'s sheet takes, wider on a screen lying flat for its two columns, and the width of a screen from which it is a window at all. */
 private val SHEET_W = 640.dp
@@ -150,7 +154,7 @@ private val SHADE_RING = Color.Black.copy(alpha = 0.0105f)
 /** Takes the taps meant for nothing on a surface laid over others, so they never reach what lies behind it. */
 internal fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
-/** A small window over everything in its box while [open]. It keeps one size, whatever its [content]. */
+/** The settings' window over everything in its box while [open]. It keeps one size, whatever its [content]. */
 @Composable
 internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
     if (!open) return
@@ -161,15 +165,14 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
     val view = LocalView.current
     val menus = remember(view) { GlassMenus(view) }
     BoxWithConstraints(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
-        val margin = if (maxWidth >= SHEET_FROM) 24.dp else 12.dp
+        val margin = if (maxWidth >= SHEET_FROM) 16.dp else 12.dp
         // The layer its menus open in lies over all of this and lets a touch by only to what lies here
         // with it, so a tap beside the window is taken here as well.
         Box(beside.clearAndSetSemantics { })
         Box(
             Modifier.padding(horizontal = margin).widthIn(max = WINDOW_W).fillMaxWidth()
                 .height(minOf(maxHeight - margin * 2, WINDOW_H))
-                .windowSheet().solid()
-                .padding(horizontal = 16.dp),
+                .windowSheet().solid(),
         ) { CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
         GlassMenuLayer(menus)
     }
