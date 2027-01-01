@@ -116,6 +116,9 @@ class GlWetPadInk {
     private var peakH = SCRATCH_MIN
 
     private val damage = PixelRect()
+
+    /** [damage] as a present found it, while it is gone through a piece at a time. */
+    private val whole = PixelRect()
     private val lastTail = PixelRect()
 
     /** The union of every damage this stroke has had, which is what the handover captures. */
@@ -322,11 +325,37 @@ class GlWetPadInk {
             return false
         }
 
+        strokeBox.union(damage)
+        // Efnotes: a scratch no wider than [SCRATCH_MAX] holds only so much of a long stroke at once, and what was past
+        // its edge was lost: a fast line across the page stayed cut short until the pen lifted. So it goes down in
+        // as many pieces as that takes, which for writing is one.
+        whole.set(damage)
+        for (top in whole.top until whole.bottom step SCRATCH_MAX) for (left in whole.left until whole.right step SCRATCH_MAX) {
+            damage.set(left, top, minOf(left + SCRATCH_MAX, whole.right), minOf(top + SCRATCH_MAX, whole.bottom))
+            if (!paint(s, program, surfaceH, samples)) {
+                // Owed still, all of it, should the pad be asked again before it is given up on.
+                damage.set(whole)
+                why = "no scratch target"
+                return false
+            }
+        }
+        lastDamage = "${whole.width}x${whole.height}"
+        boxLeft = strokeBox.left
+        boxTop = strokeBox.top
+        boxRight = strokeBox.right
+        boxBottom = strokeBox.bottom
+        damage.clear()
+        failed = false
+        return true
+    }
+
+    /** Rebuild the pixels of [damage], no larger than [SCRATCH_MAX] either way, and put them down. */
+    private fun paint(s: Session, program: InkShader, surfaceH: Int, samples: Int): Boolean {
         val dw = damage.width
         val dh = damage.height
         peakW = max(peakW, bucket(dw))
         peakH = max(peakH, bucket(dh))
-        if (!ensureScratch(max(peakW, floorW), max(peakH, floorH), samples)) { why = "no scratch target"; return false }
+        if (!ensureScratch(max(peakW, floorW), max(peakH, floorH), samples)) return false
 
         // A pencil's sides fade within its own pixels, so it needs no samples and goes straight into the twin.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, if (s.look == Look.FLAT) scratchFbo else resolveFbo)
@@ -380,14 +409,6 @@ class GlWetPadInk {
             damage.left, bottom, damage.left + dw, bottom + dh,
             GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST,
         )
-        lastDamage = "${dw}x$dh"
-        strokeBox.union(damage)
-        boxLeft = strokeBox.left
-        boxTop = strokeBox.top
-        boxRight = strokeBox.right
-        boxBottom = strokeBox.bottom
-        damage.clear()
-        failed = false
         return true
     }
 
@@ -684,7 +705,7 @@ class GlWetPadInk {
     private companion object {
         const val TAG = "xnotes.gl"
 
-        /** The largest scratch side, in pixels; a damage wider than this is clamped to it. */
+        /** The largest scratch side, in pixels; a damage wider than this goes down in pieces. */
         const val SCRATCH_MAX = 1024
 
         const val SCRATCH_MIN = 16
