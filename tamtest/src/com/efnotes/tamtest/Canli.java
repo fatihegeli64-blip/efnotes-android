@@ -13,6 +13,7 @@ import java.util.List;
 final class Canli extends Ortak {
     private static final String K = "Kucuk0", B = "canli";
     private int no;
+    private String dongu;
 
     Canli(Surucu s) { super(s); }
 
@@ -90,8 +91,8 @@ final class Canli extends Ortak {
         List<Double> basili = new ArrayList<>(), kalkinca = new ArrayList<>();
         int katman = 0;
         for (int i = 0; i < n; i++) {
-            // Tek çekirdeğe bağlanan parçacığın önüne aynı çekirdekte çok öncelikli bir döngü: parçacık o süre yanıt veremez.
-            if (tikac > 0) s.arka("su 0 taskset 1 nice -n -20 timeout " + tikac / 1000f + " sh -c 'while :; do :; done'");
+            // Tek çekirdeğe bağlanan parçacığın önüne aynı çekirdekte gerçek zamanlı bir döngü: parçacık o süre yanıt veremez.
+            if (tikac > 0) s.arka("su 0 chrt -f 60 taskset 1 timeout " + tikac / 1000f + " sh " + dongu);
             Sonuc r = ciz(dalga(i), 180, tikac > 0 ? tikac + 250 : 120, true);
             basili.add(r.basili); kalkinca.add(r.kalkinca);
             if (r.katman) katman++;
@@ -140,7 +141,9 @@ final class Canli extends Ortak {
 
         // 4: katmanın parçacığı yazarken tıkanır: kısa aralıkla sekiz kez, her biri 300 ms.
         temizSayfa();
-        s.sh("su 0 taskset -p 1 " + tid);
+        s.dosya("dongu.sh", "while :; do :; done\n".getBytes());
+        dongu = "/data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/dongu.sh";
+        s.not("baglandi", s.sh("su 0 taskset -p 1 " + tid).trim() + " | " + s.sh("su 0 chrt -f 60 taskset 1 timeout 0.2 sh " + dongu).trim());
         tur("tikanirken", 8, 300);
         s.sh("su 0 taskset -p f " + tid);
 
@@ -172,6 +175,6 @@ final class Canli extends Ortak {
         kapat(); bekle(1200); ac(K); bekle(1800);
         s.resim("yeniden-acildi");
         de("ayakta", s.ayakta("canli"));
-        s.sh("su 0 setprop log.tag.xnotes.pad ''");
+        s.sh("su 0 setprop log.tag.xnotes.pad INFO");
     }
 }
