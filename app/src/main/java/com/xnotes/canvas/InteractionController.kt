@@ -87,7 +87,6 @@ import com.xnotes.core.text.TableStyle
 import com.xnotes.core.tools.EraseMode
 import com.xnotes.core.tools.InkPalette
 import com.xnotes.core.tools.ShapeConfig
-import com.xnotes.core.shapes.ShapeKind
 import com.xnotes.core.tools.MarkupMode
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
@@ -2145,16 +2144,13 @@ class InteractionController(
         selectionResizeHandles(), content, HANDLE_HIT / state.zoom, if (singleEndpointShape() != null) null else selectionChromeBox(),
     )
 
-    /** The lone selected text box, which shows a hairline frame and round handles. */
-    private fun loneTextBox(): TextItem? = selection.singleOrNull()?.item as? TextItem
+    /** One dp on screen, in content space. */
+    private fun dpInContent(): Double = state.devicePxPerDp / state.zoom
 
-    /** A text box's frame around [b] in content space: its corners gently rounded, one size on screen. */
-    private fun boxFrame(b: Obb): List<Pt> {
-        val radius = (BOX_FRAME_CORNER_DP * state.devicePxPerDp / state.zoom).coerceAtMost(minOf(b.halfW, b.halfH))
-        return if (radius <= 0.0) b.corners() else TextItem.roundedRect(Rect(-b.halfW, -b.halfH, 2.0 * b.halfW, 2.0 * b.halfH), radius).map(b::localToWorld)
-    }
+    /** A frame around [b] in content space: its corners gently rounded, one size on screen. */
+    private fun boxFrame(b: Obb): List<Pt> = SelectionChrome.frame(b, dpInContent())
 
-    /** The hairline that frame is drawn in: thin and low in contrast, so the text reads through it. */
+    /** The hairline round a text box being typed in or dragged out: low in contrast, so the text reads through it. */
     private fun boxFramePen(): Pen = Pen(chrome.withAlpha(BOX_FRAME_ALPHA), 1.0, cosmetic = true)
 
     /** The lone selected connector, whose chrome is its own handles rather than a box. */
@@ -2206,13 +2202,17 @@ class InteractionController(
      *  every member is rotatable. */
     private fun selectionIsRotatable(): Boolean = selection.isNotEmpty() && selection.none { it.item is AudioItem }
 
-    /** Rotate-grip centre (content space, no move offset), out past the oriented box's top edge, or
+    /** Rotate-grip centre (content space, no move offset), out past the oriented box's bottom edge, or
      *  null when the selection can't rotate or is a single line/arrow (reoriented by an endpoint). */
     private fun selectionRotatePoint(): Pt? {
         if (!selectionIsRotatable() || singleEndpointShape() != null) return null
         val obb = selectionChromeBox() ?: return null
-        return ResizeMath.obbRotateGrip(obb, ROTATE_ARM / state.zoom)
+        return ResizeMath.obbRotateGrip(obb, SelectionChrome.ARM_DP * dpInContent())
     }
+
+    /** Whether a press at [content] takes the knob that turns the selection. */
+    private fun grabsKnob(content: Pt): Boolean =
+        selectionRotatePoint()?.let { it.distanceTo(content) <= maxOf(SelectionChrome.KNOB_HIT_DP * dpInContent(), HANDLE_HIT / state.zoom) } == true
 
     /** True when [content] lands on the active selection — a resize or rotate handle, or inside the
      *  oriented box. Lets a finger grab the selection even when finger-draw is off (off the
@@ -2220,8 +2220,7 @@ class InteractionController(
     private fun fingerHitsSelection(content: Pt): Boolean {
         if (selection.isEmpty()) return false
         loneConnector()?.let { return grabsConnector(it, content) }
-        val tol = HANDLE_HIT / state.zoom
-        selectionRotatePoint()?.let { if (it.distanceTo(content) <= tol) return true }
+        if (grabsKnob(content)) return true
         if (resizeHandleAt(content) != null) return true
         // A dot can sit outside the box: a knob out on a callout's tail, a thin line's middle.
         pointShape()?.let { sel ->
@@ -2276,8 +2275,7 @@ class InteractionController(
         loneConnector()?.let { return grabsConnector(it, content) }
         val lone = pointShape() ?: return fingerHitsSelection(content)
         if (state.pageRects.getOrNull(lone.pageIndex) == null) return false
-        val tol = HANDLE_HIT / state.zoom
-        selectionRotatePoint()?.let { if (it.distanceTo(content) <= tol) return true }
+        if (grabsKnob(content)) return true
         if (resizeHandleAt(content) != null) return true
         val local = state.toPageSpace(lone.pageIndex, content)
         val shape = lone.item as ShapeItem
@@ -2296,12 +2294,9 @@ class InteractionController(
             return true
         }
         if (tryGrabDot(content)) return true
-        val tol = HANDLE_HIT / state.zoom
-        selectionRotatePoint()?.let {
-            if (it.distanceTo(content) <= tol) {
-                beginTransform(null, content)
-                return true
-            }
+        if (grabsKnob(content)) {
+            beginTransform(null, content)
+            return true
         }
         val endpoint = singleEndpointShape()
         if (endpoint != null) {
@@ -3943,6 +3938,24 @@ class InteractionController(
         requestRender()
     }
 
+    /** A handle of the selection's: white, ringed in its colour. */
+    private fun drawHandle(r: Renderer, at: Pt) {
+        val dp = dpInContent()
+        val out = SelectionChrome.HANDLE_DP / 2.0 * dp
+        r.fillCircle(at, out, chrome)
+        r.fillCircle(at, out - SelectionChrome.RING_DP * dp, SelectionChrome.FILL)
+    }
+
+    /** The knob that turns the selection, at [at] on its stem from [foot]. */
+    private fun drawKnob(r: Renderer, foot: Pt, at: Pt) {
+        val dp = dpInContent()
+        val round = SelectionChrome.KNOB_DP / 2.0 * dp
+        r.strokePolyline(listOf(foot, at), Pen(chrome, SelectionChrome.STEM_DP * state.devicePxPerDp, cosmetic = true))
+        r.fillCircle(at, round + SelectionChrome.SHADE_DP * dp, SelectionChrome.SHADE)
+        r.fillCircle(at, round, SelectionChrome.FILL)
+        for (line in SelectionChrome.turnMark(at, dp)) r.strokePolyline(line, Pen(chrome, SelectionChrome.MARK_DP * state.devicePxPerDp, cosmetic = true))
+    }
+
     /** A lone connector's own chrome: its ends (solid when glued), middle segments, waypoints and stretch middles. */
     private fun drawConnectorChrome(r: Renderer) {
         if (mode == PointerMode.MOVE) return
@@ -4864,12 +4877,8 @@ class InteractionController(
         val tl = state.contentToViewport(content.topLeft)
         val br = state.contentToViewport(Pt(content.right, content.bottom))
         val rect = Rect.fromPoints(tl, br)
-        // Raise the menu's anchor top above the rotate grip (drawn ROTATE_ARM + grip radius above the
-        // box) so the floating action bar floats over the grip instead of covering it. Bottom is left
-        // put, so the below-the-selection fallback placement is unchanged.
-        if (selectionRotatePoint() == null) return rect
-        val clearance = ROTATE_ARM + HANDLE_SIZE * 0.6
-        return Rect(rect.left, rect.top - clearance, rect.w, rect.h + clearance)
+        // Clear of the handles and of the knob, which hangs under the box until a turn brings it elsewhere.
+        return SelectionChrome.cover(rect, selectionRotatePoint()?.let { state.contentToViewport(it) }, state.devicePxPerDp)
     }
 
     // --- PAN ---
@@ -5584,10 +5593,7 @@ class InteractionController(
                 r.strokeRect(shot, chromePen(1.6))
                 // Once frozen, its handles stay on screen: the capture can be adjusted, not redrawn.
                 if (mode != PointerMode.SHOT) {
-                    val side = HANDLE_SIZE / state.zoom
-                    for (h in ResizeMath.boxHandles(shot)) {
-                        r.fillRect(Rect(h.content.x - side / 2, h.content.y - side / 2, side, side), chrome)
-                    }
+                    for (h in ResizeMath.boxHandles(shot)) drawHandle(r, h.content)
                 }
             }
 
@@ -5606,34 +5612,14 @@ class InteractionController(
                 selection.isNotEmpty() ->
                     selectionChromeBox()?.let { obb ->
                         val at = obb.translate(moveOffset.x, moveOffset.y)
-                        // A lone text box wears its own quiet frame; everything else the marquee.
-                        if (loneTextBox() != null) r.strokePolygon(boxFrame(at), boxFramePen()) else r.strokePolygon(at.corners(), accent)
+                        r.strokePolygon(boxFrame(at), Pen(chrome, SelectionChrome.FRAME_DP * state.devicePxPerDp, cosmetic = true))
                     }
             }
 
             // Resize + rotate handles for the settled selection (single, multi, or mixed).
             if (selection.isNotEmpty() && mode != PointerMode.BAND && mode != PointerMode.LASSO_DRAW) {
-                val side = HANDLE_SIZE / state.zoom
-                // Rotate grip: a short stem out from the box's top edge up to a round handle.
-                selectionRotatePoint()?.let { rp ->
-                    selectionChromeBox()?.let { obb ->
-                        val base = ResizeMath.obbTopMid(obb)
-                        val stemTop = Pt(base.x + moveOffset.x, base.y + moveOffset.y)
-                        val grip = Pt(rp.x + moveOffset.x, rp.y + moveOffset.y)
-                        r.strokePolyline(listOf(grip, stemTop), Pen(chrome, 1.3, cosmetic = true))
-                        r.fillCircle(grip, side * 0.6, chrome)
-                    }
-                }
-                val round = loneTextBox() != null
-                for (h in selectionResizeHandles()) {
-                    val c = Pt(h.content.x + moveOffset.x, h.content.y + moveOffset.y)
-                    if (round) {
-                        r.fillCircle(c, side * BOX_HANDLE_RADIUS + BOX_HANDLE_RING / state.zoom, state.palette.paper)
-                        r.fillCircle(c, side * BOX_HANDLE_RADIUS, chrome)
-                    } else {
-                        r.fillRect(Rect(c.x - side / 2, c.y - side / 2, side, side), chrome)
-                    }
-                }
+                selectionRotatePoint()?.let { at -> selectionChromeBox()?.let { drawKnob(r, ResizeMath.obbFootMid(it) + moveOffset, at + moveOffset) } }
+                for (h in SelectionChrome.drawn(selectionResizeHandles())) drawHandle(r, h.content + moveOffset)
                 drawEditDots(r)
                 drawConnectorChrome(r)
             }
@@ -5796,9 +5782,9 @@ class InteractionController(
 
     /** A small pill of [text] about [at] in viewport space, kept on the screen. */
     private fun drawReadout(r: Renderer, text: String, at: Pt, density: Double, pal: Palette) {
-        val font = FontSpec(6.5 * density, FontFace.SANS, bold = true)
-        val h = 30.0 * density
-        val w = text.length * 7.6 * density + 22.0 * density
+        val font = FontSpec(7.2 * density, FontFace.SANS, bold = true)
+        val h = 36.0 * density
+        val w = text.length * 8.2 * density + 30.0 * density
         val x = at.x.coerceIn(w / 2.0 + 2.0, (state.viewportW - w / 2.0 - 2.0).coerceAtLeast(w / 2.0 + 2.0))
         val y = at.y.coerceIn(h / 2.0 + 2.0, (state.viewportH - h / 2.0 - 2.0).coerceAtLeast(h / 2.0 + 2.0))
         val reach = (w - h) / 2.0
@@ -5807,7 +5793,7 @@ class InteractionController(
         pill(h / 2.0 + 1.0 * density, pal.border)
         pill(h / 2.0, pal.menuBg)
         val tall = font.pointSize * 2.45
-        r.drawText(text, Rect(x - w / 2.0, y - tall / 2.0, w, tall), font, pal.accent, TextFlags(wordWrap = false, alignLeft = false))
+        r.drawText(text, Rect(x - w / 2.0, y - tall / 2.0, w, tall), font, pal.text, TextFlags(wordWrap = false, alignLeft = false))
     }
 
     companion object {
@@ -5895,21 +5881,12 @@ class InteractionController(
         /** The narrowest text a dragged-out box wraps at. */
         const val MIN_BOX_TEXT_WIDTH = 40.0
 
-        /** A text box's frame: its corner radius on screen, how faint its line is, and its round handles. */
-        const val BOX_FRAME_CORNER_DP = 5.0
+        /** How faint the line round a text box being typed in is. */
         const val BOX_FRAME_ALPHA = 120
-        const val BOX_HANDLE_RADIUS = 0.42
-        const val BOX_HANDLE_RING = 1.5
 
-        /** Drawn side length (viewport px) of a resize-handle square. */
-        const val HANDLE_SIZE = 16.0
-
-        /** Touch radius (viewport px) around a handle centre — larger than the drawn
-         *  square so a fingertip can grab it without the squares obscuring content. */
+        /** Touch radius (viewport px) around a handle centre, larger than the handle
+         *  drawn so a fingertip can grab it without the handles obscuring content. */
         const val HANDLE_HIT = 24.0
-
-        /** Gap (viewport px) from the selection's top edge up to the rotate grip. */
-        const val ROTATE_ARM = 28.0
         const val SHAPE_MIN_DRAG = 3.0
 
         /** How far a drawn connector's route keeps clear of what it goes round, in dp. */

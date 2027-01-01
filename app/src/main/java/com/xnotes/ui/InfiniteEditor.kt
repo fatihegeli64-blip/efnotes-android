@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import com.xnotes.R
 import com.xnotes.canvas.InteractionController
 import com.xnotes.canvas.ItemClipboard
+import com.xnotes.canvas.SelectionChrome
 import com.xnotes.core.fill.ColorDrop
 import com.xnotes.core.fill.DropAction
 import com.xnotes.core.fill.FillGrid
@@ -514,11 +515,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
             return
         }
         val bounds = Rect.bounding(box.corners().map { viewport.contentToViewport(it) })
-        // Lift the anchor's top clear of the rotate grip, which is drawn its arm plus its own
-        // radius above the box. Without this the bar lands on the grip and buries it. The bottom
-        // stays put, so the fallback placement below the selection is unchanged.
-        val clearance = OverlayTessellator.GRIP_ARM_PX + OverlayTessellator.GRIP_PX / 2.0
-        selectionMenuRect = Rect(bounds.x, bounds.y - clearance, bounds.w, bounds.h + clearance)
+        // Clear of the handles and of the knob, which hangs under the box until a turn brings it elsewhere.
+        val knob = selection.rotateGrip(SelectionChrome.ARM_DP * devicePxPerDp / viewport.zoom, OverlayTessellator.FRAME_MARGIN_PX / viewport.zoom)
+        selectionMenuRect = SelectionChrome.cover(bounds, knob?.let { viewport.contentToViewport(it) }, devicePxPerDp)
     }
 
     override fun dismissSelectionMenu() {
@@ -1613,13 +1612,13 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
             val shape = (selection.items.singleOrNull() as? ShapeItem)?.takeIf { interaction.showsEditDots }
             parts += OverlayTessellator.selection(
                 box, zoom, accent, StrokeTessellator.DEFAULT_TOLERANCE, devicePxPerDp,
-                handles = selection.handles(margin).map { it.content },
+                handles = SelectionChrome.drawn(selection.handles(margin)).map { it.content },
                 vertexDots = shape?.vertexDots()?.map { it.at }.orEmpty(),
                 edgeDots = shape?.edgeDots(OverlayTessellator.EDGE_DOT_MIN_PX / zoom)?.map { it.at }.orEmpty(),
                 knobs = shape?.knobDots().orEmpty(),
                 grip = selection.turns,
             )
-            val b = OverlayTessellator.selectionBounds(box, zoom)
+            val b = OverlayTessellator.selectionBounds(box, zoom, devicePxPerDp)
             bounds = bounds?.union(b) ?: b
         }
         if (parts.isEmpty()) {

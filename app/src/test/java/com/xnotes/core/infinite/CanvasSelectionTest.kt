@@ -116,12 +116,12 @@ class CanvasSelectionTest {
         assertEquals("the nearest, not the first", HandleId.R, sel.hitHandle(Pt(62.0, 20.0), 24.0))
     }
 
-    @Test fun theRotateGripSitsAboveTheBox() {
+    @Test fun theRotateGripSitsBelowTheBox() {
         val sel = CanvasSelection(docOf())
         sel.select(listOf(box(0.0, 0.0, 100.0, 60.0)))
         val grip = sel.rotateGrip(30.0)!!
         assertEquals(50.0, grip.x, 1e-9)
-        assertEquals(-30.0, grip.y, 1e-9)
+        assertEquals(90.0, grip.y, 1e-9)
     }
 
     // --- moving ---
@@ -493,9 +493,9 @@ class CanvasSelectionTest {
         val sel = CanvasSelection(docOf())
         sel.select(listOf(box(0.0, 0.0, 100.0, 100.0)))
         val accent = com.xnotes.core.model.Rgba(0, 255, 0, 255)
-        fun top(parts: List<MeshPart>) = parts.minOf { p -> (0 until p.mesh.vertexCount).minOf { p.mesh.positions[2 * it + 1] } }
-        assertTrue(top(OverlayTessellator.selection(sel.box!!, 1.0, accent, 0.01)) < -30.0)
-        assertTrue(top(OverlayTessellator.selection(sel.box!!, 1.0, accent, 0.01, grip = false)) > -10.0)
+        fun foot(parts: List<MeshPart>) = parts.maxOf { p -> (0 until p.mesh.vertexCount).maxOf { p.mesh.positions[2 * it + 1] } }
+        assertTrue(foot(OverlayTessellator.selection(sel.box!!, 1.0, accent, 0.01)) > 130.0)
+        assertTrue(foot(OverlayTessellator.selection(sel.box!!, 1.0, accent, 0.01, grip = false)) < 110.0)
     }
 
     @Test fun theBandAndLassoProduceGeometry() {

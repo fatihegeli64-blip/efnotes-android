@@ -7,10 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -20,9 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,8 +50,12 @@ import com.xnotes.R
 import com.xnotes.core.model.DrawStyle
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.ToolConversions
+import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.glass.LocalMenuPointer
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.rule
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -207,11 +211,11 @@ fun SelectionMenu(
     val gap = with(density) { 10.dp.toPx() }
     val barAbove = rect.top.toFloat() - barHeightPx - gap > 0f
 
-    CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
+    BarBeside(barAbove) {
         BoxWithConstraints {
-        // Seven buttons always and the selection's own before them, closer together in a narrow pane so none is left out.
-        val buttons = 7 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0) + (if (shown != null) 1 else 0)
-        val each = if (constraints.hasBoundedWidth) ((maxWidth - 46.dp) / buttons).coerceIn(34.dp, 46.dp) else 46.dp
+        // Six buttons always and the selection's own before them, closer together in a narrow pane so none is left out.
+        val buttons = 6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0) + (if (shown != null) 1 else 0)
+        val each = if (constraints.hasBoundedWidth) ((maxWidth - 34.dp) / buttons).coerceIn(34.dp, 48.dp) else 48.dp
         CompositionLocalProvider(LocalBarButton provides each) {
         Row(
             modifier = Modifier
@@ -238,37 +242,38 @@ fun SelectionMenu(
             if (textBox != null) {
                 ActionIcon(XnotesIcons.edit, stringResource(R.string.edit_text)) { host.editSelectedTextBox() }
                 Box {
-                    ActionIcon(XnotesIcons.palette, stringResource(R.string.box_style)) { boxStyleOpen = true }
+                    ActionIcon(XnotesIcons.palette, stringResource(R.string.box_style), on = boxStyleOpen) { boxStyleOpen = true }
                     if (boxStyleOpen) BoxStylePopup(host) { boxStyleOpen = false }
                 }
             }
             shown?.let { ink ->
                 Box {
-                    ColourButton(ink, stringResource(R.string.title_change_style)) { styleOpen = true }
+                    ColourButton(ink, stringResource(R.string.title_change_style), styleOpen) { styleOpen = true }
                     // Closing settles any preview the slider left open.
                     if (styleOpen) SelectionStylePopup(host, { shown = it }) { host.restyleSelection(null, null); styleOpen = false }
                 }
             }
-            if (audio != null || crops || textBox != null || shown != null) BarRule()
             ActionIcon(XnotesIcons.copy, stringResource(R.string.copy)) { host.copySelection(); host.dismissSelectionMenu() }
-            ActionIcon(XnotesIcons.cut, stringResource(R.string.cut)) { host.cutSelection() }
             ActionIcon(XnotesIcons.duplicate, stringResource(R.string.duplicate)) { host.duplicateSelection() }
-            BarRule()
             Box {
                 ActionIcon(XnotesIcons.front, stringResource(R.string.arrange), on = arrangeOpen) { arrangeOpen = true }
-                TileMenu(arrangeOpen, { arrangeOpen = false }, 296.dp, focusable = false) {
-                    TileRow {
-                        for ((how, label) in ARRANGE_TILES) {
-                            ActionTile(stringResource(label), { host.arrange(how); arrangeOpen = false }, height = 70.dp, gap = 4.dp) { LayerPicture(how) }
-                        }
-                    }
+                TileMenu(arrangeOpen, { arrangeOpen = false }, 230.dp, focusable = false) {
+                    PanelCard(padding = NO_ROOM) { for ((how, label, icon) in ARRANGE_ROWS) CardRow(stringResource(label), icon) { host.arrange(how); arrangeOpen = false } }
                 }
             }
             ActionIcon(XnotesIcons.lock, stringResource(R.string.lock)) { host.lockSelection() }
             Box {
-                ActionIcon(XnotesIcons.more, stringResource(R.string.more), on = overflowOpen) { overflowOpen = true }
-                TileMenu(overflowOpen, { overflowOpen = false }, 246.dp, focusable = false) {
-                    // A lone recording's own actions come first.
+                ActionIcon(XnotesIcons.moreH, stringResource(R.string.more), on = overflowOpen) { overflowOpen = true }
+                TileMenu(overflowOpen, { overflowOpen = false }, 338.dp, focusable = false) {
+                    val mirrors = host.canMirrorSelection()
+                    TileRow {
+                        IconTile(stringResource(R.string.cut), XnotesIcons.cut) { overflowOpen = false; host.cutSelection() }
+                        IconTile(stringResource(R.string.mirror_left_right), XnotesIcons.flipHorizontal, enabled = mirrors) { overflowOpen = false; host.mirrorSelection(upsideDown = false) }
+                        IconTile(stringResource(R.string.mirror_upside_down), XnotesIcons.flipVertical, enabled = mirrors) { overflowOpen = false; host.mirrorSelection(upsideDown = true) }
+                        if (host.canGroupSelection()) IconTile(stringResource(R.string.group), XnotesIcons.group) { overflowOpen = false; host.groupSelection() }
+                        if (host.canUngroupSelection()) IconTile(stringResource(R.string.ungroup), XnotesIcons.ungroup) { overflowOpen = false; host.ungroupSelection() }
+                    }
+                    // A lone recording's own actions.
                     if (audio != null) {
                         PanelCard(padding = PaddingValues(0.dp)) {
                             CardRow(stringResource(R.string.rename), XnotesIcons.edit) { overflowOpen = false; renamingAudio = audio }
@@ -280,13 +285,6 @@ fun SelectionMenu(
                             }
                             CardRow(stringResource(R.string.audio_unlink), XnotesIcons.unlink) { overflowOpen = false; host.unlinkSelectedAudio() }
                         }
-                    }
-                    val mirrors = host.canMirrorSelection()
-                    TileRow {
-                        IconTile(stringResource(R.string.mirror_left_right), XnotesIcons.flipHorizontal, enabled = mirrors) { overflowOpen = false; host.mirrorSelection(upsideDown = false) }
-                        IconTile(stringResource(R.string.mirror_upside_down), XnotesIcons.flipVertical, enabled = mirrors) { overflowOpen = false; host.mirrorSelection(upsideDown = true) }
-                        if (host.canGroupSelection()) IconTile(stringResource(R.string.group), XnotesIcons.group) { overflowOpen = false; host.groupSelection() }
-                        if (host.canUngroupSelection()) IconTile(stringResource(R.string.ungroup), XnotesIcons.ungroup) { overflowOpen = false; host.ungroupSelection() }
                     }
                     val labels = host.canLabelSelection()
                     val reroutes = host.canRerouteSelection()
@@ -314,31 +312,37 @@ fun SelectionMenu(
 }
 
 /** The selection bar's height. */
-private val BAR_HEIGHT = 48.dp
+private val BAR_HEIGHT = 50.dp
 
 /** How wide a floating bar's buttons stand. */
-private val LocalBarButton = androidx.compose.runtime.compositionLocalOf { 46.dp }
+private val LocalBarButton = androidx.compose.runtime.compositionLocalOf { 48.dp }
 
 /** The hairline between the bar's groups. */
 @Composable
-private fun BarRule() = Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(24.dp).background(LocalPalette.current.border.toComposeColor()))
+private fun BarRule() = Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(24.dp).background(LocalPalette.current.rule.toComposeColor()))
 
 /** The selection's colour as a circle on the bar, which opens its colour and thickness. */
 @Composable
-private fun ColourButton(ink: Rgba, says: String, onClick: () -> Unit) {
-    Tooltip(says) {
-        Box(Modifier.size(LocalBarButton.current, BAR_HEIGHT).semantics { contentDescription = says }.clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(22.dp).background(ink.withAlpha(255).toComposeColor(), CircleShape).border(1.dp, LocalPalette.current.border.toComposeColor(), CircleShape))
-        }
+private fun ColourButton(ink: Rgba, says: String, on: Boolean, onClick: () -> Unit) = BarTouch(says, on = on, onClick = onClick) { ColourDot(ink.withAlpha(255).toComposeColor(), false, 24.dp) }
+
+/** One of a floating bar's buttons, on the accent's wash while its menu is open ([on]). */
+@Composable
+private fun BarTouch(says: String, enabled: Boolean = true, shortcut: String? = null, on: Boolean = false, onClick: () -> Unit, face: @Composable () -> Unit) {
+    Tooltip(says, shortcut = shortcut) {
+        Box(
+            Modifier.size(LocalBarButton.current, 42.dp).clip(RoundedCornerShape(21.dp)).background(chosenWash(on)).semantics { contentDescription = says }
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { face() }
     }
 }
 
-/** The Arrange menu's tiles, top of the stack first. */
-private val ARRANGE_TILES = listOf(
-    com.xnotes.core.model.Arrange.FRONT to R.string.bring_to_front,
-    com.xnotes.core.model.Arrange.FORWARD to R.string.bring_forward,
-    com.xnotes.core.model.Arrange.BACKWARD to R.string.send_backward,
-    com.xnotes.core.model.Arrange.BACK to R.string.send_to_back,
+/** The Arrange menu's rows, top of the stack first. */
+private val ARRANGE_ROWS = listOf(
+    Triple(com.xnotes.core.model.Arrange.FRONT, R.string.bring_to_front, XnotesIcons.toFront),
+    Triple(com.xnotes.core.model.Arrange.FORWARD, R.string.bring_forward, XnotesIcons.arrowUp),
+    Triple(com.xnotes.core.model.Arrange.BACKWARD, R.string.send_backward, XnotesIcons.arrowDown),
+    Triple(com.xnotes.core.model.Arrange.BACK, R.string.send_to_back, XnotesIcons.toBack),
 )
 
 /** Rename a recording: its name, ready to type over. */
@@ -373,39 +377,32 @@ internal fun SelectionStylePopup(host: SelectionMenuHost, onShown: (Rgba) -> Uni
     val tape = remember { host.selectionTapePattern() }
     if (first == null && fills.isEmpty()) return
 
-    ToolMenu(stringResource(R.string.title_change_style), onDismiss, focusable = false) {
-        if (first == null) {
-            // Only dropped colours selected: they have a fill and nothing else to restyle.
-            PanelCard(padding = PaddingValues(vertical = 10.dp)) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    EfnotesInkGrid(fill, host.hostRecentColors) { fill = it; onShown(it); host.refillSelection(it) }
-                }
-            }
-        } else {
-            PanelCard(padding = PaddingValues(top = 10.dp, bottom = 4.dp)) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    EfnotesInkGrid(color, host.hostRecentColors) { color = it; onShown(it); host.restyleSelection(it, null) }
-                }
+    // Straight on the sheet, with a hairline between its parts: it is opened over what it changes.
+    DropdownMenu(true, onDismiss, properties = PopupProperties(focusable = false), shape = MaterialTheme.shapes.large, inWindow = true) {
+        MenuGroups(Modifier.width(352.dp)) {
+            if (first == null) {
+                // Only dropped colours selected: they have a fill and nothing else to restyle.
+                EfnotesInkGrid(fill, host.hostRecentColors) { fill = it; onShown(it); host.refillSelection(it) }
+            } else {
+                EfnotesInkGrid(color, host.hostRecentColors) { color = it; onShown(it); host.restyleSelection(it, null) }
                 // The drag previews live and commits on release, so it is one undo step, not fifty.
                 WidthDots(
                     stringResource(R.string.caption_thickness), width, remember { ToolConversions.widthStops(DrawStyle.MIN_WIDTH..DrawStyle.MAX_WIDTH) },
-                    3.dp, 12.dp, color.withAlpha(255).toComposeColor(), onFinished = { host.restyleSelection(null, null) },
+                    4.dp, 14.dp, color.withAlpha(255).toComposeColor(), onFinished = { host.restyleSelection(null, null) },
                 ) { w -> width = w; host.restyleSelection(null, w, preview = true) }
+                if (tape != null) Box(Modifier.padding(horizontal = PLATE_IN)) {
+                    var pattern by remember { mutableStateOf(tape) }
+                    TapePatterns(pattern, color.withAlpha(255).toComposeColor(), { stringResource(it.labelRes) }) { pattern = it; host.setSelectionTapePattern(it) }
+                }
+                if (fills.isNotEmpty()) Column {
+                    PanelText(stringResource(R.string.caption_fill_colour), Modifier.padding(start = PLATE_IN, bottom = 4.dp))
+                    FillColours(fill.takeIf { it != color }, color, host.hostRecentColors) { fill = it; host.refillSelection(it) }
+                }
             }
-            if (tape != null) PanelCard(padding = PaddingValues(10.dp)) {
-                var pattern by remember { mutableStateOf(tape) }
-                TapePatterns(pattern, color.withAlpha(255).toComposeColor(), { stringResource(it.labelRes) }) { pattern = it; host.setSelectionTapePattern(it) }
-            }
-            if (fills.isNotEmpty()) PanelCard(padding = PaddingValues(vertical = 10.dp)) {
-                Box(Modifier.padding(start = 14.dp, bottom = 8.dp)) { PanelLabel(stringResource(R.string.caption_fill_colour)) }
-                FillColours(fill.takeIf { it != color }, color, host.hostRecentColors) { fill = it; host.refillSelection(it) }
-            }
-        }
-        host.selectionCount()?.let { sc ->
-            PanelCard(padding = PaddingValues(0.dp)) {
+            host.selectionCount()?.let { sc ->
                 MenuRow(stringResource(countLabel(sc.kind))) {
                     MenuStepper(
-                        "${sc.n}", stringResource(R.string.count_fewer), stringResource(R.string.count_more), Modifier.width(116.dp),
+                        "${sc.n}", stringResource(R.string.count_fewer), stringResource(R.string.count_more),
                         canLess = sc.n > sc.range.first, canMore = sc.n < sc.range.last,
                         onLess = { host.setSelectionCount(sc.n - 1) }, onMore = { host.setSelectionCount(sc.n + 1) },
                     )
@@ -477,17 +474,18 @@ fun ScreenshotMenu(editor: Editor, onShare: (java.io.File) -> Unit) {
 }
 
 @Composable
-private fun ActionIcon(icon: ImageVector, desc: String, enabled: Boolean = true, shortcut: String? = null, on: Boolean = false, tint: Color = LocalPalette.current.text.toComposeColor(), onClick: () -> Unit) {
-    Tooltip(desc, shortcut = shortcut) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(LocalBarButton.current, 46.dp)) {
-            if (on) Box(Modifier.size(38.dp).background(softAccent(), MaterialTheme.shapes.small))
-            Icon(icon, contentDescription = desc, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(22.dp))
-        }
+private fun ActionIcon(icon: ImageVector, desc: String, enabled: Boolean = true, shortcut: String? = null, on: Boolean = false, tint: Color = chosenInk(on), onClick: () -> Unit) =
+    BarTouch(desc, enabled, shortcut, on, onClick) {
+        Icon(icon, contentDescription = null, tint = if (enabled) tint else LocalPalette.current.textFaint.toComposeColor(), modifier = Modifier.size(22.dp))
     }
-}
 
-/** A bar placed beside what it acts on opens its tips away from it, on the same side as itself. */
-private fun tipSideFor(barAbove: Boolean) = if (barAbove) TipSide.ABOVE else TipSide.BELOW
+/** What lies on a bar beside what it acts on: its tips and its menus open away from that, a menu pointing at the button it came from. */
+@Composable
+private fun BarBeside(above: Boolean, content: @Composable () -> Unit) = CompositionLocalProvider(
+    LocalTipSide provides if (above) TipSide.ABOVE else TipSide.BELOW,
+    LocalMenuPointer provides if (above) ToolbarPosition.BOTTOM else ToolbarPosition.TOP,
+    content = content,
+)
 
 /**
  * What the long-press menu needs from whichever editor is open. Same reasoning as
@@ -555,8 +553,8 @@ fun FlowEditMenu(editor: Editor) {
     val hasSelection = editor.flowHasSelection
     var pasteOpen by remember { mutableStateOf(false) }
 
-    val barHeightPx = with(density) { 48.dp.toPx() }
-    val barWidthPx = with(density) { (4 * 46 + 8).dp.toPx() }
+    val barHeightPx = with(density) { BAR_HEIGHT.toPx() }
+    val barWidthPx = with(density) { (4 * 48 + 8).dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
     // When pushed below the selection, also clear the teardrop handles hanging there.
     val handleClearance = with(density) { (2 * com.xnotes.canvas.TextHandles.RADIUS_DP).dp.toPx() }
@@ -569,7 +567,7 @@ fun FlowEditMenu(editor: Editor) {
         rect.bottom.toFloat() + handleClearance + gap
     }
 
-    CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
+    BarBeside(barAbove) {
         Row(
             modifier = Modifier
                 .offset(with(density) { xPx.toDp() }, with(density) { yPx.toDp() })
@@ -622,8 +620,8 @@ fun PdfSelectionMenu(editor: Editor) {
     // A read-only note's text is copied or handed on, never marked.
     val marks = if (editor.readOnly) emptyList() else PDF_MARKS
 
-    val barHeightPx = with(density) { 48.dp.toPx() }
-    val barWidthPx = with(density) { ((1 + marks.size + if (actions.isEmpty()) 0 else 1) * 46 + 8).dp.toPx() }
+    val barHeightPx = with(density) { BAR_HEIGHT.toPx() }
+    val barWidthPx = with(density) { ((1 + marks.size + if (actions.isEmpty()) 0 else 1) * 48 + 8).dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
     val margin = with(density) { 8.dp.toPx() }
     // When pushed below the selection, also clear the teardrop handles hanging there.
@@ -637,7 +635,7 @@ fun PdfSelectionMenu(editor: Editor) {
     val yPx = (if (above > 0f) above else below).coerceIn(margin, maxY)
     val barAbove = above > 0f
 
-    CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
+    BarBeside(barAbove) {
         Row(
             modifier = Modifier
                 .offset(with(density) { xPx.toDp() }, with(density) { yPx.toDp() })
@@ -650,7 +648,7 @@ fun PdfSelectionMenu(editor: Editor) {
             }
             if (actions.isNotEmpty()) {
                 Box {
-                    ActionIcon(XnotesIcons.more, stringResource(R.string.more)) { overflowOpen = true }
+                    ActionIcon(XnotesIcons.moreH, stringResource(R.string.more)) { overflowOpen = true }
                     DropdownMenu(
                         expanded = overflowOpen,
                         onDismissRequest = { overflowOpen = false },
@@ -683,8 +681,8 @@ fun MarkupMenu(editor: Editor) {
     var kindsOpen by remember { mutableStateOf(false) }
     val reading = editor.readOnly
     val icons = (if (reading) 1 else 5) + if (menu.openLink != null) 1 else 0
-    val barHeightPx = with(density) { 48.dp.toPx() }
-    val barWidthPx = with(density) { (icons * 46 + 8).dp.toPx() }
+    val barHeightPx = with(density) { BAR_HEIGHT.toPx() }
+    val barWidthPx = with(density) { (icons * 48 + 8).dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
     val margin = with(density) { 8.dp.toPx() }
     val rect = menu.anchor
@@ -695,7 +693,7 @@ fun MarkupMenu(editor: Editor) {
     val barAbove = above > 0f
     val m = menu.markup
 
-    CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
+    BarBeside(barAbove) {
         Row(
             modifier = Modifier
                 .offset(with(density) { xPx.toDp() }, with(density) { yPx.toDp() })
@@ -705,11 +703,7 @@ fun MarkupMenu(editor: Editor) {
         ) {
             if (!reading) Box {
                 val colourLabel = stringResource(R.string.markup_colour)
-                Tooltip(colourLabel) {
-                    IconButton(onClick = { colorsOpen = true }, modifier = Modifier.size(46.dp).semantics { contentDescription = colourLabel }) {
-                        Box(Modifier.size(20.dp).clip(CircleShape).background(m.color.toComposeColor()))
-                    }
-                }
+                ColourButton(m.color, colourLabel, colorsOpen) { colorsOpen = true }
                 DropdownMenu(expanded = colorsOpen, onDismissRequest = { colorsOpen = false }, properties = PopupProperties(focusable = false)) {
                     Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         editor.toolbarColors.take(editor.toolbarColorCount).forEach { c ->
@@ -837,8 +831,8 @@ private fun tableBarRect(editor: Editor, table: com.xnotes.core.text.FlowTable, 
     editor.tableChromeTick
     val (pi, frag) = editor.tableFrags(table).firstOrNull() ?: return null
     val t = editor.pageRectToViewport(pi, frag.rect) ?: return null
-    val w = with(density) { (TABLE_BAR_ICONS * 46 + 8).dp.toPx() }
-    val h = with(density) { 48.dp.toPx() }
+    val w = with(density) { (TABLE_BAR_ICONS * 48 + 8).dp.toPx() }
+    val h = with(density) { BAR_HEIGHT.toPx() }
     val margin = with(density) { 8.dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
     val x = (((t.left + t.right) / 2.0).toFloat() - w / 2f).coerceAtLeast(margin)

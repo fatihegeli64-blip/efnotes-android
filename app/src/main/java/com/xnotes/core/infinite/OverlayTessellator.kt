@@ -1,5 +1,6 @@
 package com.xnotes.core.infinite
 
+import com.xnotes.canvas.SelectionChrome
 import com.xnotes.core.geometry.Obb
 import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
@@ -19,17 +20,8 @@ import com.xnotes.core.model.Rgba
  */
 object OverlayTessellator {
 
-    /** Selection outline thickness, in device pixels. */
-    const val OUTLINE_PX = 1.6
-
-    /** Handle square edge, in device pixels. */
+    /** The edge of the square that slides a connector's middle, in device pixels. */
     const val HANDLE_PX = 11.0
-
-    /** Rotate grip diameter, in device pixels. */
-    const val GRIP_PX = 13.0
-
-    /** How far the rotate grip sits past the box's top edge, in device pixels. */
-    const val GRIP_ARM_PX = 34.0
 
     /** Band and lasso outline thickness, in device pixels. */
     const val MARQUEE_PX = 1.4
@@ -70,9 +62,9 @@ object OverlayTessellator {
     const val DASH_GAP_DP = 5.0
 
     /**
-     * The selection box, its handles (all eight unless [handles] names fewer), the rotate grip and
-     * its stem unless [grip] is off, and over a lone shape the dots that edit its points: faint ones
-     * halfway along each edge, solid ones on the vertices.
+     * The selection's [SelectionChrome]: its frame, its [handles] (the four corners unless it names
+     * others), the knob that turns it and its stem unless [grip] is off, and over a lone shape the dots
+     * that edit its points: faint ones halfway along each edge, solid ones on the vertices.
      */
     fun selection(
         box: Obb,
@@ -87,27 +79,35 @@ object OverlayTessellator {
         grip: Boolean = true,
     ): List<MeshPart> {
         if (zoom <= 0.0) return emptyList()
+        val dp = devicePxPerDp / zoom
         val outline = MeshBuilder()
-        val half = OUTLINE_PX / zoom / 2.0
-        dashInto(outline, box.corners(), half, closed = true, zoom = zoom, devicePxPerDp = devicePxPerDp, tolerance = tolerance)
+        outline.polylineRibbon(SelectionChrome.frame(box, dp), SelectionChrome.FRAME_DP * dp / 2.0, closed = true, tolerance = tolerance)
 
-        val marks = MeshBuilder()
-        val handleHalf = HANDLE_PX / zoom / 2.0
-        for (c in handles ?: com.xnotes.canvas.ResizeMath.obbHandles(box).map { it.content }) {
-            marks.rect(c.x - handleHalf, c.y - handleHalf, handleHalf * 2, handleHalf * 2)
+        val rings = MeshBuilder()
+        val whites = MeshBuilder()
+        val out = SelectionChrome.HANDLE_DP * dp / 2.0
+        for (c in handles ?: SelectionChrome.drawn(com.xnotes.canvas.ResizeMath.obbHandles(box)).map { it.content }) {
+            rings.circle(c.x, c.y, out, tolerance)
+            whites.circle(c.x, c.y, out - SelectionChrome.RING_DP * dp, tolerance)
         }
+        val shade = MeshBuilder()
+        val mark = MeshBuilder()
         if (grip) {
-            // The stem out to the grip, so it reads as attached rather than floating. Solid: it is a
-            // join, not a boundary, and a dashed one at this length would be two ticks and a gap.
-            val top = com.xnotes.canvas.ResizeMath.obbTopMid(box)
-            val at = com.xnotes.canvas.ResizeMath.obbRotateGrip(box, GRIP_ARM_PX / zoom)
-            outline.polylineRibbon(listOf(top, at), half, closed = false, tolerance = tolerance)
-            marks.circle(at.x, at.y, GRIP_PX / zoom / 2.0, tolerance)
+            // The stem out to the knob, so it reads as attached rather than floating.
+            val at = com.xnotes.canvas.ResizeMath.obbRotateGrip(box, SelectionChrome.ARM_DP * dp)
+            outline.polylineRibbon(listOf(com.xnotes.canvas.ResizeMath.obbFootMid(box), at), SelectionChrome.STEM_DP * dp / 2.0, closed = false, tolerance = tolerance)
+            val r = SelectionChrome.KNOB_DP * dp / 2.0
+            shade.circle(at.x, at.y, r + SelectionChrome.SHADE_DP * dp, tolerance)
+            whites.circle(at.x, at.y, r, tolerance)
+            for (line in SelectionChrome.turnMark(at, dp)) mark.polylineRibbon(line, SelectionChrome.MARK_DP * dp / 2.0, closed = false, tolerance = tolerance)
         }
 
-        val parts = ArrayList<MeshPart>(5)
+        val parts = ArrayList<MeshPart>(8)
         if (!outline.isEmpty) parts.add(MeshPart(outline.build(), accent, InkPass.OPAQUE))
-        if (!marks.isEmpty) parts.add(MeshPart(marks.build(), accent, InkPass.OPAQUE))
+        if (!rings.isEmpty) parts.add(MeshPart(rings.build(), accent, InkPass.OPAQUE))
+        if (!shade.isEmpty) parts.add(MeshPart(shade.build(), SelectionChrome.SHADE, InkPass.OPAQUE))
+        if (!whites.isEmpty) parts.add(MeshPart(whites.build(), SelectionChrome.FILL, InkPass.OPAQUE))
+        if (!mark.isEmpty) parts.add(MeshPart(mark.build(), accent, InkPass.OPAQUE))
         if (edgeDots.isNotEmpty()) {
             val faint = MeshBuilder()
             for (d in edgeDots) faint.circle(d.x, d.y, EDGE_DOT_PX / zoom / 2.0, tolerance)
@@ -329,8 +329,8 @@ object OverlayTessellator {
     /** The light core that makes a vertex dot read as a point rather than a handle. */
     val DOT_CORE = Rgba(255, 255, 255, 255)
 
-    fun selectionBounds(box: Obb, zoom: Double): Rect {
-        val pad = (GRIP_ARM_PX + GRIP_PX + HANDLE_PX) / maxOf(zoom, 1e-9)
+    fun selectionBounds(box: Obb, zoom: Double, devicePxPerDp: Double = 1.0): Rect {
+        val pad = (SelectionChrome.ARM_DP + SelectionChrome.KNOB_DP) * devicePxPerDp / maxOf(zoom, 1e-9)
         var acc = Rect.bounding(box.corners())
         acc = acc.outset(pad)
         return acc

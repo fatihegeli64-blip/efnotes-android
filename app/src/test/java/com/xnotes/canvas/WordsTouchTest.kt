@@ -101,8 +101,8 @@ class WordsTouchTest {
         assertEquals(from.top - 60.0, t.frame().top, 1e-3)
         assertEquals(200.0, st.scrollY, 1e-9)
         assertNotNull("the menu comes back over them", menu)
-        // Beside them too, as beside a sticker.
-        val at = st.contentToViewport(st.fromPageSpace(0, Pt(t.frame().left + t.frame().w * 0.25, t.frame().bottom + 18.0)))
+        // Beside them too, as beside a sticker; over them, clear of the knob that hangs below.
+        val at = st.contentToViewport(st.fromPageSpace(0, Pt(t.frame().left + t.frame().w * 0.25, t.frame().top - 18.0)))
         touch.wait(1_000).press(0, at).drag(0 to at + Pt(0.0, 90.0)).lift(0)
         assertEquals(from.top + 30.0, t.frame().top, 1e-3)
         assertEquals(200.0, st.scrollY, 1e-9)

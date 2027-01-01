@@ -134,7 +134,7 @@ class CanvasSelection(private val doc: InfiniteDocument) {
     /** True when the selection turns by a grip: never with a pill in it, nor a lone line, arrow or strip of tape, which its ends reorient. */
     val turns: Boolean get() = items.none { it is AudioItem } && loneTapeStrip == null && loneEndpointShape == null
 
-    /** The rotate grip's centre, [arm] content pixels past the box's top edge. */
+    /** The rotate grip's centre, [arm] content pixels past the box's bottom edge. */
     fun rotateGrip(arm: Double, screenMargin: Double = 0.0): Pt? =
         if (!turns) null else chromeBox(screenMargin)?.let { ResizeMath.obbRotateGrip(it, arm) }
 

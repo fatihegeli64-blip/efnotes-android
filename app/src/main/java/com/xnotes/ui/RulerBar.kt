@@ -25,7 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,6 +42,7 @@ import com.xnotes.R
 import com.xnotes.core.geometry.Pt
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.rule
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -87,7 +87,7 @@ fun RulerBar(editor: Editor) {
                     editor.nudgeRuler(Pt(by.x * cos(a) - by.y * sin(a), by.x * sin(a) + by.y * cos(a)))
                 }
             }
-            .height(42.dp).padding(horizontal = 6.dp),
+            .height(44.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TurnButton(XnotesIcons.rotateLeft, stringResource(R.string.turn_ruler_left), !angleLocked) { editor.turnRuler(-1) }
@@ -95,9 +95,9 @@ fun RulerBar(editor: Editor) {
         Box(
             Modifier.size(46.dp, 34.dp).clip(CircleShape).clickable(enabled = !angleLocked, onClickLabel = level, role = Role.Button) { editor.turnRuler(0) },
             contentAlignment = Alignment.Center,
-        ) { PanelText("$lean°", size = 15f, color = palette.accent.toComposeColor(), weight = FontWeight.SemiBold) }
+        ) { PanelText("$lean°", size = 15f, weight = FontWeight.SemiBold) }
         TurnButton(XnotesIcons.rotateRight, stringResource(R.string.turn_ruler_right), !angleLocked) { editor.turnRuler(1) }
-        Box(Modifier.padding(horizontal = 7.dp).size(1.dp, 20.dp).background(palette.border.toComposeColor()))
+        Box(Modifier.padding(horizontal = 7.dp).size(1.dp, 22.dp).background(palette.rule.toComposeColor()))
         LockPill(stringResource(R.string.ruler_place), placeLocked) { editor.toggleRulerPlaceLock() }
         Spacer(Modifier.width(4.dp))
         LockPill(stringResource(R.string.ruler_angle), angleLocked) { editor.toggleRulerAngleLock() }
@@ -133,7 +133,7 @@ private fun TurnButton(icon: ImageVector, says: String, enabled: Boolean, onTurn
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = (if (enabled) palette.text else palette.disabled).toComposeColor(), modifier = Modifier.size(17.dp)) }
+    ) { Icon(icon, null, tint = (if (enabled) palette.text else palette.disabled).toComposeColor(), modifier = Modifier.size(20.dp)) }
 }
 
 private const val HOLD_MS = 380L
@@ -143,12 +143,12 @@ private const val AGAIN_MS = 45L
 private fun LockPill(label: String, on: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
     Row(
-        Modifier.height(32.dp).clip(CircleShape).background(if (on) softAccent() else Color.Transparent)
+        Modifier.height(32.dp).clip(CircleShape).background(chosenWash(on))
             .toggleable(on, role = Role.Switch) { onClick() }.padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (on) XnotesIcons.lock else XnotesIcons.unlock, null, tint = (if (on) palette.accent else palette.textDim).toComposeColor(), modifier = Modifier.size(14.dp))
+        Icon(if (on) XnotesIcons.lock else XnotesIcons.unlock, null, tint = chosenInk(on), modifier = Modifier.size(17.dp))
         Spacer(Modifier.width(5.dp))
-        PanelText(label, size = 13f, color = (if (on) palette.accent else palette.text).toComposeColor(), weight = FontWeight.Medium)
+        PanelText(label, size = 15f, color = chosenInk(on), weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
     }
 }

@@ -56,7 +56,7 @@ class SelectionOnTurnTest {
         touch.drag(0 to from + Pt(0.0, 40.0)).lift(0)
         assertEquals(0.0, st.flipOffsetX, 1e-9)
         assertEquals("back over the sticker", before!!.left, menu!!.left, 1e-6)
-        assertEquals(at(450.0, 760.0).y, menu!!.bottom, 1e-6)
+        assertEquals(at(450.0, 760.0).y + KNOB_FOOT, menu!!.bottom, 1e-6)
         assertTrue(ctrl.hasSelection)
     }
 
@@ -102,7 +102,7 @@ class SelectionOnTurnTest {
         assertNotEquals(before, menu)
         val box = st.contentToViewport(st.fromPageSpace(0, Pt(400.0, 760.0)))
         assertEquals(box.x, menu!!.left, 1e-6)
-        assertEquals(box.y, menu!!.bottom, 1e-6)
+        assertEquals(box.y + KNOB_FOOT, menu!!.bottom, 1e-6)
     }
 
     @Test
@@ -136,5 +136,10 @@ class SelectionOnTurnTest {
         touch.wait(60).press(0, from).drag(0 to from - Pt(4.0, 0.0), steps = 2).lift(0)
         assertFalse("the zoom does not wait for the page to go back", st.pageFlipAnimating)
         assertEquals(0.0, st.flipOffsetX, 1e-9)
+    }
+
+    /** How far under a selection its knob reaches, which its menu keeps clear of. */
+    private companion object {
+        const val KNOB_FOOT = SelectionChrome.ARM_DP + SelectionChrome.KNOB_DP / 2.0
     }
 }

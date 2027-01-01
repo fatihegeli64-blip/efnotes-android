@@ -3,12 +3,12 @@ package com.xnotes.ui
 import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
-import android.view.KeyEvent
 import android.view.MotionEvent
 import com.xnotes.canvas.HandleId
 import com.xnotes.canvas.InteractionController
 import com.xnotes.canvas.PinchGate
 import com.xnotes.canvas.ResizeMath
+import com.xnotes.canvas.SelectionChrome
 import com.xnotes.canvas.SelectionMath
 import com.xnotes.canvas.StylusButtonLatch
 import com.xnotes.core.geometry.Affine
@@ -33,7 +33,6 @@ import com.xnotes.core.model.ShapeItem
 import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.TapeItem
 import com.xnotes.core.model.TapeMode
-import com.xnotes.core.shapes.ShapeKind
 import com.xnotes.core.stroke.Sample
 import com.xnotes.core.stroke.Scribble
 import com.xnotes.core.stroke.HighlighterShape
@@ -967,8 +966,7 @@ class InfiniteInteraction(
         sel.loneConnector?.let { return grabsConnector(it, at) }
         val tolerance = HANDLE_TOUCH_PX / viewport.zoom
         val margin = frameMargin()
-        val grip = sel.rotateGrip(OverlayTessellator.GRIP_ARM_PX / viewport.zoom, margin)
-        if (grip != null && at.distanceTo(grip) <= tolerance) return true
+        if (grabsKnob(sel, at, margin)) return true
         if (sel.hitHandle(at, tolerance, margin) != null) return true
         // A dot can sit outside the box: a knob out on a callout's tail, a thin line's middle.
         val reach = OverlayTessellator.DOT_TOUCH_PX / viewport.zoom
@@ -987,8 +985,7 @@ class InfiniteInteraction(
         val shape = sel.items.singleOrNull() as? ShapeItem ?: return hitsSelection(at)
         val tolerance = HANDLE_TOUCH_PX / viewport.zoom
         val margin = frameMargin()
-        val grip = sel.rotateGrip(OverlayTessellator.GRIP_ARM_PX / viewport.zoom, margin)
-        if (grip != null && at.distanceTo(grip) <= tolerance) return true
+        if (grabsKnob(sel, at, margin)) return true
         if (sel.hitHandle(at, tolerance, margin) != null) return true
         return shape.dotNear(at, OverlayTessellator.DOT_TOUCH_PX / viewport.zoom) ||
             shape.touches(at, InteractionController.OUTLINE_GRAB / viewport.zoom)
@@ -998,6 +995,13 @@ class InfiniteInteraction(
     private fun grabsConnector(c: ConnectorItem, at: Pt): Boolean =
         ConnectorEdit.grab(c, at, OverlayTessellator.DOT_TOUCH_PX / viewport.zoom) != null ||
             c.touches(at, InteractionController.OUTLINE_GRAB / viewport.zoom)
+
+    /** Whether [at] is on the knob under [sel] that turns it. */
+    private fun grabsKnob(sel: CanvasSelection, at: Pt, margin: Double): Boolean {
+        val dp = devicePxPerDp() / viewport.zoom
+        val knob = sel.rotateGrip(SelectionChrome.ARM_DP * dp, margin) ?: return false
+        return at.distanceTo(knob) <= maxOf(SelectionChrome.KNOB_HIT_DP * dp, HANDLE_TOUCH_PX / viewport.zoom)
+    }
 
     /** The on-screen gap a lone shape's chrome keeps from its outline, in content pixels. */
     private fun frameMargin(): Double = OverlayTessellator.FRAME_MARGIN_PX / viewport.zoom
@@ -1041,8 +1045,7 @@ class InfiniteInteraction(
         if (tryGrabDot(sel, at)) return true
         val tolerance = HANDLE_TOUCH_PX / viewport.zoom
         val margin = frameMargin()
-        val grip = sel.rotateGrip(OverlayTessellator.GRIP_ARM_PX / viewport.zoom, margin)
-        if (grip != null && at.distanceTo(grip) <= tolerance) {
+        if (grabsKnob(sel, at, margin)) {
             sel.beginTransform(at, rigid = true)
             beginLiftedTransform(sel, at, resize = false)
             mode = CanvasPointerMode.ROTATE

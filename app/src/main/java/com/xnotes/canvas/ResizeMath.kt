@@ -116,11 +116,11 @@ object ResizeMath {
         ResizeHandle(HandleId.L, obb.localToWorld(Pt(-obb.halfW, 0.0))),
     )
 
-    /** Top-edge midpoint of an oriented box in world space (the rotate stem's base). */
-    fun obbTopMid(obb: Obb): Pt = obb.localToWorld(Pt(0.0, -obb.halfH))
+    /** Bottom-edge midpoint of an oriented box in world space (the rotate stem's base). */
+    fun obbFootMid(obb: Obb): Pt = obb.localToWorld(Pt(0.0, obb.halfH))
 
-    /** The rotate-grip centre, [arm] (content px) out past the box's top edge along its local up. */
-    fun obbRotateGrip(obb: Obb, arm: Double): Pt = obb.localToWorld(Pt(0.0, -obb.halfH - arm))
+    /** The rotate-grip centre, [arm] (content px) out past the box's bottom edge along its local down. */
+    fun obbRotateGrip(obb: Obb, arm: Double): Pt = obb.localToWorld(Pt(0.0, obb.halfH + arm))
 
     /** The affine to bake into the items, plus the resulting oriented box. */
     data class ObbResize(val transform: Affine, val obb: Obb)

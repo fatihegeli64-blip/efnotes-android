@@ -134,6 +134,9 @@ sealed class InitialView {
     class Restore(val zoom: Double, val scrollX: Double, val scrollY: Double, val rows: Int = 0) : InitialView()
 }
 
+/** What a page is fitted by. */
+enum class Fit { PAGE, WIDTH, HEIGHT }
+
 /**
  * Owns the view-side state of the canvas (spec 05): document layout in content
  * space, the viewport (scroll + zoom), the content<->viewport transforms, page
@@ -1450,31 +1453,47 @@ class CanvasState(
     }
 
     fun fitHeight() {
-        val pages = document.pages
-        if (zoomLocked || pages.isEmpty() || viewportH == 0) return
+        val to = zoomFor(Fit.HEIGHT)
+        if (zoomLocked || to <= 0.0) return
         val cur = currentPageIndex()
-        val magnet = fitHeightZoom() // paginated: land exactly where a pinch's height magnet does
-        zoom = if (magnet > 0.0) magnet else ((clearH - 60.0) / displayH(pages[cur])).coerceIn(minZoom, maxZoom)
+        zoom = to
         fitWidthActive = false
-        fitHeightActive = magnet > 0.0
+        fitHeightActive = !verticalScroll
         invalidateCachesForZoom()
         goToPage(cur)
     }
 
     fun fitPage() {
-        val pages = document.pages
-        if (zoomLocked || pages.isEmpty() || viewportW == 0 || viewportH == 0) return
+        val to = zoomFor(Fit.PAGE)
+        if (zoomLocked || to <= 0.0) return
         val cur = currentPageIndex()
-        val page = pages[cur]
-        val w = displayW(page) + 2 * rowMarginX(cur..cur)
-        val h = displayH(page) + 2 * rowMarginY(cur..cur)
-        if (w <= 0.0 || h <= 0.0) return
-        zoom = min(clearW / w, clearH / h).coerceIn(minZoom, maxZoom)
+        zoom = to
         fitWidthActive = false
         fitHeightActive = false
         invalidateCachesForZoom()
         goToPage(cur)
     }
+
+    /** The zoom [fit] goes to on the page in view, or 0 while there is nothing to measure. */
+    fun zoomFor(fit: Fit): Double {
+        val pages = document.pages
+        if (pages.isEmpty() || viewportW == 0 || viewportH == 0) return 0.0
+        val cur = currentPageIndex()
+        val page = pages[cur]
+        return when (fit) {
+            Fit.WIDTH -> fitWidthZoom()
+            // Paginated: exactly where a pinch's height magnet lands.
+            Fit.HEIGHT -> fitHeightZoom().takeIf { it > 0.0 } ?: ((clearH - 60.0) / displayH(page)).coerceIn(minZoom, maxZoom)
+            Fit.PAGE -> {
+                val w = displayW(page) + 2 * rowMarginX(cur..cur)
+                val h = displayH(page) + 2 * rowMarginY(cur..cur)
+                if (w <= 0.0 || h <= 0.0) 0.0 else min(clearW / w, clearH / h).coerceIn(minZoom, maxZoom)
+            }
+        }
+    }
+
+    /** Which fits the page in view stands at; more than one where they come to the same. */
+    fun fitsNow(): List<Fit> = Fit.entries.filter { f -> zoomFor(f).let { it > 0.0 && abs(it - zoom) < 1e-3 * zoom } }
 
     // --- fit-to-width snapping (spec 05) ---
 
