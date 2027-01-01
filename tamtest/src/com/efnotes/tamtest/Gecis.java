@@ -121,15 +121,17 @@ final class Gecis extends Ortak {
         bas(sol); bekle(900); float[] ay = son("Ayarlar"); kitapligaDon();
         // ✕ ile "+" arası büyüdükçe: yavaş ekranda pencerenin gidişi geç işlenir, kaç ms sonra tuttuğu görülsün.
         for (int ara : new int[]{60, 150, 300, 450}) {
-            int tuttu = 0, n = 6;
+            int tuttu = 0, n = 6, acildi = 0;
             for (int i = 0; i < n; i++) {
                 bas(sol); bekle(900); bas(ay); bekle(1500);
                 Surucu.Dugum x = s.sonuncu("Kapat"); if (x == null) { kitapligaDon(); continue; }
+                acildi++;
                 s.dokun(x.x(), x.y()); bekle(ara); bas(arti);
-                if (s.bekle("PDF İçe Aktar…", 2500) != null) tuttu++;
+                // Açılan menü kapatılır: kütüphane arkasında göründüğünden açık kalır, sonraki denemenin ilk dokunuşu ona giderdi.
+                if (s.bekle("PDF İçe Aktar…", 2500) != null) { tuttu++; s.geri(); bekle(700); }
                 kitapligaDon(); bekle(500);
             }
-            if (ara < 300) s.not("ayarlar-kapanirken-arti-" + ara, tuttu + "/" + n); else de("ayarlar-kapanirken-arti-" + ara, tuttu == n, "tutan", tuttu, "n", n);
+            if (ara < 300) s.not("ayarlar-kapanirken-arti-" + ara, tuttu + "/" + n + " pencere " + acildi); else de("ayarlar-kapanirken-arti-" + ara, tuttu == n, "tutan", tuttu, "n", n, "pencere", acildi);
         }
         // Açılırken vazgeçme: geri dönen menü ekranda kalmamalı.
         for (int i = 0; i < 20; i++) { bas(arti); bekle(40 + i * 17); s.geri(); bekle(25); }
