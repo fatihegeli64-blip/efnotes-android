@@ -1,16 +1,19 @@
 {
- "apk_calismasi": "53161296977",
+ "apk_calismasi": "53170489232",
  "isler": [
+  {"ad": "gecis-yutma", "is": "gecis", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum yutma,kapali"},
+  {"ad": "gecis-yavas", "is": "gecis", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum yavas"},
+  {"ad": "gecis-hiz", "is": "gecis", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum olcum", "apk2": "53161296977", "ikili": "eski yeni eski yeni"},
+  {"ad": "temel", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e kisa var", "apk2": "53161296977", "ikili": "eski yeni eski yeni"},
   {"ad": "tur-kutuphane", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kutuphane,pencereler,cop"},
   {"ad": "tur-ayar", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ayarlar"},
   {"ad": "sifre", "is": "tur", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum sifre,unuttum"},
-  {"ad": "cubuk", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum cubuk"},
-  {"ad": "pencere2", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum pencere2"},
   {"ad": "raf", "is": "yeniraf", "sure": "5400", "ekran": "1200 1920 270", "ek": "-e x y"},
   {"ad": "ayarlar", "is": "ayarlar", "sure": "9000", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "araclar", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
   {"ad": "ek", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "senaryo", "is": "senaryo", "sure": "9000", "ekran": "1200 1920 270", "ek": "-e tur 30"},
-  {"ad": "temel", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e kisa var", "apk2": "53113477527", "ikili": "eski yeni eski yeni"}
+  {"ad": "araclar", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "solmenu", "is": "solmenu", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e tur 60"},
+  {"ad": "duzeltme", "is": "duzeltme", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "senaryo", "is": "senaryo", "sure": "9000", "ekran": "1200 1920 270", "ek": "-e tur 30"}
  ]
 }
