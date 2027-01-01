@@ -4,20 +4,17 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -25,32 +22,33 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
-import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.picture
 import com.xnotes.ui.theme.toComposeColor
 import java.io.ByteArrayOutputStream
 import kotlin.math.abs
@@ -58,6 +56,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -251,51 +250,38 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
     TaskScreen(
         stringResource(R.string.sticker_sheet_title), onDismiss,
         actions = {
-            BarButton(
-                if (chosen > 0) stringResource(R.string.sticker_sheet_save_n, chosen) else stringResource(R.string.save),
-                enabled = chosen > 0 && !busy,
-            ) { onSave(packName, items.filter { it.on }.map { StickerSheet.png(it.bmp) }) }
+            BarButton(stringResource(R.string.save), enabled = chosen > 0 && !busy) { onSave(packName, items.filter { it.on }.map { StickerSheet.png(it.bmp) }) }
         },
     ) { gutter ->
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val roomy = maxWidth >= 560.dp
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (roomy) 140.dp else 100.dp),
+                columns = GridCells.Adaptive(if (roomy) 130.dp else 100.dp),
                 contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "pack", span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
-                        PrefCaption(stringResource(R.string.sticker_pack), top = 6.dp)
-                        PanelCard(padding = PaddingValues(0.dp)) {
-                            Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                PackFan(items.filter { it.on }.take(3))
-                                Column(Modifier.padding(start = 18.dp).weight(1f)) {
-                                    NameField(typedName, stringResource(R.string.sticker_pack_name), label = stringResource(R.string.sticker_pack_name)) { v ->
-                                        typedName = if (v.text.length <= 40) v else v.copy(text = v.text.take(40))
-                                        packName = typedName.text
-                                    }
-                                }
+                    MenuCard(listOf<MenuGroup>(
+                        {
+                            NameField(typedName, defaultName, label = stringResource(R.string.sticker_pack_name)) { v ->
+                                typedName = if (v.text.length <= 40) v else v.copy(text = v.text.take(40))
+                                packName = typedName.text
                             }
-                            CardDivider()
-                            MenuSlider(stringResource(R.string.sticker_sheet_separation), tol, 1f..7f, step = 1f) { tol = it }
-                        }
-                    }
+                        },
+                        { MenuSlider(stringResource(R.string.sticker_sheet_separation), tol, 1f..7f, step = 1f) { tol = it } },
+                    ))
                 }
                 item(key = "head", span = { GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.stickers), color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text(
-                            when {
-                                busy -> stringResource(R.string.sticker_sheet_searching)
-                                items.isEmpty() -> ""
-                                else -> stringResource(R.string.sticker_sheet_chosen, chosen, items.size)
-                            },
-                            color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp).weight(1f),
-                        )
-                        if (items.isNotEmpty()) PanelChip(stringResource(if (items.any { !it.on }) R.string.sticker_sheet_select_all else R.string.sticker_sheet_clear_all)) {
+                    SectionTools(
+                        when {
+                            busy -> stringResource(R.string.sticker_sheet_searching)
+                            items.isEmpty() -> ""
+                            else -> stringResource(R.string.sticker_sheet_chosen, chosen, items.size)
+                        },
+                    ) {
+                        if (items.isNotEmpty()) AccentWord(stringResource(if (items.any { !it.on }) R.string.sticker_sheet_select_all else R.string.sticker_sheet_clear_all), Modifier.padding(end = 8.dp)) {
                             val on = items.any { !it.on }
                             items.forEach { it.on = on }
                         }
@@ -307,49 +293,21 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
                         else Text(stringResource(if (failed) R.string.err_read_image else R.string.sticker_sheet_none), color = palette.textDim.toComposeColor(), fontSize = 14.sp, textAlign = TextAlign.Center)
                     }
                 }
-                items(items) { FoundTile(it, if (roomy) 18.dp else 12.dp) }
+                items(items) { FoundTile(it, if (roomy) 22.dp else 14.dp) }
             }
         }
     }
 }
 
-/** A sticker found on the sheet; one left out is faded into its tile. */
+/** A sticker found on the sheet; one left out is faded on its tile. */
 @Composable
 private fun FoundTile(found: Found, inset: Dp) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.large
     Box(
-        Modifier
-            .aspectRatio(1f)
-            .clip(shape)
-            .background(if (found.on) cardFill() else panelColors().well)
-            .border(1.dp, palette.border.toComposeColor().copy(alpha = 0.6f), shape)
-            .toggleable(found.on, role = Role.Checkbox) { found.on = it },
+        Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(cardFill()).toggleable(found.on, role = Role.Checkbox) { found.on = it },
         contentAlignment = Alignment.Center,
     ) {
         val picture = remember(found) { found.bmp.asImageBitmap() }
-        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize().padding(inset), alpha = if (found.on) 1f else 0.38f)
-        Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).background(cardFill(), CircleShape).padding(1.5.dp)) { PickMark(found.on, 22.dp) }
-    }
-}
-
-/** The pack as it will be: its first three stickers as a hand of cards, blank ones where it has fewer. */
-@Composable
-private fun PackFan(first: List<Found>) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    @Composable
-    fun card(at: Int, turn: Float, x: Dp, y: Dp) = Box(
-        Modifier.offset(x, y).rotate(turn).size(54.dp).paintedShade(1.5.dp, shape).background(cardFill(), shape).border(1.dp, palette.border.toComposeColor(), shape).padding(7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val found = first.getOrNull(at)
-        if (found != null) Image(remember(found) { found.bmp.asImageBitmap() }, null, Modifier.fillMaxSize())
-        else if (at == 0) Icon(XnotesIcons.sticker, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(24.dp))
-    }
-    Box(Modifier.size(96.dp, 74.dp), contentAlignment = Alignment.Center) {
-        card(1, -10f, (-18).dp, 5.dp)
-        card(2, 10f, 18.dp, 5.dp)
-        card(0, 0f, 0.dp, (-4).dp)
+        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize().padding(inset), alpha = if (found.on) 1f else 0.45f)
+        Box(Modifier.align(Alignment.BottomEnd).padding(7.5.dp).background(cardFill(), CircleShape).padding(1.5.dp)) { PickMark(found.on) }
     }
 }

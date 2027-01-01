@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,8 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -60,20 +59,28 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.accentInk
+import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.plate
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 import java.io.ByteArrayOutputStream
+import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -82,6 +89,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -242,11 +250,11 @@ private class Cutout(val w: Int, val h: Int, val px: IntArray) {
     }
 }
 
-private enum class CutMode(val icon: ImageVector, val label: Int) {
-    WAND(XnotesIcons.magicWand, R.string.sticker_tool_wand),
-    LASSO(XnotesIcons.lasso, R.string.sticker_tool_lasso),
-    ERASE(XnotesIcons.eraser, R.string.sticker_tool_erase),
-    RESTORE(XnotesIcons.brush, R.string.sticker_tool_restore),
+private enum class CutMode(val label: Int) {
+    WAND(R.string.sticker_tool_wand),
+    LASSO(R.string.sticker_tool_lasso),
+    ERASE(R.string.sticker_tool_erase),
+    RESTORE(R.string.sticker_tool_restore),
 }
 
 private fun decodeForCut(bytes: ByteArray): Cutout? = runCatching {
@@ -331,16 +339,8 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
         }
     }
     val table = @Composable { modifier: Modifier ->
-        val shape = MaterialTheme.shapes.large
-        Column(modifier.clip(shape).checkerboard().border(1.dp, palette.border.toComposeColor(), shape), horizontalAlignment = Alignment.CenterHorizontally) {
-            // The hint and the buttons keep their own room, so none of them covers the photo.
-            Box(Modifier.heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-                if (cut != null) TablePill {
-                    Icon(if (preview != null) XnotesIcons.eye else mode.icon, null, tint = accent, modifier = Modifier.size(18.dp))
-                    Text(hint?.takeIf { preview != null || it != previewHint } ?: hints.getValue(mode), color = palette.text.toComposeColor(), fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Column(modifier.clip(MaterialTheme.shapes.medium).checkerboard()) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp), contentAlignment = Alignment.Center) {
                 val c = cut
                 when {
                     failed -> Text(stringResource(R.string.err_read_image), color = palette.textDim.toComposeColor())
@@ -413,53 +413,53 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
                 }
                 if (busy && cut != null) CircularProgressIndicator(color = accent)
             }
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The buttons keep their own room, so neither covers the photo.
+            Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 val c = cut
                 if (c != null) {
                     // A changed mask bumps the version, and with it what there is to undo.
                     val undoable = version >= 0 && c.hist.isNotEmpty()
-                    TablePill(padding = 0.dp) {
-                        PillButton(XnotesIcons.undo, stringResource(R.string.undo), enabled = undoable && !busy) {
+                    val shape = MaterialTheme.shapes.medium
+                    Row(Modifier.softLift(shape).clip(shape).background(palette.plate.toComposeColor())) {
+                        PillIcon(XnotesIcons.undo, stringResource(R.string.undo), enabled = undoable && !busy) {
                             c.hist.removeLastOrNull()?.let { c.mask = it; preview = null; hint = null; changed() }
                         }
-                        Box(Modifier.width(1.dp).height(40.dp).background(palette.border.toComposeColor()))
-                        PillButton(XnotesIcons.rotateLeft, stringResource(R.string.sticker_restart), enabled = !busy) { c.push(); c.mask.fill(-1); preview = null; hint = null; changed() }
+                        PillIcon(XnotesIcons.restore, stringResource(R.string.sticker_restart), enabled = !busy) { c.push(); c.mask.fill(-1); preview = null; hint = null; changed() }
                     }
-                    Spacer(Modifier.weight(1f))
-                    TablePill(padding = 0.dp, filled = preview != null) { PillButton(XnotesIcons.eye, stringResource(R.string.sticker_preview), enabled = !busy, ink = if (preview != null) palette.onAccent.toComposeColor() else accent) { togglePreview() } }
+                    BarButton(stringResource(R.string.sticker_preview), quiet = preview == null, enabled = !busy) { togglePreview() }
                 }
             }
         }
     }
+    // What the tool in hand does, or what was just done.
+    val said = @Composable {
+        PanelText(
+            if (cut == null) "" else hint?.takeIf { preview != null || it != previewHint } ?: hints.getValue(mode),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = ROW_IN).wrapContentHeight(), size = 15f, color = palette.textDim.toComposeColor(), align = TextAlign.Center, maxLines = 2,
+        )
+    }
     val tools = @Composable {
-        PrefCaption(stringResource(R.string.sticker_part_background), top = 12.dp)
-        PanelCard(padding = PaddingValues(top = 12.dp, bottom = 6.dp)) {
-            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AutoTile(Modifier.weight(0.92f)) {
-                    val c = cut ?: return@AutoTile
-                    preview = null
-                    c.push()
-                    val n = c.auto(tol)
-                    if (n == 0) c.hist.removeLastOrNull() else changed()
-                    hint = if (n > 0) autoDone else autoNone
-                }
-                Box(Modifier.weight(4f)) {
-                    PanelSegmented(CutMode.entries.size, mode.ordinal, { pick(CutMode.entries[it]) }, height = 54.dp) { i, on ->
-                        val m = CutMode.entries[i]
-                        ToolFace(m.icon, stringResource(m.label), (if (on) palette.selectionForeground else palette.text).toComposeColor())
-                    }
-                }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) { PanelSegmented(CutMode.entries.map { stringResource(it.label) }, mode.ordinal, { pick(CutMode.entries[it]) }, height = 36.dp) }
+            AutoPill {
+                val c = cut ?: return@AutoPill
+                preview = null
+                c.push()
+                val n = c.auto(tol)
+                if (n == 0) c.hist.removeLastOrNull() else changed()
+                hint = if (n > 0) autoDone else autoNone
             }
-            // The lasso has nothing of its own to set, so the sensitivity Otomatik also goes by stays.
-            if (mode == CutMode.ERASE || mode == CutMode.RESTORE) MenuSlider(stringResource(R.string.sticker_brush), brush, 1f..14f) { brush = it }
-            else MenuSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f) { tol = it }
         }
-        PrefCaption(stringResource(R.string.sticker_part_look), top = 12.dp)
-        PanelCard(padding = PaddingValues(0.dp)) {
-            MenuSlider(stringResource(R.string.sticker_outline), outline, 0f..12f) { outline = it; preview = null }
-            CardDivider()
-            PanelSwitch(stringResource(R.string.sticker_shadow), shadow, note = stringResource(R.string.sticker_shadow_desc)) { shadow = it; preview = null }
-        }
+        Spacer(Modifier.height(16.dp))
+        MenuCard(listOf<MenuGroup>(
+            {
+                // The lasso has nothing of its own to set, so the sensitivity Otomatik also goes by stays.
+                if (mode == CutMode.ERASE || mode == CutMode.RESTORE) MenuSlider(stringResource(R.string.sticker_brush), brush, 1f..14f) { brush = it }
+                else MenuSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f) { tol = it }
+            },
+            { MenuSlider(stringResource(R.string.sticker_outline), outline, 0f..12f) { outline = it; preview = null } },
+            { SwitchLine(stringResource(R.string.sticker_shadow), shadow) { shadow = it; preview = null } },
+        ))
     }
 
     TaskScreen(
@@ -483,66 +483,38 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
     ) { gutter ->
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             if (maxWidth > maxHeight && maxWidth >= 700.dp) {
-                Row(Modifier.fillMaxSize().padding(start = gutter, end = gutter, top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(Modifier.fillMaxSize().padding(start = gutter, end = gutter, bottom = gutter), horizontalArrangement = Arrangement.spacedBy(gutter)) {
                     table(Modifier.weight(1f).fillMaxHeight())
-                    Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { tools() }
+                    Column(Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { said(); Spacer(Modifier.height(8.dp)); tools() }
                 }
             } else {
-                Column(Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize().padding(horizontal = gutter).padding(top = 8.dp)) {
+                Column(Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize().padding(horizontal = gutter)) {
                     table(Modifier.weight(1f).fillMaxWidth())
+                    said()
                     // On a short screen the tools give way first, and scroll.
-                    Column(Modifier.heightIn(max = this@BoxWithConstraints.maxHeight * 0.55f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) { tools() }
+                    Column(Modifier.heightIn(max = this@BoxWithConstraints.maxHeight * 0.55f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { tools() }
                 }
             }
         }
     }
 }
 
-/** A white plate over the photo's table, for a hint or a button or two; in the accent while [filled]. */
+/** One button of the pair over the photo's table. */
 @Composable
-private fun TablePill(padding: Dp = 14.dp, filled: Boolean = false, content: @Composable RowScope.() -> Unit) {
+private fun PillIcon(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) = Tooltip(label) {
+    Box(Modifier.size(44.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = LocalPalette.current.let { if (enabled) it.text else it.textFaint }.toComposeColor(), modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Otomatik: a job done at once rather than a tool in hand, so it stands apart from them, its word in the accent. */
+@Composable
+private fun AutoPill(onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = if (padding > 0.dp) RoundedCornerShape(20.dp) else MaterialTheme.shapes.medium
-    Row(
-        Modifier.paintedShade(2.dp, shape).background(if (filled) palette.accent.toComposeColor() else palette.menuBg.toComposeColor(), shape)
-            .border(1.dp, if (filled) Color.Transparent else palette.border.toComposeColor(), shape).clip(shape).heightIn(min = 40.dp).padding(horizontal = padding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (padding > 0.dp) 10.dp else 0.dp),
-        content = content,
-    )
-}
-
-/** One button of a [TablePill]. */
-@Composable
-private fun PillButton(icon: ImageVector, label: String, enabled: Boolean, ink: Color = LocalPalette.current.text.toComposeColor(), onClick: () -> Unit) {
-    val tint = if (enabled) ink else LocalPalette.current.disabled.toComposeColor()
-    Row(
-        Modifier.height(40.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-        Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
-}
-
-/** Otomatik: a job done at once rather than a tool in hand, so it stands apart from them, tinted. */
-@Composable
-private fun AutoTile(modifier: Modifier, onClick: () -> Unit) {
-    val accent = LocalPalette.current.accent.toComposeColor()
-    val shape = MaterialTheme.shapes.small
     Box(
-        modifier.height(60.dp).clip(shape).background(softAccent()).border(1.dp, accent.copy(alpha = 0.35f), shape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 2.dp),
+        Modifier.height(40.dp).clip(MaterialTheme.shapes.medium).background(palette.fill.toComposeColor()).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
-    ) { ToolFace(XnotesIcons.sparkles, stringResource(R.string.sticker_tool_auto), accent) }
-}
-
-/** A tool's icon over its name. */
-@Composable
-private fun ToolFace(icon: ImageVector, label: String, ink: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
-        Text(label, color = ink, fontSize = 12.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    ) { PanelText(stringResource(R.string.sticker_tool_auto), size = 15f, color = palette.accentInk.toComposeColor(), weight = FontWeight.SemiBold) }
 }
 
 /** The checks that stand for nothing being there, tiled so a repaint costs one fill. */

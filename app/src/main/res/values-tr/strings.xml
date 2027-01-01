@@ -1946,10 +1946,4 @@
     <string name="page_size_custom_more">Özel…</string>
     <string name="cover_photo_pick">Fotoğraf Seç…</string>
     <string name="sticker_favorites_none">Favori Sticker Yok</string>
-    <string name="sticker_sheet_save_n">Kaydet (%1$d)</string>
-    <string name="stickers_hint">Eklemek için dokun, seçenekler için basılı tut</string>
-    <string name="sticker_part_background">Arka plan</string>
-    <string name="sticker_part_look">Görünüm</string>
-    <string name="sticker_shadow_desc">Sticker sayfadan hafifçe kalkmış durur</string>
-    <string name="sticker_pack">Paket</string>
 </resources>

@@ -1,17 +1,12 @@
 package com.xnotes.ui
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import com.xnotes.ui.glass.glassHere
-import com.xnotes.ui.glass.drawGlassBead
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -38,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -55,26 +51,45 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
+import com.xnotes.canvas.Fit
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.platform.ImageDecoder
 import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.glass.drawGlassBead
+import com.xnotes.ui.glass.glassHere
 import com.xnotes.ui.icons.BarGlyphs
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.barChosen
 import com.xnotes.ui.theme.barTile
+import com.xnotes.ui.theme.rule
+import com.xnotes.ui.theme.sheet
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import java.io.File
+import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -615,36 +630,39 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
     var at by remember { mutableStateOf("root") }
     var doomed by remember { mutableStateOf<Editor.StickerPack?>(null) }
     val insert: (java.io.File) -> Unit = { editor.insertSticker(it); onDismiss() }
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.width(280.dp)) {
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.width(if (at == "root") 290.dp else STICKER_PAGE)) {
         when (at) {
             "root" -> {
                 val recent = editor.stickerRecents.take(5)
                 if (recent.isNotEmpty()) {
                     MenuCaption(stringResource(R.string.sticker_recent))
-                    Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        recent.forEach { f -> StickerCell(editor, f, 44.dp, onInsert = { insert(f) }) }
+                    Row(Modifier.padding(horizontal = MENU_IN), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        recent.forEach { f -> StickerCell(editor, f, 45.dp, onInsert = { insert(f) }) }
                     }
-                    Spacer(Modifier.height(4.dp))
                     MenuDivider()
                 }
                 MenuItem(stringResource(R.string.sticker_favorites), XnotesIcons.star, more = true) { at = "favs" }
                 MenuItem(stringResource(R.string.sticker_pack_mine), XnotesIcons.sticker, more = true) { at = "mine" }
+                MenuDivider()
                 MenuItem(stringResource(R.string.sticker_maker_menu), XnotesIcons.stickerPhoto) { onDismiss(); onMaker() }
                 MenuItem(stringResource(R.string.sticker_sheet_menu), XnotesIcons.stickerSheet) { onDismiss(); onSheet() }
             }
             "favs" -> {
                 MenuBack(stringResource(R.string.sticker_favorites)) { at = "root" }
-                StickerGrid(editor, editor.stickerFavorites, stringResource(R.string.sticker_favorites_empty), insert)
+                MenuDivider()
+                if (editor.stickerFavorites.isEmpty()) NoStickers(XnotesIcons.star, stringResource(R.string.sticker_favorites_none), stringResource(R.string.sticker_favorites_empty))
+                else StickerGrid(editor, editor.stickerFavorites, insert)
             }
             "mine" -> {
                 MenuBack(stringResource(R.string.sticker_pack_mine)) { at = "root" }
+                MenuDivider()
                 if (packs.isEmpty()) {
-                    Text(stringResource(R.string.no_stickers), color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+                    NoStickers(XnotesIcons.sticker, stringResource(R.string.no_stickers))
                 } else {
                     // Efnotes: two compact cards a row, as tall as their names need; the menu scrolls past three rows.
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(horizontal = MENU_IN, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(STICKER_GAP)) {
                         packs.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(STICKER_GAP)) {
                                 pair.forEach { pack ->
                                     androidx.compose.runtime.key(pack.name) {
                                         PackTile(pack, onOpen = { at = "pack:" + pack.name }, onRemove = { if (pack.name != loose) doomed = pack })
@@ -659,7 +677,9 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
                 val name = at.removePrefix("pack:")
                 val pack = packs.firstOrNull { it.name == name }
                 MenuBack(name) { at = "mine" }
-                StickerGrid(editor, pack?.files.orEmpty(), stringResource(R.string.no_stickers), insert)
+                MenuDivider()
+                val files = pack?.files.orEmpty()
+                if (files.isEmpty()) NoStickers(XnotesIcons.sticker, stringResource(R.string.no_stickers)) else StickerGrid(editor, files, insert)
             }
         }
     }
@@ -672,24 +692,35 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
     }
 }
 
+/** How wide the sticker menu's pages are, the room between what lies on them, and a sticker's square, four across. */
+private val STICKER_PAGE = 320.dp
+private val STICKER_GAP = 8.dp
+private val STICKER_CELL = (STICKER_PAGE - MENU_IN * 2 - STICKER_GAP * 3) / 4
+
+/** A page of the sticker menu with nothing on it: what it is for under its [icon], and [more] of how to fill it. */
+@Composable
+private fun NoStickers(icon: ImageVector, text: String, more: String? = null) = Column(
+    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 30.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    val palette = LocalPalette.current
+    Icon(icon, null, tint = palette.textFaint.toComposeColor(), modifier = Modifier.padding(bottom = 12.dp).size(46.dp))
+    PanelText(text, size = 20f, weight = FontWeight.SemiBold, align = TextAlign.Center, maxLines = 2)
+    if (more != null) PanelText(more, Modifier.padding(top = 5.dp), size = 15f, color = palette.textDim.toComposeColor(), align = TextAlign.Center, maxLines = 4)
+}
+
 /** Stickers four across; a tap drops one on the page, a long press offers Favoriler and Sil. */
 @Composable
-private fun StickerGrid(editor: Editor, files: List<java.io.File>, empty: String, onInsert: (java.io.File) -> Unit) {
-    val palette = LocalPalette.current
-    if (files.isEmpty()) {
-        Text(empty, color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-        return
-    }
+private fun StickerGrid(editor: Editor, files: List<java.io.File>, onInsert: (java.io.File) -> Unit) {
     val rows = ((files.size + 3) / 4).coerceAtMost(4)
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(58.dp * 4 + 6.dp * 3).height(58.dp * rows + 6.dp * (rows - 1)),
+        horizontalArrangement = Arrangement.spacedBy(STICKER_GAP),
+        verticalArrangement = Arrangement.spacedBy(STICKER_GAP),
+        modifier = Modifier.padding(horizontal = MENU_IN, vertical = 6.dp).width(STICKER_PAGE - MENU_IN * 2).height(STICKER_CELL * rows + STICKER_GAP * (rows - 1)),
     ) {
-        items(files, key = { it.path }) { f -> StickerCell(editor, f, 58.dp, onInsert = { onInsert(f) }) }
+        items(files, key = { it.path }) { f -> StickerCell(editor, f, STICKER_CELL, onInsert = { onInsert(f) }) }
     }
-    Text(stringResource(R.string.stickers_hint), color = palette.textDim.toComposeColor(), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -714,7 +745,7 @@ private fun StickerCell(editor: Editor, file: java.io.File, size: androidx.compo
     }
 }
 
-private val PACK_TILE = 112.dp
+private val PACK_TILE = (STICKER_PAGE - MENU_IN * 2 - STICKER_GAP) / 2
 
 /** A pack's card: up to four of its stickers, its name and how many it holds. Long press removes it. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -727,24 +758,23 @@ private fun PackTile(pack: Editor.StickerPack, onOpen: () -> Unit, onRemove: () 
             .clip(MaterialTheme.shapes.medium)
             .background(panelColors().card)
             .combinedClickable(onClick = onOpen, onLongClick = onRemove)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
         val shown = pack.files.take(4)
-        Column(Modifier.fillMaxWidth().height(64.dp)) {
+        Column(Modifier.fillMaxWidth().height(76.dp)) {
             for (r in 0 until 2) {
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     for (c in 0 until 2) {
                         val f = shown.getOrNull(r * 2 + c)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            if (f != null) StickerThumb(f, 28.dp)
+                            if (f != null) StickerThumb(f, 34.dp)
                         }
                     }
                 }
             }
         }
-        androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
-        Text(pack.name, color = palette.text.toComposeColor(), fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        Text(stringResource(R.string.sticker_pack_count, pack.files.size), color = palette.textDim.toComposeColor(), fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        PanelText(pack.name, Modifier.padding(top = 6.dp), size = 14f, weight = FontWeight.SemiBold)
+        PanelText(stringResource(R.string.sticker_pack_count, pack.files.size), size = 13f, color = palette.textDim.toComposeColor())
     }
 }
 

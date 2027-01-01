@@ -1990,10 +1990,4 @@
     <string name="page_size_custom_more">Custom…</string>
     <string name="cover_photo_pick">Choose photo…</string>
     <string name="sticker_favorites_none">No Favorite Stickers</string>
-    <string name="sticker_sheet_save_n">Save (%1$d)</string>
-    <string name="stickers_hint">Tap to insert, hold for options</string>
-    <string name="sticker_part_background">Background</string>
-    <string name="sticker_part_look">Look</string>
-    <string name="sticker_shadow_desc">The sticker stands a little off the page</string>
-    <string name="sticker_pack">Pack</string>
 </resources>
