@@ -77,15 +77,15 @@ private fun DrawScope.fold(x: Float, top: Float, high: Float, reach: Float) = dr
 
 /** How [mode] lays a notebook's pages out: one, two, or its cover alone. */
 @Composable
-internal fun LayoutPicture(mode: ViewingMode) {
+internal fun LayoutPicture(mode: ViewingMode, scale: Float = 1f) {
     val pages = picturesOf(NOTE_PAGES)
     val a = LocalPalette.current.accent.toComposeColor()
-    if (mode == ViewingMode.SINGLE) Canvas(Modifier.size(46.dp, 68.dp)) {
+    if (mode == ViewingMode.SINGLE) Canvas(Modifier.size(46.dp * scale, 68.dp * scale)) {
         shade(Offset.Zero, size)
         sheet(pages[1], Offset.Zero, size)
-    } else Canvas(Modifier.size(86.dp, 62.dp)) {
+    } else Canvas(Modifier.size(86.dp * scale, 62.dp * scale)) {
         val w = size.width / 2
-        val d = 1.dp.toPx()
+        val d = scale * 1.dp.toPx()
         if (mode == ViewingMode.DOUBLE) {
             shade(Offset.Zero, size)
             sheet(pages[0], Offset.Zero, Size(w, size.height))

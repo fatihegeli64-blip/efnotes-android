@@ -2,37 +2,27 @@ package com.xnotes.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import com.xnotes.R
 import com.xnotes.core.model.PageTemplates
 import com.xnotes.platform.TemplateLibrary
-import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
 
@@ -77,17 +67,19 @@ internal fun AddPageCards(
     onPictures: () -> Unit,
     onPdf: () -> Unit,
     head: (@Composable () -> Unit)? = null,
-) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     PanelCard(padding = PaddingValues(0.dp)) {
         head?.invoke()
-        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = if (head != null) 2.dp else 12.dp, bottom = 9.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = if (head != null) 2.dp else 12.dp, bottom = 12.dp)) {
             for (c in paperChoices(editor).take(FIRST_PAPERS)) PaperSheet(editor, c, sheet, Modifier.weight(1f)) { onPick(c.key) }
         }
     }
     PanelCard(padding = PaddingValues(0.dp)) {
-        CardRow(stringResource(R.string.all_templates), XnotesIcons.layoutGrid, more = true, onClick = onAll)
-        CardRow(stringResource(R.string.insert_picture_page), XnotesIcons.picturePage, onClick = onPictures)
-        CardRow(stringResource(R.string.insert_pdf), XnotesIcons.importDoc, onClick = onPdf)
+        DoorLine(stringResource(R.string.all_templates), onClick = onAll)
+        CardDivider()
+        ActionLine(stringResource(R.string.insert_picture_page) + "…", onClick = onPictures)
+        CardDivider()
+        ActionLine(stringResource(R.string.insert_pdf) + "…", onClick = onPdf)
     }
 }
 
@@ -98,7 +90,7 @@ internal fun AllPapersCard(editor: Editor, sheet: Dp, columns: Int, room: Dp = D
     PanelCard(padding = PaddingValues(0.dp)) {
         head?.invoke()
         val scrolls = if (room.isSpecified) Modifier.heightIn(max = room).verticalScroll(rememberScrollState()) else Modifier
-        TileGrid(papers.size, columns, scrolls.padding(start = 6.dp, end = 6.dp, top = if (head != null) 2.dp else 12.dp, bottom = 9.dp), gap = 9.dp) { i, m ->
+        TileGrid(papers.size, columns, scrolls.padding(start = 4.dp, end = 4.dp, top = if (head != null) 2.dp else 12.dp, bottom = 12.dp), gap = 0.dp, rowGap = 9.dp) { i, m ->
             PaperSheet(editor, papers[i], sheet, m) { onPick(papers[i].key) }
         }
     }
@@ -118,19 +110,12 @@ private fun PaperSheet(editor: Editor, choice: PaperChoice, sheet: Dp, modifier:
         choice.key == null -> stringResource(R.string.margin_same)
         else -> templateName(e.template)
     }
-    Column(
-        modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 2.dp, vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(sheet, tall).pageShade().clip(SHEET).background(paper.toComposeColor()).border(1.dp, palette.border.toComposeColor(), SHEET)) {
+    SheetChoice(name, null, modifier, onClick) {
+        Box(Modifier.size(sheet, tall).background(paper.toComposeColor())) {
             if (e != null) {
                 val drawn = TemplateDrawing.inStrip(e, style, style.template ?: PageTemplates.NONE, null, null, paper, editor.documentDpi)
                 rememberTemplateThumb(e.template, TemplateThumbs.spec(e.key, mm, drawn, thumbPx(sheet)), keep = true)?.let { Image(it, null, Modifier.size(sheet, tall)) }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        PanelText(name, size = 12f, color = palette.text.toComposeColor().copy(alpha = 0.85f), align = TextAlign.Center, maxLines = 2)
     }
 }
-
-private val SHEET = RoundedCornerShape(4.dp)

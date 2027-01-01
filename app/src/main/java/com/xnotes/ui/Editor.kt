@@ -15,6 +15,7 @@ import com.xnotes.R
 import com.xnotes.canvas.CanvasState
 import com.xnotes.canvas.CanvasView
 import com.xnotes.canvas.EditingField
+import com.xnotes.canvas.Fit
 import com.xnotes.canvas.FlowTextController
 import com.xnotes.canvas.InitialView
 import com.xnotes.canvas.InteractionController
@@ -8890,6 +8891,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun fitWidth() { state.fitWidth(); afterView() }
     fun fitHeight() { state.fitHeight(); afterView() }
     fun fitPage() { state.fitPage(); afterView() }
+
+    fun fit(to: Fit) = when (to) {
+        Fit.PAGE -> fitPage()
+        Fit.WIDTH -> fitWidth()
+        Fit.HEIGHT -> fitHeight()
+    }
     fun prevPage() { if (!controller.turnLeaf(-1)) state.goToPage(state.prevPageIndex(state.currentPageIndex())); afterView() }
     fun nextPage() { if (!controller.turnLeaf(1)) state.goToPage(state.nextPageIndex(state.currentPageIndex())); afterView() }
     fun goToPage(index: Int) { state.goToPage(index); afterView() }

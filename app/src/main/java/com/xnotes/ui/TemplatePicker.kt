@@ -2,25 +2,13 @@ package com.xnotes.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,15 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
@@ -58,11 +42,11 @@ import com.xnotes.platform.TemplateLibrary
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlin.math.max
 
 /** Bumped when the template library changes, so open pickers list it again. */
 internal object TemplateLibraryUi {
@@ -73,7 +57,7 @@ internal object TemplateLibraryUi {
 /** How wide a tile of [TemplateGrid] draws its page, how many go side by side, and how many show before the rest are asked for. */
 internal val GRID_THUMB_W = 66.dp
 private const val GRID_COLUMNS = 4
-private const val GRID_FIRST = 8
+internal const val GRID_FIRST = 8
 
 /** One tile of [TemplateGrid]. */
 private sealed interface GridTile {
@@ -85,14 +69,15 @@ private sealed interface GridTile {
 
 /**
  * The templates four to a row: Default first on a page level (the document's template, as this page would
- * show it), then plain paper and the library. The first two rows show, with the one in use among them; the
- * rest, and Import at their end, open below. [selected] is the level's own template key, null for Default.
- * A long press on an imported template offers to remove it, and on one only this note carries, to add it to
- * the library.
+ * show it), then plain paper and the library, and Import at their end. Unless [all] are asked for only the
+ * first two rows show, with the one in use among them. [selected] is the level's own template key, null for
+ * Default. A long press on an imported template offers to remove it, and on one only this note carries, to
+ * add it to the library.
  */
 @Composable
 internal fun TemplateGrid(
     entries: List<TemplateLibrary.Entry>,
+    all: Boolean,
     selected: String?,
     withDefault: Boolean,
     inheritedKey: String,
@@ -108,7 +93,6 @@ internal fun TemplateGrid(
     val aspect = (pageMm.second / pageMm.first).coerceIn(0.5, 2.0)
     val thumbH = GRID_THUMB_W * aspect.toFloat()
     val wPx = thumbPx(GRID_THUMB_W)
-    var all by remember { mutableStateOf(false) }
     val tiles = buildList {
         if (withDefault) add(GridTile.Default)
         add(GridTile.None)
@@ -129,13 +113,13 @@ internal fun TemplateGrid(
     val shown = if (all || tiles.size <= GRID_FIRST) tiles else first
     val inherited = entries.firstOrNull { it.key == inheritedKey }
     // Not a lazy grid: the menu measures its content's intrinsic size, which lazy layouts refuse.
-    TileGrid(shown.size, GRID_COLUMNS, Modifier.selectableGroup(), gap = 9.dp) { i, m ->
+    TileGrid(shown.size, GRID_COLUMNS, Modifier.selectableGroup(), gap = 0.dp, rowGap = 9.dp) { i, m ->
         when (val t = shown[i]) {
-            GridTile.Default -> GridCell(stringResource(R.string.margin_same), isSelected(t), m, onClick = { onSelect(null) }) {
+            GridTile.Default -> SheetChoice(stringResource(R.string.margin_same), isSelected(t), m, onClick = { onSelect(null) }) {
                 if (inherited != null) TemplateThumb(inherited, pageMm, drawing(inherited), wPx, thumbH)
                 else Box(Modifier.size(GRID_THUMB_W, thumbH).background(paper.toComposeColor()))
             }
-            GridTile.None -> GridCell(stringResource(R.string.paper_plain), isSelected(t), m, onClick = { onSelect(PageTemplates.NONE) }) {
+            GridTile.None -> SheetChoice(stringResource(R.string.paper_plain), isSelected(t), m, onClick = { onSelect(PageTemplates.NONE) }) {
                 Box(Modifier.size(GRID_THUMB_W, thumbH).background(paper.toComposeColor()))
             }
             is GridTile.Library -> key(t.entry.key) {
@@ -143,7 +127,7 @@ internal fun TemplateGrid(
                 var menu by remember { mutableStateOf(false) }
                 val removable = e.source == TemplateLibrary.Source.IMPORTED || e.source == TemplateLibrary.Source.NOTE
                 Box(m) {
-                    GridCell(templateName(e.template), isSelected(t), Modifier.fillMaxWidth(), onClick = { onSelect(e.key) }, onLongClick = if (removable) ({ menu = true }) else null) {
+                    SheetChoice(templateName(e.template), isSelected(t), Modifier.fillMaxWidth(), onClick = { onSelect(e.key) }, onLongClick = if (removable) ({ menu = true }) else null) {
                         TemplateThumb(e, pageMm, drawing(e), wPx, thumbH)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -155,27 +139,13 @@ internal fun TemplateGrid(
                     }
                 }
             }
-            GridTile.Import -> GridCell(stringResource(R.string.import_template), false, m, onClick = onImport) {
+            GridTile.Import -> SheetChoice(stringResource(R.string.import_template), false, m, onClick = onImport) {
                 Box(Modifier.size(GRID_THUMB_W, thumbH).background(panelColors().well), contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(XnotesIcons.plus, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(22.dp))
                 }
             }
         }
     }
-    if (tiles.size > GRID_FIRST) {
-        val accent = palette.accent.toComposeColor()
-        Spacer(Modifier.height(6.dp))
-        CardDivider(0.dp)
-        Row(
-            Modifier.fillMaxWidth().height(42.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { all = !all },
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PanelText(if (all) stringResource(R.string.paper_fewer_patterns) else stringResource(R.string.paper_all_patterns, tiles.size - 1), size = 13.5f, color = accent, weight = androidx.compose.ui.text.font.FontWeight.Medium)
-            Spacer(Modifier.width(5.dp))
-            androidx.compose.material3.Icon(XnotesIcons.chevronDown, null, tint = accent, modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = if (all) 180f else 0f })
-        }
-    } else Spacer(Modifier.height(8.dp))
 }
 
 @Composable
@@ -185,35 +155,7 @@ private fun TemplateThumb(e: TemplateLibrary.Entry, pageMm: Pair<Double, Double>
     else Box(Modifier.size(GRID_THUMB_W, thumbH).background(d.look.paper.toComposeColor()))
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun GridCell(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, thumb: @Composable () -> Unit) {
-    val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
-    val ring = RoundedCornerShape(8.dp)
-    Column(
-        modifier
-            .semantics { this.selected = selected }
-            .combinedClickable(
-                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-                role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick, onLongClick = onLongClick,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
-            Box(Modifier.border(if (selected) 2.dp else 1.dp, if (selected) accent else palette.border.toComposeColor(), ring).padding(4.dp).clip(RoundedCornerShape(4.dp))) { thumb() }
-            if (selected) ChosenBadge(Modifier.align(Alignment.TopEnd).offset(7.dp, (-7).dp), size = 17.dp)
-        }
-        Spacer(Modifier.height(5.dp))
-        PanelText(
-            label, size = 11.5f, color = if (selected) accent else palette.text.toComposeColor().copy(alpha = 0.8f),
-            weight = if (selected) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal,
-            align = TextAlign.Center, maxLines = 2,
-        )
-    }
-}
-
-/** [t] with [values] set, as it lands on the whole page, [width] wide and outlined like a thumbnail. */
+/** [t] with [values] set, as it lands on the whole page, [width] wide. */
 @Composable
 internal fun TemplatePreview(
     t: Template,
@@ -226,7 +168,7 @@ internal fun TemplatePreview(
     width: Dp,
 ) {
     val h = width * (pageMm.second / pageMm.first).coerceIn(0.5, 2.0).toFloat()
-    Box(Modifier.size(width, h).border(1.dp, LocalPalette.current.border.toComposeColor(), RoundedCornerShape(3.dp)).padding(1.dp)) {
+    Box(Modifier.size(width, h)) {
         val bmp = rememberTemplateThumb(t, TemplateThumbs.spec(key, pageMm, ink, accent, paper, values, thumbPx(width)), keep = false)
         if (bmp != null) Image(bmp, contentDescription = templateName(t), Modifier.size(width, h))
     }
@@ -347,9 +289,7 @@ internal class TemplateDrawing(val look: TemplateLook, val values: TemplateValue
 @Composable
 internal fun PrewarmTemplateThumbs(editor: Editor, popupOpen: Boolean) {
     val defaultPaper = LocalPalette.current.paper
-    // As wide as the panel draws them, at its own smaller size.
-    val d = LocalDensity.current
-    val wPx = with(androidx.compose.ui.unit.Density(d.density * PANEL_SCALE, d.fontScale)) { GRID_THUMB_W.toPx() }.toInt().coerceAtLeast(8)
+    val wPx = with(LocalDensity.current) { GRID_THUMB_W.toPx() }.toInt().coerceAtLeast(8)
     val version = TemplateLibraryUi.version
     LaunchedEffect(popupOpen, editor.noteOpen, editor.title, editor.pageIndex, version, defaultPaper, wPx) {
         if (popupOpen || !editor.noteOpen) return@LaunchedEffect
