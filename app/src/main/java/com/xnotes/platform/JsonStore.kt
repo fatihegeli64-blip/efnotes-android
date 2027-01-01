@@ -88,5 +88,9 @@ class JsonStore(private val file: File, private val backup: Boolean = false, pri
         /** Page counts and PDF flags the explorer read from notes, under the private config directory. */
         fun docMeta(context: Context): JsonStore =
             JsonStore(File(File(context.filesDir, "config"), "doc_meta.json"))
+
+        /** Efnotes: the passcode and the notebooks it guards, kept twice and forced onto the disk: lost, they would all stand open. */
+        fun locks(context: Context): JsonStore =
+            JsonStore(File(File(context.filesDir, "config"), "locks.json"), backup = true, settled = true)
     }
 }

@@ -102,6 +102,7 @@ import com.xnotes.core.model.Rgba
 import com.xnotes.core.sync.Direction
 import com.xnotes.core.sync.SyncPaths
 import com.xnotes.core.template.TemplateKind
+import com.xnotes.core.util.DocKeys
 import com.xnotes.core.util.DocumentKind
 import com.xnotes.planner.PlannerPdf
 import com.xnotes.platform.PdfOpenError
@@ -871,9 +872,12 @@ private fun ExplorerSection(
         }
     }
     // Into Trash with an Undo, or through the delete-for-good dialog when Trash is off or can't take an item.
-    fun remove(items: List<BrowseEntry>) {
-        if (items.isEmpty()) return
-        if (prefsNow.value.trashDays == 0) { pendingDelete = items; return }
+    // Efnotes: what hands out or throws away something under the passcode asks for it first.
+    fun unlocked(items: List<BrowseEntry>, then: () -> Unit) = editor.lock.pass(items.map { it.documentUri }, then = then)
+    fun preview(e: BrowseEntry) = editor.lock.pass(listOf(e.documentUri), stay = true) { previewing = e }
+    fun remove(items: List<BrowseEntry>) = unlocked(items) {
+        if (items.isEmpty()) return@unlocked
+        if (prefsNow.value.trashDays == 0) { pendingDelete = items; return@unlocked }
         donePicking(); opError = null
         scope.launch {
             val (trashed, failed) = withContext(Dispatchers.IO) { editor.trashEntries(root, items) }
@@ -961,7 +965,7 @@ private fun ExplorerSection(
                     e.cloud -> if (!picking) { if (e.isDir) openCloudFolder(e) else fetchCloud(e, open = true) }
                     picking -> toggleSelect(e)
                     e.isDir -> openFolder(e)
-                    prefsNow.value.tapPreviews -> previewing = e
+                    prefsNow.value.tapPreviews -> preview(e)
                     else -> callsNow.value.openFile(e.documentUri)
                 }
             },
@@ -994,13 +998,18 @@ private fun ExplorerSection(
                         refreshKey++
                     }
                 },
-                share = { e, asPdf -> callsNow.value.shareFile(e.documentUri, asPdf) },
-                saveCopy = { callsNow.value.saveCopyFile(it.documentUri) },
-                exportPdf = { e -> if (e.isDir) callsNow.value.exportPdfs(listOf(e), e.name) {} else callsNow.value.exportFilePdf(e.documentUri) },
+                share = { e, asPdf -> unlocked(listOf(e)) { callsNow.value.shareFile(e.documentUri, asPdf) } },
+                saveCopy = { e -> unlocked(listOf(e)) { callsNow.value.saveCopyFile(e.documentUri) } },
+                exportPdf = { e -> unlocked(listOf(e)) { if (e.isDir) callsNow.value.exportPdfs(listOf(e), e.name) {} else callsNow.value.exportFilePdf(e.documentUri) } },
                 select = { e -> picking = true; if (selection.none { it.documentUri == e.documentUri }) selection.add(e) },
-                convert = { e -> editor.convertDocument(e.documentUri) { refreshKey++ } },
-                preview = { previewing = it },
-                editCover = { covering = it },
+                convert = { e -> unlocked(listOf(e)) { editor.convertDocument(e.documentUri) { refreshKey++ } } },
+                preview = { preview(it) },
+                // The window for the cover shows the page that stands in for one.
+                editCover = { e -> if (editor.veils(e.documentUri)) unlocked(listOf(e)) { covering = e } else covering = e },
+                lock = { e, on ->
+                    if (on) editor.lock.withCode { editor.lock.setLocked(e.documentUri, true) }
+                    else unlocked(listOf(e)) { editor.lock.setLocked(e.documentUri, false) }
+                },
                 download = { e -> fetchCloud(e, open = false) },
                 deleteFromDrive = { e -> deletingCloud = e.cloudPath },
                 dontSync = { e, on ->
@@ -1057,13 +1066,15 @@ private fun ExplorerSection(
             ?.let { YearMonth.from(java.time.Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) } ?: YearMonth.now()
     }
     val shownMonth = timelineMonth ?: newestMonth
+    // Closed without opening it, a file let in for the preview is shut again.
+    fun closePreview() { previewing = null; editor.lock.keepOnly(emptyList()) }
     fun previewActions(e: BrowseEntry) = PreviewActions(
         open = { previewing = null; calls.openFile(e.documentUri) },
         openBeside = calls.openBeside(e.documentUri)?.let { go -> { previewing = null; go() } },
         favourite = { host.menu.toggleNotePin(e) },
-        share = { asPdf -> calls.shareFile(e.documentUri, asPdf) },
-        keep = { asPdf -> if (asPdf) calls.exportFilePdf(e.documentUri) else calls.saveCopyFile(e.documentUri) },
-        move = { previewing = null; moving = listOf(e) },
+        share = { asPdf -> unlocked(listOf(e)) { calls.shareFile(e.documentUri, asPdf) } },
+        keep = { asPdf -> unlocked(listOf(e)) { if (asPdf) calls.exportFilePdf(e.documentUri) else calls.saveCopyFile(e.documentUri) } },
+        move = { closePreview(); moving = listOf(e) },
     )
 
     fun paste(clip: ClipItem) {
@@ -1450,24 +1461,25 @@ private fun ExplorerSection(
                     // One file can go as a PDF or stay on the device; several only go out as they are.
                     DockAction(XnotesIcons.share, stringResource(R.string.share), brief, allFiles) {
                         if (files.size == 1) sharing = true else {
-                            val uris = files.map { it.documentUri }
-                            donePicking()
-                            calls.shareFiles(uris)
+                            val picked = files.toList()
+                            unlocked(picked) { donePicking(); calls.shareFiles(picked.map { it.documentUri }) }
                         }
                     }
                     files.singleOrNull()?.let { f ->
                         ShareMenu(
                             sharing, { sharing = false }, entryKind(f),
-                            send = { asPdf -> donePicking(); calls.shareFile(f.documentUri, asPdf) },
-                        ) { asPdf -> donePicking(); if (asPdf) calls.exportFilePdf(f.documentUri) else calls.saveCopyFile(f.documentUri) }
+                            send = { asPdf -> unlocked(listOf(f)) { donePicking(); calls.shareFile(f.documentUri, asPdf) } },
+                        ) { asPdf -> unlocked(listOf(f)) { donePicking(); if (asPdf) calls.exportFilePdf(f.documentUri) else calls.saveCopyFile(f.documentUri) } }
                     }
                 }
                 DockAction(XnotesIcons.pdfFile, stringResource(R.string.export_pdf_action), brief, any) {
                     val picked = selection.toList()
                     val one = picked.singleOrNull()
                     // One file is saved as it is called; more, or a folder, zip under its name or that of the folder they were picked in.
-                    if (one != null && !one.isDir) { donePicking(); calls.exportFilePdf(one.documentUri) }
-                    else calls.exportPdfs(picked, one?.name ?: stack.lastOrNull()?.second ?: rootName ?: context.getString(R.string.folder)) { donePicking() }
+                    unlocked(picked) {
+                        if (one != null && !one.isDir) { donePicking(); calls.exportFilePdf(one.documentUri) }
+                        else calls.exportPdfs(picked, one?.name ?: stack.lastOrNull()?.second ?: rootName ?: context.getString(R.string.folder)) { donePicking() }
+                    }
                 }
                 var moreOpen by remember { mutableStateOf(false) }
                 Box {
@@ -1479,7 +1491,7 @@ private fun ExplorerSection(
                         fun act(what: () -> Unit): () -> Unit = { moreOpen = false; what() }
                         Column {
                             CardRow(stringResource(R.string.open_beside), XnotesIcons.split, enabled = pair != null, onClick = act { pair?.let { (a, b) -> donePicking(); calls.openSplit(a, b) } })
-                            CardRow(stringResource(R.string.merge), XnotesIcons.layers, enabled = notes.size >= 2 && notes.size == selection.size, onClick = act { merging = notes.toList() })
+                            CardRow(stringResource(R.string.merge), XnotesIcons.layers, enabled = notes.size >= 2 && notes.size == selection.size, onClick = act { notes.toList().let { all -> unlocked(all) { merging = all } } })
                         }
                         Column {
                             CardRow(stringResource(R.string.copy), XnotesIcons.copy, onClick = act { clipboard = ClipItem(selection.toList(), false); donePicking() })
@@ -1743,7 +1755,7 @@ private fun ExplorerSection(
         )
     }
 
-    previewing?.let { e -> FilePreviewDialog(body, e, pathText.takeIf { !flat }, previewActions(e)) { previewing = null } }
+    previewing?.let { e -> FilePreviewDialog(body, e, pathText.takeIf { !flat }, previewActions(e), ::closePreview) }
 
     covering?.let { e ->
         val front by produceState<NoteFront?>(null, e.documentUri) {

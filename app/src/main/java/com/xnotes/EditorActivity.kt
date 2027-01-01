@@ -1316,6 +1316,10 @@ private fun EditorScreen(
                     )
                 }
             }
+            // Efnotes: a locked notebook the app was away from stays out of sight until the passcode is given again, and out of the recent apps.
+            if (editor.lock.covered) Box(Modifier.fillMaxSize().background(editor.palette.desk.toComposeColor()))
+            RecentsPicture(shown = !tabs.lockedOnScreen)
+            com.xnotes.ui.LockWindow(editor)
             UnsavedNotice(editor)
         }
     }
@@ -2143,3 +2147,14 @@ private fun displayNameOf(resolver: android.content.ContentResolver, uri: Uri): 
         } else null
     }
 }.getOrNull()
+
+/** Whether the recent apps may show how the app last stood: not with a notebook under the passcode on screen. Android 13 and on; before that it would take screenshots away too. */
+@Composable
+private fun RecentsPicture(shown: Boolean) {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+    val activity = androidx.activity.compose.LocalActivity.current ?: return
+    DisposableEffect(shown) {
+        activity.setRecentsScreenshotEnabled(shown)
+        onDispose { }
+    }
+}

@@ -12,6 +12,9 @@ class Handler(looper: Looper) {
 }
 
 class Looper private constructor() {
+    /** Compose asks whose state it holds. */
+    val thread: Thread = Thread.currentThread()
+
     companion object {
         private val main = Looper()
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +48,7 @@ import com.xnotes.core.model.withTemplate
 import com.xnotes.core.tabs.TabBudget
 import com.xnotes.core.tools.ToolbarLayout
 import com.xnotes.core.util.NameTemplate
+import com.xnotes.platform.Fingerprint
 import com.xnotes.platform.FontCatalog
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.platform.sync.SyncEngine
@@ -86,6 +89,7 @@ internal fun prefGroups(s: PrefsState, c: PrefCategory): List<PrefGroup> = when 
     PrefCategory.NOTES -> notesGroups(s)
     PrefCategory.NEW_NOTES -> newNotesGroups(s)
     PrefCategory.TEXT -> textGroups(s)
+    PrefCategory.LOCK -> lockGroups(s)
     PrefCategory.HOME -> homeGroups(s)
     PrefCategory.SYNC -> driveGroups(s)
     PrefCategory.DEVICE -> deviceGroups(s)
@@ -97,7 +101,7 @@ internal fun prefGroups(s: PrefsState, c: PrefCategory): List<PrefGroup> = when 
  * one for everything; where the library and its files are concerned the word would say more than it does.
  */
 internal fun pageReset(s: PrefsState, c: PrefCategory): (() -> Unit)? = when (c) {
-    PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.DEVICE, PrefCategory.ABOUT -> null
+    PrefCategory.LOCK, PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.DEVICE, PrefCategory.ABOUT -> null
     else -> ({ resetPage(s, c) })
 }
 
@@ -194,7 +198,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 disableFrontBuffering = d.disableFrontBuffering,
             ),
         )
-        PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.ABOUT -> Unit
+        PrefCategory.LOCK, PrefCategory.HOME, PrefCategory.SYNC, PrefCategory.ABOUT -> Unit
     }
 }
 
@@ -834,6 +838,33 @@ private fun deviceGroups(s: PrefsState): List<PrefGroup> {
             caption = stringResource(R.string.reset),
             foot = stringResource(R.string.pref_reset_everything_foot),
         ),
+    )
+}
+
+/** Efnotes: the passcode of the notebooks that have one, and which those are; the ones in the trash are left out. */
+@Composable
+private fun lockGroups(s: PrefsState): List<PrefGroup> {
+    val lock = s.editor.lock
+    if (!lock.hasCode) return listOf(
+        PrefGroup(listOf(actionItem(stringResource(R.string.lock_new_more)) { lock.withCode {} }), foot = stringResource(R.string.lock_foot)),
+    )
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val finger = remember { com.xnotes.platform.Fingerprint.ready(context) }
+    val take = stringResource(R.string.lock_take)
+    return listOfNotNull(
+        PrefGroup(
+            listOfNotNull(
+                if (finger) switchItem(stringResource(R.string.lock_by_fingerprint), lock.fingerprint) { lock.fingerprint = it } else null,
+                navItem(stringResource(R.string.lock_change)) { lock.changeCode() },
+            ),
+            foot = stringResource(R.string.lock_foot),
+        ),
+        lock.keys.filterNot(NoteLock::hidden).takeIf { it.isNotEmpty() }?.let { keys ->
+            PrefGroup(
+                keys.map { key -> controlItem(NoteLock.nameOf(key)) { AccentWord(take, Modifier.offset(x = 12.dp)) { lock.passKey(key) { lock.setLockedKey(key, false) } } } },
+                caption = stringResource(R.string.lock_locked_notes),
+            )
+        },
     )
 }
 

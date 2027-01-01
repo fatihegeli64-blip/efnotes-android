@@ -52,6 +52,7 @@ internal fun PrivacyPage(onBack: () -> Unit) {
         stringResource(R.string.privacy_notes_title) to stringResource(R.string.privacy_notes),
         stringResource(R.string.privacy_drive_title) to stringResource(R.string.privacy_drive) + "\n\n" + stringResource(R.string.privacy_drive_limits),
         stringResource(R.string.privacy_mic_title) to stringResource(R.string.privacy_mic),
+        stringResource(R.string.prefcat_lock) to stringResource(R.string.privacy_lock),
         stringResource(R.string.privacy_cut_title) to stringResource(R.string.privacy_cut),
         stringResource(R.string.privacy_backup_title) to stringResource(R.string.privacy_backup),
     )

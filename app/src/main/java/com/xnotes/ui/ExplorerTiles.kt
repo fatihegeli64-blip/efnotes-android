@@ -55,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -71,6 +70,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -101,6 +101,7 @@ import com.xnotes.core.sync.Mark
 import com.xnotes.core.sync.SyncPaths
 import com.xnotes.core.util.DocumentKind
 import com.xnotes.platform.DocMetaStore
+import com.xnotes.platform.PdfExports
 import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.settings.ExplorerView
@@ -108,6 +109,7 @@ import com.xnotes.settings.PinnedFolder
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
+import com.xnotes.ui.theme.accentInk
 import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.textFaint
@@ -169,6 +171,8 @@ internal class EntryActions(
     val convert: (BrowseEntry) -> Unit,
     val preview: (BrowseEntry) -> Unit,
     val editCover: (BrowseEntry) -> Unit,
+    /** Puts a file under the passcode, or takes it out from under it. */
+    val lock: (BrowseEntry, on: Boolean) -> Unit,
     /** Starts picking several, this one first. */
     val select: (BrowseEntry) -> Unit = {},
     /** Google Drive sync: a cloud-only note downloaded or deleted from Drive, an item kept out of sync or let back in, and a question answered. */
@@ -289,10 +293,10 @@ internal fun kindLabel(k: EntryKind): String = when (k) {
 internal fun EntryThumb(editor: Editor, entry: BrowseEntry, modifier: Modifier = Modifier) =
     ThumbImage(rememberThumb(editor, entry, whole = false), whole = false, modifier)
 
-/** The top of [entry]'s first page as a square, or with [whole] the page entire; seeded from memory, null until loaded. */
+/** The top of [entry]'s first page as a square, or with [whole] the page entire; seeded from memory, null until loaded, and for a locked file whose page this would show. */
 @Composable
 internal fun rememberThumb(editor: Editor, entry: BrowseEntry, whole: Boolean): ImageBitmap? =
-    if (entry.cloud) rememberCloudCover(entry) else rememberFileThumb(editor, entry, whole)
+    if (editor.veils(entry.documentUri)) null else if (entry.cloud) rememberCloudCover(entry) else rememberFileThumb(editor, entry, whole)
 
 /** Drive's cover of a note only on Drive, decoded once and kept for the session. */
 private val cloudCovers = android.util.LruCache<String, ImageBitmap>(48)
@@ -372,6 +376,7 @@ private fun BoxScope.CoverMarks(b: ExplorerBody, e: BrowseEntry) {
         ExportRing(e)
         FavouriteStar(b, e)
     }
+    if (!e.isDir && b.editor.lock.isLocked(e.documentUri)) LockBadge(Modifier.align(Alignment.BottomEnd))
 }
 
 /** Efnotes: a white star on a dark round on the cover of a favourite. */
@@ -649,6 +654,7 @@ internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean, ground: Mod
                 PanelText(b.label(e), Modifier.weight(1f, fill = false), weight = FontWeight.Medium)
                 if (b.host.isPinned(e)) Icon(XnotesIcons.pin, stringResource(R.string.pinned_to_sidebar), tint = dim, modifier = Modifier.size(14.dp))
                 if (!e.isDir && b.host.isNotePinned(e)) Icon(XnotesIcons.starFilled, stringResource(R.string.favourite), tint = palette.textFaint.toComposeColor(), modifier = Modifier.size(14.dp))
+                LockMark(b, e)
             }
             val said = listOfNotNull(b.whereOf?.invoke(e), b.metaText(e).ifEmpty { null }.takeIf { !wide })
             if (!compact && said.isNotEmpty()) PanelText(said.joinToString(" · "), size = 13f, color = dim)
@@ -662,6 +668,12 @@ internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean, ground: Mod
         }
         if (!selecting) EntryMenuButton(b, e, dim, size = LIST_MORE) else Spacer(Modifier.width(LIST_MORE))
     }
+}
+
+/** The small lock beside the name of a file under the passcode, where its cover is too small to carry one. */
+@Composable
+internal fun LockMark(b: ExplorerBody, e: BrowseEntry, modifier: Modifier = Modifier) {
+    if (!e.isDir && b.editor.lock.isLocked(e.documentUri)) Icon(XnotesIcons.lock, stringResource(R.string.lock_locked), tint = LocalPalette.current.accentInk.toComposeColor(), modifier = modifier.size(15.dp))
 }
 
 /** A file's cover small enough for a row: the picture alone, bound on its left. */
@@ -1016,8 +1028,9 @@ private const val PEEK_H = 101
 private fun rememberPeek(editor: Editor, e: BrowseEntry): List<ImageBitmap> {
     if (e.cloud) return emptyList()
     val covers by key(editor, e.documentUri) {
-        produceState(editor.peekCovers(e), e.modified, editor.thumbnailVersion) {
+        produceState(editor.peekCovers(e), e.modified, editor.thumbnailVersion, editor.lock.keys) {
             value = kotlinx.coroutines.withContext(Dispatchers.IO) { editor.folderPeek(e) }.first
+                .filterNot { editor.veils(it.documentUri) }
                 .mapNotNull { editor.loadLastCover(it.documentUri) ?: editor.pageThumbnail(it.documentUri, it.name, it.modified) }
         }
     }

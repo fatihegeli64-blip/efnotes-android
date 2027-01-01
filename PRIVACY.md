@@ -10,6 +10,8 @@ Efnotes, Google API'lerinden aldığı bilgileri Sınırlı Kullanım koşullar�
 
 **Mikrofon** yalnızca sen ses kaydederken kullanılır. Kayıt, defterinin içinde kalır.
 
+**Defter şifresi (isteğe bağlı).** Cihazında kalır, olduğu gibi yazılmaz. Defter dosyaları şifrelenmez; şifre yalnızca uygulamanın içinde geçerlidir. Parmak izini Android denetler, Efnotes görmez.
+
 **Fotoğraftan sticker.** Arka planı cihazında Google Play hizmetleri siler. Efnotes fotoğrafını hiçbir yere göndermez. Google, bu parçanın kullanımıyla ilgili teknik bilgi toplayabilir.
 
 **Android yedeği.** Cihazında Google yedeklemesi açıksa Android; ayarlarını, stickerlarını ve defterlerini Google hesabında saklayabilir. Toplamları 25 MB'ı geçerse hiçbirini saklamaz.
@@ -26,8 +28,10 @@ Efnotes' use of information received from Google APIs adheres to the Google API 
 
 **Microphone.** Used only while you record. The recording is kept inside your note.
 
+**Notebook passcode (optional).** It stays on your device and is never written down as it is. The note files are not encrypted; the passcode counts only inside the app. Android checks your fingerprint, and Efnotes never sees it.
+
 **Sticker from photo.** The background is removed on your device by Google Play services. Efnotes sends your photo nowhere. Google may collect technical data about how this part is used.
 
 **Android's backup.** If Google backup is on for your device, Android may keep your settings, stickers and notes in your Google account. It keeps none of them once they pass 25 MB together.
 
-25 Aralık 2026
+1 Ocak 2027

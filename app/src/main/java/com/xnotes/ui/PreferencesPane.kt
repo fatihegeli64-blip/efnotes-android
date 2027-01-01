@@ -96,6 +96,7 @@ internal enum class PrefCategory(@StringRes val title: Int) {
     NOTES(R.string.prefcat_notes),
     NEW_NOTES(R.string.prefcat_new_notes),
     TEXT(R.string.prefcat_text),
+    LOCK(R.string.prefcat_lock),
     HOME(R.string.prefcat_home),
     SYNC(R.string.prefcat_sync),
     DEVICE(R.string.prefcat_device),
@@ -111,6 +112,7 @@ internal val PrefCategory.icon: ImageVector
         PrefCategory.NOTES -> XnotesIcons.bookOpen
         PrefCategory.NEW_NOTES -> XnotesIcons.filePlus
         PrefCategory.TEXT -> XnotesIcons.textCode
+        PrefCategory.LOCK -> XnotesIcons.lock
         PrefCategory.HOME -> XnotesIcons.folder
         PrefCategory.SYNC -> XnotesIcons.cloud
         PrefCategory.DEVICE -> XnotesIcons.tablet
@@ -120,7 +122,7 @@ internal val PrefCategory.icon: ImageVector
 /** The list's three parts: how it looks and draws, the notebooks, the files and the device. Google Drive has the account's own row over them. */
 private val PREF_PARTS = listOf(
     listOf(PrefCategory.APPEARANCE, PrefCategory.TOOLBAR, PrefCategory.PEN, PrefCategory.TOUCH),
-    listOf(PrefCategory.NOTES, PrefCategory.NEW_NOTES, PrefCategory.TEXT),
+    listOf(PrefCategory.NOTES, PrefCategory.NEW_NOTES, PrefCategory.TEXT, PrefCategory.LOCK),
     listOf(PrefCategory.HOME, PrefCategory.DEVICE, PrefCategory.ABOUT),
 )
 

@@ -47,6 +47,9 @@ class OpenTabs internal constructor(private val app: Editor) {
         /** Whether it has been on screen, so a read of it cancelled leaves it as a tab rather than taking it away. */
         internal var seen = false
 
+        /** Efnotes: whether it was only just asked for, and has neither been on screen nor held a document yet. */
+        internal var fresh = false
+
         val title: String get() = DocumentKind.stripSuffix(name)
         val kind: DocumentKind get() = DocumentKind.ofName(name) ?: DocumentKind.NOTE
     }
@@ -105,12 +108,39 @@ class OpenTabs internal constructor(private val app: Editor) {
             val was = field
             field = value
             if (value) {
-                if (!was) backWithPdfs()
+                if (!was) {
+                    backWithPdfs()
+                    coverLocked()
+                }
                 fitBudget()
             } else if (was) {
+                leftAt = android.os.SystemClock.elapsedRealtime()
                 leftWithPdfs()
             }
         }
+
+    private var leftAt = 0L
+
+    /** Efnotes: back after a while with a notebook under the passcode on screen: it is asked for again, over the note as it stands. */
+    private fun coverLocked() {
+        if (home || android.os.SystemClock.elapsedRealtime() - leftAt < NoteLock.AWAY_MS) return
+        app.lock.cover(inPane.values.mapNotNull { tabs[it]?.uri }, again = ::settle, leave = ::leave)
+    }
+
+    /** Whether a notebook under the passcode is on screen. */
+    val lockedOnScreen: Boolean get() = !home && strip.shown.any { id -> tabs[id]?.uri?.let(app.lock::isLocked) == true }
+
+    /** Efnotes: whether tab [id] is under the passcode and would have to be let in. */
+    private fun shut(id: Long): Boolean = tabs[id]?.uri?.let(app.lock::shut) == true
+
+    /** Efnotes: [s] shows something under the passcode: the panes stay as they are until it is given, and the strip goes back to them if it is not. */
+    private fun askToShow(s: TabStrip) {
+        app.lock.pass(s.shown.mapNotNull { tabs[it]?.uri }, stay = true, closed = {
+            val back = inPane[Pane.PRIMARY]?.takeIf { it in strip }
+            strip = strip.close(s.shown.filter { id -> tabs[id]?.fresh == true && !needsSaving(id) })
+            if (back != null) change(strip.select(back)) else showHome()
+        }) { settle { s.a?.let(::leaveHomeFor) } }
+    }
 
     /** A tab the memory budget would unload whose edits only a prompt can keep: Discard or Save, no Cancel. */
     var unloadAsk by mutableStateOf<Long?>(null)
@@ -205,7 +235,7 @@ class OpenTabs internal constructor(private val app: Editor) {
         pane.shownName?.let { tab.name = it }
     }
 
-    private fun newTab(uri: String?, name: String): Tab = Tab(nextId++, uri, name).also { tabs[it.id] = it }
+    private fun newTab(uri: String?, name: String): Tab = Tab(nextId++, uri, name).also { tabs[it.id] = it; it.fresh = true }
 
     // --- what the strip asks for ---
 
@@ -293,8 +323,8 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     fun select(id: Long) {
         resting = false
-        home = false
-        change(strip.select(id))
+        if (!shut(id)) home = false
+        change(strip.select(id)) { leaveHomeFor(id) }
     }
 
     fun beside(id: Long) = change(strip.beside(id))
@@ -332,7 +362,7 @@ class OpenTabs internal constructor(private val app: Editor) {
     /** Shows tab [id], then hands [then] the pane it is in, as closing it does to ask first. */
     fun reveal(id: Long, then: (Editor) -> Unit) {
         resting = false
-        home = false
+        if (!shut(id)) home = false
         change(strip.select(id)) { paneOf(id)?.let(then) }
     }
 
@@ -381,9 +411,11 @@ class OpenTabs internal constructor(private val app: Editor) {
             releaseDocs(heldDocs.values.toList())
             heldDocs.clear()
             rest()
+            app.lock.keepOnly(emptyList())
             fitBudget()
             return
         }
+        if (s.shown.any(::shut)) return askToShow(s)
         // A tab crossing to the other pane is set aside before either takes theirs.
         app.secondary?.let { sec ->
             val inFirst = inPane[Pane.PRIMARY]
@@ -413,6 +445,7 @@ class OpenTabs internal constructor(private val app: Editor) {
         }
         if (!enabled) closeHidden()
         strip.shown.forEach { spared.remove(it) }
+        app.lock.keepOnly(strip.shown.mapNotNull { tabs[it]?.uri })
         fitBudget()
     }
 
@@ -565,6 +598,7 @@ class OpenTabs internal constructor(private val app: Editor) {
 
     private fun keep(tab: Tab, parked: Parked) {
         tab.parked = parked
+        tab.fresh = false
         parked.path?.let { tab.uri = it }
         parked.name?.let { tab.name = it }
         pdfOf(parked)?.let { heldPdfs[tab.id] = it }
@@ -752,6 +786,7 @@ class OpenTabs internal constructor(private val app: Editor) {
         tab.uri = uri
         tab.name = name
         tab.seen = true
+        tab.fresh = false
         inPane[pane.pane] = tab.id
         uri?.let { holdDoc(tab.id, it, opened = true) }
         if (expected != null) return

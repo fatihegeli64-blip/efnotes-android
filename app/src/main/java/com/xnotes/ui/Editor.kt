@@ -741,6 +741,25 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** App-tracked creation times for explorer ordering (SAF exposes only last-modified). */
     private val createdStore = com.xnotes.platform.CreationTimeStore(com.xnotes.platform.JsonStore.createdTimes(appContext))
     private val docMeta = com.xnotes.platform.DocMetaStore(com.xnotes.platform.JsonStore.docMeta(appContext))
+
+    /** Efnotes: the passcode over the notebooks that have one, the same for both panes. */
+    internal val lock = NoteLock.of(appContext)
+
+    /** What a locked file looks like from outside, and whether its picture would give away what is in it. */
+    internal class LockedFace(val kind: CoverKind, val pages: Int, val hidden: Boolean)
+
+    internal fun lockedFace(uri: String): LockedFace {
+        val meta = docMeta.latest(documentKey(uri))
+        val canvas = DocumentKind.ofName(NoteLock.fileOf(documentKey(uri))) == DocumentKind.CANVAS
+        return LockedFace(if (canvas) CoverKind.CANVAS else if (meta?.bare == true) CoverKind.BARE else CoverKind.BOOK, meta?.pages ?: 0, veils(uri))
+    }
+
+    /** Whether the library keeps the picture of [uri] to itself: it is locked, and what it would show is a page, not a cover. */
+    internal fun veils(uri: String): Boolean {
+        if (!lock.isLocked(uri)) return false
+        val key = documentKey(uri)
+        return DocumentKind.ofName(NoteLock.fileOf(key)) != DocumentKind.NOTE || docMeta.latest(key)?.bare != false
+    }
     /** A single lowest-priority background thread renders explorer thumbnails one at a time, so a
      *  folder of many notes fills in gradually without ever competing with the UI/render threads. */
     private val thumbDispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -6357,6 +6376,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             createdStore.rekeyTree(from, to)
             viewStates.rekeyTree(from, to)
             docMeta.rekeyTree(from, to)
+            lock.moved(from, to)
             knownStamps.remove(oldUri)?.let { knownStamps[newUri] = it }
             knownEntries.remove(oldUri)?.let { knownEntries[newUri] = it }
             knownEnds.remove(oldUri)?.let { knownEnds[newUri] = it }
@@ -6455,6 +6475,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         // matched the same way as the view state, and drop its cached tile.
         createdStore.removeMatching { it == keyPrefix || it.startsWith("$keyPrefix/") }
         docMeta.removeMatching { com.xnotes.core.util.DocKeys.within(it, keyPrefix) }
+        lock.gone(keyPrefix)
         invalidateThumb(docUri)
         forgetCover(docUri)
         dropPinsWithin(docUri)
@@ -6558,7 +6579,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val direct = runCatching {
             android.provider.DocumentsContract.copyDocument(appContext.contentResolver, src, target)
         }.getOrNull()
-        if (direct != null) return@runCatching queryDisplayName(direct) ?: srcName
+        if (direct != null) {
+            lock.copied(documentKey(sourceUri), documentKey(direct.toString()))
+            return@runCatching queryDisplayName(direct) ?: srcName
+        }
         // The clash case (usually pasting into the same folder): duplicate under a free "… copy" name.
         val isDir = appContext.contentResolver.getType(src) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
         val taken = browseChildren(treeUri, targetParentDocId).mapTo(HashSet()) { it.name.lowercase() }
@@ -6575,6 +6599,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 } ?: false
             }.getOrDefault(false)
             if (!copied) { runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, newUri) }; return@runCatching null }
+            lock.copied(documentKey(sourceUri), documentKey(newUri.toString()))
             queryDisplayName(newUri) ?: newName
         }
     }.getOrNull()
@@ -6651,6 +6676,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             }.getOrNull()
             if (copied == null) ok = false
         }
+        lock.copied(documentKey(srcFolder.toString()), documentKey(dest.toString()))
         return ok
     }
 
@@ -8215,7 +8241,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }.toMap()
 
     /** The covers that lean out of [folder] as far as memory has them, to draw it with from the start. */
-    fun peekCovers(folder: BrowseEntry): List<ImageBitmap> = folderPeeks[folder.documentUri]?.second?.first?.mapNotNull { lastCover(it.documentUri) }.orEmpty()
+    fun peekCovers(folder: BrowseEntry): List<ImageBitmap> = folderPeeks[folder.documentUri]?.second?.first?.mapNotNull { e -> if (veils(e.documentUri)) null else lastCover(e.documentUri) }.orEmpty()
 
     /** Last-listed children for a folder, to seed the explorer instantly before the refresh. */
     fun cachedChildren(treeUri: String, parentDocId: String): List<BrowseEntry>? = browseCache["$treeUri|$parentDocId"]

@@ -168,6 +168,11 @@ internal fun EntryMenu(b: ExplorerBody, held: Held, onDismiss: () -> Unit) {
                 CardRow(stringResource(R.string.preview), XnotesIcons.eye, onClick = act { m.preview(e) })
                 CardRow(stringResource(R.string.rename_more), XnotesIcons.edit, onClick = act { m.rename(e) })
                 if (DocumentKind.ofName(e.name) == DocumentKind.NOTE) CardRow(stringResource(R.string.edit_cover_more), XnotesIcons.palette, onClick = act { m.editCover(e) })
+                val locked = b.editor.lock.isLocked(e.documentUri)
+                CardRow(
+                    stringResource(if (locked) R.string.lock_take_more else if (b.editor.lock.hasCode) R.string.lock_put else R.string.lock_put_more),
+                    if (locked) XnotesIcons.unlock else XnotesIcons.lock, onClick = act { m.lock(e, !locked) },
+                )
                 convertLabel(e)?.let { CardRow(stringResource(it), XnotesIcons.exportDoc, onClick = act { m.convert(e) }) }
             }
             if (b.syncing) when {

@@ -294,7 +294,7 @@ internal fun ColumnsBody(
                                         OpenMark(b, e)
                                         PanelText(b.label(e), size = 15f, color = chosenInk(on), weight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                                     }
-                                    if (e.isDir) Icon(XnotesIcons.chevronRight, null, tint = chosenInk(on).copy(alpha = 0.5f), modifier = Modifier.size(16.dp))
+                                    if (e.isDir) Icon(XnotesIcons.chevronRight, null, tint = chosenInk(on).copy(alpha = 0.5f), modifier = Modifier.size(16.dp)) else LockMark(b, e)
                                 }
                             }
                         }
