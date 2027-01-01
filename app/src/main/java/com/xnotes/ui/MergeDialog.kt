@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -82,14 +83,14 @@ internal fun MergeDialog(picked: List<BrowseEntry>, onDismiss: () -> Unit, onMer
                                 .height(ROW)
                                 .zIndex(if (lifted) 1f else 0f)
                                 .offset { IntOffset(0, if (lifted) drift.roundToInt() else 0) }
-                                .background(if (lifted) palette.selectionBackground.toComposeColor() else panelColors().card)
+                                .background(chosenWash(lifted).compositeOver(panelColors().card))
                                 .padding(start = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("${i + 1}", color = palette.textDim.toComposeColor(), fontSize = 13.sp, modifier = Modifier.width(22.dp))
                             Text(
                                 DocumentKind.stripSuffix(entry.name),
-                                color = (if (lifted) palette.selectionForeground else palette.text).toComposeColor(),
+                                color = chosenInk(lifted),
                                 fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

@@ -102,7 +102,7 @@ private fun IconChoice(icon: AppIcon, selected: Boolean, size: Dp, onPick: () ->
     Box(
         Modifier
             .clip(shape)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else Color.Transparent)
+            .background(chosenWash(selected))
             .border(1.dp, if (selected) palette.accent.toComposeColor() else Color.Transparent, shape)
             .selectable(selected, role = Role.RadioButton, onClick = onPick)
             .padding(CELL_PAD),

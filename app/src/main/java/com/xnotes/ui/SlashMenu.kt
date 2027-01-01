@@ -1,9 +1,7 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +31,7 @@ import com.xnotes.core.text.CalloutKind
 import com.xnotes.core.text.EmojiShortcodes
 import com.xnotes.core.text.SlashCommands
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.accentInk
 import com.xnotes.ui.theme.toComposeColor
 
 private val ROW_HEIGHT = 36.dp
@@ -112,15 +110,15 @@ private fun SlashRow(
     onPick: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val fg = (if (!ready) palette.textDim else if (highlighted) palette.selectionForeground else palette.text).toComposeColor()
-    val dim = if (highlighted) palette.selectionForeground.toComposeColor().copy(alpha = 0.72f) else palette.textDim.toComposeColor()
+    val fg = (if (!ready) palette.textDim else if (highlighted) palette.accentInk else palette.text).toComposeColor()
+    val dim = (if (highlighted) palette.accentInk else palette.textDim).toComposeColor()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(ROW_HEIGHT)
             .padding(horizontal = 6.dp, vertical = 1.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(if (highlighted) palette.selectionBackground.toComposeColor() else Color.Transparent)
+            .background(chosenWash(highlighted))
             .clickable(enabled = ready, onClick = onPick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -193,14 +191,14 @@ fun EmojiMenu(editor: Editor) {
         for ((i, match) in matches.withIndex()) {
             val (name, emoji) = match
             val highlighted = i == armed
-            val fg = (if (highlighted) palette.selectionForeground else palette.text).toComposeColor()
+            val fg = (if (highlighted) palette.accentInk else palette.text).toComposeColor()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ROW_HEIGHT)
                     .padding(horizontal = 6.dp, vertical = 1.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(if (highlighted) palette.selectionBackground.toComposeColor() else Color.Transparent)
+                    .background(chosenWash(highlighted))
                     .clickable { editor.pickEmoji(query, emoji) }
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
