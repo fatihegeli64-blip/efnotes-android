@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -201,6 +202,10 @@ internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: ()
     }
     val menu = held.menu && !carrying
     BackHandler(enabled = menu && held.up, onBack = onDismiss)
+    if (menu && held.up) DisposableEffect(b.editor) {
+        b.editor.heldUp = true
+        onDispose { b.editor.heldUp = false }
+    }
     val hole = with(density) { 12.dp.toPx() }
     Box(Modifier.overWindow(window.width, window.height)) {
         if (menu) Box(

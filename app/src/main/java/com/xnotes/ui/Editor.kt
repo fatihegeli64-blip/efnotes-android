@@ -1118,6 +1118,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Windows over the main screen that show [message] themselves, such as New note, which would hide it. */
     var messageHosts by mutableStateOf(0)
 
+    /** Efnotes: whether a held book's menu is up. A message waits below it meanwhile: it would lie over the menu's last rows. */
+    var heldUp by mutableStateOf(false)
+
     /** Show [message] on [host], then clear it; its action, when it has one, runs if tapped. */
     suspend fun showMessage(host: androidx.compose.material3.SnackbarHostState) {
         val text = message ?: return
