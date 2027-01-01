@@ -85,6 +85,9 @@ final class Surucu {
 
     String sh(String cmd) { return new String(shHam(cmd), StandardCharsets.UTF_8); }
 
+    /** Komutu başlatır, bitmesini beklemez. */
+    void arka(String cmd) { new Thread(() -> shHam(cmd)).start(); }
+
     // ---- rapor ----
 
     void yaz(JSONObject o) {
