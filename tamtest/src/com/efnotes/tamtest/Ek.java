@@ -786,7 +786,7 @@ final class Ek extends Ortak {
         s.dok("pdf-kaydet-menu");
         // "Aygıta kaydet" altındaki PDF, alttakidir.
         Surucu.Dugum alt = null;
-        for (Surucu.Dugum x : s.ekran()) if (x.yazi.equals("PDF") && (alt == null || x.y() > alt.y())) alt = x;
+        for (Surucu.Dugum x : s.ekran()) if ((x.yazi.equals("PDF") || x.yazi.equals("PDF Olarak Kaydet")) && (alt == null || x.y() > alt.y())) alt = x;
         boolean m = alt != null;
         if (m) s.dokun(alt.x(), alt.y());
         bekle(3500);

@@ -86,7 +86,9 @@ final class Ayarlar extends Ortak {
     int bolme() {
         Surucu.Dugum a = null, b = null;
         for (Surucu.Dugum d : s.ekran()) if (d.tik && d.r.right < w * .6f) { if (Surucu.uyar(d, "Dokunma ve Tuşlar")) a = d; if (Surucu.uyar(d, "Yeni Defterler")) b = d; }
-        return a == null || b == null ? 0 : a.r.right;
+        // Satır adsızdır, adı içindeki yazıdadır: o da sayılır.
+        if (a == null || b == null) for (Surucu.Dugum d : s.ekran()) if (d.r.right < w * .6f) { if (d.yazi.equals("Dokunma ve Tuşlar")) a = d; if (d.yazi.equals("Yeni Defterler")) b = d; }
+        return a == null || b == null || Math.abs(a.r.left - b.r.left) > 4 ? 0 : a.r.right;
     }
 
     Surucu.Dugum kayan() {
@@ -225,9 +227,11 @@ final class Ayarlar extends Ortak {
         }
         s.denetle("ayarlar", ad + "-yeniden-acinca-ayni", kalan.isEmpty() && f2 < 1.5, "ekranFarki", f2, "farklar", String.join(" | ", kalan));
         // Sıfırla: onaylayınca bu sayfanın ayarları ilk hâline döner.
+        // Cihaz sayfasında başta değil, sayfanın altında bir satırdır.
+        if (ad.equals("Cihaz")) for (int i = 0; i < 4 && !s.var("Bu Sayfayı Sıfırla"); i++) { Surucu.Dugum k = kayan(); if (k == null) break; s.kaydir(k.x(), k.r.top + k.r.height() * .8f, k.x(), k.r.top + k.r.height() * .35f, 400); bekle(900); }
         if (s.var("Sıfırla") && !farklar(sayfaBasi, son).isEmpty()) {
             TreeMap<String, String> once = oku();
-            s.dokunAd("Sıfırla", 1000); bekle(800);
+            s.dokunAd(s.var("Bu Sayfayı Sıfırla") ? "Bu Sayfayı Sıfırla" : "Sıfırla", 1000); bekle(800);
             // Onay penceresi büyüyerek gelir: durunca "Vazgeç"in yanındaki "Sıfırla"ya basılır.
             bekle(700); s.durul(2000);
             // Yavaş işçide pencerenin çizilmesi 5 sn'yi bulabiliyor: gelene dek beklenir, basılamadıysa "basilamadi" diye yazılır.

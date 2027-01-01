@@ -64,7 +64,7 @@ final class Raf extends Ortak {
 
     private String olmayan(String... adlar) { StringBuilder b = new StringBuilder(); for (String a : adlar) if (!s.var(a)) b.append(a).append("; "); return b.toString(); }
 
-    private void taban() { for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("PDF Gönder")); i++) { s.geri(); bekle(700); if (!bizde()) { s.baslat(false); bekle(900); } } if (!kitaplikta()) kitapligaDon(); }
+    private void taban() { for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Grupla") && !s.var("PDF Gönder")); i++) { s.geri(); bekle(700); if (!bizde()) { s.baslat(false); bekle(900); } } if (!kitaplikta()) kitapligaDon(); }
 
     private void tut(String ad) { taban(); Surucu.Dugum d = kapak(ad); if (d != null) s.uzunBas(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0)); s.bekle("Birden çok seç", 3000); bekle(300); }
 
@@ -113,6 +113,9 @@ final class Raf extends Ortak {
         pencerede("Kaydet"); bekle(1500);
         Defter n = Defter.oku(s, "Yeni ad ğüş");
         de("adlandirilir", dolu && n.hata == null && n.parmakIzi() == iz && s.bekle("Yeni ad ğüş", 3000) != null && !s.var("Kucuk1"), "hata", n.hata);
+        // Sonraki bölümler defteri eski adıyla arar: ad geri konur.
+        tut("Yeni ad ğüş"); s.dokunAd("Adlandır", 1500); bekle(1200); kit.adYaz("Kucuk1"); pencerede("Kaydet"); bekle(1500);
+        de("ad-geri-konur", Defter.oku(s, "Kucuk1").hata == null && Defter.oku(s, "Kucuk1").parmakIzi() == iz);
         // Önizleme: bilgiler, sayfa şeridi, dört düğme, Aç.
         olc("onizleme", () -> { tut("Kucuk2"); s.dokunAd("Önizleme", 1500); bekle(2500); });
         yok = olmayan("Değiştirilme", "Oluşturulma", "Boyut", "Favori", "Paylaş", "Yan Yana Aç", "Taşı", "Aç");
@@ -132,13 +135,14 @@ final class Raf extends Ortak {
 
     // ---- Görünüm ve arama ----
 
-    private void gorunumAc() { taban(); s.dokunAd("Görünüm seçenekleri", 2000); s.bekle("Sırala", 2500); bekle(500); }
+    private void gorunumAc() { taban(); s.dokunAd("Görünüm seçenekleri", 2000); s.bekle("Grupla", 2500); bekle(500); }
 
-    private void siraSec(String ad) { gorunumAc(); dokun("Sırala"); pencerede(ad); taban(); }
+    /** Sıra, menünün içinden seçilir; seçili olana bir daha basınca yönü döner. [yon] yazana kadar basılır. */
+    private void siraSec(String ad, String yon) { for (int i = 0; i < 3; i++) { gorunumAcikKalsin(); if (i > 0 && s.var(yon)) break; pencerede(ad); bekle(500); } s.dok("sira-" + ad); taban(); bekle(500); }
 
     private void gorunum() {
         olc("gorunum", this::gorunumAc);
-        String yok = olmayan("Galeri", "Liste", "Sütunlar", "Zaman Çizelgesi", "Sırala", "Seç", "Grupla", "Kapak Boyutu", "Her Klasörde Bu Görünüm", "Ana Klasör");
+        String yok = olmayan("Galeri", "Liste", "Sütunlar", "Zaman Çizelgesi", "Değiştirme Tarihi", "Oluşturma Tarihi", "Ad", "Boyut", "Seç", "Grupla", "Kapak Boyutu", "Her Klasörde Bu Görünüm", "Ana Klasör");
         de("gorunum-menusu", yok.isEmpty() && !s.var("Izgara"), "olmayan", yok);
         // Menü açıkken arkadaki kitaplık seçilen düzene geçer.
         for (String a : new String[]{"Liste", "Sütunlar", "Zaman Çizelgesi", "Galeri"}) {
@@ -149,15 +153,15 @@ final class Raf extends Ortak {
             s.resim("duzen-" + a + "-raf");
             de("duzen-" + a, v && s.ayakta("duzen-" + a) && (a.startsWith("Zaman") || s.var("Kucuk0")));
         }
-        siraSec("Ad"); gorunumAc(); dokun("Sırala"); s.dok("sira-ad"); if (!s.dokunAd("Z'den A'ya", 1500)) pencerede("Ad"); bekle(900); taban(); bekle(500);
+        siraSec("Ad", "Z'den A'ya");
         de("siralama-z-a", String.join(" ", kit.sira()).equals("Kucuk3 Kucuk2 Kucuk1 Kucuk0"), "sira", String.join(" ", kit.sira()));
         s.baslat(true); kitaplikBekle(15000); s.durul(3000);
         de("siralama-kalir", String.join(" ", kit.sira()).equals("Kucuk3 Kucuk2 Kucuk1 Kucuk0"), "sira", String.join(" ", kit.sira()));
         gorunumAc(); dokun("Ana klasör"); s.dok("ana-klasor");
         de("ana-klasor-sayfasi", s.var("Başka klasör seç") && s.var("Bağlantıyı kaldır"));
-        s.geri(); boolean ust = bek(() -> s.var("Sırala"), 2500); bekle(300); s.geri(); bekle(700);
+        s.geri(); boolean ust = bek(() -> s.var("Grupla"), 2500); bekle(300); s.geri(); bekle(700);
         de("ana-klasor-geri", ust && kitaplikta());
-        siraSec("Değiştirme Tarihi");
+        siraSec("Değiştirme Tarihi", "Önce Yeni");
         // Arama.
         olc("arama", () -> s.dokunAd("Defter veya klasör ara", 2000));
         yok = olmayan("Tümü", "Defter", "PDF", "Tuval", "Favori");
@@ -166,13 +170,13 @@ final class Raf extends Ortak {
         bekle(1500); s.dok("arama-sonuc");
         de("arama", yok.isEmpty() && y != null && s.var("Kucuk2") && !s.var("Kucuk0"), "olmayan", yok);
         dokun("Tuval"); s.dok("arama-tuval");
-        de("arama-suzgec", !s.var("Kucuk2"));
+        de("arama-suzgec", s.bul(d -> !d.yazilir && d.yazi.equals("Kucuk2")) == null);
         dokun("Tümü"); boolean geldi = s.bekle("Kucuk2", 2500) != null;
         dokun("Aramayı Bitir"); bekle(700);
         de("arama-kapanir", geldi && s.var("Kucuk0") && s.var("Kucuk2") && kitaplikta());
     }
 
-    private void gorunumAcikKalsin() { if (!s.var("Sırala") && !(s.var("Liste") && s.var("Galeri"))) gorunumAc(); }
+    private void gorunumAcikKalsin() { if (!s.var("Grupla")) gorunumAc(); }
 
     // ---- klasör, renk, taşı ----
 

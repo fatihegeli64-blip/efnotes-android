@@ -48,7 +48,7 @@ final class Tur extends Ortak {
         bak("kutuphane", "Kütüphane", "Favoriler", "Klasörler", "Yeni", "Görünüm Seçenekleri", "Sol Menüyü Aç");
         bas("Yeni", 3000); bak("yeni-menusu", "Hızlı Not", "Defter…", "Ajanda…", "Günlük…", "Tuval", "Klasör…", "PDF İçe Aktar…"); s.geri(); bekle(900);
         for (String[] k : new String[][]{{"Dersler", "Mavi"}, {"Projeler", "Turuncu"}}) {
-            yeni("Yeni klasör"); bekle(1200); kit.adYaz(k[0]); bas(k[1], 1500); if (k[0].equals("Dersler")) bak("yeni-klasor", "Oluştur", "Vazgeç"); bas("Oluştur", 2000); bekle(2500);
+            yeni("Yeni klasör"); bekle(1200); s.bekle("Oluştur", 9000); bekle(900); s.denetle("tur", "klasor-adi-yazilir-" + k[0], kit.adYaz(k[0])); bas(k[1], 1500); if (k[0].equals("Dersler")) bak("yeni-klasor", "Oluştur", "Vazgeç"); bas("Oluştur", 2000); bekle(2500);
         }
         for (String x : new String[]{"Kimya", "Tarih"}) s.sh("cp /data/local/tmp/veri/" + x + ".efnotes " + Defter.KLASOR + "Dersler/" + x + ".efnotes");
         s.baslat(true); kitaplikBekle(15000); s.durul(5000); bekle(2500);
@@ -57,8 +57,8 @@ final class Tur extends Ortak {
         if (tut("Botanik")) { bak("basili-tut", "Favori", "Taşı", "Paylaş", "Önizleme", "Yeniden Adlandır…", "Kapağı Düzenle…", "Şifre Koy…", "PDF'ye Dönüştür", "Kopyala", "Kes", "Seç", "Çöp Kutusuna Taşı"); bas("Favori", 1500); kitapligaDon(); }
         if (tut("Dersler")) { bak("basili-tut-klasor", "Çöp Kutusuna Taşı"); s.geri(); bekle(700); kitapligaDon(); }
         bas("Favoriler", 1500); bekle(900); bak("favoriler", "Botanik"); bas("Klasörler", 1500); bekle(900); bak("klasorler", "Dersler"); bas("Kütüphane", 1500); bekle(900);
-        bas("Görünüm Seçenekleri", 2000); bak("gorunum-menusu", "Galeri", "Liste", "Sütunlar", "Zaman Çizelgesi", "Sırala", "Grupla"); s.geri(); bekle(800);
-        for (String t : new String[]{"Liste", "Sütunlar", "Zaman Çizelgesi", "Galeri"}) { bas("Görünüm Seçenekleri", 2000); bas(t, 2000); for (int i = 0; i < 2 && s.var("Sırala"); i++) { s.geri(); bekle(700); } bekle(1500); bak("gorunus-" + t, "Botanik"); }
+        bas("Görünüm Seçenekleri", 2000); bak("gorunum-menusu", "Galeri", "Liste", "Sütunlar", "Zaman Çizelgesi", "Ad", "Boyut", "Grupla"); s.geri(); bekle(800);
+        for (String t : new String[]{"Liste", "Sütunlar", "Zaman Çizelgesi", "Galeri"}) { bas("Görünüm Seçenekleri", 2000); bas(t, 2000); for (int i = 0; i < 2 && s.var("Grupla"); i++) { s.geri(); bekle(700); } bekle(1500); bak("gorunus-" + t, "Botanik"); }
         bas("Defter veya klasör ara", 2000); bekle(800);
         Surucu.Dugum y = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 3000);
         if (y != null) { s.yaziGir(y, "ki"); bekle(2500); bak("arama", "Kitaplar"); s.yaziGir(y, "zzzz"); bekle(2500); bak("arama-bos"); } else s.denetle("tur", "arama-alani", false);
@@ -115,7 +115,10 @@ final class Tur extends Ortak {
         Surucu.Dugum d = s.bul(x -> x.r.centerX() < w * .42f && Surucu.uyar(x, p)); if (d != null) { s.dokun(d.x(), d.y()); bekle(1200); }
         d = s.bul(x -> x.r.centerX() > w * .42f && Surucu.uyar(x, alt));
         if (d == null) { s.denetle("tur", "alt-sayfa-" + alt, false); return; }
-        s.dokun(d.x(), d.y()); bekle(1800); bak("alt-" + alt, adlar);
+        s.dokun(d.x(), d.y()); bekle(1800); v.cek("alt-" + alt + "-bas");
+        // Aranan ad sayfanın sonundaysa oraya inilir.
+        for (int i = 0; i < 10 && adlar.length > 0 && !s.var(adlar[adlar.length - 1]); i++) { s.kaydir(w * .7f, h * .75f, w * .7f, h * .35f, 350); bekle(700); }
+        bak("alt-" + alt, adlar);
         Surucu.Dugum g = s.bul(x -> x.r.centerX() > w * .3f && Surucu.uyar(x, "Geri")); if (g != null) s.dokun(g.x(), g.y()); else s.geri(); bekle(1000);
     }
 
@@ -123,7 +126,8 @@ final class Tur extends Ortak {
 
     private boolean rakam(char c) {
         Surucu.Dugum e = null;
-        for (Surucu.Dugum d : s.ekran()) if (d.yazi.equals(String.valueOf(c)) && d.r.width() > 90 && d.r.height() > 60) e = d;
+        // Tuşun kendisi adsızdır; okunan, ortasındaki rakamdır. Kilit penceresi ekranın ortasında, kapaklardaki sayılar onun altındadır: en son çizilen alınır.
+        for (Surucu.Dugum d : s.ekran()) if (d.yazi.equals(String.valueOf(c))) e = d;
         if (e == null) { s.not("tus-yok", String.valueOf(c)); return false; }
         s.dokun(e.x(), e.y()); bekle(160);
         return true;

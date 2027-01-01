@@ -220,7 +220,7 @@ final class Kitaplik extends Ortak {
             Surucu.Dugum sec = s.sonuncu(sir);
             boolean v = sec != null;
             if (v) { s.dokun(sec.x(), sec.y()); bekle(700); }
-            for (int i = 0; i < 4 && (!kitaplikta() || s.var("Sırala")); i++) { s.geri(); bekle(600); }
+            for (int i = 0; i < 4 && (!kitaplikta() || s.var("Grupla")); i++) { s.geri(); bekle(600); }
             List<String> a = sira();
             String d = dogru.get(sir), g = String.join(" ", a);
             s.denetle("kitaplik", "sirala-" + sir, v && a.size() == 6 && kitaplikta() && (d == null || d.equals(g)), "sira", g, "olmasi-gereken", d);

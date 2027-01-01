@@ -24,6 +24,7 @@ final class Senaryolar {
             case "baskakitap": new Kanit(s).baskaKitap(); break;
             case "oturum": new Kanit(s).oturum(); break;
             case "raf": new Kanit(s).raf(); break;
+            case "gecis": new Gecis(s).kos(a.getString("bolum", "hepsi")); break;
             case "yeniraf": new Raf(s).kos(a.getString("bolum", "menu gorunum klasor secim kapak ajanda")); break;
             case "kanit": new Kanit(s).kos(); break;
             case "gerial": new Karisik(s).geriAl(); break;

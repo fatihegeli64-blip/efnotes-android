@@ -222,7 +222,7 @@ final class Vitrin extends Ortak {
     private void raf() {
         kitapligaDon();
         for (String t : new String[]{"Liste", "Sütun", "Zaman", "Galeri"}) {
-            s.dokunAd("Görünüm seçenekleri", 2500); s.bekle("Sırala", 2500); bekle(600); dokun(t); s.geri(); bekle(2500); cek("raf-" + t);
+            s.dokunAd("Görünüm seçenekleri", 2500); s.bekle("Grupla", 2500); bekle(600); dokun(t); s.geri(); bekle(2500); cek("raf-" + t);
         }
     }
 

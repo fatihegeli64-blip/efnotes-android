@@ -214,7 +214,7 @@ final class Alt extends Ortak {
     }
 
     private void kitaplikTaban() {
-        for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("Ayarlar")); i++) { s.geri(); bekle(600); if (s.surec().isEmpty() || !bizde()) { s.baslat(false); bekle(900); } }
+        for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Grupla") && !s.var("Ayarlar")); i++) { s.geri(); bekle(600); if (s.surec().isEmpty() || !bizde()) { s.baslat(false); bekle(900); } }
         if (!kitaplikta()) kitapligaDon();
     }
 
