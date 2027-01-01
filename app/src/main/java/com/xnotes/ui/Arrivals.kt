@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -20,25 +21,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.setOutline
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.xnotes.ui.arrives
 import com.xnotes.ui.theme.Coming
@@ -67,11 +73,22 @@ internal fun Modifier.arrives(
         transformOrigin = root()
         // Each part goes faint by itself, so the shade round the sheet is not cut off at its edge.
         compositingStrategy = CompositingStrategy.ModulateAlpha
-    }.graphicsLayer {
-        shadowElevation = height.toPx() * c.seen
-        this.shape = shape
-        ambientShadowColor = shade
-        spotShadowColor = shade
+    }.drawWithCache {
+        val edge = shape.createOutline(size, layoutDirection, this)
+        val sheet = Path().apply { addOutline(edge) }
+        val cast = obtainGraphicsLayer().apply {
+            record {}
+            setOutline(edge)
+            shadowElevation = height.toPx()
+            ambientShadowColor = shade
+            spotShadowColor = shade
+        }
+        onDrawBehind {
+            if (cast.shadowElevation == 0f || c.seen == 0f) return@onDrawBehind
+            cast.alpha = c.seen
+            // While the sheet can be seen through, its own shade is kept from under it.
+            if (c.seen < 1f) clipPath(sheet, ClipOp.Difference) { drawLayer(cast) } else drawLayer(cast)
+        }
     }.then(beneath).graphicsLayer {
         this.shape = shape
         clip = true
@@ -85,9 +102,28 @@ internal fun Modifier.slidesIn(c: Coming, inset: Dp = 0.dp): Modifier = graphics
 /** How one page takes another's place: beside it the way a row of tabs runs or against it, up into the same place, or over it as a step deeper, and that step back. */
 internal enum class Turn { NONE, FORTH, BACK, RISE, DEEPER, OUT }
 
-/** One page's turn to be shown, drawn into [picture]; [before] holds the picture of the page it takes the place of. */
+/**
+ * The pictures of pages turned between, a new one for each. One taken up again for another page is counted wrongly by
+ * Compose (1.11.2), which then lets go of it while a window on its way out still shows it.
+ */
+private class Pictures(private val from: GraphicsContext) : RememberObserver {
+    private val held = mutableListOf<GraphicsLayer>()
+
+    fun fresh(): GraphicsLayer = from.createGraphicsLayer().also { held += it }
+
+    fun keepOnly(one: GraphicsLayer?) {
+        held.forEach { if (it !== one) from.releaseGraphicsLayer(it) }
+        held.retainAll { it === one }
+    }
+
+    override fun onRemembered() = Unit
+    override fun onForgotten() = keepOnly(null)
+    override fun onAbandoned() = keepOnly(null)
+}
+
+/** One page's turn to be shown, drawn into [picture], over or under the picture of the page it takes the place of, [was]. */
 @Stable
-private class Shown(val turn: Turn, val picture: Int) {
+private class Shown(val turn: Turn, val picture: GraphicsLayer, val was: GraphicsLayer?) {
     val way = Animatable(if (turn == Turn.NONE) 1f else 0f)
     val before = Animatable(if (turn == Turn.NONE) 0f else 1f)
     var over by mutableStateOf(turn == Turn.NONE)
@@ -102,33 +138,31 @@ private class Last<P>(var page: P, var shown: Shown)
  */
 @Composable
 internal fun <P> Turning(page: P, id: Any?, how: (from: P, to: P) -> Turn, modifier: Modifier = Modifier, ground: Color = Color.Transparent, content: @Composable (P) -> Unit) {
-    val pictures = listOf(rememberGraphicsLayer(), rememberGraphicsLayer())
+    val graphics = LocalGraphicsContext.current
+    val pictures = remember { Pictures(graphics) }
     val last = remember { arrayOfNulls<Last<P>>(1) }
-    val shown = remember(id) { last[0].let { if (it == null) Shown(Turn.NONE, 0) else Shown(how(it.page, page), 1 - it.shown.picture) } }
+    val shown = remember(id) { last[0].let { Shown(if (it == null) Turn.NONE else how(it.page, page), pictures.fresh(), it?.shown?.picture) } }
     SideEffect { last[0] = Last(page, shown) }
-    val density = LocalDensity.current
-    val rtl = LocalLayoutDirection.current
     LaunchedEffect(shown) {
-        if (shown.over) return@LaunchedEffect
-        coroutineScope {
+        if (!shown.over) coroutineScope {
             launch { shown.before.animateTo(0f, Motion.fade(BEFORE_MS)) }
             launch { shown.way.animateTo(1f, Motion.spring(shown.turn.ms)) }
         }
         shown.over = true
         // Nothing of the page before is held on to.
-        pictures[1 - shown.picture].record(density, rtl, IntSize(1, 1)) {}
+        pictures.keepOnly(shown.picture)
     }
     val before = Modifier.drawBehind {
-        if (shown.over) return@drawBehind
+        val was = shown.was
+        if (shown.over || was == null) return@drawBehind
         val at = shown.way.value
-        val was = pictures[1 - shown.picture]
         was.translationX = when (shown.turn) { Turn.DEEPER -> -UNDER * was.size.width * at; Turn.OUT -> was.size.width * at; else -> 0f }
         was.alpha = if (shown.turn == Turn.DEEPER || shown.turn == Turn.OUT) 1f else shown.before.value
         drawLayer(was)
     }
     Box(modifier, propagateMinConstraints = true) {
         if (shown.turn != Turn.OUT) Spacer(Modifier.matchParentSize().then(before))
-        Box(
+        key(shown) { Box(
             Modifier
                 .graphicsLayer {
                     val left = 1f - shown.way.value
@@ -144,7 +178,7 @@ internal fun <P> Turning(page: P, id: Any?, how: (from: P, to: P) -> Turn, modif
                     compositingStrategy = if (shown.over) CompositingStrategy.Auto else CompositingStrategy.Offscreen
                 }
                 .drawWithContent {
-                    val now = pictures[shown.picture]
+                    val now = shown.picture
                     now.translationX = 0f
                     now.alpha = 1f
                     now.record { this@drawWithContent.drawContent() }
@@ -152,7 +186,7 @@ internal fun <P> Turning(page: P, id: Any?, how: (from: P, to: P) -> Turn, modif
                 }
                 .background(ground),
             propagateMinConstraints = true,
-        ) { key(id) { content(page) } }
+        ) { content(page) } }
         if (shown.turn == Turn.OUT) Spacer(Modifier.matchParentSize().then(before))
     }
 }
