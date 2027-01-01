@@ -55,7 +55,7 @@ final class Raf extends Ortak {
 
     /** Adı taşıyan düğümlerin en son çizileni, yeri durulunca: açık pencerenin düğmesi. */
     private boolean pencerede(String ad) {
-        Surucu.Dugum e = s.bekle(l -> { Surucu.Dugum x = null; for (Surucu.Dugum d : l) if (Surucu.uyar(d, ad)) x = d; return x; }, 6000);
+        Surucu.Dugum e = s.bekle(l -> { Surucu.Dugum x = null; for (Surucu.Dugum d : l) if (Surucu.uyar(d, ad)) x = d; return x != null ? x : Surucu.YENI.containsKey(ad) ? Surucu.bul(l, ad) : null; }, 6000);
         for (int i = 0; i < 12 && e != null; i++) { bekle(300); Surucu.Dugum y = s.sonuncu(ad); if (y == null || y.r.equals(e.r)) break; e = y; }
         if (e == null) { s.not("bulunamadi", ad); return false; }
         s.dokun(e.x(), e.y()); bekle(700);

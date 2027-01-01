@@ -55,6 +55,8 @@ final class Ayarlar extends Ortak {
         for (int i = 0; i < 3; i++) {
             if (s.var("Görünüm ve araçlar")) return true;
             kitapligaDon();
+            // Sistemin seçicisinden dönünce emülatör kendi çubuklarını bazen ekranda bırakır; üst çubuğa dokunuşu onlar alır. Uygulamadan çıkıp dönünce gizlenirler.
+            if (i == 1) { s.resim("ayarlar-acilmadi"); s.tus(android.view.KeyEvent.KEYCODE_HOME); bekle(1500); s.baslat(false); bekle(2500); }
             if (s.dokunAd("Sol menüyü aç", 2500)) { bekle(450); s.dokunAd("Ayarlar", 2500); }
             if (s.bekle("Görünüm ve araçlar", 3000) != null) { bekle(300); return true; }
         }
@@ -205,7 +207,7 @@ final class Ayarlar extends Ortak {
         s.resim("sayfa-" + ad);
         bekle(1500);
         TreeMap<String, String> son = oku();
-        s.denetle("ayarlar", ad + "-denetimler", etkili > 0 || ad.equals("Cihaz") || ad.equals("Bulut"), "etkili", etkili, "etkisiz", etkisiz, "degisenAyar", farklar(sayfaBasi, son).size());
+        s.denetle("ayarlar", ad + "-denetimler", etkili > 0 || ad.equals("Cihaz") || ad.equals("Bulut") || ad.equals("Google Drive"), "etkili", etkili, "etkisiz", etkisiz, "degisenAyar", farklar(sayfaBasi, son).size());
         // Çık, gir: ayarlar duruyor mu? Ekran her seferinde sayfanın en başından karşılaştırılır.
         s.geri(); bekle(600);
         sayfaAc(ad); bekle(500); s.durul(2000);

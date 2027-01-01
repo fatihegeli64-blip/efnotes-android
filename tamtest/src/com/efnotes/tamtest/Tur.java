@@ -82,7 +82,7 @@ final class Tur extends Ortak {
     }
 
     private void cop() {
-        for (String x : new String[]{"Tarifler", "Orman"}) { kitapligaDon(); if (tut(x)) { bas("Çöp Kutusuna Taşı", 1500); bekle(1500); } }
+        for (String x : new String[]{"Tarifler", "Orman"}) { kitapligaDon(); if (tut(x)) { s.bekle("Çöp Kutusuna Taşı", 5000); bas("Çöp Kutusuna Taşı", 1500); for (long son = simdi() + 6000; s.sh("ls " + Defter.KLASOR).contains(x + ".efnotes") && simdi() < son; ) bekle(300); bekle(900); } }
         bas("Sol Menüyü Aç", 2500); bas("Çöp Kutusu", 2000); bekle(2000);
         bak("cop", "Tarifler", "Orman", "Boşalt");
         if (bas("Boşalt", 1500)) { bekle(700); bak("cop-bosalt", "Vazgeç"); bas("Vazgeç", 1500); }
@@ -137,6 +137,9 @@ final class Tur extends Ortak {
 
     private boolean soruyor() { return s.var("Son Rakamı Sil"); }
 
+    /** Yavaş ekranda pencerenin gelmesi beklenir. */
+    private boolean sorana() { return s.bekle("Son Rakamı Sil", 5000) != null; }
+
     private boolean kilitli(String ad) {
         Surucu.Dugum k = kapak(ad); if (k == null) return false;
         // Rozet kapağın sağ alt köşesinde, adın hemen üstündedir; komşu kitabınki sayılmaz.
@@ -175,8 +178,8 @@ final class Tur extends Ortak {
         de("vazgecince-kutuphane", kitaplikta() && !soruyor());
 
         for (String[] q : new String[][]{{"Önizleme", "Önizleme"}, {"Paylaş", "Paylaş"}, {"PDF'ye Dönüştür", "pdf"}, {"Çöp Kutusuna Taşı", "sil"}, {"Şifreyi Kaldır…", "kaldir"}}) {
-            kitapligaDon(); if (!tut("Botanik")) break; bas(q[0], 1500); bekle(700); boolean so = soruyor();
-            if (q[0].equals("Paylaş") && !so) { v.cek("sifre-paylas"); so = bas("Efnotes Dosyası Gönder", 1500) && soruyor(); }
+            kitapligaDon(); if (!tut("Botanik")) break; bas(q[0], 1500); bekle(700); boolean so = q[0].equals("Paylaş") ? soruyor() : sorana();
+            if (q[0].equals("Paylaş") && !so) { v.cek("sifre-paylas"); so = bas("Efnotes Dosyası Gönder", 1500) && sorana(); }
             de("once-sorar-" + q[1], so); if (so) { s.geri(); bekle(900); }
         }
         de("silinmedi", s.sh("ls " + Defter.KLASOR).contains("Botanik.efnotes"));
@@ -207,10 +210,10 @@ final class Tur extends Ortak {
         bas("Sol Menüyü Aç", 2500); bas("Ayarlar", 2000); bekle(1200);
         Surucu.Dugum d = s.bul(z -> z.r.centerX() < w * .42f && Surucu.uyar(z, "Defter Şifresi")); if (d != null) s.dokun(d.x(), d.y()); bekle(1500);
         bak("sifre-12-ayar", "Şifreyi Değiştir", "Şifreli Defterler", "Fizik", "Kaldır");
-        bas("Şifreyi Değiştir", 1500); de("degistirirken-eskiyi-sorar", s.var("Şimdiki şifreni gir")); tusla("1234"); de("yenisini-ister", s.var("Yeni şifreni gir")); v.cek("sifre-13-degistir"); tusla("5678"); tusla("5678"); bekle(900); de("degisti", !soruyor());
+        bas("Şifreyi Değiştir", 1500); de("degistirirken-eskiyi-sorar", s.bekle("Şimdiki şifreni gir", 5000) != null); tusla("1234"); de("yenisini-ister", s.var("Yeni şifreni gir")); v.cek("sifre-13-degistir"); tusla("5678"); tusla("5678"); bekle(900); de("degisti", !soruyor());
         Surucu.Dugum fz = s.bul(z -> z.r.centerX() > w * .42f && Surucu.uyar(z, "Fizik")), ka = null;
         if (fz != null) for (Surucu.Dugum z : s.ekran()) if (Surucu.uyar(z, "Kaldır") && Math.abs(z.y() - fz.y()) < 50) ka = z;
-        if (ka != null) { s.dokun(ka.x(), ka.y()); bekle(1200); de("kaldirirken-sorar", soruyor()); tusla("5678"); bekle(900); de("listeden-kalkti", s.bul(z -> z.r.centerX() > w * .42f && Surucu.uyar(z, "Fizik")) == null); v.cek("sifre-14-kaldirildi"); } else de("kaldir-dugmesi", false);
+        if (ka != null) { s.dokun(ka.x(), ka.y()); bekle(700); de("kaldirirken-sorar", sorana()); tusla("5678"); bekle(900); de("listeden-kalkti", s.bul(z -> z.r.centerX() > w * .42f && Surucu.uyar(z, "Fizik")) == null); v.cek("sifre-14-kaldirildi"); } else de("kaldir-dugmesi", false);
         kitapligaDon(); de("rozet-gitti", !kilitli("Fizik")); kapaga("Fizik"); de("kilitsiz-hemen-acilir", defterBekle(20000)); bekle(1500); kapat(); bekle(1200);
         kapaga("Botanik"); tusla("1234"); bekle(700); de("eski-sifre-acmaz", soruyor() && !defterde()); tusla("5678"); de("yeni-sifre-acar", defterBekle(20000)); bekle(1500); kapat(); bekle(1200);
 

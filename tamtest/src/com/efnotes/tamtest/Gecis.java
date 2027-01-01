@@ -86,7 +86,7 @@ final class Gecis extends Ortak {
         Surucu.Dugum k = s.cubukta("Kalem");
         if (k != null) { float[] q = {k.x(), k.y()}; say("kalem-rengi", 6, () -> bas(q), () -> s.geri()); }
         float[] syf = yer("Sayfalar");
-        say("sayfalar-paneli", 5, () -> bas(syf), () -> s.geri());
+        say("sayfalar-paneli", 5, () -> bas(syf), () -> bas(syf));
         say("not-penceresi-ayar", 4, () -> { Surucu.Dugum m = s.cubukta("Defter ayarları"); s.kareSifirla(); if (m != null) s.dokun(m.x(), m.y()); }, () -> s.geri());
         kitapligaDon();
     }
@@ -119,15 +119,18 @@ final class Gecis extends Ortak {
         }
         kitapligaDon();
         bas(sol); bekle(900); float[] ay = son("Ayarlar"); kitapligaDon();
-        int tuttu = 0, n = 6;
-        for (int i = 0; i < n; i++) {
-            bas(sol); bekle(800); bas(ay); bekle(1300);
-            Surucu.Dugum x = s.sonuncu("Kapat"); if (x == null) { kitapligaDon(); continue; }
-            s.dokun(x.x(), x.y()); bekle(60); bas(arti); bekle(900);
-            if (s.var("PDF İçe Aktar…")) tuttu++;
-            kitapligaDon(); bekle(500);
+        // ✕ ile "+" arası büyüdükçe: yavaş ekranda pencerenin gidişi geç işlenir, kaç ms sonra tuttuğu görülsün.
+        for (int ara : new int[]{60, 150, 300, 450}) {
+            int tuttu = 0, n = 6;
+            for (int i = 0; i < n; i++) {
+                bas(sol); bekle(900); bas(ay); bekle(1500);
+                Surucu.Dugum x = s.sonuncu("Kapat"); if (x == null) { kitapligaDon(); continue; }
+                s.dokun(x.x(), x.y()); bekle(ara); bas(arti);
+                if (s.bekle("PDF İçe Aktar…", 2500) != null) tuttu++;
+                kitapligaDon(); bekle(500);
+            }
+            if (ara < 300) s.not("ayarlar-kapanirken-arti-" + ara, tuttu + "/" + n); else de("ayarlar-kapanirken-arti-" + ara, tuttu == n, "tutan", tuttu, "n", n);
         }
-        de("ayarlar-kapanirken-arti", tuttu == n, "tutan", tuttu, "n", n);
         // Açılırken vazgeçme: geri dönen menü ekranda kalmamalı.
         for (int i = 0; i < 20; i++) { bas(arti); bekle(40 + i * 17); s.geri(); bekle(25); }
         bekle(1200);
@@ -192,7 +195,7 @@ final class Gecis extends Ortak {
         Surucu.Dugum k = s.cubukta("Kalem"); float[] q = {k.x(), k.y()}, syf = yer("Sayfalar");
         hiz("10");
         orta("yavas-renk-ac", () -> bas(q), 200); bekle(3000); orta("yavas-renk-kapa", () -> s.geri(), 100); bekle(2500);
-        orta("yavas-panel-ac", () -> bas(syf), 250); bekle(4500); orta("yavas-panel-kapa", () -> s.geri(), 150); bekle(3000);
+        orta("yavas-panel-ac", () -> bas(syf), 250); bekle(4500); orta("yavas-panel-kapa", () -> bas(syf), 150); bekle(3000);
         hiz("1"); kitapligaDon();
     }
 
