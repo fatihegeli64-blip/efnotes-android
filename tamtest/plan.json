@@ -1,9 +1,10 @@
 {
- "apk_calismasi": "53113477527",
+ "apk_calismasi": "53115253357",
  "isler": [
-  {"ad": "canli-yarim", "is": "canli", "sure": "1100", "apk2": "53106938323", "ikili": "eski yeni"},
-  {"ad": "canli-tam", "is": "canli", "sure": "1100", "ekran": "1200 1920 270", "apk2": "53106938323", "ikili": "yeni eski"},
-  {"ad": "kalem-iz", "is": "kalemler", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum iz -e canli var"},
-  {"ad": "temel", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e kisa var -e canli var", "apk2": "53106938323", "ikili": "eski yeni"}
+  {"ad": "cubuk", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum cubuk"},
+  {"ad": "cubuk-ek", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum cubukek"},
+  {"ad": "araclar", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "ek", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "temel", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e kisa var", "apk2": "53113477527", "ikili": "eski yeni"}
  ]
 }

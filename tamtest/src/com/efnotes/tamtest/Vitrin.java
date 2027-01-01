@@ -97,6 +97,65 @@ final class Vitrin extends Ortak {
         bolum(b, "kalemler", this::kalemler);
         bolum(b, "pano", this::pano);
         bolum(b, "pdf", this::pdf);
+        bolum(b, "cubuk", this::cubuk);
+        bolum(b, "cubukek", this::cubukEk);
+    }
+
+    // ---- araç çubuğu: dört kenarda, kalem ve araç seçiliyken, menüsü açıkken, katlanmışken ----
+
+    /** Çubukta [ad]'a basar; yan çubukta kaydırma aranmaz. */
+    private boolean bas(String ad, boolean yatik) {
+        Surucu.Dugum d = yatik ? s.cubukta(ad) : s.bekle(ad, 1500);
+        if (d == null) { s.not("arac-yok", ad); return false; }
+        s.dokun(d.x(), d.y()); bekle(1100);
+        return true;
+    }
+
+    private void cubukla(String on, Object... a) {
+        ayar(a);
+        ac("Fizik"); bekle(1500); panel(false); ileri(); bekle(3000);
+        boolean ust = on.startsWith("top");
+        bas("Tükenmez kalem", ust); menuKapat(); bekle(900); cek(on + "-kalem"); s.dok(on);
+        if (bas("Silgi", ust)) { menuKapat(); bekle(700); cek(on + "-silgi"); }
+        if (bas("Kement", ust)) { bekle(500); cek(on + "-kement"); }
+        bas("Tükenmez kalem", ust); menuKapat();
+        if (bas("Tükenmez kalem", ust)) { cek(on + "-kalem-menu"); menuKapat(); }
+        if (bas("Sticker", ust)) { cek(on + "-sticker-menu"); menuKapat(); }
+    }
+
+    private void katli(String on, boolean yatik) {
+        for (String t : new String[]{"Tükenmez kalem", "Kement"}) {
+            bas(t, yatik); menuKapat();
+            if (!bas("Gizle", yatik)) return;
+            bekle(900); cek(on + "-katli-" + (t.equals("Kement") ? "kement" : "kalem")); s.dok(on + "-katli");
+            Surucu.Dugum k = s.bekle("Araç çubuğunu göster", 2000);
+            if (k != null) s.dokun(k.x(), k.y()); else s.not("kapsul-yok", on);
+            bekle(1200);
+        }
+    }
+
+    private void cubuk() {
+        for (String k : new String[]{"top", "bottom", "left", "right"}) {
+            cubukla(k, "toolbar_position", k, "toolbar_floating", true, "toolbar_size", "regular", "liquid_glass", false);
+            if (k.equals("top")) {
+                for (String t : new String[]{"Sayfalar", "Şekil", "Bant", "Cetvel", "Seç", "Sticker", "Defter ayarları"}) { bas(t, true); cek("secili-" + t); menuKapat(); if (t.equals("Sayfalar")) panel(false); if (t.equals("Cetvel")) bas(t, true); }
+                s.cubukta("Ara"); bekle(600); cek("top-son");
+            }
+            katli(k, k.equals("top"));
+            kapat();
+        }
+    }
+
+    private void cubukEk() {
+        for (String b : new String[]{"compact", "comfortable"}) { cubukla("top-" + b, "toolbar_position", "top", "toolbar_floating", true, "toolbar_size", b, "liquid_glass", false); kapat(); }
+        cubukla("top-sabit", "toolbar_position", "top", "toolbar_floating", false, "toolbar_size", "regular"); kapat();
+        cubukla("top-koyu", "toolbar_floating", true, "ui_appearance", "dark"); katli("top-koyu", true); kapat();
+        cubukla("top-cam", "ui_appearance", "light", "liquid_glass", true); katli("top-cam", true); kapat();
+        cubukla("top-keskin", "liquid_glass", false, "corner_style", "sharp"); kapat();
+        cubukla("top-yuvarlak", "corner_style", "soft"); kapat();
+        ayar("corner_style", "rounded");
+        new Tasarim(s).tuvalAc(); bekle(2500); cek("tuval"); s.dok("tuval");
+        bas("Kement", true); cek("tuval-kement"); katli("tuval", true); kitapligaDon();
     }
 
     // ---- kütüphane ----
