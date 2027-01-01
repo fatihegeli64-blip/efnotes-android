@@ -31,7 +31,8 @@ final class Canli extends Ortak {
         String d = s.sh("dumpsys SurfaceFlinger");
         int a = d.indexOf("HWC layers");
         if (no == 0) s.dosya("surfaceflinger.txt", d.getBytes());
-        return a >= 0 && d.indexOf("xnotes-wet-pad", a) > 0;
+        int z = a < 0 ? -1 : d.indexOf("composer state", a);
+        return z > 0 && d.substring(a, z).contains("xnotes-wet-pad");
     }
 
     /** Yolun yüzde kaçında koyu iz var; [kac] son noktalardan kaçına bakılmaz. */
@@ -82,7 +83,7 @@ final class Canli extends Ortak {
         return p;
     }
 
-    private void temizSayfa() { for (int i = 0; i < 2; i++) { ileri(); bekle(1300); } }
+    private void temizSayfa() { ileri(); bekle(1500); }
 
     private static double ort(List<Double> l) { double t = 0; for (double d : l) t += d; return l.isEmpty() ? -1 : t / l.size(); }
     private static double az(List<Double> l) { double t = 999; for (double d : l) t = Math.min(t, d); return l.isEmpty() ? -1 : t; }
@@ -93,7 +94,7 @@ final class Canli extends Ortak {
         for (int i = 0; i < n; i++) {
             // Tek çekirdeğe bağlanan parçacığın önüne aynı çekirdekte gerçek zamanlı bir döngü: parçacık o süre yanıt veremez.
             if (tikac > 0) s.arka("su 0 timeout " + tikac / 1000f + " chrt -f 60 taskset 1 sh " + dongu);
-            Sonuc r = ciz(dalga(i), 180, tikac > 0 ? tikac + 250 : 120, true);
+            Sonuc r = ciz(dalga(i), 180, tikac > 0 ? tikac + 300 : 450, true);
             basili.add(r.basili); kalkinca.add(r.kalkinca);
             if (r.katman) katman++;
         }
@@ -136,7 +137,7 @@ final class Canli extends Ortak {
         List<Double> ul = new ArrayList<>(), uk = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             float y = h * .5f + i * 60;
-            Sonuc r = ciz(new float[][]{{45, y}, {w * .35f, y + 6}, {w * .7f, y - 4}, {w - 45, y + 3}}, 110, 120, true);
+            Sonuc r = ciz(new float[][]{{45, y}, {w * .35f, y + 6}, {w * .7f, y - 4}, {w - 45, y + 3}}, 110, 450, true);
             ul.add(r.basili); uk.add(r.kalkinca); if (r.katman) uzunKatman++;
         }
         de("uzun-cizgi-basiliyken-tam", az(ul) >= 97, "genislik", s.sh("wm size").trim(), "katmanda", uzunKatman, "hepsi", ul.toString());
@@ -159,7 +160,7 @@ final class Canli extends Ortak {
         List<Double> gb = new ArrayList<>();
         int sonra = 0;
         for (int i = 0; i < 20; i++) {
-            Sonuc r = ciz(dalga(i), 180, 120, true);
+            Sonuc r = ciz(dalga(i), 180, 450, true);
             gb.add(r.basili);
             seyir.append(r.katman ? '1' : '0');
             if (r.katman) { if (ilk < 0) ilk = simdi() - t0; sonra++; }

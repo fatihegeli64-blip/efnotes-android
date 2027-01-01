@@ -6,6 +6,8 @@ final class Senaryolar {
     private Senaryolar() { }
 
     static void kos(Surucu s, String is, Bundle a) throws Exception {
+        // Kalemin canlı katmanı emülatörde yalnız prova hâlinde açılır (bkz. GlWetPad): istenirse her senaryo onunla koşar.
+        if ("var".equals(a.getString("canli", ""))) s.sh("su 0 setprop log.tag.xnotes.pad VERBOSE");
         switch (is) {
             case "kesif": Kesif.kos(s); break;
             case "ackapa": new AcKapa(s).kos(Integer.parseInt(a.getString("tur", "1000"))); break;
