@@ -204,8 +204,18 @@ final class Surucu {
     static final java.util.Map<String, Integer> KALEM_ORTA = new java.util.HashMap<>();
     static { String[] a = {"Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {270, 311, 352, 397, 443, 489, 539}; for (int i = 0; i < a.length; i++) { KALEM_ORTA.put(a[i], x[i]); KALEM_ORTA.put(kalemAdi(a[i]), x[i]); } }
 
+    /** Yenilenen çubukta kalemlerin ortası, Sayfalar'ın ortasından. */
+    static final java.util.Map<String, Integer> YENI_ORTA = new java.util.HashMap<>();
+    static { String[] a = {"Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem"}; int[] x = {87, 136, 184, 239, 293, 348, 407}; for (int i = 0; i < a.length; i++) { YENI_ORTA.put(a[i], x[i]); YENI_ORTA.put(kalemAdi(a[i]), x[i]); } }
+
     private Dugum kalem(List<Dugum> l, Dugum d) {
         Integer x = d == null ? null : KALEM_ORTA.get(d.ad);
+        // 1.0.1'in çubuğu biraz daha yüksektir; kalemlerin ortası Sayfalar'ın (tuvalde Kütüphane'nin) ortasından sayılır.
+        if (x != null && d.r.top < 60 && d.r.bottom > 120) {
+            for (Dugum q : l) if (q.r.top < 125 && q.yazi.equals("Sayfalar")) { d.orta = q.r.centerX() + YENI_ORTA.get(d.ad); return d; }
+            for (Dugum q : l) if (q.r.top < 125 && q.yazi.equals("Kütüphane")) { d.orta = q.r.centerX() + YENI_ORTA.get(d.ad) + 10; return d; }
+            return d;
+        }
         Dugum sy = null, ku = null;
         for (Dugum q : l) if (q.r.top < 125) { if (q.yazi.equals("Sayfalar")) sy = q; if (q.yazi.equals("Kütüphane")) ku = q; }
         if (x == null || d.r.top > 60) return d;
@@ -323,7 +333,12 @@ final class Surucu {
 
     static boolean uyar(Dugum d, String ad) { return uyarTam(d, ad) || KISA.containsKey(ad) && uyarTam(d, KISA.get(ad)) || KALEMLER.contains(ad) && d.r.top < 125 && uyarTam(d, kalemAdi(ad)); }
 
-    private static boolean uyarTam(Dugum d, String ad) { return d.yazi.equals(ad) || d.ad.equals(ad); }
+    private static boolean uyarTam(Dugum d, String ad) { return esit(d.yazi, ad) || esit(d.ad, ad); }
+
+    /** Adlar yalnız harf büyüklüğüyle ayrılırsa aynıdır: "Sayfa ekle" ile "Sayfa Ekle". */
+    private static boolean esit(String a, String b) { return a.equals(b) || a.length() == b.length() && a.toLowerCase(TR).equals(b.toLowerCase(TR)); }
+
+    private static final java.util.Locale TR = new java.util.Locale("tr");
 
     static boolean uyarGevsek(Dugum d, String ad) {
         return d.yazi.startsWith(ad + ",") || d.yazi.startsWith(ad + "\n") || d.ad.startsWith(ad + ",") || (", " + d.yazi + ",").contains(", " + ad + ",") || (", " + d.ad + ",").contains(", " + ad + ",");

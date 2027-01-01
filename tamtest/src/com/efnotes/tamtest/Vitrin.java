@@ -99,6 +99,7 @@ final class Vitrin extends Ortak {
         bolum(b, "pdf", this::pdf);
         bolum(b, "cubuk", this::cubuk);
         bolum(b, "cubukek", this::cubukEk);
+        bolum(b, "pencere2", this::defterici2);
     }
 
     // ---- araç çubuğu: dört kenarda, kalem ve araç seçiliyken, menüsü açıkken, katlanmışken ----
@@ -138,9 +139,14 @@ final class Vitrin extends Ortak {
         for (String k : new String[]{"top", "bottom", "left", "right"}) {
             cubukla(k, "toolbar_position", k, "toolbar_floating", true, "toolbar_size", "regular", "liquid_glass", false);
             if (k.equals("top")) {
-                for (String t : new String[]{"Sayfalar", "Şekil", "Bant", "Cetvel", "Seç", "Sticker", "Defter ayarları"}) { bas(t, true); cek("secili-" + t); menuKapat(); if (t.equals("Sayfalar")) panel(false); if (t.equals("Cetvel")) bas(t, true); }
+                for (String t : new String[]{"Sayfalar", "Şekil", "Bant", "Cetvel", "Seç", "Sticker", "Defter ayarları"}) {
+                    // Açık cetvelin kendi çubuğu menü sanılıp geri tuşuyla defterden çıkılmasın.
+                    bas(t, true); cek("secili-" + t); if (t.equals("Cetvel")) bas(t, true); else menuKapat(); if (t.equals("Sayfalar")) panel(false);
+                    if (!defterde()) { s.not("defterden-cikildi", t); kitapligaDon(); ac("Fizik"); bekle(1500); panel(false); ileri(); bekle(2500); }
+                }
                 s.cubukta("Ara"); bekle(600); cek("top-son");
             }
+            if (!defterde()) { s.not("defterden-cikildi", k); kitapligaDon(); ac("Fizik"); bekle(1500); panel(false); ileri(); bekle(2500); }
             katli(k, k.equals("top"));
             kapat();
         }
@@ -156,6 +162,32 @@ final class Vitrin extends Ortak {
         ayar("corner_style", "rounded");
         new Tasarim(s).tuvalAc(); bekle(2500); cek("tuval"); s.dok("tuval");
         bas("Kement", true); cek("tuval-kement"); katli("tuval", true); kitapligaDon();
+    }
+
+    /** Defterin içinden açılan bütün pencereler: araçlar, ayar sayfaları, yan panelin sekmeleri, arama. */
+    private void defterici2() {
+        ayar("desk_style", "plain");
+        botanik(); ileri(); bekle(3000);
+        for (String t : new String[]{"Tükenmez kalem", "Silgi", "Fosforlu kalem", "Bant", "Şekil", "Metin", "Not", "Sticker", "Ekle", "İşaret"}) {
+            for (int i = 0; i < 2 && !s.menuAcik(); i++) if (!bas(t, true)) break;
+            bekle(900); cek("arac-" + t); s.dok("arac-" + t); menuKapat();
+        }
+        new Araclar(s).sec("Kalem");
+        for (String t : new String[]{"", "Kâğıt", "Kenar boşluğu", "Sayfa görünümü", "Sayfa ekle"}) {
+            if (!bas("Defter ayarları", true)) break;
+            if (!t.isEmpty()) { dokun(t); bekle(900); }
+            cek("ayarlar-" + t); s.dok("ayarlar-" + t); menuKapat();
+        }
+        panel(true); bekle(1500);
+        for (String t : new String[]{"Yer imleri", "İçindekiler"}) { sekme(t); bekle(700); cek("panel-" + t); s.dok("panel-" + t); }
+        s.dokunAd("Bu sayfaya başlık ekle", 1500); bekle(1200); cek("baslik-penceresi"); s.geri(); bekle(900);
+        if (s.menuAcik()) menuKapat();
+        if (bas("Ara", true)) {
+            bekle(900); Surucu.Dugum y = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 3000);
+            if (y != null) { s.yaziGir(y, "a"); bekle(2500); }
+            cek("arama"); s.dok("arama"); s.dokunAd("Aramayı kapat", 1500); bekle(700);
+        }
+        panel(false); kapat();
     }
 
     // ---- kütüphane ----
@@ -242,7 +274,7 @@ final class Vitrin extends Ortak {
     }
 
     private void sekme(String ad) {
-        Surucu.Dugum x = s.bul(d -> d.r.top > 125 && d.r.left < 420 && Surucu.uyar(d, ad));
+        Surucu.Dugum x = s.bul(d -> d.r.top > 125 && d.r.left < 560 && Surucu.uyar(d, ad));
         if (x != null) { s.dokun(x.x(), x.y()); bekle(2500); }
     }
 
@@ -473,7 +505,7 @@ final class Vitrin extends Ortak {
         s.baslat(true); kitaplikBekle(15000);
         for (String m : new String[]{"linen", "oak", "walnut", "felt", "daylight", "leather"}) {
             ayar("desk_style", m); ac("Botanik"); bekle(3000); s.kaydir(h * .72f, w * .55f, h * .3f, w * .55f, 220); bekle(3500);
-            Surucu.Dugum a = s.cubukta("Defter ayarları"); if (a != null) { s.dokun(a.x(), a.y()); bekle(1500); dokun("Yükseklik"); menuKapat(); bekle(1500); }
+            Surucu.Dugum a = s.cubukta("Defter ayarları"); if (a != null) { s.dokun(a.x(), a.y()); bekle(1500); dokun(s.var("Boy") ? "Boy" : "Yükseklik"); menuKapat(); bekle(1500); }
             s.cubukta("Kalem"); bekle(900); cek("yatay-" + m); if (m.equals("linen")) s.dok("yatay-linen"); s.baslat(true); kitaplikBekle(15000);
         }
         s.sh("settings put system user_rotation 0"); bekle(3000);

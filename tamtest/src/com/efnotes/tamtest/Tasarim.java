@@ -186,7 +186,7 @@ final class Tasarim extends Ortak {
         defterAc(K);
         olc("defter-ayarlari", () -> ayarSayfasi(null));
         StringBuilder yok = new StringBuilder();
-        for (String a : new String[]{"Kâğıt", "Kenar boşluğu", "Sayfa görünümü", "Salt okunur", "Genişlik"}) if (!s.var(a)) yok.append(a).append("; ");
+        for (String a : new String[]{"Kâğıt", "Kenar boşluğu", "Sayfa görünümü", "Salt okunur", "Genişlik"}) if (!s.var(a) && !(a.equals("Genişlik") && s.var("En"))) yok.append(a).append("; ");
         de("defter-ayarlari", yok.length() == 0, "olmayan", yok.toString());
         // Kâğıt: bütün sayfalar, sonra yalnız bu sayfa.
         olc("kagit", () -> dokun("Kâğıt"));

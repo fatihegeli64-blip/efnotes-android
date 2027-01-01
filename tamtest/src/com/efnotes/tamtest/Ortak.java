@@ -169,7 +169,7 @@ class Ortak {
             long son = simdi() + 1500;
             while (simdi() < son) {
                 bekle(100);
-                if (s.bul(x -> x.r.top > h * .8f && (x.yazi.contains("sığdır") || x.yazi.matches("Genişlik|Yükseklik"))) != null) { bekle(500); return; }
+                if (s.bul(x -> x.r.top > h * .8f && (x.yazi.contains("sığdır") || x.yazi.matches("Genişlik|Yükseklik|En|Boy"))) != null) { bekle(500); return; }
             }
             // Yavaş emülatörde gösterge aranırken sönebiliyor. Az önce yakınlaştığı görülen sayfa çift dokunuşla değiştiyse
             // dönebileceği tek yer sığmış halidir; yakınlaşma görülmediyse emin olunamaz, yeniden denenir.
