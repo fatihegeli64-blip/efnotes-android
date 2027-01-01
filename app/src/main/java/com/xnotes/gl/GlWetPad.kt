@@ -99,6 +99,14 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
     private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var single = false
+
+    /**
+     * Efnotes: whether presents are swapped like any surface's, everything on them drawn again each time.
+     *
+     * An emulator has no config that can be single buffered, so there the pad never came up and nothing of it was
+     * ever tried. Asked for by hand with the log tag [REHEARSAL], and only where the real thing cannot be had.
+     */
+    private var posted = false
     private var contextGen = 0
     private var traced = 0
 
@@ -567,7 +575,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      * the blend leaves every pixel the ink already claimed alone.
      */
     private fun drawCover(capture: Bitmap, box: Rect) {
-        if (!single || surfaceW <= 0 || surfaceH <= 0) return
+        if (!single || posted || surfaceW <= 0 || surfaceH <= 0) return
         val painter = cover ?: return
         if (coverTex == 0) {
             val tex = IntArray(1)
@@ -596,7 +604,10 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         if (eglDisplay == EGL14.EGL_NO_DISPLAY) return fail("no display")
         val version = IntArray(2)
         if (!EGL14.eglInitialize(eglDisplay, version, 0, version, 1)) return fail("eglInitialize")
-        val config = chooseConfig() ?: return fail("no mutable-render-buffer config")
+        posted = false
+        val config = chooseConfig()
+            ?: (if (Log.isLoggable(REHEARSAL, Log.VERBOSE)) chooseConfig(mutable = false)?.also { posted = true } else null)
+            ?: return fail("no mutable-render-buffer config")
         eglConfig = config
         eglContext = EGL14.eglCreateContext(
             eglDisplay, config, EGL14.EGL_NO_CONTEXT,
@@ -642,13 +653,13 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      * The config the front buffer needs: a window that may be switched to single buffered, which
      * on this driver means no multisampling at any sample count.
      */
-    private fun chooseConfig(): EGLConfig? {
+    private fun chooseConfig(mutable: Boolean = true): EGLConfig? {
         for (stencil in booleanArrayOf(true, false)) {
             val attrs = ArrayList<Int>()
             attrs += listOf(EGL14.EGL_RENDERABLE_TYPE, MsaaConfigChooser.EGL_OPENGL_ES3_BIT)
             attrs += listOf(
                 EGL14.EGL_SURFACE_TYPE,
-                EGL14.EGL_WINDOW_BIT or FrontBufferProbe.MUTABLE_RENDER_BUFFER_BIT,
+                EGL14.EGL_WINDOW_BIT or (if (mutable) FrontBufferProbe.MUTABLE_RENDER_BUFFER_BIT else 0),
             )
             attrs += listOf(EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8)
             attrs += listOf(EGL14.EGL_ALPHA_SIZE, 8)
@@ -727,7 +738,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     private fun render() {
         dirty.set(false)
         if (!ready) return pulse.answered(ok = false)
-        if (!ink.draw(surfaceW, surfaceH, samples)) {
+        if (!ink.draw(surfaceW, surfaceH, samples, afresh = posted)) {
             if (traced < 4) {
                 traced++
                 Log.i(TAG, "wet pad drew nothing: surface ${surfaceW}x$surfaceH single=$single ${ink.why}")
@@ -738,7 +749,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         // The whole publish step: nothing is queued and nobody is waited on. Some devices only
         // composite this layer when another one queues a buffer, so the host keeps posting frames
         // under it while a stroke is live.
-        GLES30.glFlush()
+        publish()
         val check = unproven || presents % PROOF_EVERY == 0
         unproven = false
         pulse.answered(ok = !check || standing())
@@ -757,6 +768,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
                 GLES30.GL_OUT_OF_MEMORY, GL_CONTEXT_LOST -> return false
             }
         }
+        if (posted) return true
         val mode = IntArray(1)
         return EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL_RENDER_BUFFER, mode, 0) && mode[0] == EGL_SINGLE_BUFFER
     }
@@ -778,7 +790,12 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     private fun clearSurface() {
         if (!ready) return
         ink.clearSurface()
-        GLES30.glFlush()
+        publish()
+    }
+
+    /** What was drawn is on the glass: at once where the buffer is the one being shown. */
+    private fun publish() {
+        if (posted) EGL14.eglSwapBuffers(eglDisplay, eglSurface) else GLES30.glFlush()
     }
 
     /**
@@ -791,6 +808,12 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      */
     private fun enterSingleBuffer() {
         if (eglSurface == EGL14.EGL_NO_SURFACE || single) return
+        if (posted) {
+            EGL14.eglSwapInterval(eglDisplay, 0)
+            single = true
+            Log.i(TAG, "wet pad rehearses without a front buffer")
+            return
+        }
         if (!EGL14.eglSurfaceAttrib(eglDisplay, eglSurface, EGL_RENDER_BUFFER, EGL_SINGLE_BUFFER)) {
             return fail("eglSurfaceAttrib single buffer: ${EGL14.eglGetError()}")
         }
@@ -818,7 +841,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      */
     private fun setAutoRefresh(on: Boolean) {
         if (eglSurface == EGL14.EGL_NO_SURFACE || !single) return
-        EGL14.eglSurfaceAttrib(eglDisplay, eglSurface, EGL_FRONT_BUFFER_AUTO_REFRESH, if (on) 1 else 0)
+        if (!posted) EGL14.eglSurfaceAttrib(eglDisplay, eglSurface, EGL_FRONT_BUFFER_AUTO_REFRESH, if (on) 1 else 0)
         frontBuffered = on
     }
 
@@ -868,6 +891,9 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
 
     companion object {
         private const val TAG = "xnotes.gl"
+
+        /** `setprop log.tag.xnotes.pad VERBOSE`: see [posted]. */
+        private const val REHEARSAL = "xnotes.pad"
 
         /** EGL constants for the mutable render buffer, none of which EGL14 declares. */
         const val EGL_RENDER_BUFFER = 0x3086

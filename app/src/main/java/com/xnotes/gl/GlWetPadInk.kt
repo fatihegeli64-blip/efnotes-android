@@ -293,9 +293,10 @@ class GlWetPadInk {
      * Paint one present into the bound front buffer, and say whether anything was written.
      *
      * [samples] is what the canvas got for its own surface, so live ink is antialiased to the same
-     * standard as the ink it will become.
+     * standard as the ink it will become. [afresh] draws everything again on a cleared surface, for one
+     * that is swapped rather than shown as it is drawn.
      */
-    fun draw(surfaceW: Int, surfaceH: Int, samples: Int): Boolean {
+    fun draw(surfaceW: Int, surfaceH: Int, samples: Int, afresh: Boolean = false): Boolean {
         failed = false
         val s = session ?: run { why = "no session"; return false }
         failed = true
@@ -310,6 +311,10 @@ class GlWetPadInk {
         }
 
         drain(s)
+        if (afresh) {
+            damage.union(strokeBox)
+            clearSurface()
+        }
         damage.clampTo(s.clip.left, s.clip.top, s.clip.right, s.clip.bottom)
         if (damage.isEmpty) {
             why = "no damage, runs=${runPieces.size} tail=${tailPieces.size}"
