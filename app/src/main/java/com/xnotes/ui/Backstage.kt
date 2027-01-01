@@ -5,7 +5,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -69,6 +68,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.key
@@ -114,12 +114,15 @@ import com.xnotes.settings.FolderPlacement
 import com.xnotes.settings.GroupBy
 import com.xnotes.settings.TileSize
 import com.xnotes.ui.glass.MenuHost
+import com.xnotes.ui.glass.keepsake
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Pace
 import com.xnotes.ui.theme.Palette
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.paler
 import com.xnotes.ui.theme.picture
+import com.xnotes.ui.theme.rememberComing
 import com.xnotes.ui.theme.shelfLayers
 import com.xnotes.ui.theme.toComposeColor
 import java.time.Instant
@@ -360,16 +363,23 @@ private fun BackstageContent(
             calls, createMode, { createMode = it }, link,
         )
         // Trash is a page of its own in the library's place, which stays as it is under it.
-        if (trash) Box(Modifier.fillMaxSize().efnotesDesk(palette).solid().padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp)) {
-            CompositionLocalProvider(LocalOnDesk provides true) { TrashPane(editor, { drawerOpen = true }) { selectView(BackstageView.HOME) } }
+        val bin = rememberComing(trash, Pace.PAGE, standing = true)
+        if (trash || bin.there) Box(Modifier.fillMaxSize().graphicsLayer { alpha = bin.seen }.efnotesDesk(palette).then(if (trash) Modifier.solid() else Modifier).keepsake(!trash)) {
+            if (trash) CompositionLocalProvider(LocalOnDesk provides true) {
+                Box(Modifier.fillMaxSize().graphicsLayer { translationX = BESIDE.toPx() * (1f - bin.along) }.padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp)) {
+                    TrashPane(editor, { drawerOpen = true }) { selectView(BackstageView.HOME) }
+                }
+            }
         }
         LibraryWindows(editor, view, selectView, onImportCodeTheme, onImportFont, onBackup, calls.pickRoot)
-        if (drawerOpen) {
+        val drawer = rememberComing(drawerOpen, Pace.PANEL)
+        if (drawerOpen || drawer.there) {
             Box(
-                Modifier.fillMaxSize().background(palette.materialColors.scrim.toComposeColor().copy(alpha = 0.26f))
-                    .clickable(remember { MutableInteractionSource() }, null) { dismissDrawer() },
+                // On its way out it leaves the library to the finger.
+                Modifier.fillMaxSize().darkens(drawer)
+                    .then(if (!drawerOpen) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null) { dismissDrawer() }),
             )
-            LibrarySidebar(Modifier.padding(SIDEBAR_IN), nav, dismissDrawer)
+            Box(Modifier.padding(SIDEBAR_IN).slidesIn(drawer, SIDEBAR_IN).keepsake(!drawerOpen)) { if (drawerOpen) LibrarySidebar(Modifier, nav, dismissDrawer) }
         }
     }
 }
@@ -1255,12 +1265,12 @@ private fun ExplorerSection(
                             val late = lifted ?: return@awaitEachGesture
                             val folder = under(folderSpots)?.let { s -> (filesNow.value + pinnedNow.value).firstOrNull { it.isDir && it.documentUri == s.key } } ?: return@awaitEachGesture
                             late.consume()
-                            if (held == null) host.onLongClick(folder)
+                            if (held?.up != true) host.onLongClick(folder)
                             return@awaitEachGesture
                         }
                         val hit = (filesNow.value + pinnedNow.value + timeline?.files.orEmpty()).firstOrNull { it.documentUri == spot.key }?.takeIf { !it.cloud }
                         lifted?.consume()
-                        if (hit == null || held != null) {
+                        if (hit == null || held?.up == true) {
                             if (lifted == null) do {
                                 val e = awaitPointerEvent(PointerEventPass.Initial)
                                 e.changes.forEach { it.consume() }
@@ -1336,7 +1346,7 @@ private fun ExplorerSection(
                 )
             })
             val gridTop: (LazyGridScope.() -> Unit)? = shelfBlock?.let { c -> { item(key = "shelves", span = { GridItemSpan(maxLineSpan) }, contentType = "shelves") { c() } } }
-            key(page.id) { when {
+            Turning(page, page.id, ::shelfTurn, Modifier.fillMaxSize()) { page -> when {
                 page.empty != null && !page.shelves -> Column(Modifier.fillMaxSize()) {
                     Spacer(Modifier.height(EXPLORER_HEADER))
                     chipRow()
@@ -1501,7 +1511,7 @@ private fun ExplorerSection(
                 }
             }
         }
-        held?.let { h -> HoldLayer(body, h, over = dropTargetUri != null, onDismiss = { if (held === h) held = null }) }
+        held?.let { h -> HoldLayer(body, h, over = dropTargetUri != null, onDismiss = { h.up = false }, onGone = { if (held === h) held = null }) }
     }
 
     // A multi-file pick gets no name prompt: it imports straight into the folder on screen, one file
@@ -1854,6 +1864,12 @@ private class ShelfPage(
 ) {
     /** Whether it can be drawn again from this alone. */
     val still: Boolean get() = layout != ExplorerLayout.TIMELINE && layout != ExplorerLayout.COLUMNS
+}
+
+/** The turn from one place of the library to another: to a side as its tabs stand, and into a folder as on to a tab further on. */
+private fun shelfTurn(from: ShelfPage, to: ShelfPage): Turn {
+    fun tab(p: ShelfPage) = when { p.chain != null || p.id == "columns" -> 0; p.id.endsWith(LibraryShelf.FAVOURITES.name) -> 1; p.id.endsWith(LibraryShelf.FOLDERS.name) -> 2; else -> 3 }
+    return aside(tab(from), tab(to)).takeIf { it != Turn.NONE } ?: aside(from.chain?.size ?: 0, to.chain?.size ?: 0)
 }
 
 /** What an empty explorer body says under its [icon], with [more] of it, or the [place] that says it in its own way. */

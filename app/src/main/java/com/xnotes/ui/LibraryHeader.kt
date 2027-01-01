@@ -39,8 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -108,12 +111,12 @@ internal fun LibraryBar(start: @Composable () -> Unit, end: @Composable RowScope
     }
 }
 
-/** A white capsule afloat over the files, holding what stands in it side by side. */
+/** A white capsule afloat over the files, holding what stands in it side by side, over what [under] draws. */
 @Composable
-internal fun FloatPill(modifier: Modifier = Modifier, height: Dp = 44.dp, pad: Dp = 0.dp, content: @Composable RowScope.() -> Unit) {
+internal fun FloatPill(modifier: Modifier = Modifier, height: Dp = 44.dp, pad: Dp = 0.dp, under: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val shape = if (height > 46.dp) MaterialTheme.shapes.large else MaterialTheme.shapes.medium
     Row(
-        modifier.height(height).softLift(shape).clip(shape).background(LocalPalette.current.plate.toComposeColor()).solid().padding(horizontal = pad),
+        modifier.height(height).softLift(shape).clip(shape).background(LocalPalette.current.plate.toComposeColor()).solid().padding(horizontal = pad).then(under),
         verticalAlignment = Alignment.CenterVertically, content = content,
     )
 }
@@ -141,11 +144,19 @@ internal fun PillWord(text: String, enabled: Boolean = true, danger: Boolean = f
 internal fun LibraryTabs(at: LibraryTab?, modifier: Modifier = Modifier, wide: Boolean = false, onPick: (LibraryTab) -> Unit) {
     val palette = LocalPalette.current
     val inner = MaterialTheme.shapes.medium.nested(4.dp, LocalDensity.current)
-    FloatPill(modifier.selectableGroup(), pad = 4.dp) {
+    val chosen = palette.fill.toComposeColor()
+    val pill = remember { Slide() }
+    pill.to(at?.ordinal ?: -1, moves = true)
+    FloatPill(modifier.selectableGroup(), pad = 4.dp, under = with(pill) {
+        Modifier.mark { whole ->
+            val high = 36.dp.toPx()
+            translate(top = (whole.height - high) / 2f) { drawOutline(inner.createOutline(Size(whole.width, high), layoutDirection, this), chosen) }
+        }
+    }) {
         LibraryTab.entries.forEach { tab ->
             val on = tab == at
             Box(
-                (if (wide) Modifier.weight(1f) else Modifier).height(36.dp).clip(inner).background(if (on) palette.fill.toComposeColor() else Color.Transparent)
+                (if (wide) Modifier.weight(1f) else Modifier).then(with(pill) { Modifier.spot(tab.ordinal) }).height(36.dp).clip(inner)
                     .selectable(on, role = Role.Tab) { onPick(tab) }.padding(horizontal = 15.dp),
                 contentAlignment = Alignment.Center,
             ) { PanelText(stringResource(tab.label), size = 15f, weight = if (on) FontWeight.SemiBold else FontWeight.Medium) }

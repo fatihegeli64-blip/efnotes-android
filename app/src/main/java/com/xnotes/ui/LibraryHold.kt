@@ -66,9 +66,13 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.ExplorerLayout
+import com.xnotes.ui.glass.keepsake
+import com.xnotes.ui.glass.menuRoot
 import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.theme.Coming
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
+import com.xnotes.ui.theme.Pace
 import com.xnotes.ui.theme.plate
 import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
@@ -92,11 +96,16 @@ internal class Held(entry: BrowseEntry, val frame: Rect?, val covers: Boolean, v
     /** Whether its menu has turned to the ways of sharing. */
     var sharing by mutableStateOf(false)
 
+    /** Up until its menu is left; then it settles back. */
+    var up by mutableStateOf(true)
+
     /** The finger's way since it took hold. */
     var shift by mutableStateOf(Offset.Zero)
     /** The folder it goes into, once let go over one. */
     var into by mutableStateOf<Rect?>(null)
-    val lift = Animatable(1f)
+    val lift = Animatable(0f)
+    /** Its menu's way out of it and back. */
+    val coming = Coming()
     val carry = Animatable(0f)
     val sink = Animatable(0f)
 
@@ -165,15 +174,33 @@ internal fun Modifier.overWindow(width: Int, height: Int): Modifier = layout { m
     }
 }
 
-/** Draws [held] over the library: the dim, the cover off its shelf (or the pile being carried), and its menu. */
+/**
+ * Draws [held] over the library: the dim, the cover off its shelf (or the pile being carried), and its menu. Left
+ * ([onDismiss]), it settles back with the library free to be touched, and is [onGone] once it has.
+ */
 @Composable
-internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: () -> Unit) {
+internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: () -> Unit, onGone: () -> Unit) {
     val window = windowSize()
     val density = LocalDensity.current
     val carrying = held.carried.isNotEmpty()
-    LaunchedEffect(held, carrying) { if (carrying) held.carry.animateTo(1f, Motion.medium(out = true)) }
+    LaunchedEffect(held, held.up, carrying) {
+        when {
+            carrying -> { held.lift.snapTo(1f); held.carry.animateTo(1f, Motion.medium(out = true)) }
+            held.up -> coroutineScope {
+                launch { held.lift.animateTo(1f, Motion.spring(Pace.MENU.into)) }
+                if (held.menu) launch { held.coming.move(true, Pace.MENU) }
+            }
+            else -> {
+                coroutineScope {
+                    launch { held.lift.animateTo(0f, Motion.leave(Pace.MENU.off)) }
+                    launch { held.coming.move(false, Pace.MENU) }
+                }
+                onGone()
+            }
+        }
+    }
     val menu = held.menu && !carrying
-    BackHandler(enabled = menu, onBack = onDismiss)
+    BackHandler(enabled = menu && held.up, onBack = onDismiss)
     val hole = with(density) { 12.dp.toPx() }
     Box(Modifier.overWindow(window.width, window.height)) {
         if (menu) Box(
@@ -185,14 +212,16 @@ internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: ()
                         addRect(Rect(Offset.Zero, size))
                         if (row != null) { addRoundRect(RoundRect(row, CornerRadius(hole))); fillType = PathFillType.EvenOdd }
                     }
-                    drawPath(veil, Color.Black.copy(alpha = 0.3f))
+                    drawPath(veil, Color.Black.copy(alpha = 0.3f * held.lift.value.coerceIn(0f, 1f)))
                 }
-                .pointerInput(held) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false).consume()
-                        onDismiss()
-                    }
-                },
+                .then(
+                    if (!held.up) Modifier else Modifier.pointerInput(held) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false).consume()
+                            onDismiss()
+                        }
+                    },
+                ),
         )
         val cover = if (held.covers) held.frame else if (!carrying) null else with(density) {
             // A row has no cover of its own to carry, so a small one comes up under the finger.
@@ -220,7 +249,9 @@ private fun LiftedCover(b: ExplorerBody, held: Held, over: Boolean, frame: Rect)
                 val lift = held.lift.value
                 val carry = held.carry.value
                 val sink = held.sink.value
-                val still = 1f + (LIFTED - 1f) * lift
+                // It was given a little under the finger when it came up; going back it ends as it stands on its shelf.
+                val low = if (held.up) PRESSED else 1f
+                val still = low + (LIFTED - low) * lift
                 val away = 0.80f - 0.14f * near.value
                 val s = (still + (away - still) * carry) * (1f - 0.8f * sink)
                 scaleX = s
@@ -270,7 +301,9 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
         if (f == null || f.width > windowW * 0.6f) (windowW - width) / 2f
         else holdMenuX(f.left, f.right, width, with(density) { HOLD_GAP.toPx() }, edge, windowW)
     }
-    Column(
+    var root by remember(held) { mutableStateOf(TransformOrigin.Center) }
+    val near = with(density) { 48.dp.toPx() }
+    Box(
         Modifier
             .layout { measurable, constraints ->
                 val p = measurable.measure(Constraints(minWidth = width.roundToInt(), maxWidth = width.roundToInt(), maxHeight = (windowH - 2 * edge).roundToInt().coerceAtLeast(0)))
@@ -282,18 +315,16 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
                     f.bottom + edge + p.height <= windowH - edge -> f.bottom + edge
                     else -> f.top - edge - p.height
                 }
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    p.place(x.roundToInt(), top.coerceIn(edge, (windowH - edge - p.height).coerceAtLeast(edge)).roundToInt())
-                }
+                val y = top.coerceIn(edge, (windowH - edge - p.height).coerceAtLeast(edge)).roundToInt()
+                if (f != null && p.width > 0 && p.height > 0) root = menuRoot(f, x.roundToInt(), y, p.width, p.height, near)
+                layout(constraints.maxWidth, constraints.maxHeight) { p.place(x.roundToInt(), y) }
             }
-            .floats(shape)
-            .clip(shape)
+            .arrives(held.coming, shape, 16.dp, small = 0.55f) { root }
             .background(palette.plate.toComposeColor())
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 8.dp),
+            .then(if (!held.up) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+            .keepsake(!held.up),
     ) {
-        EntryMenu(b, held, onDismiss)
+        if (held.up) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { EntryMenu(b, held, onDismiss) }
     }
 }
 
