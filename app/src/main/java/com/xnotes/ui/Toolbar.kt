@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.height
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -68,8 +69,11 @@ import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.platform.ImageDecoder
 import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.icons.BarGlyphs
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.barChosen
+import com.xnotes.ui.theme.barTile
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -323,6 +327,7 @@ internal fun ToolbarIcon(
     shortcut: String? = null,
     tool: Tool? = null,
     label: String? = null,
+    spoken: String? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -334,15 +339,15 @@ internal fun ToolbarIcon(
     }
     val shown = label ?: tool?.let { TOOL_SHORT_LABEL[it] }?.let { stringResource(it) }
     if (shown != null) {
-        LabeledToolButton(icon, contentDescription, shown, active, enabled, hint, shortcut, onClick)
+        LabeledToolButton(icon, contentDescription, shown, active, enabled, hint, shortcut, spoken, onClick)
         return
     }
     val tint = when {
         !enabled -> palette.disabled.toComposeColor()
-        active -> palette.selectionForeground.toComposeColor()
-        else -> palette.textDim.toComposeColor()
+        active -> palette.barChosen.toComposeColor()
+        else -> palette.text.toComposeColor()
     }
-    val circle = palette.selectionBackground.toComposeColor()
+    val circle = palette.barTile.toComposeColor()
     val bead = glassHere()
     // No ripple: the circle is the feedback, and a white flash over it reads as a glitch.
     val interaction = remember { MutableInteractionSource() }
@@ -362,7 +367,7 @@ internal fun ToolbarIcon(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(bar.icon).graphicsLayer { scaleX = press; scaleY = press })
+                BarGlyph(icon, contentDescription, active, tint, circle, bar.icon, Modifier.graphicsLayer { scaleX = press; scaleY = press })
             }
         }
     }
@@ -376,52 +381,67 @@ internal fun penTurn(edge: ToolbarPosition): Float = when (edge) {
     ToolbarPosition.RIGHT -> -90f
 }
 
-/** The air between two pens, half of it either side: a finger's room, for a pen itself is only half as wide as one. */
-private val PEN_GAP = 10.dp
+/** An icon as the bar draws it: a light line, and filled in once its button is [active], the gaps in it in the colour of the [tile] behind. */
+@Composable
+internal fun BarGlyph(icon: ImageVector, contentDescription: String?, active: Boolean, tint: Color, tile: Color, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    if (!active) {
+        Icon(BarGlyphs.rest(icon), contentDescription, modifier.size(size), tint)
+        return
+    }
+    val chosen = BarGlyphs.chosen(icon)
+    Box(modifier.size(size)) {
+        Icon(chosen.body, contentDescription, Modifier.size(size), tint)
+        chosen.cut?.let { Icon(it, null, Modifier.size(size), tile) }
+    }
+}
+
+/** The air between two pens, half of it either side. */
+private val PEN_GAP = 4.dp
+
+/** A pen [long], lying across a bar [across] on [edge] with its tip toward the page, [back] short of the bar's side there. */
+@Composable
+internal fun PenPicture(pen: PenImage, long: androidx.compose.ui.unit.Dp, across: androidx.compose.ui.unit.Dp, back: androidx.compose.ui.unit.Dp, edge: ToolbarPosition, contentDescription: String?, modifier: Modifier = Modifier) {
+    Box(modifier.openToPage(edge), contentAlignment = Alignment.Center) {
+        Image(
+            androidx.compose.ui.res.painterResource(pen.res),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.FillBounds,
+            // Longer than the bar is across, it sits centred over it, then slides along its own length.
+            modifier = Modifier
+                .requiredSize(long * (pen.w.toFloat() / pen.h), long)
+                .graphicsLayer {
+                    rotationZ = penTurn(edge)
+                    val out = ((across - long) / 2 - back).toPx()
+                    when (edge) {
+                        ToolbarPosition.TOP -> translationY = out
+                        ToolbarPosition.BOTTOM -> translationY = -out
+                        ToolbarPosition.LEFT -> translationX = out
+                        ToolbarPosition.RIGHT -> translationX = -out
+                    }
+                },
+        )
+    }
+}
 
 /**
  * Efnotes pen: the picture lies across the bar with its tip toward the page, its back hidden past
- * the bar's own edge; the armed pen stands further out so more of it shows. Each pen takes only its own
- * width, so the gaps are even.
+ * the bar's own edge; the armed pen stands out over the page. Each pen takes only its own width, so
+ * the gaps are even, but never less than a fingertip finds.
  */
 @Composable
 private fun PenPictureButton(pen: PenImage, contentDescription: String, active: Boolean, hint: String?, shortcut: String?, onClick: () -> Unit) {
     val bar = LocalBar.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    // Efnotes: pens lie long like the web app's, more of the barrel showing past the bar's edge.
-    val h = bar.button * 1.9f
-    val w = h * (pen.w.toFloat() / pen.h)
-    // How far the tip stays short of the page's side of the bar.
-    val back = if (active) 0.5.dp else 0.5.dp + bar.button * 0.2f
+    val slot = maxOf(bar.pen * (pen.w.toFloat() / pen.h) + PEN_GAP, bar.thickness * 0.41f)
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
-        Box(
+        PenPicture(
+            pen, bar.pen, bar.thickness, bar.penBack(active) - if (pressed) 3.dp else 0.dp, bar.edge, contentDescription,
             Modifier
-                .then(if (bar.vertical) Modifier.size(bar.thickness, w + PEN_GAP) else Modifier.size(w + PEN_GAP, bar.thickness))
-                .clipToBounds()
+                .then(if (bar.vertical) Modifier.size(bar.thickness, slot) else Modifier.size(slot, bar.thickness))
                 .semantics { selected = active }
                 .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                androidx.compose.ui.res.painterResource(pen.res),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.FillBounds,
-                // Longer than the bar is across, it sits centred over it, then slides along its own length.
-                modifier = Modifier
-                    .requiredSize(w, h)
-                    .graphicsLayer {
-                        rotationZ = penTurn(bar.edge)
-                        val out = ((bar.thickness - h) / 2 - back + if (pressed) 3.dp else 0.dp).toPx()
-                        when (bar.edge) {
-                            ToolbarPosition.TOP -> translationY = out
-                            ToolbarPosition.BOTTOM -> translationY = -out
-                            ToolbarPosition.LEFT -> translationX = out
-                            ToolbarPosition.RIGHT -> translationX = -out
-                        }
-                    },
-            )
-        }
+        )
     }
 }
 
@@ -430,47 +450,52 @@ private const val RAIL_FONT_SCALE = 1.1f
 
 /**
  * Efnotes: a button with its name under the icon (Sticker, Ekle, Metin, Şekil), so the things you
- * put on a page read at a glance. Armed or open, a soft rounded tile sits behind it: as wide as the
- * name along the top or bottom, and all alike down a side rail.
+ * put on a page read at a glance. Armed or open, its icon is filled in and a pale tile sits behind it:
+ * as wide as the name along the top or bottom, and all alike down a side rail. [spoken] names it in
+ * full where the word written is a shorter one.
  */
 @Composable
-private fun LabeledToolButton(icon: ImageVector, contentDescription: String, label: String, active: Boolean, enabled: Boolean, hint: String?, shortcut: String?, onClick: () -> Unit) {
+private fun LabeledToolButton(icon: ImageVector, contentDescription: String, label: String, active: Boolean, enabled: Boolean, hint: String?, shortcut: String?, spoken: String?, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val bar = LocalBar.current
     val tint = when {
         !enabled -> palette.disabled.toComposeColor()
-        active -> palette.selectionForeground.toComposeColor()
+        active -> palette.barChosen.toComposeColor()
         else -> palette.text.toComposeColor()
     }
-    val tile = palette.selectionBackground.toComposeColor()
+    val tile = palette.barTile.toComposeColor()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press = if (pressed) 0.9f else 1f
     val fontScale = LocalDensity.current.fontScale
     val fit = if (bar.vertical && fontScale > RAIL_FONT_SCALE) RAIL_FONT_SCALE / fontScale else 1f
+    val round = MaterialTheme.shapes.large
     Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
         Box(
             Modifier
                 // A rail has less length to spend than a bar has, so its buttons sit a little closer.
-                .then(if (bar.vertical) Modifier.size(bar.thickness - 6.dp, bar.button - 2.dp) else Modifier.height(bar.button).widthIn(min = bar.button))
+                .then(if (bar.vertical) Modifier.size(bar.thickness - 10.dp, bar.button - 2.dp) else Modifier.height(bar.thickness).widthIn(min = bar.button - 2.dp))
                 .marked(active)
+                .then(if (spoken != null) Modifier.semantics { this.contentDescription = spoken } else Modifier)
                 .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 Modifier
-                    .then(if (bar.vertical) Modifier.fillMaxWidth() else Modifier)
+                    .then(if (bar.vertical) Modifier.fillMaxSize() else Modifier.height(bar.thickness - 12.dp).widthIn(min = bar.button - 2.dp))
                     .graphicsLayer { scaleX = press; scaleY = press }
-                    .drawBehind { if (active) drawRoundRect(tile, cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())) }
-                    .padding(horizontal = if (bar.vertical) 1.dp else 6.dp, vertical = 2.dp),
+                    .drawBehind { if (active) drawOutline(round.createOutline(size, layoutDirection, this), tile) }
+                    .padding(horizontal = if (bar.vertical) 0.dp else 4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (bar.vertical) 1.dp else 3.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(bar.icon * 0.82f))
+                BarGlyph(icon, null, active, tint, tile, bar.icon)
                 Text(
                     label,
                     color = tint,
                     fontSize = ((bar.label.value - 2f) * fit).sp,
-                    lineHeight = ((bar.label.value - 1f) * fit).sp,
+                    lineHeight = (bar.label.value * fit).sp,
+                    fontWeight = FontWeight.Medium,
                     letterSpacing = if (bar.vertical) 0.sp else TextUnit.Unspecified,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -1,10 +1,12 @@
 package com.xnotes.ui
 
+import androidx.compose.ui.unit.dp
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.settings.ToolbarSize
 import com.xnotes.ui.icons.XnotesIcons
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -41,6 +43,17 @@ class ToolbarEdgeTest {
         for (size in ToolbarSize.entries) {
             val bar = barMetrics(size)
             for (edge in ToolbarPosition.entries) assertEquals(bar.thickness, bar.copy(edge = edge).thickness)
+        }
+    }
+
+    /** A pen's back end never shows: even the armed one, standing out over the page, reaches past the bar's own edge. */
+    @Test
+    fun aPenReachesPastBothSidesItShould() {
+        for (size in ToolbarSize.entries) {
+            val bar = barMetrics(size)
+            assertTrue("the armed tip stands out over the page", bar.penBack(true).value < 0f)
+            assertTrue("a resting tip stays on the bar", bar.penBack(false).value > 0f)
+            for (armed in listOf(true, false)) assertTrue("$size $armed", bar.pen - (bar.thickness - bar.penBack(armed)) > 3.dp)
         }
     }
 }

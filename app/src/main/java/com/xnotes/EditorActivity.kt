@@ -1716,7 +1716,7 @@ private fun SplitHost(editor: Editor, actions: PaneActions) {
                 reading = reading || com.xnotes.ui.toolbarAway(editor),
                 onPlace = editor::placeToolbar,
                 modifier = Modifier.padding(top = FOCUS_LINE),
-                collapsedPill = if (editor.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill { editor.tray.barCollapsed = false } }) else null,
+                collapsedPill = if (editor.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill(if (active.canvasOpen) active.infinite.tool else active.tool) { editor.tray.barCollapsed = false } }) else null,
             )
             val under = editor.active
             com.xnotes.ui.glass.GlassMenuLayer(sharedMenus, writes = { !under.canvasOpen && under.pressWrites(com.xnotes.ui.glass.Press.pen) }) { at ->
@@ -1846,7 +1846,7 @@ private fun EditorPane(
                 val canvas = editor.infinite
                 // The canvas is drawn by OpenGL, which glass cannot see through, so its chrome stays solid.
                 CompositionLocalProvider(com.xnotes.ui.glass.LocalGlassLook provides com.xnotes.ui.glass.GlassLook()) {
-                ToolbarAround(bar, onCover = canvas::setToolbarCover, onPlace = app::placeToolbar, seat = seat, hidden = barAway, collapsedPill = if (app.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill { app.tray.barCollapsed = false } }) else null) { floatingBar ->
+                ToolbarAround(bar, onCover = canvas::setToolbarCover, onPlace = app::placeToolbar, seat = seat, hidden = barAway, collapsedPill = if (app.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill(canvas.tool) { app.tray.barCollapsed = false } }) else null) { floatingBar ->
                     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
                         AndroidView(
                             factory = { detached(canvas.surfaces) },
@@ -1897,7 +1897,7 @@ private fun EditorPane(
                     com.xnotes.ui.glass.LocalGlassBackdrop provides backdrop.takeIf { glassShown },
                     com.xnotes.ui.glass.LocalGlassMenus provides glassMenus,
                 ) {
-                ToolbarAround(bar, onCover = editor::setToolbarCover, onPlace = app::placeToolbar, strip = strip, reading = editor.readOnly, islands = islands, seat = seat, hidden = barAway, collapsedPill = if (app.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill { app.tray.barCollapsed = false } }) else null) { floatingBar ->
+                ToolbarAround(bar, onCover = editor::setToolbarCover, onPlace = app::placeToolbar, strip = strip, reading = editor.readOnly, islands = islands, seat = seat, hidden = barAway, collapsedPill = if (app.tray.barCollapsed) ({ com.xnotes.ui.CollapsedBarPill(editor.tool) { app.tray.barCollapsed = false } }) else null) { floatingBar ->
                     val panel: @Composable (Modifier) -> Unit = { m ->
                         com.xnotes.ui.SidePanel(
                             editor,

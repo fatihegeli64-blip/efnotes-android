@@ -12,6 +12,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.xnotes.core.tools.Tool
+import com.xnotes.core.tools.ToolbarItem
+import com.xnotes.ui.theme.barChosen
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
@@ -89,6 +104,15 @@ internal data class BarMetrics(
     /** Across the bar: one button with a little air either side. */
     // Efnotes: taller across, so the pens lie long and the names under the icons have room, on every edge alike.
     val thickness: Dp get() = button + 20.dp
+
+    /** How long a pen's picture is: more than the bar is across, its back end hidden past the bar's own edge. */
+    val pen: Dp get() = thickness * 1.625f
+
+    /** How far the armed pen's tip stands out over the page. */
+    val reach: Dp get() = thickness * 0.11f
+
+    /** How far short of the page's side of the bar a pen's tip lies. */
+    fun penBack(armed: Boolean): Dp = if (armed) -reach else thickness * 0.14f
 }
 
 /** The edge across from this one, which a bar on this edge faces. */
@@ -109,9 +133,9 @@ internal fun chevronTo(edge: ToolbarPosition): androidx.compose.ui.graphics.vect
 }
 
 internal fun barMetrics(size: ToolbarSize): BarMetrics = when (size) {
-    ToolbarSize.COMPACT -> BarMetrics(36.dp, 30.dp, 20.dp, 24.dp, 22.dp, 11.sp)
-    ToolbarSize.REGULAR -> BarMetrics(42.dp, 34.dp, 22.dp, 28.dp, 26.dp, 12.sp)
-    ToolbarSize.COMFORTABLE -> BarMetrics(50.dp, 40.dp, 26.dp, 34.dp, 30.dp, 13.sp)
+    ToolbarSize.COMPACT -> BarMetrics(38.dp, 32.dp, 20.dp, 24.dp, 26.dp, 12.sp)
+    ToolbarSize.REGULAR -> BarMetrics(44.dp, 36.dp, 22.dp, 28.dp, 30.dp, 13.sp)
+    ToolbarSize.COMFORTABLE -> BarMetrics(50.dp, 40.dp, 26.dp, 34.dp, 34.dp, 14.sp)
 }
 
 internal val LocalBar = staticCompositionLocalOf { barMetrics(ToolbarSize.REGULAR) }
@@ -124,7 +148,8 @@ private val FLOAT_MARGIN = 8.dp
 
 /** How far the pill of a folded bar sits in from its edge, and what it and its air take there. */
 private val PILL_MARGIN = 10.dp
-private val PILL_DEPTH = PILL_MARGIN + 36.dp
+private val PILL_ACROSS = 40.dp
+private val PILL_DEPTH = PILL_MARGIN + PILL_ACROSS
 
 /** What a floating bar covers of the canvas, for overlays that must stay out from under it. */
 internal val LocalToolbarCover = compositionLocalOf { PaddingValues(0.dp) }
@@ -250,20 +275,37 @@ internal fun ColumnScope.ToolbarAround(
     }
 }
 
-/** Efnotes: the pill a folded bar leaves behind; a tap unfolds the bar. */
+/** Efnotes: the pill a folded bar leaves behind, holding the [tool] in hand; a tap unfolds the bar. */
 @Composable
-internal fun CollapsedBarPill(onExpand: () -> Unit) {
+internal fun CollapsedBarPill(tool: Tool, onExpand: () -> Unit) {
     val palette = LocalPalette.current
     val edge = LocalToolbarLook.current.position
-    Box(
-        Modifier.barPill()
-            .clickable(onClick = onExpand)
-            .then(if (edge.vertical) Modifier.padding(horizontal = 8.dp, vertical = 24.dp) else Modifier.padding(horizontal = 24.dp, vertical = 8.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.material3.Icon(chevronTo(edge.opposite), androidx.compose.ui.res.stringResource(com.xnotes.R.string.show_toolbar), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
+    val held: @Composable () -> Unit = {
+        val pen = PEN_IMAGES[tool]
+        if (pen != null) {
+            PenPicture(pen, PILL_PEN, PILL_ACROSS, PILL_PEN_BACK, edge, null, if (edge.vertical) Modifier.size(PILL_ACROSS, PILL_PEN_ROOM) else Modifier.size(PILL_PEN_ROOM, PILL_ACROSS))
+        } else {
+            ToolbarItem.fromId(tool.id)?.glyph?.let { BarGlyph(it, null, true, palette.barChosen.toComposeColor(), palette.panel.toComposeColor(), 20.dp) }
+        }
+    }
+    val unfold: @Composable () -> Unit = {
+        androidx.compose.material3.Icon(
+            com.xnotes.ui.icons.BarGlyphs.rest(chevronTo(edge.opposite)), androidx.compose.ui.res.stringResource(com.xnotes.R.string.show_toolbar),
+            tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp),
+        )
+    }
+    val pill = Modifier.barPill().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onExpand)
+    if (edge.vertical) {
+        Column(pill.width(PILL_ACROSS).padding(vertical = 14.dp), Arrangement.spacedBy(9.dp), Alignment.CenterHorizontally) { held(); unfold() }
+    } else {
+        Row(pill.height(PILL_ACROSS).padding(horizontal = 14.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { held(); unfold() }
     }
 }
+
+/** The pen in a folded bar's pill: how long it is drawn, how far its tip stays in, and its room along the pill. */
+private val PILL_PEN = 104.dp
+private val PILL_PEN_BACK = 7.dp
+private val PILL_PEN_ROOM = 24.dp
 
 /**
  * The one bar a side-by-side split shares, drawn by the window along its edge across both panes:
@@ -427,14 +469,89 @@ private fun BoxScope.ToolbarLandingMark(move: ToolbarMove, size: ToolbarSize, st
     Box(Modifier.align(edgeOf(landing.position)).padding(bottom = strip).then(frame).background(accent.copy(alpha = 0.22f), shape).border(2.dp, accent, shape))
 }
 
-/** The lifted pill a floating toolbar is drawn as, and the format bar that floats with it. */
+/** A bar's corners: rounder than a window's, in step with the corners chosen in Preferences, and a capsule once it is thin. */
 @Composable
-internal fun Modifier.barPill(): Modifier {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.large
-    if (com.xnotes.ui.glass.glassHere()) return glass(shape).clip(shape)
-    return shadow(6.dp, shape).clip(shape).background(palette.panel.toComposeColor()).border(1.dp, palette.border.toComposeColor(), shape)
+internal fun barShape(): RoundedCornerShape {
+    val window = MaterialTheme.shapes.large.topStart.toPx(Size.Unspecified, LocalDensity.current)
+    return remember(window) { RoundedCornerShape(window * 1.625f) }
 }
+
+/**
+ * The lifted pill a floating toolbar is drawn as, and the smaller bars that float with it. A bar on
+ * the edge [pens] lets the tips of its pens stand out over the page; any other keeps to its shape.
+ */
+@Composable
+internal fun Modifier.barPill(pens: ToolbarPosition? = null): Modifier {
+    val palette = LocalPalette.current
+    val shape = barShape()
+    val kept = if (pens == null) Modifier.clip(shape) else Modifier.keptIn(shape, pens)
+    if (com.xnotes.ui.glass.glassHere()) return glass(shape).then(kept)
+    val line = if (palette.isDark) palette.border.toComposeColor() else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.08f)
+    val shade = androidx.compose.ui.graphics.Color.Black.copy(alpha = if (palette.isDark) 1f else 0.7f)
+    return shadow(BAR_LIFT, shape, clip = false, ambientColor = shade, spotColor = shade)
+        .background(palette.panel.toComposeColor(), shape)
+        // Under what the bar holds, so it does not cross a pen standing out over the page.
+        .drawWithCache {
+            val edge = shape.createOutline(size, layoutDirection, this)
+            onDrawBehind { drawOutline(edge, line, style = Stroke(1.dp.toPx())) }
+        }
+        .then(kept)
+}
+
+private val BAR_LIFT = 10.dp
+
+/** Keeps what is drawn inside [shape], but for the pens of a bar on the edge [pens], which may stand out on the page's side, clear of the corners. */
+private fun Modifier.keptIn(shape: RoundedCornerShape, pens: ToolbarPosition): Modifier = drawWithCache {
+    val corner = minOf(shape.topStart.toPx(size, this), size.minDimension / 2)
+    val out = PEN_ROOM.toPx()
+    val room = Path().apply {
+        addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+        // Begun well inside the bar, so no seam is left along its edge.
+        when (pens) {
+            ToolbarPosition.TOP -> addRect(Rect(corner, size.height - corner, size.width - corner, size.height + out))
+            ToolbarPosition.BOTTOM -> addRect(Rect(corner, -out, size.width - corner, corner))
+            ToolbarPosition.LEFT -> addRect(Rect(size.width - corner, corner, size.width + out, size.height - corner))
+            ToolbarPosition.RIGHT -> addRect(Rect(-out, corner, corner, size.height - corner))
+        }
+    }
+    onDrawWithContent { clipPath(room) { this@onDrawWithContent.drawContent() } }
+}
+
+/** Room past the bar for the tip of a pen, with a little over for one being pressed. */
+private val PEN_ROOM = 14.dp
+
+/** Draws only what is over this box, and past it on the page's side of a bar on [edge], where a pen's tip may stand out. */
+internal fun Modifier.openToPage(edge: ToolbarPosition): Modifier = drawWithContent {
+    val out = PEN_ROOM.toPx()
+    clipRect(
+        left = if (edge == ToolbarPosition.RIGHT) -out else 0f,
+        top = if (edge == ToolbarPosition.BOTTOM) -out else 0f,
+        right = size.width + if (edge == ToolbarPosition.LEFT) out else 0f,
+        bottom = size.height + if (edge == ToolbarPosition.TOP) out else 0f,
+    ) { this@drawWithContent.drawContent() }
+}
+
+/** The ends of a bar too long for its edge melt into its [ground], so it shows that more of it follows; one that is all there has none. */
+private fun Modifier.meltsAtEnds(run: ScrollState, vertical: Boolean, ground: androidx.compose.ui.graphics.Color): Modifier = drawWithCache {
+    val deep = MELT.toPx()
+    val long = if (vertical) size.height else size.width
+    val clear = ground.copy(alpha = 0f)
+    fun melt(from: Float, to: Float) =
+        if (vertical) Brush.verticalGradient(0.2f to ground, 1f to clear, startY = from, endY = to)
+        else Brush.horizontalGradient(0.2f to ground, 1f to clear, startX = from, endX = to)
+    val head = melt(0f, deep)
+    val tail = melt(long, long - deep)
+    val band = if (vertical) Size(size.width, deep) else Size(deep, size.height)
+    val end = if (vertical) Offset(0f, long - deep) else Offset(long - deep, 0f)
+    onDrawWithContent {
+        drawContent()
+        // Read while drawing: a scroll repaints the two ends and composes nothing.
+        if (run.value > 0) drawRect(head, Offset.Zero, band)
+        if (run.value < run.maxValue) drawRect(tail, end, band)
+    }
+}
+
+private val MELT = 22.dp
 
 /** Light docks white strips beside white pages, so a hairline on the strip's [side] facing them keeps the two apart. */
 @Composable
@@ -501,6 +618,12 @@ private fun Modifier.carriesToolbar(move: ToolbarMove, look: ToolbarLook, thickn
         }
 }
 
+/** How far a menu opens from the bar it came out of. */
+private val MENU_GAP = 9.dp
+
+/** The air before a bar's first tool and after its last, in from its round ends. */
+private val BAR_ENDS = 6.dp
+
 /**
  * The strip both toolbars are laid out in: a row along the top or bottom, a column down either
  * side. [content] runs along it, centred while it is short and scrolling once it runs long, and
@@ -518,7 +641,7 @@ internal fun ToolbarFrame(
     val inner = look.position.opposite
     val glassy = com.xnotes.ui.glass.glassHere()
     val surface = when {
-        look.floating -> Modifier.barPill()
+        look.floating -> Modifier.barPill(pens = look.position)
         glassy -> Modifier.glass(RectangleShape, sides = GlassSides.only(inner), lifted = false)
         else -> Modifier.background(palette.panel.toComposeColor()).dockedEdge(inner)
     }
@@ -528,8 +651,9 @@ internal fun ToolbarFrame(
         else -> Modifier.fillMaxWidth()
     }
     // Material places a menu below its anchor; shifting it one bar across and one button up puts it
-    // beside the rail, and on a right rail material mirrors it to the left side on its own.
-    val menuOffset = if (bar.vertical) DpOffset(bar.thickness + 4.dp, -bar.button) else DpOffset.Zero
+    // beside the rail, and on a right rail material mirrors it to the left side on its own. Either way it
+    // opens clear of the armed pen's tip.
+    val menuOffset = if (bar.vertical) DpOffset(bar.thickness + MENU_GAP, -bar.button) else DpOffset(0.dp, MENU_GAP)
     val tipSide = when (look.position) {
         ToolbarPosition.TOP -> TipSide.BELOW
         ToolbarPosition.BOTTOM -> TipSide.ABOVE
@@ -543,7 +667,10 @@ internal fun ToolbarFrame(
     var tools by remember { mutableIntStateOf(0) }
     var pinned by remember { mutableIntStateOf(0) }
     if (move != null) SideEffect { move.hug = (tools + pinned).toFloat() }
-    CompositionLocalProvider(LocalBar provides bar, LocalMenuOffset provides menuOffset, LocalTipSide provides tipSide, com.xnotes.ui.glass.LocalMenuMark provides MaterialTheme.shapes.small) {
+    val run = rememberScrollState()
+    // Glass has no colour of its own to melt into.
+    val melts = if (glassy) Modifier else Modifier.meltsAtEnds(run, bar.vertical, palette.panel.toComposeColor())
+    CompositionLocalProvider(LocalBar provides bar, LocalMenuOffset provides menuOffset, LocalTipSide provides tipSide) {
         if (bar.vertical) {
             Column(
                 stretch.width(bar.thickness).then(carry).then(surface),
@@ -552,9 +679,10 @@ internal fun ToolbarFrame(
                 Column(
                     Modifier
                         .weight(1f, fill = !look.floating)
-                        .verticalScroll(rememberScrollState())
+                        .then(melts)
+                        .verticalScroll(run)
                         .onSizeChanged { tools = it.height }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = BAR_ENDS),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { content() }
@@ -568,9 +696,10 @@ internal fun ToolbarFrame(
                 Row(
                     Modifier
                         .weight(1f, fill = !look.floating)
-                        .horizontalScroll(rememberScrollState())
+                        .then(melts)
+                        .horizontalScroll(run)
                         .onSizeChanged { tools = it.width }
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = BAR_ENDS),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) { content() }

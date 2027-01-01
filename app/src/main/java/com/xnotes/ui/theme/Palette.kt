@@ -181,6 +181,12 @@ private val GRAPHITE_DARK = Rgba(0x26, 0x28, 0x2e)
 /** Efnotes: a calm light grey the desk is laid in, with only a breath of the theme colour. */
 private val PAPER_GREY = Rgba(0xea, 0xeb, 0xee)
 
+/** The tile behind a bar's chosen button: a breath of the accent over the bar's own ground, solid so an icon's gaps can take it. */
+val Palette.barTile: Rgba get() = panel.mixTo(accent, if (isDark) 0.2 else 0.12)
+
+/** What is drawn on [barTile]: the accent, a little deeper in light so a small name still reads on the tile. */
+val Palette.barChosen: Rgba get() = if (isDark) accent else accent.mixTo(BLACK, 0.13)
+
 /** Efnotes: the book's hard cover, a deep graphite with a hint of the theme colour (calm, like cloth board). */
 val Palette.bookCover: Rgba get() = accent.mixTo(if (isDark) GRAPHITE_DARK else GRAPHITE, if (isDark) 0.78 else 0.8)
 

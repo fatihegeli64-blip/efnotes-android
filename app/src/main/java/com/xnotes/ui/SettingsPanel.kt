@@ -113,13 +113,8 @@ internal fun SettingsButton(name: String, open: Boolean, onOpen: (Boolean) -> Un
     // Pinned, the panel lets the page be used and only the gear or Back closes it.
     BackHandler(enabled = open && pinned) { onOpen(false) }
     Box {
-        // Written under its icon where there is room for it: a rail is too narrow for more than the one word.
-        val label = when {
-            !labelled -> null
-            LocalBar.current.vertical -> stringResource(R.string.toolbar_settings_chip)
-            else -> name
-        }
-        ToolbarIcon(XnotesIcons.settings, name, active = open, label = label) { onOpen(!open) }
+        // One word under its icon, like the rest of the bar; it is still spoken in full.
+        ToolbarIcon(XnotesIcons.sliders, name, active = open, label = if (labelled) stringResource(R.string.toolbar_settings_chip) else null, spoken = name) { onOpen(!open) }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { if (!pinned) onOpen(false) },
