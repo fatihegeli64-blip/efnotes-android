@@ -33,7 +33,7 @@ final class Vitrin extends Ortak {
     }
 
     /** Ekranın kendi boyunda, az sıkıştırılmış resmi. */
-    private void cek(String ad) {
+    void cek(String ad) {
         Bitmap b = s.tamResim();
         for (int i = 0; i < 5 && b == null; i++) { bekle(900); b = s.tamResim(); }
         if (b == null) { s.not("resim-yok", ad); return; }
@@ -45,7 +45,7 @@ final class Vitrin extends Ortak {
 
     private boolean dokun(String ad) { boolean v = s.dokunAd(ad, 2500); bekle(700); return v; }
 
-    private boolean pencerede(String ad) {
+    boolean pencerede(String ad) {
         if (s.bekle(ad, 6000) == null) { s.not("bulunamadi", ad); return false; }
         bekle(600);
         Surucu.Dugum e = s.sonuncu(ad);
@@ -53,11 +53,11 @@ final class Vitrin extends Ortak {
         return true;
     }
 
-    private void menuKapat() { for (int i = 0; i < 5 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); } }
+    void menuKapat() { for (int i = 0; i < 5 && s.menuAcik() && defterde(); i++) { s.geri(); bekle(500); } }
 
-    private void ayar(Object... kv) { ayarYaz(kv); s.baslat(true); kitaplikBekle(15000); bekle(900); s.durul(3000); }
+    void ayar(Object... kv) { ayarYaz(kv); s.baslat(true); kitaplikBekle(15000); bekle(900); s.durul(3000); }
 
-    private void kur() {
+    void kur() {
         hazirla("Orman", "Kitaplar", "Fizik", "Tarifler", "Astronomi", "Müzik", "Gezi", "Botanik");
         s.sh("am force-stop " + Surucu.PKT);
         String st = "/data/user/0/" + Surucu.PKT + "/files/stamps";

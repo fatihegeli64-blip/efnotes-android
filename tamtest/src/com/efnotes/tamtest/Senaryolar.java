@@ -64,6 +64,7 @@ final class Senaryolar {
             case "deneme": deneme(s); break;
             case "denetim": new Denetim(s).kos(a.getString("bolum", ""), a); break;
             case "vitrin": new Vitrin(s).kos(a.getString("bolum", "hepsi")); break;
+            case "tur": new Tur(s).kos(a.getString("bolum", "hepsi")); break;
             case "dev": new Denetim(s).kos("dev", a); break;
             default: throw new IllegalArgumentException("Bilinmeyen senaryo: " + is);
         }

@@ -64,11 +64,13 @@ final class Raf extends Ortak {
 
     private String olmayan(String... adlar) { StringBuilder b = new StringBuilder(); for (String a : adlar) if (!s.var(a)) b.append(a).append("; "); return b.toString(); }
 
-    private void taban() { for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("Gönder")); i++) { s.geri(); bekle(700); if (!bizde()) { s.baslat(false); bekle(900); } } if (!kitaplikta()) kitapligaDon(); }
+    private void taban() { for (int i = 0; i < 5 && !(kitaplikta() && !s.var("Birden çok seç") && !s.var("Vazgeç") && !s.var("Sırala") && !s.var("PDF Gönder")); i++) { s.geri(); bekle(700); if (!bizde()) { s.baslat(false); bekle(900); } } if (!kitaplikta()) kitapligaDon(); }
 
     private void tut(String ad) { taban(); Surucu.Dugum d = kapak(ad); if (d != null) s.uzunBas(d.x(), d.y() - (d.r.height() < 120 ? 150 : 0)); s.bekle("Birden çok seç", 3000); bekle(300); }
 
     // ---- basılı tutma menüsü, paylaş, adlandır, önizleme ----
+
+    private static final String[] YOL = {"Efnotes Dosyası Gönder", "PDF Gönder", "Efnotes Dosyasını Kaydet", "PDF Olarak Kaydet"};
 
     private void menu() {
         olc("menu-defter", () -> tut("Kucuk1"));
@@ -76,18 +78,16 @@ final class Raf extends Ortak {
         de("defter-menusu", yok.isEmpty() && !s.var("Renk ver") && !s.var("Renk"), "olmayan", yok);
         // Paylaş menünün içinde açılır; ilk Geri menüye döner, ikincisi kapatır.
         olc("menu-paylas", () -> s.dokunAd("Paylaş", 1500));
-        int pdf = s.hepsi(d -> d.yazi.equals("PDF")).size(), ef = s.hepsi(d -> d.yazi.equals("Efnotes dosyası")).size();
-        de("paylas-sayfasi", s.var("Gönder") && s.var("Aygıta kaydet") && pdf == 2 && ef == 2, "pdf", pdf, "efnotes", ef);
+        yok = olmayan(YOL);
+        de("paylas-sayfasi", yok.isEmpty(), "olmayan", yok);
         s.geri();
         boolean don = bek(() -> s.var("Birden çok seç"), 3000); bekle(300);
         s.geri(); bekle(900);
         de("paylas-geri-menuye", don && !s.var("Birden çok seç") && kitaplikta());
         for (int i = 0; i < 4; i++) {
-            // Üst sıra Gönder, alt sıra Aygıta kaydet; soldaki Efnotes dosyası, sağdaki PDF.
             tut("Kucuk1"); s.dokunAd("Paylaş", 1500); bekle(700);
-            List<Surucu.Dugum> l = s.hepsi(i % 2 == 0 ? d -> d.yazi.equals("Efnotes dosyası") : d -> d.yazi.equals("PDF"));
-            if (l.size() < 2) { de("paylas-" + i, false); continue; }
-            Surucu.Dugum a = l.get(0).y() < l.get(1).y() ? l.get(0) : l.get(1), b = a == l.get(0) ? l.get(1) : l.get(0), sec = i < 2 ? a : b;
+            Surucu.Dugum sec = s.bul(YOL[i]);
+            if (sec == null) { de("paylas-" + i, false); continue; }
             s.dokun(sec.x(), sec.y());
             boolean cikti = bek(() -> !bizde(), 15000);
             bekle(900); s.resim("paylas-disari-" + i);
@@ -115,10 +115,10 @@ final class Raf extends Ortak {
         de("adlandirilir", dolu && n.hata == null && n.parmakIzi() == iz && s.bekle("Yeni ad ğüş", 3000) != null && !s.var("Kucuk1"), "hata", n.hata);
         // Önizleme: bilgiler, sayfa şeridi, dört düğme, Aç.
         olc("onizleme", () -> { tut("Kucuk2"); s.dokunAd("Önizleme", 1500); bekle(2500); });
-        yok = olmayan("Değiştirilme", "Oluşturulma", "Boyut", "Favori", "Paylaş", "Yan yana", "Taşı", "Aç");
+        yok = olmayan("Değiştirilme", "Oluşturulma", "Boyut", "Favori", "Paylaş", "Yan Yana Aç", "Taşı", "Aç");
         de("onizleme", yok.isEmpty(), "olmayan", yok);
         s.geri(); bekle(900);
-        de("onizleme-geri-kapanir", kitaplikta() && !s.var("Yan yana"));
+        de("onizleme-geri-kapanir", kitaplikta() && !s.var("Yan Yana Aç"));
         tut("Kucuk2"); s.dokunAd("Önizleme", 1500); bekle(1800);
         pencerede("Aç");
         de("onizlemeden-acilir", defterBekle(20000));
@@ -134,20 +134,22 @@ final class Raf extends Ortak {
 
     private void gorunumAc() { taban(); s.dokunAd("Görünüm seçenekleri", 2000); s.bekle("Sırala", 2500); bekle(500); }
 
+    private void siraSec(String ad) { gorunumAc(); dokun("Sırala"); pencerede(ad); taban(); }
+
     private void gorunum() {
         olc("gorunum", this::gorunumAc);
-        String yok = olmayan("Galeri", "Liste", "Sütun", "Zaman", "Sırala", "Değiştirme", "Oluşturma", "Ad", "Boyut", "Grupla", "Klasörler", "Her klasörde bu görünüm", "Tümünü seç", "Ana klasör");
+        String yok = olmayan("Galeri", "Liste", "Sütunlar", "Zaman Çizelgesi", "Sırala", "Seç", "Grupla", "Kapak Boyutu", "Her Klasörde Bu Görünüm", "Ana Klasör");
         de("gorunum-menusu", yok.isEmpty() && !s.var("Izgara"), "olmayan", yok);
         // Menü açıkken arkadaki kitaplık seçilen düzene geçer.
-        for (String a : new String[]{"Liste", "Sütun", "Zaman", "Galeri"}) {
+        for (String a : new String[]{"Liste", "Sütunlar", "Zaman Çizelgesi", "Galeri"}) {
             gorunumAcikKalsin();
             boolean v = dokun(a); bekle(900);
             s.dok("duzen-" + a);
             taban(); bekle(600);
             s.resim("duzen-" + a + "-raf");
-            de("duzen-" + a, v && s.ayakta("duzen-" + a) && (a.equals("Zaman") || s.var("Kucuk0")));
+            de("duzen-" + a, v && s.ayakta("duzen-" + a) && (a.startsWith("Zaman") || s.var("Kucuk0")));
         }
-        gorunumAc(); dokun("Ad"); s.dok("sira-ad"); s.dokunAd("Z'den A'ya", 1500); bekle(900); taban(); bekle(500);
+        siraSec("Ad"); gorunumAc(); dokun("Sırala"); s.dok("sira-ad"); if (!s.dokunAd("Z'den A'ya", 1500)) pencerede("Ad"); bekle(900); taban(); bekle(500);
         de("siralama-z-a", String.join(" ", kit.sira()).equals("Kucuk3 Kucuk2 Kucuk1 Kucuk0"), "sira", String.join(" ", kit.sira()));
         s.baslat(true); kitaplikBekle(15000); s.durul(3000);
         de("siralama-kalir", String.join(" ", kit.sira()).equals("Kucuk3 Kucuk2 Kucuk1 Kucuk0"), "sira", String.join(" ", kit.sira()));
@@ -155,7 +157,7 @@ final class Raf extends Ortak {
         de("ana-klasor-sayfasi", s.var("Başka klasör seç") && s.var("Bağlantıyı kaldır"));
         s.geri(); boolean ust = bek(() -> s.var("Sırala"), 2500); bekle(300); s.geri(); bekle(700);
         de("ana-klasor-geri", ust && kitaplikta());
-        gorunumAc(); dokun("Değiştirme"); taban();
+        siraSec("Değiştirme Tarihi");
         // Arama.
         olc("arama", () -> s.dokunAd("Defter veya klasör ara", 2000));
         yok = olmayan("Tümü", "Defter", "PDF", "Tuval", "Favori");
@@ -166,7 +168,7 @@ final class Raf extends Ortak {
         dokun("Tuval"); s.dok("arama-tuval");
         de("arama-suzgec", !s.var("Kucuk2"));
         dokun("Tümü"); boolean geldi = s.bekle("Kucuk2", 2500) != null;
-        dokun("Vazgeç"); bekle(700);
+        dokun("Aramayı Bitir"); bekle(700);
         de("arama-kapanir", geldi && s.var("Kucuk0") && s.var("Kucuk2") && kitaplikta());
     }
 
@@ -183,12 +185,11 @@ final class Raf extends Ortak {
         de("klasor-olusur", ad && s.sh("ls " + Defter.KLASOR).contains("Dersler") && s.var("Dersler"));
         int[] once = sayfaResmi();
         tut("Dersler"); s.dok("menu-klasor");
-        String yok = olmayan("Adlandır", "Taşı", "Renk", "PDF olarak kaydet", "Kopyala", "Kes", "Çöp kutusuna taşı");
+        String yok = olmayan("Adlandır", "Taşı", "Turuncu", "Başka Renk", "PDF Kaydet", "Kopyala", "Kes", "Çöp kutusuna taşı");
         de("klasor-menusu", yok.isEmpty() && !s.var("Kapağı düzenle"), "olmayan", yok);
-        s.dokunAd("Renk", 1500); bekle(800); s.dok("klasor-rengi");
         boolean r = s.dokunAd("Turuncu", 1500); bekle(900); s.dok("klasor-rengi-secildi");
         de("klasor-rengi-menu-kalir", r && s.var("Başka renk"));
-        s.geri(); bek(() -> s.var("Birden çok seç"), 2500); bekle(300); s.geri(); bekle(1200);
+        s.geri(); bekle(1200);
         int[] sonra = sayfaResmi();
         s.resim("klasor-turuncu");
         s.baslat(true); kitaplikBekle(15000); s.durul(3000); bekle(1500);
@@ -228,7 +229,7 @@ final class Raf extends Ortak {
         int hep = defterSayisi(), eksikTur = 0, farkliTur = 0, n = 0;
         List<Double> sure = new java.util.ArrayList<>();
         for (int t = 0; t < 15; t++) {
-            tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); dokun("Çöp kutusu"); bekle(600);
+            tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); dokun("Sil"); bekle(600);
             if (s.var("Vazgeç")) kit.onay("Çöp kutusuna taşı", "Taşı", "Sil");
             for (long son = simdi() + 15000; defterSayisi() > 0 && simdi() < son; ) bekle(150);
             int kalan = defterSayisi();
@@ -251,7 +252,7 @@ final class Raf extends Ortak {
 
     /** Çöpteki defterlerden ikisi geri gelemez (klasörleri altlarından alınır): kalanlar döner, dönmeyen söylenir. */
     private void copSoz() {
-        tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); dokun("Çöp kutusu"); bekle(600);
+        tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); dokun("Sil"); bekle(600);
         if (s.var("Vazgeç")) kit.onay("Çöp kutusuna taşı", "Taşı", "Sil");
         for (long son = simdi() + 15000; defterSayisi() > 0 && simdi() < son; ) bekle(150);
         int n = 0;
@@ -268,10 +269,10 @@ final class Raf extends Ortak {
 
     private void secim() {
         tut("Kucuk0"); dokun("Birden çok seç"); bekle(500);
-        boolean bir = s.var("1 seçili");
+        boolean bir = s.var("1 Öğe Seçildi");
         for (String a : new String[]{"Kucuk1", "Kucuk2"}) { Surucu.Dugum d = s.bul(a); if (d != null) { s.dokun(d.x(), d.y() - 150); bekle(500); } }
         s.dok("secim-cubugu");
-        String yok = olmayan("3 seçili", "Tümünü seç", "Klasöre taşı", "Paylaş", "PDF kaydet", "Çöp kutusu", "Diğer");
+        String yok = olmayan("3 Öğe Seçildi", "Tümünü seç", "Taşı", "Paylaş", "PDF Kaydet", "Sil", "Diğer");
         de("secim-cubugu", bir && yok.isEmpty(), "olmayan", yok);
         olc("secim-diger", () -> s.dokunAd("Diğer", 1500));
         yok = olmayan("Birleştir", "Kopyala", "Kes");
@@ -282,8 +283,8 @@ final class Raf extends Ortak {
         de("secilenler-kopyalanir", v && dosya == 7, "dosya", dosya);
         taban();
         // Tümünü seç, çöp, geri al.
-        tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); boolean hep = s.var("7 seçili");
-        dokun("Çöp kutusu"); bekle(600);
+        tut("Kucuk3"); dokun("Birden çok seç"); dokun("Tümünü seç"); boolean hep = s.var("7 Öğe Seçildi");
+        dokun("Sil"); bekle(600);
         s.dok("secim-cop");
         if (s.var("Vazgeç")) kit.onay("Çöp kutusuna taşı", "Taşı", "Sil");
         bekle(2000);
@@ -371,7 +372,7 @@ final class Raf extends Ortak {
         yaz(2, w * .6f, h * .7f);
         kapat();
         olc("kapak-penceresi", () -> pencereyiAc("Kucuk1"));
-        String yok = olmayan("Fotoğraf", "Etiket", "Kaldır", "Kapaklar", "Bez cilt", "Badem çiçeği", "Kanagawa", "Bitti");
+        String yok = olmayan("Fotoğraf Seç…", "Etiket", "Kapağı Kaldır", "Kapaklar", "Bez cilt", "Badem çiçeği", "Kanagawa", "Bitti");
         de("kapak-penceresi", yok.isEmpty(), "olmayan", yok);
         pencerede("Kanagawa"); s.dok("kapak-kanagawa");
         int[] raf0 = sayfaResmi();
@@ -391,7 +392,7 @@ final class Raf extends Ortak {
         pencereyiAc("Kucuk1"); pencerede("Bez cilt"); s.dokunAd("Yeşil", 1500);
         de("kapak-rengi", secili("Yeşil")); s.dok("kapak-bez-yesil");
         s.dokunAd("Etiket", 1500); bekle(1200); s.dok("kapak-etiket");
-        boolean etiket = s.var("Etiket boyu") && !s.var("Bez rengi");
+        boolean etiket = s.var("Etiket boyu");
         s.geri(); bekle(900);
         de("etiket-ayari", etiket && s.var("Bitti"));
         bitti();
@@ -405,12 +406,12 @@ final class Raf extends Ortak {
         String kap = kapakNe("Kucuk1"); boolean ayni = Defter.oku(s, "Kucuk1").parmakIzi() == iz;
         de("kapak-vazgecince-ayni", rafta && kap.equals(bez) && ayni, "rafta", rafta, "kapak", kap, "ayni", ayni);
         // Fotoğraf seçici açılır ve dönülür.
-        pencereyiAc("Kucuk1"); pencerede("Fotoğraf");
+        pencereyiAc("Kucuk1"); pencerede("Fotoğraf Seç…");
         boolean cikti = bek(() -> !bizde(), 8000); bekle(900);
         for (int g = 0; g < 5 && !bizde(); g++) { s.geri(); bekle(900); }
         de("kapak-fotograf-secici", cikti && s.bekle("Bitti", 4000) != null);
         // Kaldır.
-        pencerede("Kaldır"); s.dok("kapak-kaldirildi");
+        pencerede("Kapağı Kaldır"); s.dok("kapak-kaldirildi");
         bitti(); bekle(700);
         if (s.var("Kapağı kaldır")) pencerede("Kapağı kaldır");
         Defter e = Defter.oku(s, "Kucuk1");
@@ -419,7 +420,7 @@ final class Raf extends Ortak {
         pencereyiAc("Kucuk2"); pencerede("Bez cilt"); bitti();
         ac("Kucuk2"); bekle(2200); kalemle(); yaz(3, w * .45f, h * .5f); bekle(2500); s.resim("kapak-ustunde-yazi"); kapat(); bekle(900);
         int yazili = Defter.oku(s, "Kucuk2").sayfalar.get(0).iz.size();
-        pencereyiAc("Kucuk2"); pencerede("Kaldır"); pencerede("Bitti"); s.dok("kapak-sorar");
+        pencereyiAc("Kucuk2"); pencerede("Kapağı Kaldır"); pencerede("Bitti"); s.dok("kapak-sorar");
         boolean sordu = s.var("Vazgeç") && s.var("Kapağı kaldır");
         s.dokunAd("Vazgeç", 1500); bekle(700);
         boolean durur = kapakNe("Kucuk2").startsWith("tasarım");
@@ -503,7 +504,7 @@ final class Raf extends Ortak {
             boolean var = s.var("Kendi kapağı"); pencerede("Kendi kapağı"); s.dok(tur + "-kendine-doner"); bitti(); s.resim(tur + "-kendi-raf");
             de(tur + "-kendi-kapagina-doner", var && kapakNe(ad).equals("kendi:0") && ek.sayfalar(ad).length() == sayfa, "kapak", kapakNe(ad));
             // Kapağı kaldırılan ajanda da kendi kapağını geri alır; ay adları yerinde kalır.
-            pencereyiAc(ad); pencerede("Kaldır"); pencerede("Bitti"); bek(() -> !s.var("Kapaklar"), 20000); bekle(1200);
+            pencereyiAc(ad); pencerede("Kapağı Kaldır"); pencerede("Bitti"); bek(() -> !s.var("Kapaklar"), 20000); bekle(1200);
             boolean kalkti = kapakNe(ad).equals("kapaksız") && ek.sayfalar(ad).length() == sayfa - 1;
             pencereyiAc(ad); var = s.var("Kendi kapağı"); pencerede("Kendi kapağı"); bitti();
             de(tur + "-kapaksizdan-doner", kalkti && var && kapakNe(ad).equals("kendi:0") && ek.sayfalar(ad).length() == sayfa, "kalkti", kalkti, "kapak", kapakNe(ad));

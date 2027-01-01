@@ -255,12 +255,19 @@ final class Surucu {
         // Telefonda çubuğun yazıları da 100'ün altına iner: çubuğun içindekiler sayılmaz.
         Rect cb = null;
         for (Dugum d : l) if (d.kayar && d.r.top < 60 && d.r.width() > en / 2 && d.r.height() < 200 && d.r.height() > 40) cb = d.r;
-        for (Dugum d : l) if (d.r.top > 100 && (cb == null || d.r.bottom > cb.bottom) && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+|Genişlik|Yükseklik"))) return true;
+        // Yan kenardaki çubuğun yazıları da menü değildir.
+        Rect yan = null;
+        for (Dugum d : l) if (d.kayar && d.r.width() < 260 && d.r.height() > boy / 2 && (d.r.left < 60 || d.r.right > en - 60)) yan = d.r;
+        for (Dugum d : l) if (d.r.top > 100 && (cb == null || d.r.bottom > cb.bottom) && (yan == null || !yan.contains(d.r)) && d.r.top < boy * .93f && (d.sinif.endsWith("SeekBar") || !d.yazi.isEmpty() && !d.yazi.matches("[%0-9 /]+|Genişlik|Yükseklik"))) return true;
         return false;
     }
 
     /** Aynı adı taşıyanların en üstte çizileni: menü satırı, altında kalan düğmeden sonra gelir. */
-    Dugum sonuncu(String ad) { Dugum b = null; for (Dugum d : ekran()) if (uyar(d, ad)) b = d; return b; }
+    Dugum sonuncu(String ad) {
+        Dugum b = null, y = null;
+        for (Dugum d : ekran()) { if (uyar(d, ad)) b = d; if (YENI.containsKey(ad) && uyar(d, YENI.get(ad))) y = d; }
+        return b != null ? b : y;
+    }
 
     /** Çubuğun kendisi: üstte yatay kayan şerit. */
     Dugum cubuk() { return bul(d -> d.kayar && d.r.width() > en / 2 && d.r.height() < 200 && d.r.height() > 40); }
@@ -336,7 +343,18 @@ final class Surucu {
     private static boolean uyarTam(Dugum d, String ad) { return esit(d.yazi, ad) || esit(d.ad, ad); }
 
     /** Adlar yalnız harf büyüklüğüyle ayrılırsa aynıdır: "Sayfa ekle" ile "Sayfa Ekle". */
-    private static boolean esit(String a, String b) { return a.equals(b) || a.length() == b.length() && a.toLowerCase(TR).equals(b.toLowerCase(TR)); }
+    private static boolean esit(String a, String b) { return a.equals(b) || Math.abs(a.length() - b.length()) < 2 && duz(a).equals(duz(b)); }
+
+    /** Büyük harf, kıvrık kesme işareti ve sondaki üç nokta sayılmaz: "PDF içe aktar" ile "PDF İçe Aktar…" aynı satırdır. */
+    private static String duz(String a) { return (a.endsWith("…") ? a.substring(0, a.length() - 1) : a).replace('’', '\'').toLowerCase(TR); }
+
+    /** Yenilenen ekranlarda adı değişen satırlar: senaryolar eski adla çağırır, o adla bir şey yoksa yenisi aranır. */
+    static final java.util.Map<String, String> YENI = new java.util.HashMap<>();
+    static {
+        String[] k = {"Yeni klasör", "Klasör", "Yeni defter", "Defter", "Yeni tuval", "Tuval", "Birden çok seç", "Seç", "Adlandır", "Yeniden Adlandır", "Buraya taşı", "Taşı", "Hoş geldin!", "Hoş Geldin", "Çöp kutusu boş.", "Çöp Kutusu Boş",
+            "Çöp kutusunu boşalt", "Boşalt", "Görünüm ve araçlar", "Araç Çubuğu", "Kitaplık", "Kütüphane", "Henüz favorin yok", "Favori Yok", "Henüz klasörün yok", "Klasör Yok", "Sütun", "Sütunlar", "Zaman", "Zaman Çizelgesi", "Özelleştir", "Renk ve Çizgi", "Kaydet (6)", "Kaydet"};
+        for (int i = 0; i < k.length; i += 2) YENI.put(k[i], k[i + 1]);
+    }
 
     private static final java.util.Locale TR = new java.util.Locale("tr");
 
@@ -348,6 +366,8 @@ final class Surucu {
 
     static Dugum bul(List<Dugum> l, String ad) {
         for (Dugum d : l) if (uyar(d, ad) && d.r.width() > 0) return d;
+        String yeni = YENI.get(ad);
+        if (yeni != null) for (Dugum d : l) if (uyar(d, yeni) && d.r.width() > 0) return d;
         for (Dugum d : l) if (uyarGevsek(d, ad) && d.r.width() > 0) return d;
         return null;
     }

@@ -30,7 +30,8 @@ final class Araclar extends Ortak {
 
     Surucu.Dugum arac(String ad) { return s.cubukta(ad); }
 
-    float cx(int i) { return w * .1f + (i % 5) * 80; }
+    /** Kırk hücre dolunca baştan başlar, ama biraz kayarak: aynı yerdeki eş çizgi dosyada yeni sayılmaz. */
+    float cx(int i) { return w * .1f + (i % 5) * 80 + i / 40 * 7; }
 
     float cy(int i) { return h * .43f + (i / 5 % 8) * 62; }
 
@@ -128,7 +129,8 @@ final class Araclar extends Ortak {
             Surucu.Dugum t = arac("Kalem");
             s.dokun(t.x(), t.y());
             for (int j = 0; j < 40 && !menuAcik(); j++) bekle(60);
-            s.dokun(t.x() + 60 + i * 58, 215);
+            Surucu.Dugum renk = s.bul(s.ekran(), new String[]{"Mavi", "Kırmızı", "Yeşil"}[i]);
+            if (renk != null) s.dokun(renk.x(), renk.y()); else s.dokun(t.x() + 60 + i * 58, 215);
             bekle(600);
             if (i == 0) s.dok("renk-secildi");
             boolean acik = menuAcik();

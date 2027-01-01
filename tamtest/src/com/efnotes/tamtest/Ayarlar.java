@@ -16,7 +16,7 @@ final class Ayarlar extends Ortak {
     Ayarlar(Surucu s) { super(s); }
 
     static final String DOSYA = "/data/data/" + Surucu.PKT + "/files/config/settings.json";
-    static final String[] SAYFA = {"Görünüm", "Araç çubuğu", "Kalem", "Dokunma ve tuşlar", "Defterler", "Yeni defterler", "Metin ve kod", "Kütüphane ve dosyalar", "Bulut", "Cihaz"};
+    static final String[] SAYFA = {"Görünüm", "Araç çubuğu", "Kalem", "Dokunma ve tuşlar", "Defterler", "Yeni defterler", "Metin ve kod", "Kütüphane ve dosyalar", "Google Drive", "Cihaz"};
     /** Kendi başına değişen alanlar: ayar değil, uygulamanın hatırladıkları. */
     static final String[] HATIRA = {"recent_docs", "last_folder", "opened", "browse_root", "last_tool"};
     /** Dosya seçici, tarayıcı ya da toplu sıfırlama açanlar ayrı denenir. */
@@ -82,13 +82,22 @@ final class Ayarlar extends Ortak {
         return true;
     }
 
+    /** İki bölmeli pencerede soldaki sayfa listesinin sağ kenarı; tek bölmede 0. */
+    int bolme() {
+        Surucu.Dugum a = null, b = null;
+        for (Surucu.Dugum d : s.ekran()) if (d.tik && d.r.right < w * .6f) { if (Surucu.uyar(d, "Dokunma ve Tuşlar")) a = d; if (Surucu.uyar(d, "Yeni Defterler")) b = d; }
+        return a == null || b == null ? 0 : a.r.right;
+    }
+
     Surucu.Dugum kayan() {
         Surucu.Dugum en = null;
-        for (Surucu.Dugum d : s.hepsi(x -> x.kayar)) if (en == null || (long) d.r.width() * d.r.height() > (long) en.r.width() * en.r.height()) en = d;
+        int sol = bolme();
+        for (Surucu.Dugum d : s.hepsi(x -> x.kayar)) if (d.r.left >= sol && (en == null || (long) d.r.width() * d.r.height() > (long) en.r.width() * en.r.height())) en = d;
         return en;
     }
 
-    private boolean aday(Surucu.Dugum d, Surucu.Dugum alan) {
+    private boolean aday(Surucu.Dugum d, Surucu.Dugum alan, int sol) {
+        if (d.r.left < sol) return false;
         if (!d.tik && !d.sinif.endsWith("SeekBar")) return false;
         if (!d.acik) return false;
         if (alan != null && (d.r.top < alan.r.top || d.r.bottom > alan.r.bottom || d.r.left < alan.r.left || d.r.right > alan.r.right)) return false;
@@ -129,9 +138,10 @@ final class Ayarlar extends Ortak {
             while (yeni) {
                 yeni = false;
                 Surucu.Dugum alan = kayan();
+                int sol = bolme();
                 List<Surucu.Dugum> l = s.ekran();
                 for (Surucu.Dugum d : l) {
-                    if (!bizim(d) || !aday(d, alan)) continue;
+                    if (!bizim(d) || !aday(d, alan, sol)) continue;
                     boolean yaziAlani = d.yazilir || d.sinif.endsWith("EditText");
                     String et = yaziAlani ? "yazı alanı" : etiket(d, l);
                     boolean atla = false;
