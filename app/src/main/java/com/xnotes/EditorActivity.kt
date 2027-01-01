@@ -2,6 +2,7 @@ package com.xnotes
 
 import android.annotation.SuppressLint
 import com.xnotes.ui.glass.glassSource
+import com.xnotes.ui.glass.keepsake
 import com.xnotes.ui.glass.leavesLetByTouches
 import android.content.Context
 import android.content.Intent
@@ -22,11 +23,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -41,7 +40,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,12 +51,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -82,7 +77,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -111,9 +105,11 @@ import com.xnotes.ui.ReadingIslands
 import com.xnotes.ui.ToolbarAround
 import com.xnotes.ui.UnsavedNotice
 import com.xnotes.ui.ZoomPill
-import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.slidesIn
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Pace
 import com.xnotes.ui.theme.XnotesTheme
+import com.xnotes.ui.theme.rememberComing
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -1956,9 +1952,12 @@ private fun EditorPane(
                     SideEffect { editor.setPanelCover(panelPx) }
                     Box(Modifier.fillMaxSize()) {
                         page(Modifier.fillMaxWidth())
-                        if (editor.sidebarVisible) {
+                        val panelUp = editor.sidebarVisible
+                        val coming = rememberComing(panelUp, Pace.PANEL, standing = true)
+                        if (panelUp || coming.there) {
                             val clear = Modifier.padding(com.xnotes.ui.LocalToolbarCover.current)
-                            panel((if (floatingPanel) clear.padding(12.dp) else clear).leavesLetByTouches())
+                            val inset = if (floatingPanel) 12.dp else 0.dp
+                            Box(clear.padding(inset).slidesIn(coming, inset).keepsake(!panelUp)) { if (panelUp) panel(Modifier.leavesLetByTouches()) }
                         }
                         if (menus == null) com.xnotes.ui.glass.GlassMenuLayer(
                             glassMenus,

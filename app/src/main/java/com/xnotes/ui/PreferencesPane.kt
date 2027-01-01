@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -82,6 +83,7 @@ import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.plate
 import com.xnotes.ui.theme.rule
 import com.xnotes.ui.theme.side
@@ -253,8 +255,8 @@ internal fun PreferencesPane(
         BackHandler(enabled = sub != null) { sub = null }
         BackHandler(enabled = query.isNotEmpty()) { query = "" }
         @Composable
-        fun page(c: PrefCategory) = key(c, sub) {
-            val back = if (sub != null) ({ sub = null }) else if (wide) null else ({ category = null })
+        fun page(c: PrefCategory, sub: PrefSub?) {
+            val back = if (sub != null) ({ s.open(c, null) }) else if (wide) null else ({ category = null })
             CompositionLocalProvider(LocalPageLive provides live) { PageContent(s, c, sub, back) }
         }
         if (wide) Row(Modifier.fillMaxSize()) {
@@ -263,11 +265,29 @@ internal fun PreferencesPane(
                 ListHead(query, { query = it }, onClose)
                 Column(Modifier.weight(1f).verticalScroll(listAt)) { PageList(c.takeIf { !searching }, s.open) }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) { if (searching) Found(s, query.trim()) else if (c != null) page(c) }
-        } else if (searching || c == null) Column(Modifier.fillMaxSize()) {
-            ListHead(query, { query = it }, onClose)
-            if (searching) Found(s, query.trim()) else Column(Modifier.weight(1f).verticalScroll(listAt)) { PageList(null, s.open) }
-        } else page(c)
+            Turning(PrefPlace(c.takeIf { !searching }, sub), PrefPlace(c.takeIf { !searching }, sub), ::prefTurn, Modifier.weight(1f).fillMaxHeight().clipToBounds(), LocalPalette.current.ground.toComposeColor()) { at ->
+                if (at.page != null) page(at.page, at.sub) else Found(s, query.trim())
+            }
+        } else Turning(PrefPlace(c.takeIf { !searching }, sub), PrefPlace(c.takeIf { !searching }, sub), ::prefTurn, Modifier.fillMaxSize().clipToBounds(), LocalPalette.current.ground.toComposeColor()) { at ->
+            if (at.page != null) page(at.page, at.sub) else Column(Modifier.fillMaxSize()) {
+                ListHead(query, { query = it }, onClose)
+                if (searching) Found(s, query.trim()) else Column(Modifier.weight(1f).verticalScroll(listAt)) { PageList(null, s.open) }
+            }
+        }
+    }
+}
+
+/** Where the settings are: on a [page] or the [sub] page one of its rows opened, or on none, at the list or what a search found. */
+private data class PrefPlace(val page: PrefCategory?, val sub: PrefSub?)
+
+/** A page's own sub page comes over it, and another page of the list up into its place. */
+private fun prefTurn(from: PrefPlace, to: PrefPlace): Turn {
+    fun deep(p: PrefPlace) = if (p.page == null) 0 else if (p.sub == null) 1 else 2
+    return when {
+        from.page != null && to.page != null && from.page != to.page -> Turn.RISE
+        deep(to) > deep(from) -> Turn.DEEPER
+        deep(to) < deep(from) -> Turn.OUT
+        else -> Turn.RISE
     }
 }
 
