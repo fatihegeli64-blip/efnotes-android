@@ -93,6 +93,15 @@ final class Gecis extends Ortak {
 
     private int oge(String ad) { bekle(2600); Defter d = Defter.oku(s, ad); return d.hata == null ? d.oge() : -1; }
 
+    /** Kütüphanenin üstünde açık kalan menüyü, sol menüyü ya da pencereyi kapatır: kütüphane arkalarında göründüğünden [kitapligaDon] onları açık bırakır. */
+    private void ustunuKapat() {
+        for (int i = 0; i < 5; i++) {
+            kitapligaDon();
+            if (!s.var("PDF İçe Aktar…") && !s.var("Son Açılanlar") && !s.var("Kapat")) return;
+            s.geri(); bekle(900); s.durul(2500);
+        }
+    }
+
     private void yutma() {
         kitapligaDon(); s.durul(3000);
         float[] arti = yer("Yeni"), sol = yer("Sol Menüyü Aç"), fav = yer("Favoriler"), kla = yer("Klasörler"), kut = yer("Kütüphane");
@@ -118,21 +127,26 @@ final class Gecis extends Ortak {
             de("sol-menu-kapanirken-arti-" + ara, tuttu == n, "tutan", tuttu, "n", n);
         }
         kitapligaDon();
-        bas(sol); bekle(900); float[] ay = son("Ayarlar"); kitapligaDon();
         // ✕ ile "+" arası büyüdükçe: yavaş ekranda pencerenin gidişi geç işlenir, kaç ms sonra tuttuğu görülsün.
+        // Her adım ekranda görülerek geçilir; yalnız bu ara süreyledir.
         for (int ara : new int[]{60, 150, 300, 450}) {
             int tuttu = 0, n = 6, acildi = 0;
             for (int i = 0; i < n; i++) {
-                bas(sol); bekle(900); bas(ay); bekle(1500);
-                Surucu.Dugum x = s.sonuncu("Kapat"); if (x == null) { kitapligaDon(); continue; }
+                ustunuKapat();
+                bas(sol); if (s.bekle("Son Açılanlar", 6000) == null) { s.not("sol-menu-gelmedi", ara); continue; }
+                s.durul(2500);
+                Surucu.Dugum ay = s.sonuncu("Ayarlar"); if (ay == null) { s.not("ayarlar-satiri-yok", ara); continue; }
+                s.dokun(ay.x(), ay.y());
+                if (s.bekle("Kapat", 6000) == null) { s.not("ayarlar-gelmedi", ara); continue; }
+                s.durul(2500);
+                Surucu.Dugum x = s.sonuncu("Kapat"); if (x == null) { s.not("kapat-yok", ara); continue; }
                 acildi++;
                 s.dokun(x.x(), x.y()); bekle(ara); bas(arti);
-                // Açılan menü kapatılır: kütüphane arkasında göründüğünden açık kalır, sonraki denemenin ilk dokunuşu ona giderdi.
-                if (s.bekle("PDF İçe Aktar…", 2500) != null) { tuttu++; s.geri(); bekle(700); }
-                kitapligaDon(); bekle(500);
+                if (s.bekle("PDF İçe Aktar…", 2500) != null) tuttu++;
             }
             if (ara < 300) s.not("ayarlar-kapanirken-arti-" + ara, tuttu + "/" + n + " pencere " + acildi); else de("ayarlar-kapanirken-arti-" + ara, tuttu == n, "tutan", tuttu, "n", n, "pencere", acildi);
         }
+        ustunuKapat();
         // Açılırken vazgeçme: geri dönen menü ekranda kalmamalı.
         for (int i = 0; i < 20; i++) { bas(arti); bekle(40 + i * 17); s.geri(); bekle(25); }
         bekle(1200);

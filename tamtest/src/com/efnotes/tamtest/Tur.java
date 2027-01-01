@@ -45,6 +45,8 @@ final class Tur extends Ortak {
     // ---- kütüphane ----
 
     private void kutuphane() {
+        // İlk açılışta kapaklar hazırlanır; resim onlar gelince alınır.
+        s.durul(6000); bekle(5000); s.durul(4000);
         bak("kutuphane", "Kütüphane", "Favoriler", "Klasörler", "Yeni", "Görünüm Seçenekleri", "Sol Menüyü Aç");
         bas("Yeni", 3000); bak("yeni-menusu", "Hızlı Not", "Defter…", "Ajanda…", "Günlük…", "Tuval", "Klasör…", "PDF İçe Aktar…"); s.geri(); bekle(900);
         for (String[] k : new String[][]{{"Dersler", "Mavi"}, {"Projeler", "Turuncu"}}) {
