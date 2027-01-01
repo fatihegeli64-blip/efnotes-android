@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,7 +42,6 @@ import com.xnotes.core.util.DocumentKind
 import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.flow.map
 
@@ -98,14 +95,6 @@ internal fun FolderColours(chosen: Rgba?, size: Dp, modifier: Modifier = Modifie
         }
     }
 }
-
-/** One of a library menu's quick actions: its [icon] in the theme colour, or in [tint], over its [label]. */
-@Composable
-internal fun RowScope.QuickTile(label: String, icon: ImageVector, tint: Color? = null, enabled: Boolean = true, fill: Color? = null, onClick: () -> Unit) =
-    ActionTile(label, onClick, enabled, height = 58.dp, gap = 5.dp, fill = fill) {
-        val palette = LocalPalette.current
-        Icon(icon, null, tint = if (!enabled) palette.disabled.toComposeColor() else tint ?: palette.accent.toComposeColor(), modifier = Modifier.size(20.dp))
-    }
 
 /** The way back from a menu's inner page, by its [title]. */
 @Composable

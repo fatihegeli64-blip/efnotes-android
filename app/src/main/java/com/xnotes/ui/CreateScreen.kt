@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -10,6 +11,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -35,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -42,15 +46,16 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -59,7 +64,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -89,35 +93,36 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
+import com.xnotes.core.model.PageSize
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.model.TemplateSettings
 import com.xnotes.core.template.Template
@@ -125,25 +130,28 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.ground
+import com.xnotes.ui.theme.picture
+import com.xnotes.ui.theme.plate
 import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /*
  * Efnotes: the one page New notebook, New planner and New journal share, so making any of them looks
- * and works alike: a centred title with Create beside it; a card with the cover, the page, the name
- * and the cover's colour; cards of settings, a label and its choice on each row; and a card of page
- * pictures to pick from. Each screen only fills these in.
+ * and works alike: a centred title with Create beside it; a card with the cover and the page as they will
+ * be made; a card with the name and the cover's colour; cards of settings, a label and its choice on each
+ * row; and a card of page pictures to pick from. Each screen only fills these in.
  */
 
 /** The cover colours the web app offers. */
 internal val COVER_COLORS: List<Rgba> = listOf(0x7A2A4E, 0x3D6FB6, 0x3E8E5A, 0xD9893A, 0x6A4FD8, 0x4A5160).map { Rgba.fromArgb(it or (0xFF shl 24)) }
 
-/** How a [CreatePage] lies in its window: in two columns when [split]; [columns] page pictures in a row. [snug], the fields beside the pictures need part of their room. */
-internal class CreateLayout(val split: Boolean, val roomy: Boolean, snug: Boolean, val columns: Int, val gutter: Dp, val height: Dp) {
-    /** The most room one of the two pictures of the [HeroCard] takes. */
-    val sheetW: Dp = if (snug) 112.dp else if (split || roomy) 142.dp else 108.dp
-    val sheetH: Dp = if (snug) 159.dp else if (split || roomy) 201.dp else 153.dp
-}
+/** How a [CreatePage] lies in its window: in two columns when [split]; [columns] page pictures in a row, each at most [picture] wide. */
+internal class CreateLayout(val split: Boolean, val roomy: Boolean, val columns: Int, val picture: Dp, val gutter: Dp, val height: Dp)
 
 /** The settings' column beside the pictures on a wide screen lying flat. */
 internal val CREATE_PANE = 420.dp
@@ -181,9 +189,9 @@ private fun partsLaid(): Int {
 }
 
 /**
- * The page itself, inside a [TaskWindow] made in parts. [hero] and [options] come first and [pages] after them. A
- * wide screen lying flat has a second column for the [pages], and for the [options] too with
- * [optionsBeside], where the pages are few. [over] lies on top of it all.
+ * The page itself, inside a [TaskWindow] made in parts. The [hero] comes first, then the [pages] and the [options], or the
+ * options before them with [optionsFirst]. A wide screen lying flat has a second column for the [pages], and for the
+ * [options] too when those come first. A page's picture is [picture] wide, and [over] lies on top of it all.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -191,14 +199,14 @@ internal fun CreatePage(
     title: String,
     onClose: () -> Unit,
     action: @Composable () -> Unit,
+    picture: Dp,
     list: LazyListState = rememberLazyListState(),
-    optionsBeside: Boolean = false,
+    optionsFirst: Boolean = false,
     over: @Composable BoxScope.(CreateLayout) -> Unit = {},
     hero: @Composable (CreateLayout) -> Unit,
     options: @Composable ColumnScope.(CreateLayout) -> Unit,
     pages: LazyListScope.(CreateLayout) -> Unit,
 ) {
-    val palette = LocalPalette.current
     val focus = LocalFocusManager.current
     val typing = remember { TypingArea() }
     // Back closes the keyboard without telling the field, so the keyboard going away ends editing too.
@@ -212,7 +220,7 @@ internal fun CreatePage(
             focus.clearFocus()
         }
     }
-    CompositionLocalProvider(LocalOnDesk provides true, LocalTypingArea provides typing) {
+    CompositionLocalProvider(LocalOnDesk provides true, LocalRoomy provides true, LocalTypingArea provides typing) {
         Surface(
             // Read before the insets' padding, a press shares the fields' root coordinates.
             Modifier.fillMaxSize().pointerInput(Unit) {
@@ -221,41 +229,38 @@ internal fun CreatePage(
                     if (typing.fields.values.none { it.contains(down.position) }) focus.clearFocus()
                 }
             }.windowInsetsPadding(WindowInsets.systemBars),
-            color = palette.desk.toComposeColor(),
+            color = LocalPalette.current.ground.toComposeColor(),
         ) {
             val laid = partsLaid()
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val split = maxWidth >= 960.dp && maxWidth > maxHeight
-                val gutter = if (maxWidth >= 600.dp) 24.dp else 16.dp
+                val gutter = 16.dp
                 val room = maxWidth - gutter * 2 - (if (split) CREATE_PANE + gutter else 0.dp) - TILE_CARD_EDGE * 2
-                val layout = CreateLayout(split, !split && maxWidth >= 600.dp, !split && maxWidth in 600.dp..720.dp, (room / 124.dp).toInt().coerceIn(3, 8), gutter, maxHeight)
+                val layout = CreateLayout(split, maxWidth >= 560.dp, (room / (picture * 1.34f)).toInt().coerceIn(3, 8), picture, gutter, maxHeight)
                 Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
-                        ScreenHeader(
-                            title,
-                            leading = { HeaderButton(XnotesIcons.close, stringResource(R.string.close_new_note), onClick = onClose) },
-                            trailing = { action() },
-                        )
+                    Box(Modifier.padding(horizontal = gutter)) {
+                        ScreenHeader(title, leading = { RoundPlate(XnotesIcons.close, stringResource(R.string.close_new_note), onClick = onClose) }, trailing = { action() })
                     }
                     if (split) {
                         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(gutter)) {
-                            Column(Modifier.width(CREATE_PANE).fillMaxHeight().imePadding().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp)) {
+                            Column(Modifier.width(CREATE_PANE).fillMaxHeight().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                                 if (laid > 1) hero(layout)
-                                if (!optionsBeside && laid > 2) options(layout)
+                                if (!optionsFirst && laid > 2) options(layout)
                             }
-                            LazyColumn(Modifier.weight(1f).fillMaxHeight(), list, contentPadding = PaddingValues(bottom = 32.dp)) {
-                                if (optionsBeside && laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
+                            LazyColumn(Modifier.weight(1f).fillMaxHeight(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+                                if (optionsFirst && laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
                                 if (laid > 3) pages(layout)
                             }
                         }
                     } else {
                         LazyColumn(
                             Modifier.weight(1f).fillMaxWidth().imePadding(), list,
-                            contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = 12.dp),
+                            contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 24.dp),
                         ) {
                             if (laid > 1) item("hero") { hero(layout) }
-                            if (laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
+                            if (optionsFirst && laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
                             if (laid > 3) pages(layout)
+                            if (!optionsFirst && laid > 2) item("options") { Column(Modifier.fillMaxWidth()) { options(layout) } }
                         }
                     }
                 }
@@ -265,44 +270,48 @@ internal fun CreatePage(
     }
 }
 
+/** The room between two cards that no heading stands between. */
+internal val CARD_GAP = 16.dp
+
 // --- the first card ---
 
-/** The first card: the two [sheets] side by side, and the [fields] beside them, or under them where it is narrow. */
+/** The first card, a stand of soft light: the [sheets] as they will be made, side by side, and what is [under] them. */
 @Composable
-internal fun HeroCard(roomy: Boolean, sheets: @Composable RowScope.() -> Unit, fields: @Composable ColumnScope.() -> Unit) {
-    val card = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(cardFill())
-    if (roomy) {
-        Row(card.padding(start = 16.dp, top = 16.dp, end = 24.dp, bottom = 12.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), content = sheets)
-            Column(Modifier.weight(1f), content = fields)
-        }
-    } else {
-        Column(card.padding(16.dp), Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), content = sheets)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), content = fields)
-        }
+internal fun HeroCard(under: @Composable ColumnScope.() -> Unit = {}, sheets: @Composable RowScope.() -> Unit) {
+    val palette = LocalPalette.current
+    val light = palette.plate.toComposeColor()
+    val dusk = if (palette.isDark) lerp(light, palette.ground.toComposeColor(), 0.6f) else Color(0xFFECE8EE)
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Brush.verticalGradient(listOf(light, dusk))).padding(top = 16.dp, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically, content = sheets)
+        under()
     }
 }
 
-/** A picture on the [HeroCard] over its [label], if it has one, ringed while it is the one being styled. The room it takes stays the same whatever its shape. */
+/**
+ * A picture on the [HeroCard], given the size its [aspect], its height to its width, leaves it in a room of [w] by [h], which stays the same whatever it is.
+ * It may stand over its [label], ringed while it is the one being styled.
+ */
 @Composable
-internal fun HeroSheet(layout: CreateLayout, label: String?, selected: Boolean = false, onClick: (() -> Unit)? = null, picture: @Composable () -> Unit) {
-    val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
+internal fun HeroSheet(
+    w: Dp, h: Dp, aspect: Float, label: String? = null, selected: Boolean = false, corner: Dp = 9.dp, onClick: (() -> Unit)? = null, picture: @Composable (Dp, Dp) -> Unit,
+) {
     Column(
-        Modifier
-            .clip(MaterialTheme.shapes.small)
-            .then(if (onClick == null) Modifier else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick))
-            .padding(4.dp),
+        if (onClick == null) Modifier else Modifier.selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(layout.sheetW + 12.dp, layout.sheetH + 12.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.border(2.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(8.dp)).padding(6.dp)) { picture() }
+        Box(Modifier.size(w + HERO_RING * 2, h + HERO_RING * 2), contentAlignment = Alignment.Center) {
+            val pw = minOf(w, h / aspect)
+            Box(Modifier.ringed(selected, HERO_RING, corner)) { picture(pw, pw * aspect) }
         }
-        if (label != null) Text(label, color = if (selected) accent else palette.textDim.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        if (label != null) PictureName(label, selected, size = 15f, top = 3.dp)
     }
 }
+
+/** The room round a picture of the [HeroCard], its ring in it. */
+private val HERO_RING = 6.dp
 
 private val COVER_SHAPE = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 8.dp, bottomEnd = 8.dp)
 
@@ -358,92 +367,82 @@ internal fun NoCover(w: Dp, h: Dp) = Dashed(w, h) {
     Icon(XnotesIcons.plus, null, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.size(22.dp))
 }
 
-/** What a field of the [HeroCard] is for, above it. */
-@Composable
-internal fun FieldLabel(text: String, top: Dp = 0.dp) {
-    Text(
-        text, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-        modifier = Modifier.padding(top = top, bottom = 6.dp),
-    )
-}
-
 /**
- * The name to type, [hint] standing in while it is empty and [error] under it. The first tap on a name
- * already there selects all of it, so typing replaces it.
+ * A card's row for the name to type: [label], and the name at its end, [hint] standing in while it is empty and [error]
+ * under it. The first tap on a name already there selects all of it, so typing replaces it.
  */
 @Composable
 internal fun NameField(value: TextFieldValue, hint: String, error: String? = null, label: String = stringResource(R.string.create_name), onChange: (TextFieldValue) -> Unit) {
     val palette = LocalPalette.current
     val focus = LocalFocusManager.current
-    val shape = MaterialTheme.shapes.medium
-    val style = TextStyle(color = palette.text.toComposeColor(), fontSize = 16.sp)
+    val style = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT, textAlign = TextAlign.End)
     // The tap itself moves the caret just after focusing, so for a moment a caret-only change keeps the whole name selected.
     var selectedOnce by remember { mutableStateOf(false) }
     var keepAllUntil by remember { mutableStateOf(0L) }
-    var focused by remember { mutableStateOf(false) }
-    FieldLabel(label)
-    BasicTextField(
-        value = value,
-        onValueChange = { v ->
-            val caretOnly = v.text == value.text
-            onChange(if (caretOnly && android.os.SystemClock.uptimeMillis() < keepAllUntil) v.copy(selection = TextRange(0, v.text.length)) else v)
-        },
-        singleLine = true,
-        textStyle = style,
-        cursorBrush = SolidColor(palette.accent.toComposeColor()),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        // Done only ends the typing, so the name can come first and the rest after.
-        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-        decorationBox = { field ->
-            Box(contentAlignment = Alignment.CenterStart) {
-                if (value.text.isEmpty()) Text(hint, style = style.copy(color = palette.textDim.toComposeColor().copy(alpha = 0.6f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                field()
-            }
-        },
-        modifier = Modifier.fillMaxWidth().height(48.dp).typesHere("name")
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused && !selectedOnce) {
-                    selectedOnce = true
-                    keepAllUntil = android.os.SystemClock.uptimeMillis() + 500
-                    onChange(value.copy(selection = TextRange(0, value.text.length)))
-                }
-            }
-            .background(panelColors().well, shape)
-            .then(
-                when {
-                    error != null -> Modifier.border(1.dp, palette.danger.toComposeColor(), shape)
-                    focused -> Modifier.border(2.dp, palette.accent.toComposeColor(), shape)
-                    else -> Modifier.border(1.dp, palette.border.toComposeColor(), shape)
+    Column(Modifier.typesHere("name")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = lineMin()).padding(horizontal = lineIn()), verticalAlignment = Alignment.CenterVertically) {
+            PanelText(label, Modifier.padding(end = 14.dp))
+            BasicTextField(
+                value = value,
+                onValueChange = { v ->
+                    val caretOnly = v.text == value.text
+                    onChange(if (caretOnly && android.os.SystemClock.uptimeMillis() < keepAllUntil) v.copy(selection = TextRange(0, v.text.length)) else v)
                 },
+                singleLine = true,
+                textStyle = style,
+                cursorBrush = SolidColor(palette.accent.toComposeColor()),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                // Done only ends the typing, so the name can come first and the rest after.
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                decorationBox = { field ->
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        if (value.text.isEmpty()) PanelText(hint, color = palette.textDim.toComposeColor())
+                        field()
+                    }
+                },
+                modifier = Modifier.weight(1f).semantics { contentDescription = label }.padding(vertical = 12.dp)
+                    .onFocusChanged {
+                        if (it.isFocused && !selectedOnce) {
+                            selectedOnce = true
+                            keepAllUntil = android.os.SystemClock.uptimeMillis() + 500
+                            onChange(value.copy(selection = TextRange(0, value.text.length)))
+                        }
+                    },
             )
-            .padding(horizontal = 14.dp),
-    )
-    if (error != null) Text(error, color = palette.danger.toComposeColor(), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-}
-
-/** The cover's colours as dots, the [picked] one ringed. */
-@Composable
-internal fun CoverColours(picked: Rgba?, onPick: (Rgba) -> Unit) {
-    FieldLabel(stringResource(R.string.create_cover_colour), top = 16.dp)
-    // A dot's ring stands outside its fill, so the row starts that much earlier.
-    Row(Modifier.offset(x = (-4).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        COVER_COLORS.forEach { c -> ThemeDot(picked == c, LocalPalette.current.accent.toComposeColor(), c.toComposeColor()) { onPick(c) } }
+            if (value.text.isNotEmpty()) ClearMark { onChange(TextFieldValue("")) }
+        }
+        if (error != null) PanelText(
+            error, Modifier.fillMaxWidth().padding(start = lineIn(), end = lineIn(), bottom = 10.dp), size = 13f, color = palette.danger.toComposeColor(), align = TextAlign.End, maxLines = 2,
+        )
     }
 }
 
-/** What will be made, in a line: the [main] fact and the [rest]. */
+/**
+ * A card's row for the cover's colour: a dot for each, the [picked] one in a ring of itself. [any] adds the round of every
+ * colour, which opens a picker.
+ */
 @Composable
-internal fun HeroNote(main: String, rest: String) {
-    val palette = LocalPalette.current
-    Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(color = palette.text.toComposeColor(), fontWeight = FontWeight.Medium)) { append(main) }
-            if (rest.isNotEmpty()) append(" · $rest")
-        },
-        color = palette.textDim.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 14.dp),
-    )
+internal fun CoverColours(picked: Rgba?, label: String = stringResource(R.string.create_cover_colour), any: Boolean = false, enabled: Boolean = true, onPick: (Rgba) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = lineMin()).padding(start = lineIn(), end = lineIn() - 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PanelText(label, Modifier.padding(end = 14.dp))
+        Row(Modifier.weight(1f).selectableGroup(), Arrangement.End, Alignment.CenterVertically) {
+            @Composable
+            fun place(name: String, on: Boolean, onClick: () -> Unit, dot: @Composable () -> Unit) = Box(
+                Modifier.weight(1f, fill = false).widthIn(max = 44.dp).fillMaxWidth().height(44.dp).semantics { contentDescription = name }
+                    .selectable(on, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) { dot() }
+            COVER_COLORS.forEach { c -> place(colourWord(c), picked == c, { onPick(c) }) { ColourDot(c.toComposeColor(), picked == c) } }
+            if (any) {
+                val own = picked?.takeIf { it !in COVER_COLORS }
+                place(stringResource(R.string.another_colour), own != null, { picking = true }) {
+                    RainbowDot(own?.toComposeColor())
+                    if (picking) CompositionLocalProvider(LocalEyedropper provides false) { ColorPickerPopup(picked, emptyList(), { picking = false }, onPick) }
+                }
+            }
+        }
+    }
 }
 
 // --- the settings' cards ---
@@ -452,7 +451,7 @@ internal fun HeroNote(main: String, rest: String) {
 @Composable
 internal fun ChoiceRow(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
     MenuRow(label) {
-        Box(Modifier.width(80.dp * options.size)) { PanelSegmented(options, selected, onPick, height = 30.dp) }
+        Box(Modifier.width(if (options.size == 2) 190.dp else 90.dp * options.size)) { PanelSegmented(options, selected, onPick) }
     }
 }
 
@@ -474,7 +473,7 @@ internal fun CountRow(label: String, value: Int, range: IntRange, read: (String)
     }
     MenuRow(label) {
         StepperFrame(
-            stringResource(R.string.decrease), stringResource(R.string.increase), Modifier.width(160.dp),
+            stringResource(R.string.decrease), stringResource(R.string.increase), Modifier.width(184.dp),
             canLess = value > range.first, canMore = value < range.last, onLess = { step(-1) }, onMore = { step(1) },
         ) {
             BasicTextField(
@@ -491,11 +490,11 @@ internal fun CountRow(label: String, value: Int, range: IntRange, read: (String)
                     if (!caretOnly) onChange(read(digits))
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = 14.sp, textAlign = TextAlign.Center),
+                textStyle = TextStyle(color = (if (typed == null) palette.textDim else palette.text).toComposeColor(), fontSize = ROW_TEXT, textAlign = TextAlign.End),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                modifier = Modifier.weight(1f).semantics { contentDescription = label }.typesHere(label).onFocusChanged {
+                modifier = Modifier.weight(1f).semantics { contentDescription = label }.typesHere(label).padding(vertical = 8.dp).onFocusChanged {
                     if (it.isFocused && typed == null) {
                         val now = value.toString()
                         keepAllUntil = android.os.SystemClock.uptimeMillis() + 500
@@ -523,42 +522,18 @@ internal fun RowButton(modifier: Modifier = Modifier, open: Boolean = false, ena
     ) { content(ink) }
 }
 
-/** Something the page holds or doesn't: on the accent's wash while it does. */
-@Composable
-internal fun ToggleChip(icon: ImageVector, label: String, on: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
-    val palette = LocalPalette.current
-    val ink = if (!enabled) palette.textFaint.toComposeColor() else chosenInk(on)
-    Row(
-        Modifier.height(40.dp).clip(MaterialTheme.shapes.small).background(if (on) chosenWash(true) else palette.fill.toComposeColor())
-            .toggleable(on, enabled = enabled, role = Role.Checkbox) { onToggle() }.padding(start = 12.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
-        Text(label, color = ink, fontSize = CAPTION_TEXT, letterSpacing = 0.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-    }
-}
-
 /** A section's name with its [tools] at the end of the line. */
 @Composable
 internal fun SectionTools(name: String, tools: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).height(44.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            name, color = LocalPalette.current.textDim.toComposeColor(), fontSize = CAPTION_TEXT, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, modifier = Modifier.padding(start = ROW_IN),
-        )
-        Spacer(Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        PanelText(name, Modifier.padding(start = ROW_IN).weight(1f), size = 15f, color = LocalPalette.current.textDim.toComposeColor(), weight = FontWeight.SemiBold)
         tools()
     }
 }
 
 // --- the page pictures ---
 
-private val TILE_CARD_EDGE = 12.dp
+private val TILE_CARD_EDGE = 8.dp
 
 /** A page to pick by its picture. [many] when more than one may be on, which a mark at its corner says. */
 internal class PageTile(
@@ -568,6 +543,7 @@ internal class PageTile(
     val on: Boolean,
     val many: Boolean = false,
     val framed: Boolean = true,
+    val cover: Boolean = false,
     val onRemove: (() -> Unit)? = null,
     val onClick: () -> Unit,
     val thumb: @Composable (Dp, Dp) -> Unit,
@@ -576,16 +552,23 @@ internal class PageTile(
 /** [tiles] under their [title], if they have one. */
 internal class TileGroup(val title: String?, val tiles: List<PageTile>)
 
-/** One card of [groups], [columns] pictures a row, each [aspect] as wide as it is high. A row is an item of its own, so only those in sight are drawn. */
-internal fun LazyListScope.tileCard(columns: Int, aspect: Float, groups: List<TileGroup>) {
+/**
+ * One card of [groups], the pictures in [layout]'s columns, or in as many as there are of them with [whole], each [aspect] as wide as it is high. [foot] is
+ * the card's last row. A row is an item of its own, so only those in sight are drawn.
+ */
+internal fun LazyListScope.tileCard(layout: CreateLayout, aspect: Float, groups: List<TileGroup>, whole: Boolean = false, foot: (@Composable () -> Unit)? = null) {
     val shown = groups.filter { it.tiles.isNotEmpty() }
+    val columns = if (whole && layout.roomy) shown.maxOfOrNull { it.tiles.size } ?: 1 else layout.columns
     shown.forEachIndexed { g, group ->
         val rows = group.tiles.chunked(columns)
         rows.forEachIndexed { r, row ->
             item(key = "tiles/${group.title}/${row[0].key}", contentType = "tiles") {
-                TileRow(row, columns, aspect, group.title.takeIf { r == 0 }, first = g == 0 && r == 0, last = g == shown.lastIndex && r == rows.lastIndex)
+                TileRow(row, columns, layout.picture, aspect, group.title.takeIf { r == 0 }, first = g == 0 && r == 0, last = foot == null && g == shown.lastIndex && r == rows.lastIndex)
             }
         }
+    }
+    if (foot != null) item(key = "tiles/foot") {
+        Box(Modifier.fillMaxWidth().clip(tileShape(first = shown.isEmpty(), last = true)).background(cardFill()).padding(bottom = 8.dp), contentAlignment = Alignment.Center) { foot() }
     }
 }
 
@@ -600,74 +583,66 @@ internal fun tileRowOf(columns: Int, groups: List<TileGroup>): Int? {
     return null
 }
 
+/** The corners of a card's piece: round where it is the card's [first] or [last]. */
 @Composable
-private fun TileRow(row: List<PageTile>, columns: Int, aspect: Float, title: String?, first: Boolean, last: Boolean) {
+private fun tileShape(first: Boolean, last: Boolean): CornerBasedShape {
     val flat = CornerSize(0.dp)
-    val shape = MaterialTheme.shapes.medium.let { s ->
+    return MaterialTheme.shapes.medium.let { s ->
         s.copy(
             topStart = if (first) s.topStart else flat, topEnd = if (first) s.topEnd else flat,
             bottomStart = if (last) s.bottomStart else flat, bottomEnd = if (last) s.bottomEnd else flat,
         )
     }
+}
+
+@Composable
+private fun TileRow(row: List<PageTile>, columns: Int, picture: Dp, aspect: Float, title: String?, first: Boolean, last: Boolean) {
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(cardFill())
-            .padding(start = TILE_CARD_EDGE, end = TILE_CARD_EDGE, top = if (first) 16.dp else 6.dp, bottom = if (last) 16.dp else 6.dp),
+        Modifier.fillMaxWidth().clip(tileShape(first, last)).background(cardFill())
+            .padding(start = TILE_CARD_EDGE, end = TILE_CARD_EDGE, top = if (first) 12.dp else 4.dp, bottom = if (last) 14.dp else 4.dp),
     ) {
-        if (title != null) {
-            Text(
-                title, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 4.dp, top = if (first) 0.dp else 8.dp, bottom = 8.dp),
-            )
-        }
-        Row(Modifier.fillMaxWidth()) {
-            row.forEach { t -> key(t.key) { Tile(t, aspect, Modifier.weight(1f).padding(horizontal = 4.dp)) } }
+        if (title != null) PanelLabel(title, Modifier.padding(start = 12.dp, top = if (first) 2.dp else 10.dp, bottom = 8.dp))
+        Row(Modifier.fillMaxWidth(), if (columns < 4) Arrangement.Center else Arrangement.Start) {
+            // A few pictures alone in a wide card stand together in its middle.
+            row.forEach { t -> key(t.key) { Tile(t, picture, aspect, if (columns < 4) Modifier.weight(1f, fill = false).widthIn(max = picture * 1.6f) else Modifier.weight(1f)) } }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
+/** The room round a tile's picture, its ring in it. */
+private val TILE_RING = 6.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Tile(t: PageTile, aspect: Float, modifier: Modifier) {
+private fun Tile(t: PageTile, picture: Dp, aspect: Float, modifier: Modifier) {
     val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
     val edge = palette.border.toComposeColor()
+    val shape = if (t.cover) COVER_SHAPE else RoundedCornerShape(3.dp)
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
+        val still = remember { MutableInteractionSource() }
         Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .then(
-                    if (t.many) Modifier.toggleable(t.on, role = Role.Checkbox) { t.onClick() }
-                    else Modifier.semantics { selected = t.on }.combinedClickable(role = Role.RadioButton, onClick = t.onClick, onLongClick = t.onRemove?.let { { menu = true } }),
-                ),
+            Modifier.fillMaxWidth().then(
+                if (t.many) Modifier.toggleable(t.on, still, indication = null, role = Role.Checkbox) { t.onClick() }
+                else Modifier.semantics { selected = t.on }
+                    .combinedClickable(still, indication = null, role = Role.RadioButton, onClick = t.onClick, onLongClick = t.onRemove?.let { { menu = true } }),
+            ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // The ring sits outside the picture, so the picture keeps one size and is never drawn again for a pick.
             // Its picture shows what the name under it says, so it is not read out as well.
-            Box(Modifier.clearAndSetSemantics { }.fillMaxWidth().border(2.dp, if (t.on) accent else Color.Transparent, RoundedCornerShape(8.dp)).padding(5.dp)) {
+            Box(Modifier.clearAndSetSemantics { }.widthIn(max = (if (aspect > 1f) picture * 1.25f else picture) + TILE_RING * 2).ringed(t.on && !t.many, TILE_RING, if (t.cover) 9.dp else 8.dp)) {
                 BoxWithConstraints(
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(aspect)
-                        .clip(RoundedCornerShape(4.dp))
-                        .then(if (t.framed) Modifier.border(1.dp, edge, RoundedCornerShape(4.dp)) else Modifier),
+                    Modifier.fillMaxWidth().aspectRatio(aspect)
+                        .then(if (t.framed) Modifier.paintedShade(1.5.dp, shape).clip(shape).border(Dp.Hairline, edge, shape) else Modifier)
+                        .then(if (t.many && !t.on) Modifier.alpha(0.72f) else Modifier),
                 ) { t.thumb(maxWidth, maxHeight) }
+                if (t.many) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(27.dp).background(Color.White.copy(alpha = if (t.on) 1f else 0.75f), CircleShape), contentAlignment = Alignment.Center) { PickMark(t.on) }
             }
-            Text(
-                t.label, color = if (t.on) accent else palette.text.toComposeColor(), fontSize = 13.sp, lineHeight = 17.sp,
-                fontWeight = if (t.on) FontWeight.Medium else FontWeight.Normal, textAlign = TextAlign.Center,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
-            if (t.sub != null) {
-                Text(t.sub, color = palette.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(Modifier.height(4.dp))
-        }
-        // Half over the corner, on a disc of the card, so it never lies on what the page shows.
-        if (t.many) {
-            Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(24.dp).background(cardFill(), CircleShape), contentAlignment = Alignment.Center) { PickMark(t.on) }
+            PictureName(t.label, t.on && !t.many, top = 2.dp)
+            if (t.sub != null) PanelText(t.sub, size = 13f, color = palette.textDim.toComposeColor())
+            Spacer(Modifier.height(6.dp))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             MenuItem(stringResource(R.string.remove_template), XnotesIcons.trash, danger = true, onClick = { menu = false; t.onRemove?.invoke() })
@@ -707,29 +682,26 @@ internal fun TemplateSheet(t: Template?, key: String, own: TemplateSettings, pap
 /** The settings of the design in hand, over a [CreatePage] where its first card stays in view. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BoxScope.CreateCustomize(layout: CreateLayout, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = CompositionLocalProvider(LocalOnDesk provides false) {
-    val palette = LocalPalette.current
-    val panel = panelColors()
+internal fun BoxScope.CreateCustomize(layout: CreateLayout, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = CompositionLocalProvider(LocalOnDesk provides false, LocalOnGreySheet provides true) {
+    val ground = LocalPalette.current.ground.toComposeColor()
     // Beside the first card on a screen lying flat; a tap elsewhere or Back puts it away.
     if (layout.split) {
         BackHandler(onBack = onClose)
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } })
-        val shape = MaterialTheme.shapes.large
-        val top = SCREEN_HEADER + 12.dp
+        val shape = MaterialTheme.shapes.extraLarge
         ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
             Column(
                 Modifier
-                    .padding(start = layout.gutter + CREATE_PANE + layout.gutter, top = top)
-                    .width(PANEL_WIDTH + 24.dp)
-                    .heightIn(max = layout.height - top - 16.dp)
-                    .shadow(6.dp, shape)
-                    .background(panel.sheet, shape)
-                    .border(1.dp, palette.border.toComposeColor(), shape)
+                    .padding(start = layout.gutter + CREATE_PANE + layout.gutter, top = SCREEN_HEADER)
+                    .width(CREATE_PANE)
+                    .heightIn(max = layout.height - SCREEN_HEADER - 16.dp)
+                    .floats(shape)
                     .clip(shape)
-                    .pointerInput(Unit) { detectTapGestures { } }
+                    .background(ground)
+                    .solid()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
         }
@@ -738,10 +710,10 @@ internal fun BoxScope.CreateCustomize(layout: CreateLayout, onClose: () -> Unit,
         ModalBottomSheet(
             onDismissRequest = onClose,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
-            containerColor = panel.sheet,
+            shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
+            containerColor = ground,
             scrimColor = Color.Black.copy(alpha = 0.12f),
-            dragHandle = { BottomSheetDefaults.DragHandle(color = palette.textDim.toComposeColor().copy(alpha = 0.4f)) },
+            dragHandle = null,
         ) {
             ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
                 Column(
@@ -749,13 +721,20 @@ internal fun BoxScope.CreateCustomize(layout: CreateLayout, onClose: () -> Unit,
                         .fillMaxWidth()
                         .heightIn(max = layout.height * 0.6f)
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     content = content,
                 )
             }
         }
     }
+}
+
+/** What the [CreateCustomize] sheet sets, in its middle, and after it the way back to how it was, once there is one. */
+@Composable
+internal fun CustomizeTitle(title: String, onReset: (() -> Unit)?) = Box(Modifier.fillMaxWidth().height(48.dp)) {
+    PanelText(title, Modifier.align(Alignment.Center).padding(horizontal = 84.dp), weight = FontWeight.SemiBold)
+    if (onReset != null) AccentWord(stringResource(R.string.reset), Modifier.align(Alignment.CenterEnd), onClick = onReset)
 }
 
 /** The editor's messages while a [CreatePage] is up: the main screen's snackbar would lie beneath it. */

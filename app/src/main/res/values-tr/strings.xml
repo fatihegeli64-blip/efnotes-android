@@ -348,20 +348,18 @@
     <string name="lbl_search">Ara</string>
     <string name="lbl_close">Kapat</string>
     <string name="lbl_fold">Gizle</string>
-    <string name="sticker_sheet_menu">Sticker sayfası</string>
+    <string name="sticker_sheet_menu">Sticker Sayfası…</string>
     <string name="sticker_sheet_title">Sticker sayfası</string>
     <string name="sticker_sheet_separation">Ayırma</string>
     <string name="sticker_sheet_searching">Stickerlar aranıyor…</string>
     <string name="sticker_sheet_none">Sticker bulunamadı. Ayırma ayarını değiştirip dene.</string>
-    <string name="sticker_sheet_save_n">Kaydet (%1$d)</string>
     <string name="sticker_sheet_select_all">Tümünü seç</string>
     <string name="sticker_sheet_clear_all">Tümünü kaldır</string>
     <string name="toolbar_sticker">Sticker</string>
     <string name="lbl_lock">Kilit</string>
     <string name="stickers">Stickerlar</string>
     <string name="add_stickers">Sticker ekle…</string>
-    <string name="no_stickers">Henüz sticker yok.</string>
-    <string name="stickers_hint">Eklemek için dokun, seçenekler için basılı tut</string>
+    <string name="no_stickers">Henüz Sticker Yok</string>
     <string name="sticker">Sticker</string>
     <string name="err_rename_note">Defter yeniden adlandırılamadı.</string>
     <string name="untitled">Adsız</string>
@@ -1510,10 +1508,10 @@
     <string name="sticker_loose">Paketsiz</string>
     <string name="sticker_recent">Son kullanılanlar</string>
     <string name="sticker_favorites">Favoriler</string>
-    <string name="sticker_favorites_empty">Bir stickera basılı tut ve Favorilere ekle\'yi seç.</string>
+    <string name="sticker_favorites_empty">Bir stickerı basılı tut,\nFavorilere Ekle’ye dokun.</string>
     <string name="sticker_favorite">Favorilere ekle</string>
     <string name="sticker_unfavorite">Favorilerden çıkar</string>
-    <string name="sticker_maker_menu">Fotoğraftan sticker</string>
+    <string name="sticker_maker_menu">Fotoğraftan Sticker…</string>
     <string name="sticker_maker_title">Fotoğraftan sticker</string>
     <string name="sticker_maker_done">Bitti</string>
     <string name="sticker_tool_auto">Otomatik</string>
@@ -1540,7 +1538,7 @@
     <string name="create_day_page">Gün sayfası</string>
     <string name="create_orientation">Yön</string>
     <string name="create_page_count">Sayfa sayısı</string>
-    <string name="create_page_look">Renk ve çizgi ayarları</string>
+    <string name="create_page_look">Renk ve Çizgi</string>
     <string name="create_cover_look">Kapak ayarları</string>
     <string name="tpl_lines">Çizgili</string>
     <string name="tpl_dots">Noktalı</string>
@@ -1651,7 +1649,6 @@
     <string name="diary_title">Yeni günlük</string>
     <string name="planner_name_hint">Ajanda adı</string>
     <string name="diary_name_hint">Günlük adı</string>
-    <string name="planner_calendar">Takvim</string>
     <string name="planner_year">Yıl</string>
     <string name="planner_week_start">Hafta başı</string>
     <string name="planner_mon">Pazartesi</string>
@@ -1669,7 +1666,6 @@
     <string name="planner_notes">Not sayfaları</string>
     <string name="planner_ten_pages">10 sayfa</string>
     <string name="planner_tabs">Yan sekmeler</string>
-    <string name="planner_tabs_sub">aylara tek dokunuş</string>
     <string name="diary_range">Aralık</string>
     <string name="diary_full_year">Tam yıl</string>
     <string name="diary_this_month">Bu ay</string>
@@ -1686,7 +1682,6 @@
     <string name="diary_cover">Kapak</string>
     <string name="diary_month_start">Ay başı sayfası</string>
     <string name="planner_pages_n">%1$d sayfa</string>
-    <string name="diary_days_n">%1$d gün</string>
     <string name="planner_making">Hazırlanıyor… %%%1$d</string>
     <string name="look_theme_colour">Tema rengi</string>
     <string name="look_mode">Mod</string>
@@ -1789,10 +1784,6 @@
     <string name="sync_front_settings">Denetleme sıklığı, indirme ve Wi-Fi</string>
     <string name="sticker_restart">Baştan</string>
     <string name="sticker_preview">Önizle</string>
-    <string name="sticker_part_background">Arka plan</string>
-    <string name="sticker_part_look">Görünüm</string>
-    <string name="sticker_shadow_desc">Sticker sayfadan hafifçe kalkmış durur</string>
-    <string name="sticker_pack">Paket</string>
     <string name="sticker_sheet_chosen">%1$d / %2$d seçili</string>
     <string name="page_turning">Sayfa geçişi</string>
     <string name="page_turning_turn">Çevirerek</string>
@@ -1949,4 +1940,16 @@
     <string name="make_notebook_plain">Yeni Defter</string>
     <string name="page">Sayfa</string>
     <string name="new_folder_more">Yeni Klasör…</string>
+    <string name="templates">Şablonlar</string>
+    <string name="size">Boyut</string>
+    <string name="on">Açık</string>
+    <string name="page_size_custom_more">Özel…</string>
+    <string name="cover_photo_pick">Fotoğraf Seç…</string>
+    <string name="sticker_favorites_none">Favori Sticker Yok</string>
+    <string name="sticker_sheet_save_n">Kaydet (%1$d)</string>
+    <string name="stickers_hint">Eklemek için dokun, seçenekler için basılı tut</string>
+    <string name="sticker_part_background">Arka plan</string>
+    <string name="sticker_part_look">Görünüm</string>
+    <string name="sticker_shadow_desc">Sticker sayfadan hafifçe kalkmış durur</string>
+    <string name="sticker_pack">Paket</string>
 </resources>

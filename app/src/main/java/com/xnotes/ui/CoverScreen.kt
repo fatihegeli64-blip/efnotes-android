@@ -2,40 +2,31 @@ package com.xnotes.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,10 +38,12 @@ import com.xnotes.core.model.TemplateSettings
 import com.xnotes.core.template.ParamType
 import com.xnotes.core.template.TemplateKind
 import com.xnotes.platform.TemplateLibrary
-import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.picture
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** What stands on a note's front, for [CoverScreen] to start from. */
@@ -151,6 +144,8 @@ internal fun CoverScreen(
             wear(adopted)
         }
 
+        // Its label stands on a cover as large as its size says, and not at all at nought.
+        val shown = design?.template?.param(LABEL_SIZE)?.let { (style.params?.get(LABEL_SIZE) ?: it.default) > 0 } == true
         val labelled = design != null && design.template.params.any { it.name != CLOTH_DYE }
         LaunchedEffect(labelled) { if (!labelled) labelOpen = false }
 
@@ -198,42 +193,34 @@ internal fun CoverScreen(
             },
             over = { layout ->
                 if (labelOpen && design != null) CreateCustomize(layout, { labelOpen = false }) {
+                    CustomizeTitle(stringResource(R.string.cover_label), null)
                     CompositionLocalProvider(LocalEyedropper provides false) {
                         TemplateCards(design.template, style, null, TemplateLook.of(style, null, paper), CREATE_DPI, editor, withPaper = false, withInk = false, set = CLOTH_DYE) { worn = Worn.Design(it) }
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             },
-            hero = { layout ->
+            picture = 108.dp,
+            hero = {
                 val aspect = (pageMm.second / pageMm.first).toFloat()
-                val w = minOf(layout.sheetW, layout.sheetH / aspect)
-                HeroCard(
-                    layout.roomy,
-                    sheets = {
-                        // With no cover on, the empty frame puts the first one on.
-                        val add = covers.minByOrNull { templatePlace(it.template) }?.key?.takeIf { worn == Worn.None }
-                        HeroSheet(layout, null, onClick = add?.let { key -> { wear(key) } }) { Face(w, w * aspect) }
-                    },
-                    fields = {
-                        PanelText(name, size = 19f, weight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(14.dp))
-                        CoverDots(dyed, enabled = clothKey != null, onPick = { dye(it) })
-                        Spacer(Modifier.height(14.dp))
-                        CompositionLocalProvider(LocalOnGreySheet provides false) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CoverTile(stringResource(R.string.photo), XnotesIcons.image, ready) { onPhoto() }
-                                CoverTile(stringResource(R.string.cover_label), XnotesIcons.sliders, ready && labelled) { labelOpen = true }
-                                CoverTile(stringResource(R.string.remove), XnotesIcons.trash, ready && worn != Worn.None) { worn = Worn.None }
-                            }
-                        }
-                    },
-                )
+                HeroCard(under = { PanelText(name, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), size = 20f, weight = FontWeight.SemiBold) }) {
+                    // With no cover on, the empty frame puts the first one on.
+                    val add = covers.minByOrNull { templatePlace(it.template) }?.key?.takeIf { worn == Worn.None }
+                    HeroSheet(164.dp, 230.dp, aspect, onClick = add?.let { key -> { wear(key) } }) { w, h -> Face(w, h) }
+                }
+                Spacer(Modifier.height(CARD_GAP))
+                MenuCard(listOf<MenuGroup>(
+                    { CoverColours(dyed, stringResource(R.string.colour), any = true, enabled = clothKey != null) { dye(it) } },
+                    { DoorLine(stringResource(R.string.cover_label), stringResource(if (shown) R.string.on else R.string.off), enabled = ready && labelled) { labelOpen = true } },
+                    { ActionLine(stringResource(R.string.cover_photo_pick), enabled = ready, accent = true) { onPhoto() } },
+                    { ActionLine(stringResource(R.string.remove_cover), enabled = ready && worn != Worn.None, danger = true) { worn = Worn.None } },
+                ))
             },
             options = {},
         ) { layout ->
-            item("tools") { SectionTools(stringResource(R.string.covers)) {} }
+            item("tools") { PrefCaption(stringResource(R.string.covers)) }
             if (front == null) item("reading") { Reading() }
-            tileCard(layout.columns, (pageMm.first / pageMm.second).toFloat(), groups)
+            tileCard(layout, (pageMm.first / pageMm.second).toFloat(), groups)
         }
 
         if (asking) SheetDialog(
@@ -261,32 +248,8 @@ private fun Reading() {
     }
 }
 
-/** The cloth's colours as dots with any other at their end, the [picked] one ringed. */
-@Composable
-private fun CoverDots(picked: Rgba?, enabled: Boolean, onPick: (Rgba) -> Unit) {
-    val accent = LocalPalette.current.accent.toComposeColor()
-    var picking by remember { mutableStateOf(false) }
-    // A dot's ring stands outside its fill, so the row starts that much earlier.
-    FlowRow(Modifier.offset(x = (-4).dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        COVER_COLORS.forEach { c -> ThemeDot(picked == c, accent, c.toComposeColor(), colourWord(c)) { if (enabled) onPick(c) } }
-        Box {
-            val another = stringResource(R.string.another_colour)
-            val own = picked != null && picked !in COVER_COLORS
-            Box(
-                Modifier.size(38.dp).clip(CircleShape).then(if (own) Modifier.border(2.dp, accent, CircleShape) else Modifier)
-                    .semantics { contentDescription = another }
-                    .clickable(enabled, role = Role.Button) { picking = true }
-                    .padding(4.dp).clip(CircleShape).background(EVERY_COLOUR),
-            )
-            if (picking) CompositionLocalProvider(LocalEyedropper provides false) { ColorPickerPopup(picked, emptyList(), { picking = false }, onPick) }
-        }
-    }
-}
-
-/** One of the hero card's buttons, on grey as the card is white. */
-@Composable
-private fun RowScope.CoverTile(label: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) =
-    QuickTile(label, icon, enabled = enabled, fill = panelColors().well, onClick = onClick)
+/** The setting of a cover that says how large its label is. */
+private const val LABEL_SIZE = "labelSize"
 
 /** The covers to pick from: the one the note was made with or has, the app's own, then the imported. */
 @Composable
@@ -299,7 +262,7 @@ private fun tiles(
 
     fun tile(e: TemplateLibrary.Entry, label: String, onRemove: (() -> Unit)? = null): PageTile {
         val on = style?.template == e.key
-        return PageTile(e.key, label, on = on, onRemove = onRemove, onClick = { wear(e.key) }) { w, h ->
+        return PageTile(e.key, label, on = on, cover = true, onRemove = onRemove, onClick = { wear(e.key) }) { w, h ->
             // The one in hand is drawn afresh, so a slider drag never fills the cache.
             val set = if (on) style else tweaks[e.key]
             TemplateSheet(e.template, e.key, set?.settings ?: TemplateSettings(), set?.pageColor ?: paper, front.pageMm, w, h, keep = !on, tile = true)
@@ -307,10 +270,10 @@ private fun tiles(
     }
 
     val own = front.madeWith?.let { picture ->
-        PageTile("own", stringResource(R.string.own_cover), on = worn == Worn.Own, onClick = { put(Worn.Own) }) { w, h -> Picture(picture, w, h) }
+        PageTile("own", stringResource(R.string.own_cover), on = worn == Worn.Own, cover = true, onClick = { put(Worn.Own) }) { w, h -> Picture(picture, w, h) }
     }
     val kept = front.now?.let { picture ->
-        PageTile("kept", stringResource(R.string.current_cover), on = worn == Worn.Kept, onClick = { put(Worn.Kept) }) { w, h -> Picture(picture, w, h) }
+        PageTile("kept", stringResource(R.string.current_cover), on = worn == Worn.Kept, cover = true, onClick = { put(Worn.Kept) }) { w, h -> Picture(picture, w, h) }
     }
     return listOf(
         TileGroup(null, listOfNotNull(own, kept) + ours.sortedBy { templatePlace(it.template) }.map { tile(it, templateName(it.template)) }),

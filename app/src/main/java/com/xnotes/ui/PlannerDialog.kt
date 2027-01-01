@@ -1,12 +1,9 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,8 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,8 +27,10 @@ import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.planner.PlannerPdf
 import com.xnotes.planner.PlannerPdf.Sample
-import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.theme.picture
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** A made page is A4's shape. */
@@ -38,7 +41,6 @@ private const val PAGE_ASPECT = 595f / 842f
  * day's page as they will be made, the name, the calendar and the pages to include, then Create.
  * [busy] holds the progress while it is made.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () -> Unit, onCreate: (PlannerPdf.Spec) -> Unit) {
     val planner = kind == PlannerPdf.Kind.PLANNER
@@ -56,7 +58,6 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
     }
     val spec = set.copy(name = name.text)
     val pages = remember(set) { PlannerPdf.pageCount(set) }
-    val days = remember(set) { PlannerPdf.dayCount(set) }
 
     // A page to add or leave out, by its picture.
     @Composable
@@ -92,46 +93,44 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                     busy = busy != null,
                 ) { onCreate(spec) }
             },
-            optionsBeside = true,
-            hero = { layout ->
-                val h = minOf(layout.sheetH, layout.sheetW / PAGE_ASPECT)
-                val w = h * PAGE_ASPECT
-                HeroCard(
-                    layout.roomy,
-                    sheets = {
-                        if (planner || set.coverPage) {
-                            val word = stringResource(R.string.cover)
-                            HeroSheet(layout, word) { BookCover(w, h) { SamplePicture(spec, Sample.COVER, word, w, h) } }
-                        } else {
-                            HeroSheet(layout, stringResource(R.string.add_cover), onClick = { set = set.copy(coverPage = true) }) { NoCover(w, h) }
-                        }
-                        val day = stringResource(R.string.create_day_page)
-                        HeroSheet(layout, day) {
-                            PageStack(w, h, if (set.cream) CREAM else Rgba(255, 255, 255)) { pw, ph -> SamplePicture(set, Sample.DAY, day, pw, ph) }
-                        }
-                    },
-                    fields = {
+            picture = 100.dp,
+            optionsFirst = true,
+            hero = {
+                HeroCard {
+                    if (planner || set.coverPage) {
+                        val word = stringResource(R.string.cover)
+                        HeroSheet(140.dp, 196.dp, 1f / PAGE_ASPECT) { w, h -> BookCover(w, h) { SamplePicture(spec, Sample.COVER, word, w, h) } }
+                    } else {
+                        HeroSheet(140.dp, 196.dp, 1f / PAGE_ASPECT, onClick = { set = set.copy(coverPage = true) }) { w, h -> NoCover(w, h) }
+                    }
+                    val day = stringResource(R.string.create_day_page)
+                    HeroSheet(140.dp, 196.dp, 1f / PAGE_ASPECT) { w, h ->
+                        PageStack(w, h, if (set.cream) CREAM else Rgba(255, 255, 255)) { pw, ph -> SamplePicture(set, Sample.DAY, day, pw, ph) }
+                    }
+                }
+                Spacer(Modifier.height(CARD_GAP))
+                MenuCard(listOf<MenuGroup>(
+                    {
                         NameField(name, stringResource(if (planner) R.string.planner_name_hint else R.string.diary_name_hint)) { v ->
                             name = if (v.text.length > 40) v.copy(text = v.text.take(40)) else v
                         }
-                        CoverColours(Rgba.fromArgb(set.cover)) { set = set.copy(cover = it.toArgb()) }
-                        HeroNote(stringResource(R.string.planner_pages_n, pages), if (planner) set.year.toString() else stringResource(R.string.diary_days_n, days))
                     },
-                )
+                    { CoverColours(Rgba.fromArgb(set.cover)) { set = set.copy(cover = it.toArgb()) } },
+                ))
             },
-            options = {
-                PrefCaption(stringResource(R.string.planner_calendar))
+            options = { layout ->
+                if (!layout.split) Spacer(Modifier.height(CARD_GAP))
                 MenuCard(buildList<MenuGroup> {
                     if (!planner) add {
-                        ChoiceRow(
+                        PickLine(
                             stringResource(R.string.diary_range),
                             listOf(stringResource(R.string.diary_full_year), stringResource(R.string.diary_this_month), stringResource(R.string.diary_three_months)),
                             set.range.ordinal,
                         ) { set = set.copy(range = PlannerPdf.Range.values()[it]) }
                     }
-                    add { ChoiceRow(stringResource(R.string.planner_year), years.map { it.toString() }, years.indexOf(set.year)) { set = set.copy(year = years[it]) } }
+                    add { PickLine(stringResource(R.string.planner_year), years.map { it.toString() }, years.indexOf(set.year)) { set = set.copy(year = years[it]) } }
                     if (planner) add {
-                        ChoiceRow(
+                        PickLine(
                             stringResource(R.string.planner_week_start),
                             listOf(stringResource(R.string.planner_mon), stringResource(R.string.planner_sun)), if (set.mondayFirst) 0 else 1,
                         ) { set = set.copy(mondayFirst = it == 0) }
@@ -142,10 +141,13 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                             listOf(stringResource(R.string.planner_cream), stringResource(R.string.planner_white)), if (set.cream) 0 else 1,
                         ) { set = set.copy(cream = it == 0) }
                     }
-                    add { MenuSwitch(stringResource(R.string.planner_tabs), set.tabs, note = stringResource(R.string.planner_tabs_sub)) { set = set.copy(tabs = it) } }
+                    add { SwitchLine(stringResource(R.string.planner_tabs), set.tabs) { set = set.copy(tabs = it) } }
                 })
                 if (!planner) {
                     PrefCaption(stringResource(R.string.create_day_page))
+                    // The question belongs to its own style, and the photo style always holds the photo.
+                    val asks = set.style == PlannerPdf.DiaryStyle.QUESTION
+                    val photos = set.style == PlannerPdf.DiaryStyle.PHOTO
                     MenuCard(listOf<MenuGroup>(
                         {
                             ChoiceRow(
@@ -154,28 +156,18 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                                 set.style.ordinal,
                             ) { set = set.copy(style = PlannerPdf.DiaryStyle.values()[it]) }
                         },
-                        {
-                            // The question belongs to its own style, and the photo style always holds the photo.
-                            val asks = set.style == PlannerPdf.DiaryStyle.QUESTION
-                            val photos = set.style == PlannerPdf.DiaryStyle.PHOTO
-                            FlowRow(
-                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ToggleChip(XnotesIcons.question, stringResource(R.string.diary_question), asks && set.question, enabled = asks) { set = set.copy(question = !set.question) }
-                                ToggleChip(XnotesIcons.smile, stringResource(R.string.diary_mood), set.mood) { set = set.copy(mood = !set.mood) }
-                                ToggleChip(XnotesIcons.heart, stringResource(R.string.diary_grateful), set.grateful) { set = set.copy(grateful = !set.grateful) }
-                                ToggleChip(XnotesIcons.image, stringResource(R.string.diary_photo), photos || set.photo, enabled = !photos) { set = set.copy(photo = !set.photo) }
-                                ToggleChip(XnotesIcons.droplet, stringResource(R.string.diary_water), set.water) { set = set.copy(water = !set.water) }
-                            }
-                        },
+                        { SwitchLine(stringResource(R.string.diary_question), asks && set.question, enabled = asks) { set = set.copy(question = it) } },
+                        { SwitchLine(stringResource(R.string.diary_mood), set.mood) { set = set.copy(mood = it) } },
+                        { SwitchLine(stringResource(R.string.diary_grateful), set.grateful) { set = set.copy(grateful = it) } },
+                        { SwitchLine(stringResource(R.string.diary_photo), photos || set.photo, enabled = !photos) { set = set.copy(photo = it) } },
+                        { SwitchLine(stringResource(R.string.diary_water), set.water) { set = set.copy(water = it) } },
                     ))
                 }
             },
         ) { layout ->
             item("extras") { PrefCaption(stringResource(R.string.planner_extras)) }
-            // One row on the sheet, whose window then holds all of the page and has nothing to scroll.
-            tileCard(if (layout.roomy) maxOf(layout.columns, 5) else layout.columns, PAGE_ASPECT, listOf(TileGroup(null, extras)))
+            tileCard(layout, PAGE_ASPECT, listOf(TileGroup(null, extras)), whole = true)
+            item("total") { PrefFoot(stringResource(R.string.planner_pages_n, pages)) }
         }
     }
 }

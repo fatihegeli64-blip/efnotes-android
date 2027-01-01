@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,12 +30,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -50,12 +53,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -64,9 +71,15 @@ import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.accentInk
+import com.xnotes.ui.theme.picture
+import com.xnotes.ui.theme.plate
 import com.xnotes.ui.theme.rule
+import com.xnotes.ui.theme.sheet
 import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.coroutines.flow.first
 
 /*
  * Efnotes: what the note's and the canvas's own settings are built of. A page is named in the middle with
@@ -239,14 +252,14 @@ internal fun PanelRows(rows: List<@Composable () -> Unit>) {
     }
 }
 
-/** A row that does something at once, its [label] in the accent's ink where nothing else says it is a button. */
+/** A row that does something at once, its [label] in the accent's ink where nothing else says it is a button, or in the danger colour. */
 @Composable
-internal fun ActionLine(label: String, enabled: Boolean = true, accent: Boolean = false, onClick: () -> Unit) {
+internal fun ActionLine(label: String, enabled: Boolean = true, accent: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
     val palette = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = lineMin()).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = lineIn(), vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) { PanelText(label, color = (if (!enabled) palette.textFaint else if (accent) palette.accentInk else palette.text).toComposeColor(), maxLines = 2) }
+    ) { PanelText(label, color = (if (!enabled) palette.textFaint else if (danger) palette.danger else if (accent) palette.accentInk else palette.text).toComposeColor(), maxLines = 2) }
 }
 
 /** A row that opens a page of its own, [value] before its arrow. */

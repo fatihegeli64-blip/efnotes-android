@@ -33,11 +33,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -48,6 +52,7 @@ import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.plate
 import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import kotlinx.coroutines.flow.first
 
 /*
  * Efnotes: the frame every screen shares, so no page brings a header, a button or a coloured row of
@@ -167,7 +172,7 @@ internal fun TaskScreen(
     content: @Composable ColumnScope.(gutter: Dp) -> Unit,
 ) {
     TaskWindow(onDismiss, closeEnabled = closeEnabled, closeBeside = closeBeside) { close ->
-        CompositionLocalProvider(LocalOnDesk provides true) {
+        CompositionLocalProvider(LocalOnDesk provides true, LocalRoomy provides true) {
             Surface(Modifier.fillMaxSize(), color = LocalPalette.current.ground.toComposeColor()) {
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                     val gutter = 16.dp
