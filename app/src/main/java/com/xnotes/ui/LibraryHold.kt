@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -274,15 +272,15 @@ private fun LiftedCover(b: ExplorerBody, held: Held, over: Boolean, frame: Rect)
                 alpha = (1f - ((sink - 0.45f) / 0.55f).coerceIn(0f, 1f)) * (if (held.covers) 1f else carry)
             },
     ) {
-        val soft = RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 12.dp, bottomEnd = 12.dp)
         pile.reversed().forEachIndexed { i, e ->
             val step = 9.dp * (pile.size - i)
             Box(Modifier.graphicsLayer { translationX = step.toPx() * held.carry.value; translationY = step.toPx() * held.carry.value; alpha = held.carry.value }) {
-                EntryCover(b, e, size.shadow(8.dp, soft), marks = false)
+                Box(size.coverShade(e.isDir) { 8.dp })
+                EntryCover(b, e, size, marks = false)
             }
         }
         // Its shadow falls further the higher it stands.
-        Box(size.graphicsLayer { shadowElevation = 22.dp.toPx() * held.lift.value; shape = soft; clip = false })
+        Box(size.coverShade(held.entry.isDir) { 22.dp * held.lift.value })
         EntryCover(b, held.entry, size, marks = held.carried.size < 2)
         if (held.carried.size > 1) {
             val palette = LocalPalette.current

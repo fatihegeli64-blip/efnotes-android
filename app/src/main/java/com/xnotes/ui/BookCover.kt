@@ -29,9 +29,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.selected
@@ -147,7 +149,7 @@ internal fun BookCover(
     val sheet = if (own) lerp(paper, ink, 0.34f) else if (palette.isDark) Color(0xFFD9D3C7) else Color(0xFFFAF6EC)
     val line = if (own) lerp(paper, ink, 0.14f) else if (palette.isDark) Color(0xFFA39C8E) else Color(0xFFCFC6B4)
     Box(modifier) {
-        Box(Modifier.fillMaxSize().padding(start = depth, top = depth).shadow(5.dp, BOUND))
+        Box(Modifier.fillMaxSize().padding(start = depth, top = depth).coverShade { 5.dp })
         Box(Modifier.fillMaxSize().drawBehind { drawBlock(depth.toPx(), board, sheet, line) })
         CoverFace(img, kind, cloth, selected, 1.5.dp, Modifier.fillMaxSize().padding(end = depth, bottom = depth), marks)
     }
@@ -179,6 +181,18 @@ private fun DrawScope.drawBlock(depth: Float, board: Color, sheet: Color, line: 
         lay(at - hair, square, 3.dp, 11.dp, sheet)
         at -= step
     }
+}
+
+/**
+ * The shade a cover casts from [height] up; for a pane with nothing on it, behind the cover. Under a solid pane the
+ * platform leaves the shade out, and low on the screen that gap comes out below the cover as a light line; under one
+ * that is seen through, if only just, it draws all of it. A folder stays [solid]: its back does not hide the whole pane.
+ */
+internal fun Modifier.coverShade(solid: Boolean = false, height: () -> Dp): Modifier = graphicsLayer {
+    shadowElevation = height().toPx()
+    shape = BOUND
+    if (!solid) alpha = 0.99f
+    compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
 /** A book's cover, bound on the left. */
