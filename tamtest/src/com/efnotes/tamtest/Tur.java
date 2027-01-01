@@ -20,7 +20,7 @@ final class Tur extends Ortak {
     }
 
     void kos(String b) {
-        v.kur();
+        v.kur(); v.gul();
         bolum(b, "kutuphane", this::kutuphane);
         bolum(b, "pencereler", this::pencereler);
         bolum(b, "cop", this::cop);
@@ -31,7 +31,7 @@ final class Tur extends Ortak {
 
     /** Resim ve döküm; [adlar] ekranda yoksa eksikler yazılır. */
     private boolean bak(String ad, String... adlar) {
-        v.cek(ad); s.dok(ad);
+        bekle(1700); v.cek(ad); s.dok(ad);
         List<Surucu.Dugum> l = s.ekran();
         List<String> yok = new ArrayList<>();
         for (String x : adlar) if (Surucu.bul(l, x) == null) yok.add(x);
@@ -82,7 +82,7 @@ final class Tur extends Ortak {
     }
 
     private void cop() {
-        for (String x : new String[]{"Tarifler", "Orman"}) { kitapligaDon(); if (tut(x)) { s.bekle("Çöp Kutusuna Taşı", 5000); bas("Çöp Kutusuna Taşı", 1500); for (long son = simdi() + 6000; s.sh("ls " + Defter.KLASOR).contains(x + ".efnotes") && simdi() < son; ) bekle(300); bekle(900); } }
+        for (String x : new String[]{"Tarifler", "Orman"}) { kitapligaDon(); if (tut(x)) { s.bekle("Çöp Kutusuna Taşı", 5000); s.dok("cop-menusu-" + x); bas("Çöp Kutusuna Taşı", 1500); for (long son = simdi() + 6000; s.sh("ls " + Defter.KLASOR).contains(x + ".efnotes") && simdi() < son; ) bekle(300); bekle(900); } }
         bas("Sol Menüyü Aç", 2500); bas("Çöp Kutusu", 2000); bekle(2000);
         bak("cop", "Tarifler", "Orman", "Boşalt");
         if (bas("Boşalt", 1500)) { bekle(700); bak("cop-bosalt", "Vazgeç"); bas("Vazgeç", 1500); }

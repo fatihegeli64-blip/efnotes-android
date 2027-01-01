@@ -57,6 +57,9 @@ final class Vitrin extends Ortak {
 
     void ayar(Object... kv) { ayarYaz(kv); s.baslat(true); kitaplikBekle(15000); bekle(900); s.durul(3000); }
 
+    /** Resimler Gül renginde ve camsız çekilir. */
+    void gul() { ayar("material_mode", "dual", "material_seed", "#e0457b", "material_dual_seed", "#e0457b", "liquid_glass", false); }
+
     void kur() {
         hazirla("Orman", "Kitaplar", "Fizik", "Tarifler", "Astronomi", "Müzik", "Gezi", "Botanik");
         s.sh("am force-stop " + Surucu.PKT);
@@ -166,7 +169,7 @@ final class Vitrin extends Ortak {
 
     /** Defterin içinden açılan bütün pencereler: araçlar, ayar sayfaları, yan panelin sekmeleri, arama. */
     private void defterici2() {
-        ayar("desk_style", "plain");
+        ayar("desk_style", "plain"); gul();
         botanik(); ileri(); bekle(3000);
         for (String t : new String[]{"Tükenmez kalem", "Silgi", "Fosforlu kalem", "Bant", "Şekil", "Metin", "Not", "Sticker", "Ekle", "İşaret"}) {
             for (int i = 0; i < 2 && !s.menuAcik(); i++) if (!bas(t, true)) break;

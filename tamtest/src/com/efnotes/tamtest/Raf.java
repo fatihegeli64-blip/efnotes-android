@@ -24,6 +24,8 @@ final class Raf extends Ortak {
         if (bolum.contains("menu")) bolum("menu", this::menu);
         if (bolum.contains("gorunum")) bolum("gorunum", this::gorunum);
         if (bolum.contains("klasor")) bolum("klasor", this::klasor);
+        // Klasör bölümü defterlerden ikisini klasöre taşır; sonrakiler dördünü de rafta ister.
+        if (bolum.contains("klasor")) hazirla("Kucuk0", "Kucuk1", "Kucuk2", "Kucuk3");
         if (bolum.contains("secim")) bolum("secim", this::secim);
         if (bolum.contains("kapak")) bolum("kapak", this::kapakDuzenle);
         if (bolum.contains("renk")) bolum("renk", this::renk);
@@ -129,6 +131,11 @@ final class Raf extends Ortak {
         // Çöp ve geri al.
         tut("Kucuk3"); dokun("Çöp kutusuna taşı"); bekle(900);
         boolean gitti = Defter.oku(s, "Kucuk3").hata != null;
+        // Alttaki "Geri al" yazısı sıradaki defterin menüsünü örtmez, menü kapanınca geri gelir.
+        tut("Kucuk2"); s.dok("cop-sonrasi-menu");
+        boolean acikta = s.var("Çöp kutusuna taşı") && !s.var("Geri al");
+        s.geri(); bekle(700);
+        de("cop-sonrasi-menu-ortulmez", acikta && s.bekle("Geri al", 2500) != null && kitaplikta(), "acikta", acikta);
         s.dokunAd("Geri al", 2500); bekle(1200);
         de("cop-ve-geri-al", gitti && Defter.oku(s, "Kucuk3").hata == null);
     }
