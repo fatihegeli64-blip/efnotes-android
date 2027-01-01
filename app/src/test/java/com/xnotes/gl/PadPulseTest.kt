@@ -44,4 +44,14 @@ class PadPulseTest {
         pulse.reset()
         assertFalse(pulse.stalled(1_012))
     }
+
+    @Test
+    fun `one that is only late is not broken, and is trusted again once it answers`() {
+        val pulse = PadPulse(100)
+        pulse.asked(1_000)
+        assertTrue(pulse.stalled(1_500))
+        assertFalse(pulse.broken)
+        pulse.answered(ok = true)
+        assertFalse(pulse.stalled(1_501))
+    }
 }

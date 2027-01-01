@@ -280,7 +280,14 @@ class FrontInk(
         live = true
         runPoints = FRONT_RUN_POINTS
         view.setUnbufferedStylus(true)
+        lookIn()
         return true
+    }
+
+    /** Have [watch] look at the pad once this stroke has been on it for a moment. */
+    private fun lookIn() {
+        handler.removeCallbacks(watch)
+        handler.postDelayed(watch, GlWetPad.WATCH_MS)
     }
 
     /**
@@ -345,8 +352,7 @@ class FrontInk(
         // and rebuild, and its extent is the size of everything that present does.
         runPoints = FRONT_RUN_POINTS
         view.setUnbufferedStylus(true)
-        handler.removeCallbacks(watch)
-        handler.postDelayed(watch, GlWetPad.WATCH_MS)
+        lookIn()
         return true
     }
 

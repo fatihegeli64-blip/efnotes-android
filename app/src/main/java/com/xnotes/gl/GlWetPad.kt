@@ -13,6 +13,7 @@ import android.opengl.GLES30
 import android.opengl.GLUtils
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
@@ -108,6 +109,9 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      */
     private var posted = false
     private var contextGen = 0
+
+    /** Whether the context has yet to be given its programs. */
+    private var fresh = false
     private var traced = 0
 
     /**
@@ -152,8 +156,21 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      */
     val stalled: Boolean get() = pulse.stalled(SystemClock.uptimeMillis())
 
-    /** Times this surface was built again for having gone quiet, so a hopeless one is let go of. */
-    private var heals = 0
+    /** How often the pad has let a stroke down, and how long it is rested for it. Main thread only. */
+    private var rest = PadRest()
+
+    /** Whether the pad is being rested, so every stroke goes through the canvas. Main thread only. */
+    private var resting = false
+
+    private val comeBack = Runnable {
+        resting = false
+        rest.back(SystemClock.uptimeMillis())
+        Log.i(TAG, "wet pad back from its rest")
+        renew(whole = true)
+    }
+
+    /** Whether the surface came up once, so it is worth building again after a try that failed. */
+    private var worked = false
 
     /** Whether the next present has yet to show that the context is still there. */
     private var unproven = false
@@ -204,16 +221,23 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     // --- main thread ---
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        val t = HandlerThread("xnotes-wet-pad").also { it.start() }
+        // Efnotes: ahead of saving and of pages being drawn in the background, which the pen must never wait for.
+        val t = HandlerThread("xnotes-wet-pad", Process.THREAD_PRIORITY_DISPLAY).also { it.start() }
         thread = t
         handler = Handler(t.looper)
         val frame = holder.surfaceFrame
         val surface = openLayer(parentLayer(), frame.width(), frame.height()) ?: holder.surface
         target = surface
         turn = display?.rotation ?: -1
-        heals = 0
+        rest = PadRest()
+        resting = false
         pulse.reset()
-        post { createEgl(surface) }
+        // A request the last thread never got to would leave every one after it waiting.
+        dirty.set(false)
+        post {
+            worked = false
+            createEgl(surface)
+        }
         // Nothing to show until a pen is down, and a hidden layer is one the compositor does not
         // have to blend every refresh.
         setLayerVisible(false)
@@ -226,6 +250,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         // Every pixel goes with the surface, so nothing left on it may be joined afterwards.
         ink.forget()
+        mainHandler.removeCallbacks(comeBack)
         onSurfaceLost?.invoke()
         val t = thread ?: return closeLayer()
         post { destroyEgl() }
@@ -281,36 +306,43 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     }
 
     /**
-     * Build the surface again for having gone quiet, or give up on it after a few tries.
+     * The pad let a stroke down. Main thread only.
      *
-     * Given up on, the pad is simply not [ready], which every stroke already answers by going
-     * through the canvas; the next surface the view is given starts afresh. Main thread only.
+     * One that failed is built again. One that was only late is left alone: it answers a moment later as well as
+     * ever, while building it again costs more than it was late by, and the strokes of that time with it. Either
+     * way a pad that does it too often is rested for a while, and comes back by itself.
      */
     fun heal() {
-        Log.w(TAG, "wet pad went quiet, ${if (heals < MAX_HEALS) "building it again" else "leaving it"}: ${ink.why}")
-        if (heals++ < MAX_HEALS) renew() else post { ready = false }
+        if (resting) return
+        val failed = pulse.broken
+        val ms = rest.strike(SystemClock.uptimeMillis())
+        Log.w(TAG, "wet pad ${if (failed) "failed (${ink.why})" else "was late"}${if (ms > 0L) ", resting for $ms ms" else ""}")
+        if (ms > 0L) restFor(ms) else if (failed) renew(whole = true)
     }
 
-    /** The pen has been up for [REST_MS]. A pad that got this far has earned its tries back. */
+    private fun restFor(ms: Long) {
+        resting = true
+        mainHandler.removeCallbacks(comeBack)
+        mainHandler.postDelayed(comeBack, ms)
+    }
+
+    /** The pen has been up for [REST_MS]. */
     private fun rested() {
-        if (ink.active) return
-        heals = 0
-        renew()
+        if (!ink.active && !resting) renew()
     }
 
     /**
-     * Take a new layer, surface and context in place of the ones in use. Main thread only.
+     * Take a new layer and surface in place of the ones in use, and with [whole] a new context too. Main thread only.
      *
      * Also done once the pen has rested for [REST_MS]: a layer the compositor has stopped reading
      * looks the same from here as one it reads, and leaving the note is what used to clear it.
      */
-    private fun renew() {
-        if (!ready) return
+    private fun renew(whole: Boolean = false) {
         turn = display?.rotation ?: turn
         val parent = parentLayer()
         val w = width
         val h = height
-        post { rebuild(w, h, parent) }
+        post { rebuild(w, h, parent, whole) }
     }
 
     /** Let the layer go, once nothing on the pad's thread can be drawing into it. */
@@ -340,9 +372,10 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         clip: com.xnotes.core.infinite.PixelRect? = null,
         look: GlWetPadInk.Look = GlWetPadInk.Look.FLAT,
     ): Boolean {
-        if (!frontBuffering || !ready) return false
+        if (!frontBuffering || !ready || resting) return false
         if (stalled) {
-            heal()
+            // One only late has lost this stroke nothing, and answers by itself: see [heal].
+            if (pulse.broken) heal()
             return false
         }
         // The buffer is the size it was made at, and a single buffered surface has no swap to pick
@@ -389,7 +422,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         clip: com.xnotes.core.infinite.PixelRect? = null,
         look: GlWetPadInk.Look = GlWetPadInk.Look.FLAT,
     ): Boolean {
-        if (!frontBuffering || !ready || covered || stalled) return false
+        if (!frontBuffering || !ready || resting || covered || stalled) return false
         if (!ink.extend(scrollX, scrollY, zoom, width, height, clip, look)) return false
         // Cancels a handover still waiting to wipe the pad this stroke has just taken over.
         post { releaseGen++ }
@@ -600,34 +633,24 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     // --- render thread ---
 
     private fun createEgl(surface: Surface) {
-        eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-        if (eglDisplay == EGL14.EGL_NO_DISPLAY) return fail("no display")
-        val version = IntArray(2)
-        if (!EGL14.eglInitialize(eglDisplay, version, 0, version, 1)) return fail("eglInitialize")
-        posted = false
-        val config = chooseConfig()
-            ?: (if (Log.isLoggable(REHEARSAL, Log.VERBOSE)) chooseConfig(mutable = false)?.also { posted = true } else null)
-            ?: return fail("no mutable-render-buffer config")
-        eglConfig = config
-        eglContext = EGL14.eglCreateContext(
-            eglDisplay, config, EGL14.EGL_NO_CONTEXT,
-            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0,
-        )
-        if (eglContext == EGL14.EGL_NO_CONTEXT) return fail("eglCreateContext")
+        val config = (if (eglContext != EGL14.EGL_NO_CONTEXT) eglConfig else createContext()) ?: return
         eglSurface = EGL14.eglCreateWindowSurface(
             eglDisplay, config, surface, intArrayOf(EGL14.EGL_NONE), 0,
         )
         if (eglSurface == EGL14.EGL_NO_SURFACE) return fail("eglCreateWindowSurface ${EGL14.eglGetError()}")
         if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return fail("eglMakeCurrent")
-        contextGen++
-        ink.onContextCreated(contextGen)
-        cover = try {
-            GlWetPadCover(contextGen)
-        } catch (e: GlShaderException) {
-            Log.e(TAG, "wet pad cover shader unavailable", e)
-            null
+        if (fresh) {
+            fresh = false
+            contextGen++
+            ink.onContextCreated(contextGen)
+            cover = try {
+                GlWetPadCover(contextGen)
+            } catch (e: GlShaderException) {
+                Log.e(TAG, "wet pad cover shader unavailable", e)
+                null
+            }
+            coverTex = 0
         }
-        coverTex = 0
         val on = if (layer != null) "its own layer" else "the SurfaceView"
         Log.i(TAG, "wet pad surface up on $on: ${GLES30.glGetString(GLES30.GL_RENDERER)}")
         // Once, and for the life of the surface. Going back to the back buffer and forward again
@@ -637,6 +660,27 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         setAutoRefresh(false)
         measureSurface()
         ready = single
+        if (ready) worked = true
+    }
+
+    /** The context the surfaces are drawn through, and the config both share; null where there is none to be had. */
+    private fun createContext(): EGLConfig? {
+        eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+        if (eglDisplay == EGL14.EGL_NO_DISPLAY) return none("no display")
+        val version = IntArray(2)
+        if (!EGL14.eglInitialize(eglDisplay, version, 0, version, 1)) return none("eglInitialize")
+        posted = false
+        val config = chooseConfig()
+            ?: (if (Log.isLoggable(REHEARSAL, Log.VERBOSE)) chooseConfig(mutable = false)?.also { posted = true } else null)
+            ?: return none("no mutable-render-buffer config")
+        eglContext = EGL14.eglCreateContext(
+            eglDisplay, config, EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0,
+        )
+        if (eglContext == EGL14.EGL_NO_CONTEXT) return none("eglCreateContext")
+        eglConfig = config
+        fresh = true
+        return config
     }
 
     /** What the buffer actually is, which is the frame every present and its y flip are in. */
@@ -695,30 +739,42 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
      * Build the surface again, on a new layer under [parent] when one is given, which is when the
      * old one is turned the wrong way. Resizing a layer in place puts it back to the rotation it
      * was opened under, so a turn takes a new one.
+     *
+     * Efnotes: the context stays, with its programs and buffers, unless [whole] says it is what went wrong: making
+     * them again left the first stroke after every rest to wait for them.
      */
-    private fun rebuild(w: Int, h: Int, parent: SurfaceControl?) {
+    private fun rebuild(w: Int, h: Int, parent: SurfaceControl?, whole: Boolean = false) {
         // A pad that never came up will not come up for being asked twice.
-        if (!ready) return
-        var surface = target ?: return
+        if (!worked) return
+        val reopen = android.os.Build.VERSION.SDK_INT >= 31 && parent != null && parent.isValid
+        var surface = target
+        if (surface == null && !reopen) return
         // Down before the host hears, so a stroke it brings straight back is refused.
         ready = false
         // Every pixel goes with the surface, so nothing on it may be joined or handed over.
         ink.forget()
         mainHandler.post { onSurfaceLost?.invoke() }
-        destroyEgl()
-        val fresh = android.os.Build.VERSION.SDK_INT >= 29 && parent != null && parent.isValid && layer != null
-        if (fresh) {
+        if (whole) destroyEgl() else dropSurface()
+        if (reopen) {
             closeLayer()
-            surface = openLayer(parent, w, h) ?: return fail("no layer to reopen")
+            surface = openLayer(parent, w, h) ?: holder.surface?.takeIf { it.isValid }
             target = surface
         } else {
             sizeLayer(w, h)
         }
-        createEgl(surface)
+        if (surface != null) {
+            createEgl(surface)
+            if (!ready && !whole) {
+                destroyEgl()
+                createEgl(surface)
+            }
+        }
         setLayerVisible(false)
         pulse.reset()
-        val what = if (fresh) "reopened" else "rebuilt"
+        val what = if (reopen) "reopened" else "rebuilt"
         Log.i(TAG, "wet pad surface $what for ${w}x$h, got ${surfaceW}x$surfaceH")
+        // Nobody asks a pad that is not up, so nobody would find it out either: it is tried again later.
+        if (!ready) mainHandler.post { if (handler != null && !resting) restFor(PadRest.FIRST_MS) }
     }
 
     /** SurfaceView sizes its own queue, so the pad's layer is the pad's to size. */
@@ -847,17 +903,23 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
 
     private fun destroyEgl() {
         if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
-        EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface)
+        dropSurface()
         if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(eglDisplay, eglContext)
         EGL14.eglTerminate(eglDisplay)
-        eglSurface = EGL14.EGL_NO_SURFACE
         eglContext = EGL14.EGL_NO_CONTEXT
         eglDisplay = EGL14.EGL_NO_DISPLAY
-        surfaceW = 0
-        surfaceH = 0
         cover = null
         coverTex = 0
+    }
+
+    /** Let go of the surface alone, with every pixel on it. */
+    private fun dropSurface() {
+        if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
+        EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface)
+        eglSurface = EGL14.EGL_NO_SURFACE
+        surfaceW = 0
+        surfaceH = 0
         covered = false
         single = false
         ready = false
@@ -872,7 +934,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     val hud: String
         get() = buildString {
             append(if (single) "single" else "back")
-            append(if (frontBuffered) " live" else " idle")
+            append(if (resting) " resting" else if (frontBuffered) " live" else " idle")
             if (surfaceW != width || surfaceH != height) append(" !${surfaceW}x$surfaceH")
             if (ink.lastDamage.isNotEmpty()) append(" d${ink.lastDamage}")
             append(" %.0f/s".format(rate))
@@ -888,6 +950,10 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         Log.e(TAG, "wet pad unavailable: $what")
     }
 
+    private fun none(what: String): EGLConfig? {
+        fail(what)
+        return null
+    }
 
     companion object {
         private const val TAG = "xnotes.gl"
@@ -908,9 +974,6 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
 
         /** Presents between two looks at whether the context still stands; each stroke's first is looked at too. */
         const val PROOF_EVERY = 32
-
-        /** Times one surface is built again for going quiet before the canvas keeps the ink. */
-        const val MAX_HEALS = 5
 
         /** How long the pen rests before the pad is quietly built afresh (ms). */
         const val REST_MS = 30_000L

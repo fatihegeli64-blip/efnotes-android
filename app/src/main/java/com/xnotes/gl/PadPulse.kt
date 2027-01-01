@@ -17,8 +17,10 @@ class PadPulse(private val patienceMs: Long = PATIENCE_MS) {
     @Volatile
     private var askedAt = 0L
 
+    /** Whether a request failed, which only a new surface gets over; one merely late is caught up with. */
     @Volatile
-    private var broken = false
+    var broken = false
+        private set
 
     fun asked(now: Long) {
         if (askedAt == 0L) askedAt = now
