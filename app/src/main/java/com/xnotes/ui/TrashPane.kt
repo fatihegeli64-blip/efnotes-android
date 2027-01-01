@@ -98,7 +98,7 @@ internal fun TrashPane(editor: Editor, onClose: () -> Unit) {
                 Box(Modifier.onSizeChanged { emptyWidth = with(density) { it.width.toDp() } }) {
                     val enabled = !busy && !items.isNullOrEmpty()
                     val label = stringResource(R.string.empty_trash)
-                    if (labelled) BarButton(label, XnotesIcons.trash, quiet = true, enabled = enabled) { confirmEmpty = true }
+                    if (labelled) BarButton(label, quiet = true, danger = true, enabled = enabled) { confirmEmpty = true }
                     else ExplorerIcon(XnotesIcons.trash, label, enabled = enabled) { confirmEmpty = true }
                 }
             }
@@ -275,7 +275,7 @@ private fun TrashRow(
             Box {
                 Tooltip(stringResource(R.string.more)) {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
-                        Icon(XnotesIcons.more, stringResource(R.string.more_for, label(item)), tint = dim, modifier = Modifier.size(18.dp))
+                        Icon(XnotesIcons.moreH, stringResource(R.string.more_for, label(item)), tint = dim, modifier = Modifier.size(18.dp))
                     }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

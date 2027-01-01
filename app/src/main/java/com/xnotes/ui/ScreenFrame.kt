@@ -1,11 +1,9 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,16 +43,20 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.ground
+import com.xnotes.ui.theme.plate
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 
 /*
  * Efnotes: the frame every screen shares, so no page brings a header, a button or a coloured row of
- * its own. The library, the windows over it (Trash, Cloud, Settings, About: [FloatWindow]), the ones that
- * make a notebook, planner or journal ([CreatePage]) and a sticker's ([TaskScreen]) all wear a [ScreenHeader]. A
- * control sits in the well with a hairline round it: [RowButton], a picker, a stepper or a field.
+ * its own. The windows over the library (Settings, Trash, About: [FloatWindow]), the ones that
+ * make a notebook, planner or journal ([CreatePage]) and a sticker's ([TaskScreen]) all wear a [ScreenHeader].
+ * Its buttons are [HeaderButton]s and a [BarButton]; a control further down is in Controls.kt.
  *
- * The app's text comes in these sizes: 22 a screen's title, 18 a page's, 16 a dialog's, 15 a field or
- * a list to move by, 14 a row, 13 what goes under or beside one, 12 a caption, 11 the smallest print.
+ * The app's text comes in these sizes: 34 the library's name, 28 the settings', 17 a title, a row and a button,
+ * 15 a caption over a card, 14 a segment or the name under a picture, 13 what goes under a row, 11 the smallest print.
  */
 
 /** Height of a home page's header; the library's is the same. */
@@ -67,39 +69,25 @@ internal val LocalOnDesk = staticCompositionLocalOf { false }
 @Composable
 internal fun cardFill(): Color {
     val palette = LocalPalette.current
-    return if (LocalOnDesk.current && !palette.isDark) palette.menuBg.toComposeColor() else panelColors().card
+    return if (LocalOnDesk.current) palette.plate.toComposeColor() else panelColors().card
 }
 
 /** The grey of a list's icons, whatever the theme colour. */
 @Composable
-internal fun navInk(): Color = if (LocalPalette.current.isDark) Color(0xFFC4C7CE) else Color(0xFF5C606A)
+internal fun navInk(): Color = if (LocalPalette.current.isDark) Color(0xFFE6E1E8) else Color(0xFF3A3A3E)
 
-/** A screen's name. */
+/** A window's name, or a page's. */
 @Composable
 internal fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text, modifier, color = LocalPalette.current.text.toComposeColor(),
-        fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        fontSize = ROW_TEXT, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** The button before a header's title: the menu, Back or Close. On the desk it stands on a white circle unless [backing] draws another. */
+/** The round button before a header's title: Back or Close. */
 @Composable
-internal fun HeaderButton(
-    icon: ImageVector,
-    label: String,
-    backing: Modifier = if (LocalOnDesk.current) Modifier.background(cardFill(), CircleShape) else Modifier,
-    onClick: () -> Unit,
-) {
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Tooltip(label) {
-            Box(
-                Modifier.size(40.dp).then(backing).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icon, label, tint = LocalPalette.current.text.toComposeColor(), modifier = Modifier.size(24.dp)) }
-        }
-    }
-}
+internal fun HeaderButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = RoundPlate(icon, label, modifier, onClick = onClick)
 
 /**
  * A home page's header: [title] in the middle of the screen, as the library's is, sliding aside when
@@ -141,32 +129,30 @@ internal fun ScreenHeader(
     }
 }
 
-/** A header's button: filled with the accent, or, [quiet], sunken as every second button is. [busy] turns its icon into a spinner. */
+/** A header's button: filled with the accent as the way ahead, or, [quiet], white with its word. [busy] turns into a spinner. */
 @Composable
 internal fun BarButton(
     label: String,
-    icon: ImageVector? = null,
     modifier: Modifier = Modifier,
     quiet: Boolean = false,
+    danger: Boolean = false,
     enabled: Boolean = true,
     busy: Boolean = false,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
     val live = enabled || busy
-    val sunken = quiet || !live
     val shape = MaterialTheme.shapes.medium
-    val ink = (if (!live) palette.disabled else if (quiet) palette.text else palette.onAccent).toComposeColor()
-    Row(
-        modifier.height(40.dp).clip(shape)
-            .then(if (sunken) Modifier.background(panelColors().well).border(1.dp, palette.border.toComposeColor(), shape) else Modifier.background(palette.accent.toComposeColor()))
-            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    val fill = (if (quiet || !live) palette.plate else palette.accent).toComposeColor()
+    val ink = (if (!live) palette.textFaint else if (danger) palette.danger else if (quiet) palette.text else palette.onAccent).toComposeColor()
+    Box(
+        modifier.height(44.dp).softLift(shape).clip(shape).background(fill)
+            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = ink, strokeWidth = 2.dp)
-        else if (icon != null) Icon(icon, null, tint = if (quiet && live) palette.accent.toComposeColor() else ink, modifier = Modifier.size(18.dp))
-        Text(label, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        // The word keeps its room while the spinner turns, so the button never changes its width.
+        Text(label, Modifier.alpha(if (busy) 0f else 1f), color = ink, fontSize = ROW_TEXT, letterSpacing = 0.sp, fontWeight = if (quiet) FontWeight.Medium else FontWeight.SemiBold, maxLines = 1)
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = ink, strokeWidth = 2.dp)
     }
 }
 
@@ -182,11 +168,11 @@ internal fun TaskScreen(
 ) {
     TaskWindow(onDismiss, closeEnabled = closeEnabled, closeBeside = closeBeside) { close ->
         CompositionLocalProvider(LocalOnDesk provides true) {
-            Surface(Modifier.fillMaxSize(), color = LocalPalette.current.desk.toComposeColor()) {
-                BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-                    val gutter = if (maxWidth >= 600.dp) 24.dp else 16.dp
+            Surface(Modifier.fillMaxSize(), color = LocalPalette.current.ground.toComposeColor()) {
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                    val gutter = 16.dp
                     Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.padding(start = gutter - 4.dp, end = gutter, top = 4.dp)) {
+                        Box(Modifier.padding(horizontal = gutter)) {
                             ScreenHeader(
                                 title,
                                 leading = { WindowClose(close) },
@@ -201,19 +187,19 @@ internal fun TaskScreen(
     }
 }
 
-/** The box every search is typed in: a magnifier, then [content]; ringed in the accent while it is [active]. */
+/** The box every search is typed in: a magnifier, then [content]. [lifted], it is a white capsule on the library's own ground. */
 @Composable
-internal fun SearchBox(active: Boolean, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun SearchBox(modifier: Modifier = Modifier, lifted: Boolean = false, height: Dp = 44.dp, content: @Composable RowScope.() -> Unit) {
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.medium
     Row(
-        modifier.fillMaxWidth().height(44.dp).clip(shape).background(cardFill())
-            .border(1.5.dp, if (active) palette.accent.toComposeColor() else Color.Transparent, shape)
-            .padding(start = 14.dp, end = 4.dp),
+        modifier.fillMaxWidth().height(height).then(if (lifted) Modifier.softLift(shape) else Modifier).clip(shape)
+            .background((if (lifted) palette.plate else palette.fill).toComposeColor())
+            .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(XnotesIcons.search, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         content()
     }
 }
@@ -224,11 +210,4 @@ internal fun percentText(n: Int): String = stringResource(R.string.pref_percent,
 
 /** The round mark at a card's corner: ticked in the accent while the card is chosen. */
 @Composable
-internal fun PickMark(on: Boolean, size: Dp = 20.dp) {
-    val palette = LocalPalette.current
-    Box(
-        Modifier.size(size).clip(CircleShape)
-            .then(if (on) Modifier.background(palette.accent.toComposeColor()) else Modifier.border(1.5.dp, palette.textDim.toComposeColor().copy(alpha = 0.55f), CircleShape)),
-        contentAlignment = Alignment.Center,
-    ) { if (on) Icon(XnotesIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(size * 0.65f)) }
-}
+internal fun PickMark(on: Boolean, size: Dp = 24.dp) = RoundCheck(on, size = size)

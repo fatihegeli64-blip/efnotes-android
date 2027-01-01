@@ -32,16 +32,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.floats
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -76,6 +81,9 @@ val LocalGlassMenus = staticCompositionLocalOf<GlassMenus?> { null }
 /** The shape a button here takes while the menu it opened is up, null where it shows nothing: it stays pressed. */
 internal val LocalMenuMark = staticCompositionLocalOf<Shape?> { null }
 
+/** The edge the bar lies on whose button a menu opens from: it opens clear of the bar and points back at the button. Null where a menu just hangs off what it is in. */
+internal val LocalMenuPointer = staticCompositionLocalOf<ToolbarPosition?> { null }
+
 /** A window's own menus: everything in [content] opens its menus in one layer over it, all of them the same way. */
 @Composable
 internal fun MenuHost(modifier: Modifier = Modifier, mark: Shape? = null, content: @Composable BoxScope.() -> Unit) {
@@ -105,6 +113,10 @@ internal class GlassMenuEntry {
     var content by mutableStateOf<@Composable ColumnScope.() -> Unit>({})
     var pinned by mutableStateOf(false)
     var mark by mutableStateOf<Shape?>(null)
+    var points by mutableStateOf<ToolbarPosition?>(null)
+
+    /** Where the arrow of one that [points] stands, as it was last laid out. */
+    var arrow by mutableStateOf<PointedPlace?>(null)
 }
 
 /**
@@ -129,8 +141,10 @@ internal fun GlassMenu(
     if (!expanded) return
     val locals = currentCompositionLocalContext
     val mark = LocalMenuMark.current
+    val points = LocalMenuPointer.current
     SideEffect {
         entry.mark = mark
+        entry.points = points
         entry.offset = offset
         entry.locals = locals
         entry.onDismiss = onDismissRequest
@@ -213,14 +227,18 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val glassy = glassHere()
-    val edge = LocalPalette.current.border.toComposeColor()
-    // Glass where the page passes under it; otherwise the solid sheet a popup menu had.
-    val sheet = if (glassy) Modifier.glass(shape, sheet = true) else Modifier.shadow(6.dp, shape).background(entry.container, shape).border(1.dp, edge, shape)
+    // Glass where the page passes under it; otherwise a solid sheet, its arrow standing out of the side toward its button.
+    val sheet = if (glassy) Modifier.glass(shape, sheet = true)
+    else Modifier.floats(shape).drawBehind { entry.arrow?.let { menuArrow(it, entry.container) } }.background(entry.container, shape)
     CompositionLocalProvider(locals) {
         CompositionLocalProvider(LocalOnGlass provides glassy) {
             Box(
                 Modifier
-                    .placeBy(entry, host, density.run { EDGE.roundToPx() }, rtl)
+                    .placeBy(
+                        entry, host, density.run { EDGE.roundToPx() }, rtl, if (glassy) 0 else density.run { ARROW.roundToPx() },
+                        // Past the round corner, and then half the arrow's own foot.
+                        (shape.topStart.toPx(Size.Unspecified, density) + density.run { ARROW.toPx() }).roundToInt(),
+                    )
                     .then(sheet)
                     .clip(shape)
                     .then(touch),
@@ -237,18 +255,79 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
     }
 }
 
+/** How far the arrow of a menu stands out of it, and the square it is a corner of. */
+private val ARROW = 10.dp
+private val ARROW_SQUARE = 26.dp
+
+private fun DrawScope.menuArrow(at: PointedPlace, fill: Color) {
+    val side = ARROW_SQUARE.toPx()
+    val round = CornerRadius(5.dp.toPx())
+    // The square's middle, as far in that its rounded corner ends [ARROW] out.
+    val deep = side * 0.7071f - round.x * 0.4142f - ARROW.toPx()
+    val c = when (at.edge) {
+        ToolbarPosition.TOP -> Offset(at.tip.toFloat(), deep)
+        ToolbarPosition.BOTTOM -> Offset(at.tip.toFloat(), size.height - deep)
+        ToolbarPosition.LEFT -> Offset(deep, at.tip.toFloat())
+        ToolbarPosition.RIGHT -> Offset(size.width - deep, at.tip.toFloat())
+    }
+    rotate(45f, c) {
+        for (out in 2 downTo 1) {
+            val o = out * 1.dp.toPx()
+            drawRoundRect(Color.Black, Offset(c.x - side / 2 - o, c.y - side / 2 - o), Size(side + 2 * o, side + 2 * o), CornerRadius(round.x + o), alpha = 0.03f)
+        }
+        drawRoundRect(fill, Offset(c.x - side / 2, c.y - side / 2), Size(side, side), round)
+    }
+}
+
+/** Where a menu that points at its button lies, on which [edge] of it the arrow stands, and how far along that the [tip] is. */
+internal class PointedPlace(val x: Int, val y: Int, val edge: ToolbarPosition, val tip: Int)
+
+/**
+ * Where a menu [w] by [h] lies that points at the button [at] of a bar on [edge]: [dx] or [dy] off the bar, its
+ * middle on the button's as far as the pane [paneW] by [paneH] lets it keep [margin] in, its arrow at least
+ * [keep] from its corners. One with no room on its side of a bar along the top or bottom goes to the other.
+ */
+internal fun pointedPlace(edge: ToolbarPosition, at: Rect, w: Int, h: Int, dx: Int, dy: Int, paneW: Int, paneH: Int, margin: Int, keep: Int): PointedPlace {
+    fun within(middle: Float, long: Int, pane: Int) = (middle.roundToInt() - long / 2).coerceIn(margin, (pane - margin - long).coerceAtLeast(margin))
+    fun tip(middle: Float, from: Int, long: Int) = (middle.roundToInt() - from).coerceIn(minOf(keep, long / 2), maxOf(long - keep, long / 2))
+    if (edge.vertical) {
+        val x = if (edge == ToolbarPosition.LEFT) at.left.roundToInt() + dx else at.right.roundToInt() - dx - w
+        val y = within(at.center.y, h, paneH)
+        return PointedPlace(x.coerceIn(margin, (paneW - margin - w).coerceAtLeast(margin)), y, edge, tip(at.center.y, y, h))
+    }
+    val below = at.bottom.roundToInt() + dy
+    val above = at.top.roundToInt() - dy - h
+    val fitsBelow = below + h <= paneH - margin
+    val down = if (edge == ToolbarPosition.TOP) fitsBelow || above < margin else above < margin && fitsBelow
+    val x = within(at.center.x, w, paneW)
+    val y = if (down) below.coerceAtMost((paneH - margin - h).coerceAtLeast(margin)) else above.coerceAtLeast(margin)
+    return PointedPlace(x, y, if (down) ToolbarPosition.TOP else ToolbarPosition.BOTTOM, tip(at.center.x, x, w))
+}
+
 /**
  * Places the sheet as material places a dropdown: under its anchor's start edge, moved by the
- * entry's offset, above the anchor when there is no room below, and kept inside the pane.
+ * entry's offset, above the anchor when there is no room below, and kept inside the pane. One that
+ * points at its button goes where [pointedPlace] says.
  */
-private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, edge: Int, rtl: Boolean): Modifier = layout { measurable, constraints ->
+private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, edge: Int, rtl: Boolean, arrow: Int, keep: Int): Modifier = layout { measurable, constraints ->
     val area = host?.takeIf { it.isAttached }
     val w = area?.size?.width ?: constraints.maxWidth
     val h = area?.size?.height ?: constraints.maxHeight
-    val p = measurable.measure(Constraints(maxWidth = (w - 2 * edge).coerceAtLeast(0), maxHeight = (h - 2 * edge).coerceAtLeast(0)))
     val a = entry.anchor?.let { r -> area?.let { Rect(it.windowToLocal(r.topLeft), it.windowToLocal(r.bottomRight)) } }
+    val dx = entry.offset.x.roundToPx()
     val dy = entry.offset.y.roundToPx()
-    val x = if (a == null) edge else menuX(a.left.roundToInt(), a.right.roundToInt(), p.width, entry.offset.x.roundToPx(), w, edge, rtl)
+    val points = entry.points.takeIf { a != null }
+    val room = if (points == null || points.vertical) h - 2 * edge
+    else maxOf(h - edge - a!!.bottom.roundToInt() - dy - arrow, a.top.roundToInt() - dy - arrow - edge)
+    val p = measurable.measure(Constraints(maxWidth = (w - 2 * edge).coerceAtLeast(0), maxHeight = room.coerceAtLeast(0)))
+    if (points != null) {
+        val at = pointedPlace(points, a!!, p.width, p.height, dx + arrow, dy + arrow, w, h, edge, keep)
+        return@layout layout(constraints.maxWidth, constraints.maxHeight) {
+            entry.arrow = at
+            p.place(at.x, at.y)
+        }
+    }
+    val x = if (a == null) edge else menuX(a.left.roundToInt(), a.right.roundToInt(), p.width, dx, w, edge, rtl)
     var y = if (a == null) edge else a.bottom.roundToInt() + dy
     if (a != null && y + p.height > h - edge) {
         val above = a.top.roundToInt() - dy - p.height

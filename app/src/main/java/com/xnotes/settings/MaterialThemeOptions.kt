@@ -15,7 +15,7 @@ enum class MaterialStyle(val id: String) {
     }
 }
 
-/** How round the chrome's corners are; [scale] multiplies every shape role's radius. */
+/** How round the chrome's corners are; [scale] is for what is drawn by hand, the shape roles have radii of their own. */
 enum class CornerStyle(val id: String, val scale: Float) {
     SHARP("sharp", 0.35f),
     ROUNDED("rounded", 1f),

@@ -1,5 +1,7 @@
 package com.xnotes.ui.glass
 
+import androidx.compose.ui.geometry.Rect
+import com.xnotes.settings.ToolbarPosition
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -31,4 +33,38 @@ class MenuPlaceTest {
 
     @Test
     fun aMenuWiderThanThePaneStartsAtItsEdge() = assertEquals(8, x(300, 342, 66, width = 900))
+
+    /** A menu 300 by 400 that points at a button, in a pane of 711 by 1138. */
+    private fun pointed(edge: ToolbarPosition, at: Rect, h: Int = 400) = pointedPlace(edge, at, 300, h, dx = 12, dy = 12, paneW = 711, paneH = 1138, margin = 8, keep = 30)
+
+    @Test
+    fun aPointedMenuHangsUnderTheMiddleOfItsButton() {
+        val p = pointed(ToolbarPosition.TOP, Rect(340f, 8f, 380f, 72f))
+        assertEquals(listOf(210, 84, 150), listOf(p.x, p.y, p.tip))
+        assertEquals(ToolbarPosition.TOP, p.edge)
+    }
+
+    @Test
+    fun nearTheEdgeItStaysInsideAndItsArrowFollowsTheButton() {
+        val left = pointed(ToolbarPosition.TOP, Rect(40f, 8f, 80f, 72f))
+        assertEquals(listOf(8, 52), listOf(left.x, left.tip))
+        val right = pointed(ToolbarPosition.TOP, Rect(680f, 8f, 708f, 72f))
+        assertEquals("the arrow keeps off the round corner", listOf(711 - 8 - 300, 300 - 30), listOf(right.x, right.tip))
+    }
+
+    @Test
+    fun aBarAtTheBottomOpensUpwardsAndOneAtTheSideBesideIt() {
+        val up = pointed(ToolbarPosition.BOTTOM, Rect(340f, 1060f, 380f, 1124f))
+        assertEquals(listOf(1060 - 12 - 400, ToolbarPosition.BOTTOM), listOf(up.y, up.edge))
+        val beside = pointed(ToolbarPosition.LEFT, Rect(8f, 500f, 72f, 540f))
+        assertEquals(listOf(20, 320, 200), listOf(beside.x, beside.y, beside.tip))
+        val other = pointed(ToolbarPosition.RIGHT, Rect(640f, 500f, 704f, 540f))
+        assertEquals(704 - 12 - 300, other.x)
+    }
+
+    @Test
+    fun withNoRoomOnItsOwnSideItGoesToTheOther() {
+        val p = pointed(ToolbarPosition.TOP, Rect(340f, 900f, 380f, 940f))
+        assertEquals(listOf(900 - 12 - 400, ToolbarPosition.BOTTOM), listOf(p.y, p.edge))
+    }
 }

@@ -159,7 +159,7 @@ internal fun MenuPageHead(title: String, onBack: () -> Unit) {
 
 /** The ways a [kind] of file goes out ([send]) or onto the device ([keep]): as the file it is, or as a PDF. A PDF is only ever one. */
 @Composable
-internal fun ColumnScope.ShareWays(kind: EntryKind, send: (asPdf: Boolean) -> Unit, keep: (asPdf: Boolean) -> Unit) {
+internal fun ShareWays(kind: EntryKind, send: (asPdf: Boolean) -> Unit, keep: (asPdf: Boolean) -> Unit) {
     if (kind == EntryKind.PDF) {
         TileRow {
             QuickTile(stringResource(R.string.send), XnotesIcons.share) { send(true) }

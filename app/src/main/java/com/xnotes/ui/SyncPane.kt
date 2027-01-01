@@ -43,7 +43,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -166,7 +165,7 @@ internal fun SyncPane(editor: Editor, onClose: () -> Unit, live: Boolean = true)
             ) {
                 if (s.connected) {
                     // The front page has its own Sync now, on the state's card.
-                    if (!wide && shown != null) BarButton(stringResource(R.string.sync_now_button), XnotesIcons.sync, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
+                    if (!wide && shown != null) BarButton(stringResource(R.string.sync_now_button), enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
                     SyncOverflow(s.allIgnored, onIgnoreAll = { if (s.allIgnored) ignoreAll(false) else confirmIgnoreAll = true }, onDisconnect = { confirmDisconnect = true })
                 }
             }
@@ -256,7 +255,7 @@ private fun AboutSync() {
 private fun SyncOverflow(allIgnored: Boolean, onIgnoreAll: () -> Unit, onDisconnect: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        HeaderButton(XnotesIcons.more, stringResource(R.string.more)) { open = true }
+        HeaderButton(XnotesIcons.moreH, stringResource(R.string.more)) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             MenuItem(stringResource(R.string.sync_fetch), XnotesIcons.fetch, onClick = { open = false; SyncEngine.run(Direction.FETCH) })
             MenuItem(stringResource(R.string.sync_read_all), XnotesIcons.cloud, onClick = { open = false; SyncEngine.check(full = true) })
@@ -289,7 +288,7 @@ private fun NotConnected(s: SyncEngine.State, onConnect: () -> Unit, modifier: M
                     TextAction(stringResource(R.string.cancel)) { SyncEngine.cancelSignIn() }
                 }
             } else {
-                BarButton(stringResource(R.string.sync_connect_drive), XnotesIcons.sync, enabled = SyncEngine.configured, onClick = onConnect)
+                BarButton(stringResource(R.string.sync_connect_drive), enabled = SyncEngine.configured, onClick = onConnect)
             }
             if (!SyncEngine.configured) {
                 Text(stringResource(R.string.sync_no_client), color = palette.textDim.toComposeColor(), fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -402,7 +401,7 @@ private fun FrontRow(icon: ImageVector, label: String, about: String?, selected:
             .selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(icon, fill = if (alert) danger.copy(alpha = 0.13f) else null, ink = if (alert) danger else null)
+        IconTile(icon, ink = if (alert) danger else null)
         Spacer(Modifier.width(14.dp))
         PrefLabel(label, about, modifier = Modifier.weight(1f))
         if (count != null && alert) {
@@ -454,9 +453,9 @@ private fun StatusCard(s: SyncEngine.State, prefs: Preferences, live: Boolean, r
     val state = stateView(s)
     val good = state.icon == XnotesIcons.synced
     val sync = @Composable { modifier: Modifier ->
-        BarButton(stringResource(R.string.sync_now_button), XnotesIcons.sync, modifier, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
+        BarButton(stringResource(R.string.sync_now_button), modifier, enabled = !busy(s)) { SyncEngine.run(Direction.SYNC) }
     }
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(heroWash()).padding(if (roomy) 20.dp else 16.dp)) {
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(cardFill()).padding(if (roomy) 20.dp else 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 Box(Modifier.size(if (roomy) 76.dp else 56.dp).clip(MaterialTheme.shapes.large).background(softAccent()), contentAlignment = Alignment.Center) {
@@ -617,7 +616,7 @@ private fun Picker(label: String, value: String, items: @Composable (close: () -
     Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 2, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Box {
-            PickerField(value, null, open, Modifier.width(150.dp)) { open = !open }
+            PickerField(value, open, Modifier.widthIn(max = 190.dp)) { open = !open }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(190.dp), offset = DpOffset((-40).dp, 4.dp)) {
                 items { open = false }
             }

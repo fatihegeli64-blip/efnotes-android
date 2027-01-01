@@ -20,12 +20,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +55,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -67,6 +64,8 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.accentInk
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 
 /*
@@ -80,9 +79,9 @@ internal val LocalPrefQuery = compositionLocalOf { "" }
 /** Whether the page is too narrow for a label beside a slider or two fields. */
 internal val LocalPrefNarrow = compositionLocalOf { false }
 
-/** A value field's width; every field on a page shares it so their edges line up. */
+/** The most room a row's value takes, so its label is never squeezed out. */
 @Composable
-internal fun prefFieldWidth(): Dp = if (LocalPrefNarrow.current) 140.dp else 172.dp
+internal fun prefFieldWidth(): Dp = if (LocalPrefNarrow.current) 150.dp else 220.dp
 
 /**
  * One setting: what search matches it by, and the [row] that sets it. [words] are the names of its
@@ -93,7 +92,7 @@ internal class PrefItem(
     val desc: String? = null,
     val searchable: Boolean = true,
     val words: String? = null,
-    val inset: Dp = 16.dp,
+    val inset: Dp = ROW_IN,
     val row: @Composable () -> Unit,
 ) {
     fun matches(query: String): Boolean =
@@ -101,7 +100,7 @@ internal class PrefItem(
 }
 
 /** Where a row's hairline starts: under its words, past the icon that leads them. */
-private fun insetOf(icon: ImageVector?): Dp = if (icon != null) ICON_ROW_INSET else 16.dp
+private fun insetOf(icon: ImageVector?): Dp = if (icon != null) ICON_ROW_INSET else ROW_IN
 
 /**
  * A card of [items] under an optional [caption], [hint] at the caption's end; [head] is a table's column
@@ -158,8 +157,8 @@ internal fun PrefGroups(groups: List<PrefGroup>) {
 
 @Composable
 private fun GroupCard(g: PrefGroup, first: Boolean) {
-    if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { g.hintFits || !LocalPrefNarrow.current }, top = if (first) 6.dp else 20.dp)
-    else Spacer(Modifier.height(if (first) 6.dp else g.top))
+    if (g.caption != null) PrefCaption(g.caption, g.info, g.hint.takeIf { g.hintFits || !LocalPrefNarrow.current }, top = if (first) 4.dp else 22.dp)
+    else Spacer(Modifier.height(if (first) 0.dp else g.top))
     when {
         g.body == null -> PrefCard(g.items, g.head)
         g.bare -> g.body.invoke()
@@ -180,19 +179,20 @@ internal fun PrefCard(items: List<PrefItem>, head: (@Composable () -> Unit)? = n
     }
 }
 
-/** The accent heading over a card, quiet words about it at its end; a link when [onClick] is given. */
+/** The quiet heading over a card, a few words about it at its end; a link when [onClick] is given. */
 @Composable
-internal fun PrefCaption(text: String, info: String? = null, hint: String? = null, top: Dp = 20.dp, onClick: (() -> Unit)? = null) {
+internal fun PrefCaption(text: String, info: String? = null, hint: String? = null, top: Dp = 22.dp, onClick: (() -> Unit)? = null) {
     val palette = LocalPalette.current
     Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = top, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = ROW_IN, end = ROW_IN, top = top, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text,
-            color = palette.accent.toComposeColor(),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            color = palette.textDim.toComposeColor(),
+            fontSize = CAPTION_TEXT,
+            letterSpacing = 0.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = if (onClick == null) Modifier else Modifier
                 .clip(MaterialTheme.shapes.extraSmall)
                 .clickable(role = Role.Button, onClick = onClick),
@@ -200,39 +200,27 @@ internal fun PrefCaption(text: String, info: String? = null, hint: String? = nul
         if (info != null) InfoButton(text, info)
         if (hint != null) {
             Spacer(Modifier.weight(1f))
-            Text(hint, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+            Text(hint, color = palette.textDim.toComposeColor(), fontSize = CAPTION_TEXT, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
         }
     }
 }
 
-/**
- * A page's title, and at its end the chip that puts back what the page holds ([onReset]). A page opened
- * over another wears the header every screen has, Back at its start; one beside the list stands level
- * with the search field there.
- */
+/** The quiet words under a card that say what one of its rows does. */
+@Composable
+internal fun PrefFoot(text: String) = Text(
+    text, color = LocalPalette.current.textDim.toComposeColor(), fontSize = NOTE_TEXT, lineHeight = 18.sp, letterSpacing = 0.sp,
+    modifier = Modifier.fillMaxWidth().padding(start = ROW_IN, end = ROW_IN, top = 8.dp),
+)
+
+/** A page's title in the middle of its head, Back before it when it was opened over another, and after it the word that puts back what the page holds ([onReset]). */
 @Composable
 internal fun PrefPageTitle(title: String, onBack: (() -> Unit)? = null, info: String? = null, onReset: (() -> Unit)? = null) {
-    if (onBack != null) {
-        ScreenHeader(
-            title,
-            // Out to the cards' edge, which the round button's own room would hold it in from.
-            leading = { Box(Modifier.offset(x = if (LocalOnDesk.current) (-4).dp else 0.dp)) { HeaderButton(XnotesIcons.prev, stringResource(R.string.back), onClick = onBack) } },
-            beside = info?.let { { InfoButton(title, it) } },
-            trailing = onReset?.let { { ResetChip(title, onReset = it) } },
-        )
-        return
-    }
-    Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            title, color = LocalPalette.current.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (info != null) InfoButton(title, info)
-        if (onReset != null) {
-            Spacer(Modifier.weight(1f))
-            ResetChip(title, onReset = onReset)
-        }
-    }
+    ScreenHeader(
+        title,
+        leading = onBack?.let { { HeaderButton(XnotesIcons.chevronLeft, stringResource(R.string.back), onClick = it) } },
+        beside = info?.let { { InfoButton(title, it) } },
+        trailing = onReset?.let { { ResetChip(title, onReset = it) } },
+    )
 }
 
 /** [text] with every match of the search lit in the accent. */
@@ -240,14 +228,14 @@ internal fun PrefPageTitle(title: String, onBack: (() -> Unit)? = null, info: St
 private fun lit(text: String): AnnotatedString {
     val query = LocalPrefQuery.current.trim()
     if (query.isEmpty()) return AnnotatedString(text)
-    val accent = LocalPalette.current.accent.toComposeColor()
+    val accent = LocalPalette.current.accentInk.toComposeColor()
     return buildAnnotatedString {
         append(text)
         var from = 0
         while (true) {
             val at = text.indexOf(query, from, ignoreCase = true)
             if (at < 0) break
-            addStyle(SpanStyle(color = accent, fontWeight = FontWeight.Medium), at, at + query.length)
+            addStyle(SpanStyle(color = accent, fontWeight = FontWeight.SemiBold), at, at + query.length)
             from = at + query.length
         }
     }
@@ -257,17 +245,19 @@ private fun lit(text: String): AnnotatedString {
 @Composable
 internal fun PrefLabel(title: String, desc: String? = null, info: String? = null, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    Column(modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 lit(title),
-                color = (if (enabled) palette.text else palette.disabled).toComposeColor(),
-                fontSize = 15.sp,
+                color = (if (enabled) palette.text else palette.textFaint).toComposeColor(),
+                fontSize = ROW_TEXT,
+                lineHeight = 22.sp,
+                letterSpacing = 0.sp,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (info != null) InfoButton(title, info)
         }
-        if (desc != null) Text(lit(desc), color = palette.textDim.toComposeColor(), fontSize = 12.sp, lineHeight = 17.sp)
+        if (desc != null) Text(lit(desc), color = palette.textDim.toComposeColor(), fontSize = NOTE_TEXT, lineHeight = 17.sp, letterSpacing = 0.sp)
     }
 }
 
@@ -285,7 +275,7 @@ internal fun PrefRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = if (icon != null) 66.dp else 56.dp)
+            .heightIn(min = ROW_MIN)
             .then(
                 when {
                     onClick == null -> Modifier
@@ -293,7 +283,7 @@ internal fun PrefRow(
                     else -> Modifier.clickable(enabled = enabled, role = role, onClick = onClick)
                 },
             )
-            .padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            .padding(horizontal = ROW_IN, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -336,21 +326,22 @@ internal fun InfoButton(about: String, text: String) {
             Text(
                 text,
                 color = palette.text.toComposeColor(),
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 lineHeight = 20.sp,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                letterSpacing = 0.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
         }
     }
 }
 
-/** A field showing [value] that opens [items] under it, its end in line with the field's. */
+/** What a row is set to, which a tap opens the [items] to choose from over, their end in line with its own. */
 @Composable
 internal fun PrefField(
     value: String,
-    modifier: Modifier = Modifier.width(prefFieldWidth()),
+    modifier: Modifier = Modifier.widthIn(max = prefFieldWidth()),
     enabled: Boolean = true,
-    listWidth: Dp = 220.dp,
+    listWidth: Dp = 250.dp,
     leading: (@Composable () -> Unit)? = null,
     items: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
@@ -358,13 +349,13 @@ internal fun PrefField(
     var width by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     val list = maxOf(listWidth, width)
-    Box(modifier.onSizeChanged { width = with(density) { it.width.toDp() } }) {
-        PickerField(value, null, open, Modifier.fillMaxWidth(), enabled = enabled, leading = leading) { open = !open }
+    Box(modifier.onSizeChanged { width = with(density) { it.width.toDp() } }, contentAlignment = Alignment.CenterEnd) {
+        PickerField(value, open, Modifier, enabled = enabled, leading = leading) { open = !open }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
             modifier = Modifier.width(list),
-            offset = DpOffset(width - list, 4.dp),
+            offset = DpOffset(width - list + PICKER_IN, 2.dp),
         ) { items { open = false } }
     }
 }
@@ -387,23 +378,23 @@ internal fun PrefTextInput(
             .height(40.dp)
             .clip(shape)
             .background(panelColors().well)
-            .border(1.dp, (if (focused) palette.accent else palette.border).toComposeColor(), shape)
-            .padding(horizontal = 12.dp),
+            .then(if (focused) Modifier.border(2.dp, palette.accent.toComposeColor(), shape) else Modifier)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty() && placeholder != null) Text(placeholder, color = palette.textDim.toComposeColor(), fontSize = 14.sp, maxLines = 1)
+            if (value.isEmpty() && placeholder != null) Text(placeholder, color = palette.textDim.toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp, maxLines = 1)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = 14.sp),
+                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
             )
         }
-        if (suffix != null) Text(suffix, color = palette.textDim.toComposeColor(), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+        if (suffix != null) Text(suffix, color = palette.textDim.toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -412,13 +403,13 @@ internal fun PrefTextInput(
 internal fun <T> ChoiceField(
     options: List<Pair<T, String>>,
     selected: T,
-    modifier: Modifier = Modifier.width(prefFieldWidth()),
+    modifier: Modifier = Modifier.widthIn(max = prefFieldWidth()),
     enabled: Boolean = true,
     icon: ImageVector? = null,
     onSelect: (T) -> Unit,
 ) {
     val value = options.firstOrNull { it.first == selected }?.second ?: ""
-    val leading: (@Composable () -> Unit)? = icon?.let { { Icon(it, null, tint = LocalPalette.current.accent.toComposeColor(), modifier = Modifier.size(16.dp)) } }
+    val leading: (@Composable () -> Unit)? = icon?.let { { Icon(it, null, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.padding(end = 6.dp).size(18.dp)) } }
     PrefField(value, modifier, enabled, leading = leading) { close ->
         options.forEach { (option, label) ->
             ChoiceMenuItem(option == selected, onClick = { close(); if (option != selected) onSelect(option) }) { fg -> Text(label, color = fg) }
@@ -433,7 +424,7 @@ internal fun ChecksField(options: List<Pair<String, Boolean>>, onToggle: (Int) -
     val value = if (on == options.size) stringResource(R.string.pref_all_n, on) else stringResource(R.string.shown_of, on, options.size)
     PrefField(value) {
         options.forEachIndexed { i, (label, checked) ->
-            DropdownMenuItem(text = { Text(label) }, onClick = { onToggle(i) }, leadingIcon = { RowCheck(checked) })
+            DropdownMenuItem(text = { Text(label) }, onClick = { onToggle(i) }, trailingIcon = { ChosenTick(checked) })
         }
     }
 }
@@ -484,7 +475,7 @@ internal fun <T> segmentItem(
     desc: String? = null,
     info: String? = null,
     icon: ImageVector? = null,
-    width: Dp = 240.dp,
+    width: Dp = 230.dp,
     onSelect: (T) -> Unit,
 ) = PrefItem(title, desc, words = options.joinToString(" ") { it.second }, inset = insetOf(icon)) {
     @Composable
@@ -517,7 +508,7 @@ private fun BlockRow(title: String, desc: String?, info: String?, icon: ImageVec
     Column(Modifier.fillMaxWidth()) {
         PrefRow(icon = icon) { PrefLabel(title, desc, info, modifier = Modifier.weight(1f)) }
         // Under the label's words, unless the page is too narrow to give up the room.
-        Box(Modifier.fillMaxWidth().padding(start = if (icon != null && !LocalPrefNarrow.current) ICON_ROW_INSET else 16.dp, end = 14.dp, bottom = 14.dp)) { control() }
+        Box(Modifier.fillMaxWidth().padding(start = if (icon != null && !LocalPrefNarrow.current) ICON_ROW_INSET else ROW_IN, end = ROW_IN, bottom = 14.dp)) { control() }
     }
 }
 
@@ -588,7 +579,7 @@ internal fun pairItem(
         second()
     }
     if (LocalPrefNarrow.current) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = ROW_IN, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PrefLabel(title, desc)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { fields() }
         }
@@ -600,10 +591,7 @@ internal fun pairItem(
     }
 }
 
-/**
- * A slider row: the label, the track, and [value] in words at its end. A narrow page puts the
- * track under the label. It lands on whole steps when given [steps].
- */
+/** A slider row: the label, [value] in words at its end, and the track under both. It lands on whole steps when given [steps]. */
 internal fun sliderItem(
     title: String,
     value: String,
@@ -612,42 +600,22 @@ internal fun sliderItem(
     steps: Int = 0,
     desc: String? = null,
     info: String? = null,
-    icon: ImageVector? = null,
-    label: Dp = 180.dp,
     onChangeFinished: (() -> Unit)? = null,
     onChange: (Float) -> Unit,
-) = PrefItem(title, desc, inset = insetOf(icon)) {
-    val palette = LocalPalette.current
-    @Composable
-    fun track(modifier: Modifier) = Slider(
-        value = position.coerceIn(range.start, range.endInclusive),
-        onValueChange = onChange,
-        onValueChangeFinished = onChangeFinished,
-        valueRange = range,
-        steps = steps,
-        colors = if (steps > 0) NoTicks else SliderDefaults.colors(),
-        modifier = modifier.height(36.dp),
-    )
-    @Composable
-    fun shown() = Text(value, color = palette.accent.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = TextAlign.End)
-    if (LocalPrefNarrow.current) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) {
-                    IconTile(icon)
-                    Spacer(Modifier.width(14.dp))
-                }
-                PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
-                shown()
-            }
-            track(Modifier.fillMaxWidth())
+) = PrefItem(title, desc) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = ROW_IN).padding(top = 12.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PrefLabel(title, desc, info, modifier = Modifier.weight(1f))
+            PanelText(value, color = LocalPalette.current.textDim.toComposeColor())
         }
-    } else {
-        PrefRow(icon = icon) {
-            PrefLabel(title, desc, info, modifier = Modifier.width(label))
-            track(Modifier.weight(1f))
-            Box(Modifier.width(88.dp), contentAlignment = Alignment.CenterEnd) { shown() }
-        }
+        Slider(
+            value = position.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            onValueChangeFinished = onChangeFinished,
+            valueRange = range,
+            steps = steps,
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+        )
     }
 }
 
@@ -662,27 +630,35 @@ internal fun navItem(
 
 @Composable
 internal fun PrefNavRow(title: String, desc: String?, icon: ImageVector?, trailing: (@Composable () -> Unit)?, onClick: () -> Unit) {
-    val palette = LocalPalette.current
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 66.dp)
+            .heightIn(min = ROW_MIN)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            .padding(horizontal = ROW_IN, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (icon != null) IconTile(icon)
+        if (icon != null) {
+            IconTile(icon)
+            Spacer(Modifier.width(14.dp))
+        }
         PrefLabel(title, desc, modifier = Modifier.weight(1f))
-        trailing?.invoke()
-        Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
+        if (trailing != null) Box(Modifier.padding(end = 6.dp)) { trailing() }
+        RowArrow()
+    }
+}
+
+/** A row that says what it does in the accent, or in [color], and does it. */
+@Composable
+internal fun PrefActionRow(title: String, color: Color? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    PrefRow(onClick = onClick, role = Role.Button, enabled = enabled) {
+        PanelText(title, color = color ?: (if (enabled) palette.accentInk else palette.textFaint).toComposeColor())
     }
 }
 
 /** A button at a page's end, or on a row; [color] marks one that cannot be undone. */
 @Composable
 internal fun PrefTextButton(label: String, modifier: Modifier = Modifier, color: Color? = null, onClick: () -> Unit) {
-    RowButton(modifier, onClick = onClick) { ink ->
-        Text(label, color = color ?: ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
+    RowButton(modifier, onClick = onClick) { ink -> PanelText(label, size = 15f, color = color ?: ink, weight = FontWeight.SemiBold) }
 }

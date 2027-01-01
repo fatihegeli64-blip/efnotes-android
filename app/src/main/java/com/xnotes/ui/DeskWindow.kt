@@ -3,13 +3,15 @@ package com.xnotes.ui
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
@@ -65,6 +66,7 @@ import com.xnotes.ui.glass.LocalMenuMark
 import com.xnotes.ui.glass.MenuHost
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
@@ -103,15 +105,13 @@ private const val PARTS_WAIT_MS = 500L
 private const val UNSEEN = 0.004f
 
 /** How dark the screen behind a window goes. */
-private const val SCRIM = 0.32f
+private const val SCRIM = 0.26f
 
-/** The desk's own wash, bounded and lifted: a window's surface, for cards to stand on. */
+/** A window's surface: a plain ground for white cards to stand on, lifted off what is behind it. */
 @Composable
 private fun Modifier.windowSheet(): Modifier {
-    val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.extraLarge
-    return shadow(18.dp, shape).clip(shape).background(palette.desk.toComposeColor()).efnotesDesk(palette)
-        .border(1.dp, palette.border.toComposeColor(), shape)
+    return floats(shape, 24.dp).clip(shape).background(LocalPalette.current.ground.toComposeColor())
 }
 
 /**
@@ -177,7 +177,23 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
 
 /** The ✕ before a window's title. */
 @Composable
-internal fun WindowClose(onClose: () -> Unit) = HeaderButton(XnotesIcons.close, stringResource(R.string.lbl_close), onClick = onClose)
+internal fun WindowClose(onClose: () -> Unit) = RoundPlate(XnotesIcons.close, stringResource(R.string.lbl_close), onClick = onClose)
+
+/**
+ * The bar over a window: what is at its [start], its [title] in the middle of it whatever stands beside, and
+ * what is at its [end].
+ */
+@Composable
+internal fun WindowBar(title: String, modifier: Modifier = Modifier, start: @Composable () -> Unit = {}, end: @Composable RowScope.() -> Unit = {}) {
+    Box(modifier.fillMaxWidth().height(WINDOW_BAR).padding(horizontal = 16.dp)) {
+        Box(Modifier.align(Alignment.CenterStart)) { start() }
+        ScreenTitle(title, Modifier.align(Alignment.Center).widthIn(max = 300.dp).padding(horizontal = 60.dp))
+        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = end)
+    }
+}
+
+/** How high a [WindowBar] stands. */
+internal val WINDOW_BAR = 72.dp
 
 /**
  * A task's window: a large sheet over the screen, or, wherever the sheet would not fit, the screen itself, its

@@ -283,6 +283,9 @@ object XnotesIcons {
         "M22 12.5 12 17.5 2 12.5",
         "M22 17.5 12 22.5 2 17.5",
     )
+    /** To the very front and the very back: an arrow against the line there is no going past. */
+    val toFront = icon("M5 4h14", "M12 20V8.5", "M7 13.5l5-5 5 5")
+    val toBack = icon("M5 20h14", "M12 4v11.5", "M7 10.5l5 5 5-5")
     // The selection menu's own rows (Lucide: flip-horizontal, flip-vertical, group, ungroup, unlink).
     val flipHorizontal = icon("M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3", "M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3", "M12 20v2", "M12 14v2", "M12 8v2", "M12 2v2")
     val flipVertical = icon("M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3", "M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3", "M4 12H2", "M10 12H8", "M16 12h-2", "M22 12h-2")
@@ -358,7 +361,6 @@ object XnotesIcons {
     val pin = icon("M12 17v5", PIN)
     val pinFilled = solid("M12 17v5", PIN)
     val paste = icon("M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M9 2h6a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z")
-    val more = icon(circle(12.0, 5.0, 1.0), circle(12.0, 12.0, 1.0), circle(12.0, 19.0, 1.0))
     val moreH = icon(circle(5.0, 12.0, 1.0), circle(12.0, 12.0, 1.0), circle(19.0, 12.0, 1.0))
     val camera = icon(
         "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z",
@@ -391,6 +393,7 @@ object XnotesIcons {
     val chevronDown = icon("M6 9l6 6 6-6")
     val chevronUp = icon("M18 15l-6-6-6 6")
     val chevronRight = icon("M9 6l6 6-6 6")
+    val upDown = icon("M7.5 9.5 12 5l4.5 4.5", "M7.5 14.5 12 19l4.5-4.5")
     val chevronLeft = icon("M15 6l-6 6 6 6")
     private const val STAR = "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16Z"
     val star = icon(STAR)

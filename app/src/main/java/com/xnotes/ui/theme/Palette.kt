@@ -187,6 +187,52 @@ val Palette.barTile: Rgba get() = panel.mixTo(accent, if (isDark) 0.2 else 0.12)
 /** What is drawn on [barTile]: the accent, a little deeper in light so a small name still reads on the tile. */
 val Palette.barChosen: Rgba get() = if (isDark) accent else accent.mixTo(BLACK, 0.13)
 
+/*
+ * Efnotes: what every window, menu and control is made of. A window is a pale ground with white plates on it,
+ * and a control on either is a grey fill with no line round it: one that is chosen takes [accentWash] and [accentInk].
+ */
+
+/** Whether the theme's big surfaces are pitch black, which leaves only the lifts to tell one thing from another. */
+private val Palette.pitch: Boolean get() = isDark && menuBg == bg
+
+/** What the plates of a window or a popover lie on. */
+val Palette.ground: Rgba get() = when {
+    !isDark -> Rgba(0xf2, 0xf2, 0xf7)
+    pitch -> materialColors.surfaceContainer
+    else -> materialColors.surfaceContainerHigh
+}
+
+/** A plate on the [ground]. */
+val Palette.plate: Rgba get() = when {
+    !isDark -> WHITE
+    pitch -> materialColors.surfaceContainerHigh
+    else -> materialColors.surfaceContainerHighest
+}
+
+/** The sheet of a menu of plain rows, or of a question. */
+val Palette.sheet: Rgba get() = if (isDark) ground else WHITE
+
+/** A control on a plate or a sheet: a field, a button that is not the way ahead, the track of a row of segments. */
+val Palette.fill: Rgba get() = if (isDark) Rgba(150, 145, 155, 66) else Rgba(120, 120, 128, 36)
+
+/** A stronger [fill]: a switch that is off, the track of a slider. */
+val Palette.fillHi: Rgba get() = if (isDark) Rgba(150, 145, 155, 92) else Rgba(120, 120, 128, 51)
+
+/** The segment of a row that is chosen, lifted off the row's [fill]. */
+val Palette.segment: Rgba get() = if (isDark) plate.mixTo(WHITE, 0.17) else WHITE
+
+/** The hairline between rows. */
+val Palette.rule: Rgba get() = if (isDark) Rgba(255, 255, 255, 33) else Rgba(60, 60, 67, 41)
+
+/** The faintest ink: the arrow into another page, the mark of what is not chosen. */
+val Palette.textFaint: Rgba get() = text.withAlpha(if (isDark) 107 else 100)
+
+/** Words and icons in the accent, deep enough in light to be read. */
+val Palette.accentInk: Rgba get() = barChosen
+
+/** What lies behind a thing that is chosen. */
+val Palette.accentWash: Rgba get() = accent.withAlpha(if (isDark) 51 else 31)
+
 /** Efnotes: the book's hard cover, a deep graphite with a hint of the theme colour (calm, like cloth board). */
 val Palette.bookCover: Rgba get() = accent.mixTo(if (isDark) GRAPHITE_DARK else GRAPHITE, if (isDark) 0.78 else 0.8)
 

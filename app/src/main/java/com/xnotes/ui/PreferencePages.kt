@@ -50,8 +50,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -300,7 +298,7 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
         },
         PrefGroup(listOf(blockItem(desk, words = desks.joinToString(" ") { it.second }) { deskChoice() }), top = CLOSE_CARDS) {
             Column(Modifier.padding(CLOSE_CARD)) {
-                CardLabel(desk, note = stringResource(R.string.look_desk_note))
+                CardLabel(desk)
                 deskChoice()
             }
         },
@@ -328,7 +326,7 @@ private fun PictureSegments(names: List<String>, selected: Int, onSelect: (Int) 
     val palette = LocalPalette.current
     val narrow = LocalPrefNarrow.current
     Later(3, SEGMENT_HIGH + 6.dp) {
-        PanelSegmented(names.size, selected, onSelect, height = SEGMENT_HIGH, raised = true) { i, on ->
+        PanelSegmented(names.size, selected, onSelect, height = SEGMENT_HIGH) { i, on ->
             val ink = (if (on) palette.accent else palette.textDim).toComposeColor()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!narrow) picture(i, ink)
@@ -415,7 +413,6 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
         e.toolbarColorCount.toFloat(),
         1f..InkPalette.MAX_SWATCHES.toFloat(),
         steps = InkPalette.MAX_SWATCHES - 2,
-        label = 210.dp,
     ) { e.applyToolbarColorCount(Math.round(it)) }
     return listOf(
         PrefGroup(
@@ -547,7 +544,7 @@ private fun penGroups(s: PrefsState): List<PrefGroup> {
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) { StylusPicture(second) }
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                     @Composable
-                    fun button(n: Int, m: Modifier) = InsetCard(m) {
+                    fun button(n: Int, m: Modifier) = Column(m.clip(MaterialTheme.shapes.medium).background(panelColors().well).padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             NumberDot(n, if (n == 1) accent else second)
                             Text(names[n - 1], color = LocalPalette.current.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -728,7 +725,7 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
                     borders.row()
                 }
                 @Composable
-                fun picture(m: Modifier) = Box(m.background(previewWash()).padding(vertical = 16.dp), contentAlignment = Alignment.Center) { MarginPicture(p.sideMargin.toFloat(), !p.hidePageBorders) }
+                fun picture(m: Modifier) = Box(m.background(panelColors().well).padding(vertical = 16.dp), contentAlignment = Alignment.Center) { MarginPicture(p.sideMargin.toFloat(), !p.hidePageBorders) }
                 if (LocalPrefNarrow.current) {
                     picture(Modifier.fillMaxWidth())
                     settings(Modifier.fillMaxWidth())
@@ -750,7 +747,7 @@ private fun notesGroups(s: PrefsState): List<PrefGroup> {
             head = { TableHead(smallest, largest) },
             body = {
                 @Composable
-                fun limits(icon: ImageVector, name: String, m: Modifier, low: @Composable (Modifier) -> Unit, high: @Composable (Modifier) -> Unit) = InsetCard(m) {
+                fun limits(icon: ImageVector, name: String, m: Modifier, low: @Composable (Modifier) -> Unit, high: @Composable (Modifier) -> Unit) = Column(m.clip(MaterialTheme.shapes.medium).background(panelColors().well).padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(icon, null, tint = LocalPalette.current.accent.toComposeColor(), modifier = Modifier.size(19.dp))
                         Text(name, color = LocalPalette.current.text.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -854,7 +851,7 @@ private fun newNotesGroups(s: PrefsState): List<PrefGroup> {
             body = {
                 @Composable
                 fun preview(m: Modifier) = Column(
-                    m.background(previewWash()).padding(vertical = 20.dp, horizontal = 12.dp),
+                    m.background(panelColors().well).padding(vertical = 20.dp, horizontal = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     val (w, h) = when {
@@ -1212,8 +1209,6 @@ private fun memoryItem(title: String, info: String, mb: Int, min: Int, step: Int
         steps = (stops - 1).coerceAtLeast(0),
         desc = stringResource(R.string.pref_automatic_is, (auto shr 20).toInt()),
         info = info,
-        icon = icon,
-        label = 250.dp,
     ) {
         val at = Math.round(it)
         onSet(if (at == 0) 0 else min + (at - 1) * step)
@@ -1348,7 +1343,7 @@ private fun syncGroups(s: PrefsState): List<PrefGroup> {
                     val accent = LocalPalette.current.accent.toComposeColor()
                     val ink = if (fresh) good else if (state.danger) state.tint else accent
                     PrefRow(onClick = s.onOpenSync, role = Role.Button) {
-                        IconTile((if (sync.connected) state.icon else null) ?: XnotesIcons.sync, fill = ink.copy(alpha = 0.13f), ink = ink)
+                        IconTile((if (sync.connected) state.icon else null) ?: XnotesIcons.sync, ink = ink)
                         Spacer(Modifier.width(14.dp))
                         // Signed out, the Sync page's state would read Up to date over nothing.
                         PrefLabel(if (sync.connected) state.text else stringResource(R.string.sync_lead), if (sync.connected) stringResource(R.string.pref_status_desc) else null, modifier = Modifier.weight(1f))
@@ -1367,7 +1362,7 @@ private fun syncGroups(s: PrefsState): List<PrefGroup> {
 private fun AccountCard(sync: SyncEngine.State) {
     val palette = LocalPalette.current
     val accent = palette.accent.toComposeColor()
-    Column(Modifier.fillMaxWidth().background(heroWash())) {
+    Column(Modifier.fillMaxWidth().background(cardFill())) {
         AccountRow(sync, hero = true)
         if (sync.connected) {
             CardDivider(20.dp)

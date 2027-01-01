@@ -114,7 +114,7 @@ internal fun FilePreview(b: ExplorerBody, e: BrowseEntry, where: String?, action
             QuickTile(stringResource(R.string.side_by_side), XnotesIcons.split, enabled = actions.openBeside != null) { actions.openBeside?.invoke() }
             QuickTile(stringResource(R.string.move), XnotesIcons.moveToFolder, onClick = actions.move)
         }
-        BarButton(stringResource(R.string.open), XnotesIcons.bookOpen, Modifier.fillMaxWidth(), onClick = actions.open)
+        BarButton(stringResource(R.string.open), Modifier.fillMaxWidth(), onClick = actions.open)
     }
 }
 

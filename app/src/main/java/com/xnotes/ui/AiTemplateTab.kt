@@ -137,7 +137,7 @@ internal fun AiTemplateTab(wide: Boolean, onImport: () -> Unit, modifier: Modifi
                     enabled = guide != null,
                 ) { Icon(XnotesIcons.share, shareLabel, tint = dim) }
                 val done = copied == GUIDE
-                BarButton(stringResource(if (done) R.string.copied else R.string.copy), if (done) XnotesIcons.check else XnotesIcons.copy, enabled = guide != null) {
+                BarButton(stringResource(if (done) R.string.copied else R.string.copy), enabled = guide != null) {
                     guide?.let { copy(GUIDE, String(it, Charsets.UTF_8)) }
                 }
             }

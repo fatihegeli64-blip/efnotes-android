@@ -30,6 +30,10 @@
     <string name="text_all_fonts">All fonts</string>
     <string name="box_defaults_hint">New text boxes start like this.</string>
     <string name="box_fill">Fill</string>
+    <string name="auto_colour">Automatic colour</string>
+    <string name="text_settings">Text settings</string>
+    <string name="box_fill_colour">Fill colour</string>
+    <string name="box_border_colour">Border colour</string>
     <string name="box_border">Border</string>
     <string name="box_thickness">Thickness</string>
     <string name="box_corners">Corners</string>
@@ -76,7 +80,6 @@
     <string name="font_hand">Hand</string>
 
     <!-- Tool, style, margin, view and zoom popups -->
-    <string name="caption_colour">Colour</string>
     <string name="default_choice">Default</string>
     <string name="caption_pressure">Pressure</string>
     <string name="caption_sensitivity">Sensitivity</string>
@@ -121,10 +124,9 @@
     <string name="template_imported">Template \"%1$s\" imported.</string>
     <string name="err_import_template">Could not import the template: %1$s</string>
     <string name="template_too_large">it is larger than 1 MiB</string>
-    <string name="default_for_new_notes">Start new notes like this</string>
+    <string name="default_for_new_notes">Use in new notebooks</string>
     <string name="reset">Reset</string>
     <string name="caption_new_page_size">Size of added pages</string>
-    <string name="same_as_previous">Same as previous</string>
     <string name="title_margins">Margins</string>
     <string name="title_view">Page view</string>
     <string name="view_single">Single</string>
@@ -138,11 +140,11 @@
     <string name="filter_invert">Invert</string>
     <string name="filter_brightness">Brightness</string>
     <string name="filter_sepia">Sepia</string>
-    <string name="filter_multiply">Paper tint</string>
-    <string name="filter_screen">Ink tint</string>
+    <string name="filter_multiply">Paper colour</string>
+    <string name="filter_screen">Ink colour</string>
     <string name="caption_keep_images">Keep pictures as they are</string>
     <string name="caption_scrollbar">Scrollbar</string>
-    <string name="default_for_all_notes">Use this in every note</string>
+    <string name="default_for_all_notes">Use in every notebook</string>
     <string name="off">Off</string>
     <string name="title_go_to_page">Go to page</string>
     <string name="go">Go</string>
@@ -585,6 +587,7 @@
     <string name="search">Search</string>
     <string name="find_in_note">Find in note</string>
     <string name="match_case">Match case</string>
+    <string name="search_options">Search options</string>
     <string name="whole_words">Whole words</string>
     <string name="previous_match">Previous match</string>
     <string name="next_match">Next match</string>
@@ -797,7 +800,8 @@
     <string name="pages">Pages</string>
     <string name="contents">Contents</string>
     <string name="bookmarks">Bookmarks</string>
-    <string name="selected">Selected</string>
+    <string name="pages_menu">All pages</string>
+    <string name="select_this_page">Select this page</string>
     <string name="page_options">Page options</string>
     <string name="back_share_as">Share as</string>
     <string name="image_png">Image (PNG)</string>
@@ -919,6 +923,7 @@
     <string name="table_rows">Rows</string>
     <string name="table_columns">Columns</string>
     <string name="table_padding">Padding</string>
+    <string name="table_borders">Lines</string>
     <string name="table_lines">Line width</string>
     <string name="table_line_colour">Line colour</string>
     <string name="table_header_row">Header row</string>
@@ -937,10 +942,11 @@
     <string name="caption_spacing">Spacing</string>
     <string name="caption_paper">Paper</string>
     <string name="paper_theme">Theme</string>
-    <string name="default_for_new_canvases">Start new canvases like this</string>
+    <string name="default_for_new_canvases">Use in new canvases</string>
     <string name="title_waypoints">Waypoints</string>
-    <string name="no_waypoints">No saved views yet.</string>
-    <string name="caption_save_view">Save this view</string>
+    <string name="no_waypoints">No saved views</string>
+    <string name="no_waypoints_how">Type a name to save the place on the screen.</string>
+    <string name="caption_save_view">Name of the view</string>
 
     <!-- Colour picker -->
     <string name="swatches">Swatches</string>
@@ -1757,7 +1763,6 @@
     <string name="look_mode_auto">Automatic</string>
     <string name="look_desk">Desk</string>
     <string name="look_desk_plain">Plain</string>
-    <string name="look_desk_note">The surface under the notebook</string>
     <string name="look_desk_daylight">Daylight</string>
     <string name="look_desk_linen">Linen</string>
     <string name="look_desk_felt">Felt</string>
@@ -1834,10 +1839,9 @@
     <string name="pref_open_sync_page">Open the Cloud page</string>
     <string name="note_settings">Note settings</string>
     <string name="canvas_settings">Canvas settings</string>
-    <string name="zoom_fit">Fit to screen</string>
+    <string name="zoom_fit">Fit</string>
     <string name="tile_style">Paper</string>
     <string name="tile_margins">Margins</string>
-    <string name="page_layout">Page layout</string>
     <string name="layout_columns_short">Columns</string>
     <string name="colour_short">Colour</string>
     <string name="folders_on_top_short">On top</string>
@@ -1859,7 +1863,6 @@
     <string name="sticker_part_look">Look</string>
     <string name="sticker_shadow_desc">The sticker stands a little off the page</string>
     <string name="sticker_pack">Pack</string>
-    <string name="sticker_separation_desc">Raise it when touching stickers stay joined</string>
     <string name="sticker_sheet_chosen">%1$d of %2$d chosen</string>
     <string name="page_turning">Moving between pages</string>
     <string name="page_turning_turn">Turning</string>
@@ -1870,8 +1873,7 @@
     <string name="pref_new_notes_style_hint">To give every new note a pattern and a paper colour too, open Note settings > Paper in a note and turn on \"Start new notes like this\".</string>
     <string name="select_several">Select several</string>
     <string name="moved_one_into">“%1$s” moved to “%2$s”</string>
-    <string name="zoom_hold">Zoom</string>
-    <string name="zoom_hold_lock">Lock</string>
+    <string name="zoom_hold">Lock zoom</string>
     <string name="paper_white">White</string>
     <string name="paper_cream">Cream</string>
     <string name="paper_grey">Grey</string>
@@ -1879,11 +1881,10 @@
     <string name="paper_black">Black</string>
     <string name="colour_choose">Choose</string>
     <string name="margin_same">Same</string>
-    <string name="margin_colour">Colour of the margin</string>
+    <string name="margin_colour">Margin colour</string>
+    <string name="margin_like_paper">Same as the paper</string>
     <string name="margin_of_edge">%1$s margin</string>
-    <string name="paper_pattern">Pattern</string>
-    <string name="paper_all_patterns">All patterns (%1$d)</string>
-    <string name="paper_fewer_patterns">Fewer patterns</string>
+    <string name="paper_all_patterns">All patterns</string>
     <string name="paper_spacing_ink">Spacing and line colour</string>
     <string name="paper_plain">Plain</string>
     <string name="pdf_normal">Normal</string>

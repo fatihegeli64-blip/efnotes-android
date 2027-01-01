@@ -124,6 +124,8 @@ import com.xnotes.core.template.Template
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 
 /*
@@ -507,37 +509,33 @@ internal fun CountRow(label: String, value: Int, range: IntRange, read: (String)
     }
 }
 
-/** The app's second button, at the end of a card's row or on the desk: sunken like the choices beside it; [open] while what it opened shows. */
+/** A small button at the end of a card's row or on a window's ground; [open] while what it opened shows. */
 @Composable
 internal fun RowButton(modifier: Modifier = Modifier, open: Boolean = false, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit, content: @Composable RowScope.(ink: Color) -> Unit) {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    val ink = (if (!enabled) palette.disabled else if (open) palette.selectionForeground else palette.text).toComposeColor()
+    val ink = if (!enabled) palette.textFaint.toComposeColor() else chosenInk(open)
     Row(
-        modifier.height(36.dp).clip(shape).background(if (open) palette.selectionBackground.toComposeColor() else panelColors().well)
-            .border(1.dp, palette.border.toComposeColor(), shape)
+        modifier.height(36.dp).clip(MaterialTheme.shapes.small).background(if (open) chosenWash(true) else palette.fill.toComposeColor())
             .semantics { this.selected = open }
-            .clickable(enabled = enabled, role = role, onClick = onClick).padding(horizontal = 12.dp),
+            .clickable(enabled = enabled, role = role, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) { content(ink) }
 }
 
-/** Something the page holds or doesn't: outlined in the accent while it does. */
+/** Something the page holds or doesn't: on the accent's wash while it does. */
 @Composable
 internal fun ToggleChip(icon: ImageVector, label: String, on: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val ink = (if (on) palette.accent else palette.textDim).toComposeColor()
+    val ink = if (!enabled) palette.textFaint.toComposeColor() else chosenInk(on)
     Row(
-        Modifier.height(40.dp).alpha(if (enabled) 1f else 0.5f).clip(shape)
-            .then(if (on) Modifier.border(2.dp, ink, shape) else Modifier.background(panelColors().well))
+        Modifier.height(40.dp).clip(MaterialTheme.shapes.small).background(if (on) chosenWash(true) else palette.fill.toComposeColor())
             .toggleable(on, enabled = enabled, role = Role.Checkbox) { onToggle() }.padding(start = 12.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
-        Text(label, color = ink, fontSize = 14.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
+        Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
+        Text(label, color = ink, fontSize = CAPTION_TEXT, letterSpacing = 0.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
     }
 }
 
@@ -545,13 +543,13 @@ internal fun ToggleChip(icon: ImageVector, label: String, on: Boolean, enabled: 
 @Composable
 internal fun SectionTools(name: String, tools: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp).height(48.dp),
+        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            name, color = LocalPalette.current.accent.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium,
-            maxLines = 1, modifier = Modifier.padding(start = 8.dp),
+            name, color = LocalPalette.current.textDim.toComposeColor(), fontSize = CAPTION_TEXT, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, modifier = Modifier.padding(start = ROW_IN),
         )
         Spacer(Modifier.weight(1f))
         tools()

@@ -451,12 +451,12 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
                 }
             }
             // The lasso has nothing of its own to set, so the sensitivity Otomatik also goes by stays.
-            if (mode == CutMode.ERASE || mode == CutMode.RESTORE) LabelSlider(stringResource(R.string.sticker_brush), brush, 1f..14f) { brush = it }
-            else LabelSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f) { tol = it }
+            if (mode == CutMode.ERASE || mode == CutMode.RESTORE) MenuSlider(stringResource(R.string.sticker_brush), brush, 1f..14f) { brush = it }
+            else MenuSlider(stringResource(R.string.sticker_sensitivity), tol, 6f..90f) { tol = it }
         }
         PrefCaption(stringResource(R.string.sticker_part_look), top = 12.dp)
         PanelCard(padding = PaddingValues(0.dp)) {
-            LabelSlider(stringResource(R.string.sticker_outline), outline, 0f..12f) { outline = it; preview = null }
+            MenuSlider(stringResource(R.string.sticker_outline), outline, 0f..12f) { outline = it; preview = null }
             CardDivider()
             PanelSwitch(stringResource(R.string.sticker_shadow), shadow, note = stringResource(R.string.sticker_shadow_desc)) { shadow = it; preview = null }
         }
@@ -466,7 +466,7 @@ internal fun StickerMakerDialog(bytes: ByteArray, onDismiss: () -> Unit, autoCut
         stringResource(R.string.sticker_maker_title), onDismiss = { if (!busy) onDismiss() }, closeEnabled = !busy,
         closeBeside = version == 0, // once something was cut by hand
         actions = {
-            BarButton(stringResource(R.string.sticker_maker_done), XnotesIcons.check, enabled = cut != null && !busy) {
+            BarButton(stringResource(R.string.sticker_maker_done), enabled = cut != null && !busy) {
                 val c = cut ?: return@BarButton
                 busy = true
                 scope.launch {

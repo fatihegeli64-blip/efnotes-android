@@ -34,6 +34,7 @@ internal object BarGlyphs {
     fun chosen(icon: ImageVector): Chosen = chosen.getOrPut(icon) { filled(icon) ?: Chosen(lined(icon, HEAVY)) }
 
     private fun filled(icon: ImageVector): Chosen? = when (icon) {
+        XnotesIcons.thumbnails, XnotesIcons.bookmark -> Chosen(lined(icon, REST, full = true))
         XnotesIcons.sidebar -> Chosen(solid(SIDEBAR), lines(CUT, "M9 4v16", "M5 8h1.4", "M5 11h1.4", "M5 14h1.4"))
         XnotesIcons.sticker -> Chosen(
             solid(PEELED),
@@ -78,13 +79,13 @@ internal object BarGlyphs {
 
     private fun nodes(d: String) = PathParser().parsePathString(d).toNodes()
 
-    /** [icon] again with its strokes [width] wide, and whatever it fills left as it is. */
-    private fun lined(icon: ImageVector, width: Float): ImageVector {
+    /** [icon] again with its strokes [width] wide, and whatever it fills left as it is, or all of it filled when [full]. */
+    private fun lined(icon: ImageVector, width: Float, full: Boolean = false): ImageVector {
         val b = builder(icon.viewportWidth, icon.viewportHeight)
         for (node in icon.root) {
             // The set is flat. An icon of any other make is drawn as it came.
             if (node !is VectorPath || node.stroke == null) return icon
-            b.line(node.pathData, width, node.fill != null)
+            b.line(node.pathData, width, full || node.fill != null)
         }
         return b.build()
     }

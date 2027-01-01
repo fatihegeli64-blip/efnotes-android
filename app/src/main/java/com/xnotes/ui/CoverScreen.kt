@@ -192,7 +192,7 @@ internal fun CoverScreen(
             title = stringResource(R.string.edit_cover),
             onClose = close,
             action = {
-                BarButton(stringResource(R.string.done), XnotesIcons.check, enabled = front != null, busy = busy) {
+                BarButton(stringResource(R.string.done), enabled = front != null, busy = busy) {
                     if (worn == Worn.None && start != Worn.None && front?.written == true) asking = true else done()
                 }
             },

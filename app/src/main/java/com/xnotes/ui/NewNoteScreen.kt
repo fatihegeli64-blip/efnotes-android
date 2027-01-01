@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -526,7 +525,7 @@ internal fun NewNoteScreen(
             onClose = close,
             action = {
                 // While the note is written the button spins; create() ignores another tap.
-                BarButton(stringResource(R.string.create), XnotesIcons.check, enabled = sizeOk, busy = busy) { create() }
+                BarButton(stringResource(R.string.create), enabled = sizeOk, busy = busy) { create() }
             },
             list = list,
             over = { layout ->

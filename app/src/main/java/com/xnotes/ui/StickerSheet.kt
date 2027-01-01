@@ -253,7 +253,7 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
         actions = {
             BarButton(
                 if (chosen > 0) stringResource(R.string.sticker_sheet_save_n, chosen) else stringResource(R.string.save),
-                XnotesIcons.check, enabled = chosen > 0 && !busy,
+                enabled = chosen > 0 && !busy,
             ) { onSave(packName, items.filter { it.on }.map { StickerSheet.png(it.bmp) }) }
         },
     ) { gutter ->
@@ -280,7 +280,7 @@ internal fun StickerSheetDialog(bytes: ByteArray, defaultName: String, onDismiss
                                 }
                             }
                             CardDivider()
-                            LabelSlider(stringResource(R.string.sticker_sheet_separation), tol, 1f..7f, step = 1f, note = stringResource(R.string.sticker_separation_desc)) { tol = it }
+                            MenuSlider(stringResource(R.string.sticker_sheet_separation), tol, 1f..7f, step = 1f) { tol = it }
                         }
                     }
                 }

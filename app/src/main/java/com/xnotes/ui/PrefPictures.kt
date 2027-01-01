@@ -102,7 +102,7 @@ internal fun ToolbarPreview(look: ToolbarLook, colours: List<Color>) {
     val dot = icon + 2.dp
     val deep = icon + 28.dp
     val vertical = look.position.vertical
-    BoxWithConstraints(Modifier.fillMaxWidth().height(164.dp).clipToBounds().background(previewWash())) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(164.dp).clipToBounds().background(panelColors().well)) {
         // The page the bar works on, reaching past the edges the bar is not on.
         val paper = Modifier.paintedShade(6.dp, RoundedCornerShape(5.dp)).background(PREVIEW_PAPER, RoundedCornerShape(5.dp)).ruled(15.dp)
         val pageWidth = minOf(330.dp, maxWidth - 40.dp)

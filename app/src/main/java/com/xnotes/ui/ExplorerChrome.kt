@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,6 +61,7 @@ import com.xnotes.settings.TileSize
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.nested
+import com.xnotes.ui.theme.rule
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -191,38 +189,14 @@ internal fun TileBadge(icon: ImageVector, text: String, modifier: Modifier = Mod
     }
 }
 
-/** The select-mode circle on a tile, filled with a check once the tile is picked. */
+/** The select-mode circle on a tile, filled with a check once the tile is picked; over a picture it is told from it by a white ground. */
 @Composable
-internal fun CheckRing(selected: Boolean, modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
-    Box(
-        modifier
-            .size(24.dp)
-            .clip(CircleShape)
-            .background(if (selected) palette.accent.toComposeColor() else Color.White.copy(alpha = 0.8f))
-            .border(if (selected) 2.dp else 1.5.dp, if (selected) palette.accent.toComposeColor() else Color.Black.copy(alpha = 0.35f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) Icon(XnotesIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(14.dp))
-    }
-}
+internal fun CheckRing(selected: Boolean, modifier: Modifier = Modifier) =
+    RoundCheck(selected, if (selected) modifier.border(1.5.dp, Color.White, CircleShape) else modifier.background(Color.White.copy(alpha = 0.8f), CircleShape))
 
-/** A square checkbox for list rows in select mode. */
+/** The mark of a list row in select mode. */
 @Composable
-internal fun RowCheck(selected: Boolean, modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.extraSmall
-    Box(
-        modifier
-            .size(18.dp)
-            .clip(shape)
-            .background(if (selected) palette.accent.toComposeColor() else Color.Transparent)
-            .border(2.dp, if (selected) palette.accent.toComposeColor() else palette.textDim.toComposeColor(), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) Icon(XnotesIcons.check, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(12.dp))
-    }
-}
+internal fun RowCheck(selected: Boolean, modifier: Modifier = Modifier) = RoundCheck(selected, modifier, 22.dp)
 
 /** Every value control in the View menu is this wide, so their edges line up down a card. */
 private val PICKER_WIDTH = 236.dp
@@ -274,7 +248,6 @@ internal fun ViewOptionsMenu(
         title,
         onDismiss,
         width = VIEW_MENU_WIDTH,
-        scale = PANEL_SCALE,
         onBack = if (atFolder) ({ atFolder = false }) else null,
         action = if (atFolder) null else ({ ResetChip(title, ask = false, onReset = onReset) }),
     ) {
@@ -363,7 +336,6 @@ private fun SizeRow(view: ExplorerView, onChange: (ExplorerView) -> Unit) {
             },
             valueRange = 0f..sizes.lastIndex.toFloat(),
             steps = sizes.size - 2,
-            colors = NoTicks,
             modifier = Modifier.padding(horizontal = 10.dp).width(PICKER_WIDTH - 60.dp).height(32.dp),
         )
         Icon(XnotesIcons.layoutGrid, null, tint = dim, modifier = Modifier.size(22.dp))
@@ -424,23 +396,17 @@ private fun sortWord(k: ExplorerSortKey): String = stringResource(
     },
 )
 
-/** A choice as its icon over its name; the chosen one is outlined in the accent. */
+/** A choice as its icon over its name; the chosen one lies on the accent's wash. */
 @Composable
 private fun LayoutTile(icon: ImageVector, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.medium
-    val accent = palette.accent.toComposeColor()
-    val ink = if (on) accent else palette.text.toComposeColor().copy(alpha = 0.8f)
+    val ink = chosenInk(on)
     Column(
-        modifier.height(62.dp).clip(shape)
-            .then(if (on) Modifier.background(accent.copy(alpha = 0.05f)) else Modifier)
-            .border(if (on) 2.dp else 1.dp, if (on) accent else palette.border.toComposeColor(), shape)
-            .selectable(on, role = Role.RadioButton, onClick = onClick),
+        modifier.height(58.dp).clip(MaterialTheme.shapes.small).background(chosenWash(on)).selectable(on, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
     ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(20.dp))
-        Text(label, color = ink, fontSize = 12.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, null, tint = ink, modifier = Modifier.size(23.dp))
+        Text(label, color = ink, fontSize = NOTE_TEXT, letterSpacing = 0.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -460,41 +426,31 @@ private val ExplorerLayout.shortRes: Int
         else -> labelRes
     }
 
-/** A value on a sunken field as [RowButton] is, ringed in the accent while its list is open; Preferences shares it. */
+/** What a row is set to, at its end, with the mark of a list that opens over it; [leading] stands before the words. */
 @Composable
 internal fun PickerField(
     value: String,
-    icon: ImageVector?,
     open: Boolean,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
     Row(
-        modifier
-            .height(36.dp)
-            .clip(shape)
-            .background(panelColors().well)
-            .border(1.dp, (if (open) palette.accent else palette.border).toComposeColor(), shape)
-            .clickable(enabled = enabled, role = Role.DropdownList, onClick = onClick)
-            .padding(start = 12.dp, end = 8.dp),
+        modifier.height(40.dp).clip(MaterialTheme.shapes.small).background(chosenWash(open))
+            .clickable(enabled = enabled, role = Role.DropdownList, onClick = onClick).padding(horizontal = PICKER_IN),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (icon != null) Icon(icon, null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
-        leading?.invoke()
-        Text(value, color = (if (enabled) palette.text else palette.disabled).toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Icon(if (open) XnotesIcons.chevronUp else XnotesIcons.chevronDown, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
-    }
+        horizontalArrangement = Arrangement.End,
+    ) { PickedValue(value, enabled, leading) }
 }
+
+/** How far in a [PickerField]'s words stand: its touch reaches past them. */
+internal val PICKER_IN = 8.dp
 
 /** A thin rule across the explorer, like the one under the Columns header. */
 @Composable
 internal fun Hairline(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(1.dp).background(LocalPalette.current.border.toComposeColor()))
+    Box(modifier.fillMaxWidth().height(1.dp).background(LocalPalette.current.rule.toComposeColor()))
 }
 
 /** Dim, centred text filling an empty explorer body. */

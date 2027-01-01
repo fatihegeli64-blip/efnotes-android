@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import com.xnotes.settings.ToolbarLanding
@@ -469,11 +468,11 @@ private fun BoxScope.ToolbarLandingMark(move: ToolbarMove, size: ToolbarSize, st
     Box(Modifier.align(edgeOf(landing.position)).padding(bottom = strip).then(frame).background(accent.copy(alpha = 0.22f), shape).border(2.dp, accent, shape))
 }
 
-/** A bar's corners: rounder than a window's, in step with the corners chosen in Preferences, and a capsule once it is thin. */
+/** A bar's corners: close to a menu's, in step with the corners chosen in Preferences, and a capsule once it is thin. */
 @Composable
 internal fun barShape(): RoundedCornerShape {
     val window = MaterialTheme.shapes.large.topStart.toPx(Size.Unspecified, LocalDensity.current)
-    return remember(window) { RoundedCornerShape(window * 1.625f) }
+    return remember(window) { RoundedCornerShape(window * 0.93f) }
 }
 
 /**
@@ -670,7 +669,7 @@ internal fun ToolbarFrame(
     val run = rememberScrollState()
     // Glass has no colour of its own to melt into.
     val melts = if (glassy) Modifier else Modifier.meltsAtEnds(run, bar.vertical, palette.panel.toComposeColor())
-    CompositionLocalProvider(LocalBar provides bar, LocalMenuOffset provides menuOffset, LocalTipSide provides tipSide) {
+    CompositionLocalProvider(LocalBar provides bar, LocalMenuOffset provides menuOffset, com.xnotes.ui.glass.LocalMenuPointer provides look.position, LocalTipSide provides tipSide) {
         if (bar.vertical) {
             Column(
                 stretch.width(bar.thickness).then(carry).then(surface),

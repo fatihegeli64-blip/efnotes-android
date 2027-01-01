@@ -2,6 +2,7 @@ package com.xnotes.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.text.BasicTextField
@@ -11,17 +12,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -35,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +51,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +59,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -72,7 +68,7 @@ import com.xnotes.settings.Preferences
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.nested
+import com.xnotes.ui.theme.plate
 import com.xnotes.ui.theme.toComposeColor
 
 /** The categories down the Preferences list, in its order. */
@@ -245,7 +241,7 @@ fun PreferencesPane(
 @Composable
 private fun SearchField(query: String, onChange: (String) -> Unit) {
     val palette = LocalPalette.current
-    SearchBox(query.isNotEmpty(), Modifier.padding(bottom = 10.dp)) {
+    SearchBox(Modifier.padding(bottom = 10.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) Text(stringResource(R.string.pref_search), color = palette.textDim.toComposeColor(), fontSize = 15.sp, maxLines = 1)
             BasicTextField(
@@ -346,25 +342,21 @@ private fun SearchResults(s: PrefsState, query: String) {
 
 @Composable
 internal fun ColorDot(color: Color, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val palette = LocalPalette.current
     Box(
         Modifier
-            .size(30.dp)
+            .size(44.dp)
             .alpha(if (enabled) 1f else 0.4f)
-            .saysColour(color, selected)
-            .then(if (selected) Modifier.border(2.dp, palette.accent.toComposeColor(), CircleShape) else Modifier)
-            .padding(4.dp)
             .clip(CircleShape)
-            .background(color)
-            .border(1.dp, palette.border.toComposeColor(), CircleShape)
+            .saysColour(color, selected)
             .clickable(enabled = enabled, onClick = onClick),
-    )
+        contentAlignment = Alignment.Center,
+    ) { ColourDot(color, selected, 32.dp) }
 }
 
 /**
- * "None, or a colour" as one control: [noneLabel] (Off, Default, Auto) beside the colour, each a
- * tap away. A tap on the colour while it is chosen opens [picker]. While none is chosen the colour
- * side shows the one last used here, else [suggested], and a tap brings that back.
+ * "None, or a colour" at a row's end: what stands there while none is chosen ([noneLabel]: Off, Default, Auto), which
+ * turns into the way back to it once one is, and the colour in a rainbow's rim, whose tap opens [picker].
+ * While none is chosen the colour shows the one last used here, else [suggested].
  */
 @Composable
 internal fun ColorOrNone(
@@ -374,67 +366,34 @@ internal fun ColorOrNone(
     onChange: (Rgba?) -> Unit,
     picker: @Composable (onDismiss: () -> Unit, onPick: (Rgba) -> Unit) -> Unit,
 ) {
-    val palette = LocalPalette.current
     val label = stringResource(R.string.material_custom_colour)
     var kept by remember { mutableStateOf<Rgba?>(null) }
     var open by remember { mutableStateOf(false) }
-    val on = value != null
     val shown = value ?: kept ?: suggested
-    val outer = MaterialTheme.shapes.small
-    val inner = outer.nested(3.dp, LocalDensity.current)
-    val chosen = palette.selectionBackground.toComposeColor()
-    val onChosen = palette.selectionForeground.toComposeColor()
-    Row(
-        Modifier
-            .height(36.dp)
-            .clip(outer)
-            .background(palette.bg.toComposeColor())
-            .border(1.dp, palette.border.toComposeColor(), outer)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .clip(inner)
-                .background(if (on) Color.Transparent else chosen)
-                .semantics { selected = !on }
-                .clickable(role = Role.RadioButton) {
-                    kept = value ?: kept
-                    onChange(null)
-                }
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                noneLabel,
-                color = if (on) palette.textDim.toComposeColor() else onChosen,
-                fontSize = 13.sp,
-                fontWeight = if (on) FontWeight.Normal else FontWeight.Medium,
-                maxLines = 1,
-            )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (value == null) PanelText(noneLabel, Modifier.padding(horizontal = 8.dp), color = LocalPalette.current.textDim.toComposeColor())
+        else AccentWord(noneLabel, weight = FontWeight.Normal) { kept = value; onChange(null) }
         Box {
-            Row(
-                Modifier
-                    .width(52.dp)
-                    .fillMaxHeight()
-                    .clip(inner)
-                    .background(if (on) chosen else Color.Transparent)
-                    .semantics {
-                        selected = on
-                        contentDescription = label
-                    }
-                    .clickable(role = Role.RadioButton) { if (on) open = true else onChange(shown) },
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(18.dp).clip(CircleShape).background(shown.toComposeColor()).border(1.dp, palette.border.toComposeColor(), CircleShape))
-                if (on) Icon(XnotesIcons.chevronDown, null, tint = onChosen, modifier = Modifier.size(12.dp))
+            Tooltip(label) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = label }.clickable(role = Role.Button) { open = true },
+                    contentAlignment = Alignment.Center,
+                ) { ColourWell(shown.toComposeColor()) }
             }
-            // The picker edits live across several taps, so it stays until a tap outside.
-            if (open) picker({ open = false }, { onChange(it) })
+            if (open) picker({ open = false }) { onChange(it) }
         }
+    }
+}
+
+/** A colour in the rim of every other, which says that it can be changed for any. */
+@Composable
+internal fun ColourWell(colour: Color, size: Dp = 30.dp) {
+    val face = LocalPalette.current.plate.toComposeColor()
+    Canvas(Modifier.size(size)) {
+        val r = this.size.minDimension / 2
+        drawCircle(RAINBOW)
+        drawCircle(face, r - 3.5.dp.toPx())
+        drawCircle(colour, r - 5.5.dp.toPx())
     }
 }
 

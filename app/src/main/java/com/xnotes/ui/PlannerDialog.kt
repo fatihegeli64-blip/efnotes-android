@@ -89,7 +89,7 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
             action = {
                 BarButton(
                     if (busy != null) stringResource(R.string.planner_making, (busy * 100).toInt()) else stringResource(R.string.create),
-                    XnotesIcons.check, busy = busy != null,
+                    busy = busy != null,
                 ) { onCreate(spec) }
             },
             optionsBeside = true,

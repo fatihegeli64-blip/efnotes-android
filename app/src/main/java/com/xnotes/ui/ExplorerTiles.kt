@@ -647,7 +647,7 @@ internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp)
         // Kept in select mode so the chip never changes width; there it only ends the selection.
         if (selecting) {
             IconButton(onClick = { b.host.onClick(e) }, modifier = Modifier.size(width = 32.dp, height = 40.dp)) {
-                Icon(XnotesIcons.more, null, tint = if (active) onAccent else palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
+                Icon(XnotesIcons.moreH, null, tint = if (active) onAccent else palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
             }
         } else {
             EntryMenuButton(b, e, palette.textDim.toComposeColor())

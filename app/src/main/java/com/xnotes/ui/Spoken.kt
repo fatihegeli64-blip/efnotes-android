@@ -1,8 +1,6 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Switch
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,8 +36,3 @@ internal fun Modifier.marked(on: Boolean): Modifier = if (on) semantics { select
 /** The whole row flips its [RowSwitch]. */
 internal fun Modifier.switches(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit): Modifier =
     toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-
-/** The switch at the end of a row that [switches]: it shows how the row stands and takes no touch of its own. */
-@Composable
-internal fun RowSwitch(on: Boolean, enabled: Boolean = true) =
-    Switch(checked = on, onCheckedChange = null, enabled = enabled, modifier = Modifier.minimumInteractiveComponentSize())
