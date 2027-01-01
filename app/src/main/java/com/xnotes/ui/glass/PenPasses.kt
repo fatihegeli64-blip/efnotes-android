@@ -21,11 +21,13 @@ import androidx.compose.ui.unit.IntSize
  *
  * Settled while the touch looks for what it landed on: [menu] notes it was reached, and [layer],
  * round them all, lets the page be found too. The page's touches run through [layer] for as long as
- * they last, and end if it goes away, so it stays put whether a menu is up or not.
+ * they last, and end if it goes away, so it stays put whether a menu is up or not. [onPage] hears of each touch
+ * off the menus first, and whether the page gets it.
  */
 internal class PenPasses(
     private val closes: () -> Boolean,
     private val writes: () -> Boolean,
+    private val onPage: (passes: Boolean) -> Unit,
     private val offMenu: (down: PointerInputChange, passes: Boolean) -> Unit,
 ) {
     private var onMenu = false
@@ -41,6 +43,7 @@ internal class PenPasses(
             passing
         },
         onDown = {
+            onPage(passing)
             if (closing) offMenu(it, passing)
             closing = false
         },

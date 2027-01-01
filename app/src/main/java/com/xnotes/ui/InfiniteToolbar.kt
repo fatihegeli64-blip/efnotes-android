@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarItem
+import com.xnotes.ui.glass.LocalPopover
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.toComposeColor
 
@@ -127,11 +129,13 @@ fun InfiniteToolbar(
                                 }
                                 // The very popups the paged toolbar opens, not lookalikes: same
                                 // controls, same wording, same ranges, and they cannot drift apart.
-                                if (tool == Tool.ERASER && eraserOpen) EraserConfigPopup(editor) { eraserOpen = false }
-                                if (tool == Tool.SHAPE && shapeOpen) ShapeConfigPopup(editor) { shapeOpen = false }
-                                if (tool == Tool.SELECT && selectOpen) SelectConfigPopup(editor) { selectOpen = false }
-                                if (tool == Tool.TAPE && tapeOpen) TapeConfigPopup(editor) { tapeOpen = false }
-                                if (penOpen == tool) ToolConfigPopup(editor, tool) { penOpen = null }
+                                CompositionLocalProvider(LocalPopover provides true) {
+                                    if (tool == Tool.ERASER && eraserOpen) EraserConfigPopup(editor) { eraserOpen = false }
+                                    if (tool == Tool.SHAPE && shapeOpen) ShapeConfigPopup(editor) { shapeOpen = false }
+                                    if (tool == Tool.SELECT && selectOpen) SelectConfigPopup(editor) { selectOpen = false }
+                                    if (tool == Tool.TAPE && tapeOpen) TapeConfigPopup(editor) { tapeOpen = false }
+                                    if (penOpen == tool) ToolConfigPopup(editor, tool) { penOpen = null }
+                                }
                             }
                         }
                     }
@@ -161,7 +165,7 @@ fun InfiniteToolbar(
                                 Swatch(color.toComposeColor(), active = editor.activeColorIndex == i, drag = editor, ink = color) {
                                     if (editor.activeColorIndex == i) switcherIndex = i else editor.pickColor(i)
                                 }
-                                if (switcherIndex == i) ColorSwitcherPopup(editor, i) { switcherIndex = null }
+                                if (switcherIndex == i) CompositionLocalProvider(LocalPopover provides true) { ColorSwitcherPopup(editor, i) { switcherIndex = null } }
                             }
                         }
 

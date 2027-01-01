@@ -1,8 +1,10 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -249,10 +252,11 @@ internal fun RoundPlate(
     enabled: Boolean = true, ahead: Boolean = false, shortcut: String? = null, onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
+    val press = remember { MutableInteractionSource() }
     Tooltip(label, shortcut = shortcut) {
         Box(
-            modifier.size(size).softLift(CircleShape).clip(CircleShape).background((if (ahead) palette.accent else palette.plate).toComposeColor())
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            modifier.size(size).gives(press).softLift(CircleShape).clip(CircleShape).background((if (ahead) palette.accent else palette.plate).toComposeColor())
+                .clickable(press, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, label, tint = (if (!enabled) palette.textFaint else if (ahead) palette.onAccent else palette.text).toComposeColor(), modifier = Modifier.size(picture))
@@ -267,11 +271,14 @@ internal fun Modifier.softLift(shape: Shape, height: Dp = 3.dp): Modifier {
     return shadow(height, shape, clip = false, ambientColor = shade, spotColor = shade)
 }
 
+/** The colour of the shade [floats] casts. */
+@Composable
+internal fun floatShade(): Color = Color.Black.copy(alpha = if (LocalPalette.current.isDark) 1f else 0.55f)
+
 /** The shade of a surface that floats over everything: a menu, a popover, a window. */
 @Composable
 internal fun Modifier.floats(shape: Shape, height: Dp = 16.dp): Modifier {
-    val dark = LocalPalette.current.isDark
-    val shade = Color.Black.copy(alpha = if (dark) 1f else 0.55f)
+    val shade = floatShade()
     return shadow(height, shape, clip = false, ambientColor = shade, spotColor = shade)
 }
 

@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.currentCompositionLocalContext
@@ -36,18 +37,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import com.xnotes.settings.ToolbarPosition
-import com.xnotes.ui.floats
+import com.xnotes.ui.Eyedropper
+import com.xnotes.ui.arrives
+import com.xnotes.ui.theme.Coming
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Pace
 import com.xnotes.ui.theme.toComposeColor
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -59,6 +65,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.xnotes.ui.glass.LocalPopover
 import kotlin.math.roundToInt
 
 /**
@@ -68,7 +75,14 @@ import kotlin.math.roundToInt
  */
 @Stable
 class GlassMenus(internal val window: android.view.View) {
+    /** In the order opened, those on their way out among them. */
     internal val open = mutableStateListOf<GlassMenuEntry>()
+
+    /** Whether a [GlassMenuLayer] is there for a menu to take its way out on. */
+    internal var drawn = false
+
+    /** The one on top that is up. */
+    internal fun top(): GlassMenuEntry? = open.lastOrNull { !it.leaving }
 }
 
 /** The pane's in-window menus if a menu here can join them: not from a dialog or popup, which are windows of their own. */
@@ -83,6 +97,9 @@ internal val LocalMenuMark = staticCompositionLocalOf<Shape?> { null }
 
 /** The edge the bar lies on whose button a menu opens from: it opens clear of the bar and points back at the button. Null where a menu just hangs off what it is in. */
 internal val LocalMenuPointer = staticCompositionLocalOf<ToolbarPosition?> { null }
+
+/** Whether a menu opened here is a tool's own small one, which has less of a way out of its button. */
+internal val LocalPopover = staticCompositionLocalOf { false }
 
 /** A window's own menus: everything in [content] opens its menus in one layer over it, all of them the same way. */
 @Composable
@@ -117,6 +134,17 @@ internal class GlassMenuEntry {
 
     /** Where the arrow of one that [points] stands, as it was last laid out. */
     var arrow by mutableStateOf<PointedPlace?>(null)
+
+    /** Where it comes out of: the middle of what opened it, as parts of the sheet's own size from its corner. */
+    var root by mutableStateOf(TransformOrigin(0f, 0f))
+    var popover by mutableStateOf(false)
+    var coming by mutableStateOf(Coming())
+
+    /** Closed by its caller, it goes back into what it came out of; until then it only shows what it last held. */
+    var leaving by mutableStateOf(false)
+
+    /** Closed by a touch that went on to the page, it is gone at once: nothing moves over a line being drawn. */
+    var atOnce = false
 }
 
 /**
@@ -142,7 +170,9 @@ internal fun GlassMenu(
     val locals = currentCompositionLocalContext
     val mark = LocalMenuMark.current
     val points = LocalMenuPointer.current
+    val popover = LocalPopover.current
     SideEffect {
+        entry.popover = popover
         entry.mark = mark
         entry.points = points
         entry.offset = offset
@@ -154,8 +184,14 @@ internal fun GlassMenu(
         entry.pinned = pinned
     }
     DisposableEffect(menus, entry) {
-        menus.open.add(entry)
-        onDispose { menus.open.remove(entry) }
+        entry.leaving = false
+        // On its way out still, it turns back.
+        if (entry !in menus.open) {
+            entry.coming = Coming()
+            menus.open.add(entry)
+        }
+        entry.atOnce = false
+        onDispose { if (entry.atOnce || !menus.drawn || Eyedropper.target != null) menus.open.remove(entry) else entry.leaving = true }
     }
 }
 
@@ -174,23 +210,38 @@ fun GlassMenuLayer(menus: GlassMenus, modifier: Modifier = Modifier, writes: () 
     val writing = rememberUpdatedState(writes)
     val written = rememberUpdatedState(onWrite)
     val passes = remember(menus) {
-        fun top() = menus.open.lastOrNull()?.takeIf { !it.pinned }
-        PenPasses({ top() != null }, { writing.value() }) { down, passes ->
+        fun top() = menus.top()?.takeIf { !it.pinned }
+        PenPasses({ top() != null }, { writing.value() }, { passes ->
+            if (passes) menus.open.removeAll { it.leaving }
+        }) { down, passes ->
             val entry = top() ?: return@PenPasses
             // On the button it came out of, going on would open it again.
             val onButton = entry.anchor?.let { a -> host?.takeIf { it.isAttached }?.localToWindow(down.position)?.let(a::contains) } == true
             if (passes) Press.letByAt = down.uptimeMillis
+            if (passes) menus.open.forEach { it.atOnce = true }
             if (passes && !onButton) written.value(down.uptimeMillis) else down.consume()
             entry.onDismiss()
         }
     }
+    DisposableEffect(menus) {
+        menus.drawn = true
+        onDispose {
+            menus.drawn = false
+            menus.open.removeAll { it.leaving }
+        }
+    }
     Box(modifier.fillMaxSize().onGloballyPositioned { host = it }.then(passes.layer)) {
-        open.lastOrNull()?.let { top -> BackHandler(enabled = !top.pinned) { top.onDismiss() } }
+        menus.top()?.let { top -> BackHandler(enabled = !top.pinned) { top.onDismiss() } }
+        val first = open.firstOrNull { !it.leaving }
         for (entry in open) key(entry) {
+            LaunchedEffect(entry.leaving) {
+                entry.coming.move(!entry.leaving, if (entry.popover) Pace.POPOVER else Pace.MENU)
+                if (entry.leaving) menus.open.remove(entry)
+            }
             entry.mark?.let { PressedMark(entry, it, host) }
             // A touch off a menu closes it and goes no further, as it would off a popup: not to a menu
             // under it either.
-            if (entry !== open.first() && !entry.pinned) Box(
+            if (entry !== first && !entry.pinned && !entry.leaving) Box(
                 Modifier.fillMaxSize().then(passes.menu).pointerInput(entry) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false).consume()
@@ -203,6 +254,10 @@ fun GlassMenuLayer(menus: GlassMenus, modifier: Modifier = Modifier, writes: () 
     }
 }
 
+/** How small a menu is as it leaves its button, and a tool's own small one. */
+private const val SPROUT = 0.55f
+private const val SPROUT_POPOVER = 0.8f
+
 /** The button a menu came out of, still pressed while it is up. Only a button: a menu off a whole row or a page marks nothing. */
 @Composable
 private fun PressedMark(entry: GlassMenuEntry, shape: Shape, host: LayoutCoordinates?) {
@@ -213,7 +268,7 @@ private fun PressedMark(entry: GlassMenuEntry, shape: Shape, host: LayoutCoordin
             val r = entry.anchor ?: return@drawBehind
             if (r.width > MARK_MOST.toPx() || r.height > MARK_MOST.toPx() || r.isEmpty) return@drawBehind
             val at = area.windowToLocal(r.topLeft)
-            translate(at.x, at.y) { drawOutline(shape.createOutline(r.size, layoutDirection, this), accent, alpha = 0.13f) }
+            translate(at.x, at.y) { drawOutline(shape.createOutline(r.size, layoutDirection, this), accent, alpha = 0.13f * entry.coming.seen) }
         },
     )
 }
@@ -227,9 +282,15 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val glassy = glassHere()
-    // Glass where the page passes under it; otherwise a solid sheet, its arrow standing out of the side toward its button.
-    val sheet = if (glassy) Modifier.glass(shape, sheet = true)
-    else Modifier.floats(shape).drawBehind { entry.arrow?.let { menuArrow(it, entry.container) } }.background(entry.container, shape)
+    // Out of its button: glass where the page passes under it; otherwise a solid sheet, its arrow standing out of the side toward its button.
+    val small = if (entry.popover) SPROUT_POPOVER else SPROUT
+    val sheet = if (glassy) Modifier.graphicsLayer {
+        alpha = entry.coming.seen
+        transformOrigin = entry.root
+        scaleX = small + (1f - small) * entry.coming.along
+        scaleY = scaleX
+    }.glass(shape, sheet = true).clip(shape)
+    else Modifier.arrives(entry.coming, shape, 16.dp, small, beneath = Modifier.drawBehind { entry.arrow?.let { menuArrow(it, entry.container) } }) { entry.root }.background(entry.container)
     CompositionLocalProvider(locals) {
         CompositionLocalProvider(LocalOnGlass provides glassy) {
             Box(
@@ -240,10 +301,13 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
                         (shape.topStart.toPx(Size.Unspecified, density) + density.run { ARROW.toPx() }).roundToInt(),
                     )
                     .then(sheet)
-                    .clip(shape)
-                    .then(touch),
+                    .then(if (entry.leaving) Modifier else touch)
+                    // What it is about may be gone by the time it goes back, so it leaves as a picture.
+                    .keepsake(entry.leaving),
             ) {
-                Column(
+                // All of it goes at once, the column that scrolls included: left behind without its rows
+                // that would draw itself again, empty, in the picture kept of it.
+                if (!entry.leaving) Column(
                     entry.modifier
                         // As material's dropdown does: as wide as the widest row, so rows that fill the width stop there.
                         .width(IntrinsicSize.Max)
@@ -322,6 +386,7 @@ private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, ed
     val p = measurable.measure(Constraints(maxWidth = (w - 2 * edge).coerceAtLeast(0), maxHeight = room.coerceAtLeast(0)))
     if (points != null) {
         val at = pointedPlace(points, a!!, p.width, p.height, dx + arrow, dy + arrow, w, h, edge, keep)
+        if (p.width > 0 && p.height > 0) entry.root = menuRoot(a, at.x, at.y, p.width, p.height, 48.dp.toPx())
         return@layout layout(constraints.maxWidth, constraints.maxHeight) {
             entry.arrow = at
             p.place(at.x, at.y)
@@ -334,8 +399,18 @@ private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, ed
         y = if (above >= edge) above else h - edge - p.height
     }
     y = y.coerceAtLeast(edge)
+    if (a != null && p.width > 0 && p.height > 0) entry.root = menuRoot(a, x, y, p.width, p.height, 48.dp.toPx())
     layout(constraints.maxWidth, constraints.maxHeight) { p.place(x, y) }
 }
+
+/**
+ * What a menu [w] by [h] laid at [x] and [y] grows out of, as parts of its size: the middle of a button, or off a
+ * wider anchor, a row or a page, the part of it nearest, no further off than [near].
+ */
+internal fun menuRoot(anchor: Rect, x: Int, y: Int, w: Int, h: Int, near: Float): TransformOrigin = TransformOrigin(
+    (anchor.center.x.coerceIn(x - near, x + w + near) - x) / w,
+    (anchor.center.y.coerceIn(y - near, y + h + near) - y) / h,
+)
 
 /**
  * Where a menu [width] wide starts across a pane [pane] wide, off an anchor from [left] to [right]

@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +78,7 @@ import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.platform.ImageDecoder
 import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.glass.LocalPopover
 import com.xnotes.ui.glass.drawGlassBead
 import com.xnotes.ui.glass.glassHere
 import com.xnotes.ui.icons.BarGlyphs
@@ -251,7 +253,7 @@ private fun ToolbarItemView(
                     ink = color,
                     onClick = { if (i == editor.activeColorIndex) setSwitcherIndex(i) else editor.pickColor(i) },
                 )
-                if (switcherIndex == i) ColorSwitcherPopup(editor, i) { setSwitcherIndex(null) }
+                if (switcherIndex == i) CompositionLocalProvider(LocalPopover provides true) { ColorSwitcherPopup(editor, i) { setSwitcherIndex(null) } }
             }
         }
     }
@@ -286,7 +288,7 @@ private fun ToolButton(
                 setConfigForTool(tool.takeIf { it == Tool.TEXT })
             }
         }
-        if (configForTool == tool) {
+        if (configForTool == tool) CompositionLocalProvider(LocalPopover provides true) {
             when {
                 tool == Tool.SHAPE -> ShapeConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.ERASER -> EraserConfigPopup(editor) { setConfigForTool(null) }

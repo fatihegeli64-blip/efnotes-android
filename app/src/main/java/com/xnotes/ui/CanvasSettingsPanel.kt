@@ -64,7 +64,7 @@ internal fun CanvasSettingsButton(editor: InfiniteEditor, fullscreen: Boolean, o
     var open by remember { mutableStateOf(false) }
     SettingsButton(stringResource(R.string.canvas_settings), open, { open = it }, labelled = true) {
         var page by remember { mutableStateOf(CanvasPage.HOME) }
-        PanelPages(page) { p ->
+        PanelPages(page, { if (it == CanvasPage.HOME) 0 else 1 }) { p ->
             when (p) {
                 CanvasPage.HOME -> CanvasHome(editor, fullscreen, onToggleFullscreen, tabs) { page = it }
                 CanvasPage.STYLES -> CanvasStylesPage(editor) { page = CanvasPage.HOME }

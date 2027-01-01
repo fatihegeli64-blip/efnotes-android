@@ -125,6 +125,7 @@ internal fun SheetDialog(
     if (Eyedropper.target != null) return
     val palette = LocalPalette.current
     Dialog(onDismissRequest = onDismiss, properties = properties) {
+        SmallWindowMotion()
         DialogSheet(width, gap) {
             Column(Modifier.padding(start = 10.dp, end = if (action == null) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -169,6 +170,7 @@ internal fun PlateDialog(
 ) {
     if (Eyedropper.target != null) return
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        SmallWindowMotion()
         val shape = MaterialTheme.shapes.extraLarge
         OnOwnSheet {
             CompositionLocalProvider(LocalOnGreySheet provides true, LocalRoomy provides true) {

@@ -350,7 +350,7 @@ internal fun <T> segmentItem(title: String, options: List<Pair<T, String>>, sele
     PrefItem(title, words = options.joinToString(" ") { it.second }) {
         PrefRow {
             PrefLabel(title, Modifier.weight(1f))
-            Box(Modifier.width(width)) { PanelSegmented(options.map { it.second }, options.indexOfFirst { it.first == selected }, { onSelect(options[it].first) }, height = 36.dp) }
+            Box(Modifier.width(width)) { PanelSegmented(options.map { it.second }, options.indexOfFirst { it.first == selected }, { onSelect(options[it].first) }, height = 36.dp, slide = false) }
         }
     }
 

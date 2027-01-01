@@ -161,6 +161,7 @@ private fun LockCard(editor: Editor, lock: NoteLock, ask: NoteLock.Ask) {
     }
 
     Dialog(onDismissRequest = ::close, properties = DialogProperties(dismissOnClickOutside = !lock.covered, usePlatformDefaultWidth = false)) {
+        SmallWindowMotion()
         val shape = MaterialTheme.shapes.extraLarge
         Box(Modifier.padding(24.dp).width(LOCK_WINDOW).floats(shape).clip(shape).background(palette.ground.toComposeColor())) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

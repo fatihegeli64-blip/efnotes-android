@@ -27,11 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawOutline
@@ -123,9 +123,10 @@ internal fun SettingsButton(name: String, open: Boolean, onOpen: (Boolean) -> Un
 @Composable
 internal fun PageBack(onBack: () -> Unit) = BackHandler(onBack = onBack)
 
-/** Shows [page], each with a state of its own. */
+/** Shows [page], each with a state of its own; a deeper one, by its [depth], comes from the end, and the way back from the start. */
 @Composable
-internal fun <P> PanelPages(page: P, content: @Composable ColumnScope.(P) -> Unit) = key(page) { Column(Modifier.fillMaxWidth()) { content(page) } }
+internal fun <P : Enum<P>> PanelPages(page: P, depth: (P) -> Int, content: @Composable ColumnScope.(P) -> Unit) =
+    Turning(page, page, { a, b -> aside(depth(a), depth(b)) }) { Column(Modifier.fillMaxWidth()) { content(it) } }
 
 /** A block of related controls: a white plate on the ground of a window or a popover. */
 @Composable
@@ -230,7 +231,7 @@ internal fun PanelChip(text: String, selected: Boolean = false, icon: ImageVecto
 
 /**
  * A row of [count] segments, equal unless [weight] says otherwise, the [selected] one lifted off the track;
- * [segment] draws each. With none picked nothing is lifted.
+ * [segment] draws each. With none picked nothing is lifted. A new pick has the lifted one [slide] over to it.
  */
 @Composable
 internal fun PanelSegmented(
@@ -240,18 +241,29 @@ internal fun PanelSegmented(
     height: Dp = 32.dp,
     weight: (Int) -> Float = { 1f },
     shape: androidx.compose.foundation.shape.CornerBasedShape = MaterialTheme.shapes.small,
+    slide: Boolean = true,
     segment: @Composable (index: Int, on: Boolean) -> Unit,
 ) {
     val palette = LocalPalette.current
     val inner = shape.nested(2.dp, LocalDensity.current)
     val lifted = palette.segment.toComposeColor()
+    val pill = remember { Slide() }
+    pill.to(selected, slide)
     Row(
         Modifier
             .fillMaxWidth()
             .selectableGroup()
             .clip(shape)
             .background(panelColors().well)
-            .padding(2.dp),
+            .padding(2.dp)
+            .then(with(pill) {
+                Modifier.mark {
+                    val lid = inner.createOutline(it, layoutDirection, this)
+                    // White on the pale track, told apart by the line of shade under it.
+                    translate(top = 1.dp.toPx()) { drawOutline(lid, Color.Black, alpha = 0.09f) }
+                    drawOutline(lid, lifted)
+                }
+            }),
     ) {
         for (i in 0 until count) {
             val on = i == selected
@@ -259,14 +271,7 @@ internal fun PanelSegmented(
                 Modifier
                     .weight(weight(i))
                     .height(height)
-                    .then(
-                        if (!on) Modifier else Modifier.drawBehind {
-                            val pill = inner.createOutline(size, layoutDirection, this)
-                            // White on the pale track, told apart by the line of shade under it.
-                            translate(top = 1.dp.toPx()) { drawOutline(pill, Color.Black, alpha = 0.09f) }
-                            drawOutline(pill, lifted)
-                        },
-                    )
+                    .then(with(pill) { Modifier.spot(i) })
                     .clip(inner)
                     .selectable(on, role = Role.Tab) { onSelect(i) }
                     .padding(horizontal = 4.dp),
@@ -278,9 +283,9 @@ internal fun PanelSegmented(
 
 /** [PanelSegmented] with a word on each segment. */
 @Composable
-internal fun PanelSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, height: Dp = 32.dp, weight: (Int) -> Float = { 1f }) {
+internal fun PanelSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, height: Dp = 32.dp, weight: (Int) -> Float = { 1f }, slide: Boolean = true) {
     val palette = LocalPalette.current
-    PanelSegmented(options.size, selected, onSelect, height, weight) { i, on ->
+    PanelSegmented(options.size, selected, onSelect, height, weight, slide = slide) { i, on ->
         Text(
             options[i],
             color = palette.text.toComposeColor(),

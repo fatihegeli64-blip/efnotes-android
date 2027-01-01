@@ -15,4 +15,10 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
+
+    <!-- How a small window of its own comes and goes. The system moves it, so nothing in the app waits for it. -->
+    <style name="SmallWindowMotion">
+        <item name="android:windowEnterAnimation">@anim/small_window_in</item>
+        <item name="android:windowExitAnimation">@anim/small_window_out</item>
+    </style>
 </resources>

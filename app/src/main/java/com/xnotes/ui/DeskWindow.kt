@@ -39,15 +39,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -60,6 +60,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.xnotes.R
+import com.xnotes.ui.arrives
 import com.xnotes.ui.glass.GlassMenuLayer
 import com.xnotes.ui.glass.GlassMenus
 import com.xnotes.ui.glass.LocalGlassBackdrop
@@ -67,9 +68,13 @@ import com.xnotes.ui.glass.LocalGlassMenus
 import com.xnotes.ui.glass.LocalMenuMark
 import com.xnotes.ui.glass.LocalOnGlass
 import com.xnotes.ui.glass.MenuHost
+import com.xnotes.ui.glass.keepsake
 import com.xnotes.ui.icons.XnotesIcons
+import com.xnotes.ui.theme.Coming
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.Pace
 import com.xnotes.ui.theme.ground
+import com.xnotes.ui.theme.rememberComing
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -111,13 +116,6 @@ private const val UNSEEN = 0.004f
 /** How dark the screen behind a window goes. */
 private const val SCRIM = 0.26f
 
-/** A window's surface: a plain ground for white cards to stand on, lifted off what is behind it. */
-@Composable
-private fun Modifier.windowSheet(): Modifier {
-    val shape = MaterialTheme.shapes.extraLarge
-    return floats(shape, 24.dp).clip(shape).background(LocalPalette.current.ground.toComposeColor())
-}
-
 /**
  * The soft shade under a picture lying in a window, [height] off it. It is painted with the picture rather
  * than cast by the system's own light, whose shade moves with the place on the screen: scrolled, a picture
@@ -154,13 +152,25 @@ private val SHADE_RING = Color.Black.copy(alpha = 0.0105f)
 /** Takes the taps meant for nothing on a surface laid over others, so they never reach what lies behind it. */
 internal fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
-/** The settings' window over everything in its box while [open]. It keeps one size, whatever its [content]. */
+/** A window's surface on its way: up from a little under its place, and a little smaller than it is. */
+@Composable
+private fun Modifier.comesUp(c: Coming, shape: Shape = MaterialTheme.shapes.extraLarge, height: Dp = 24.dp): Modifier =
+    arrives(c, shape, height, small = 0.9f, under = 46.dp, least = UNSEEN).background(LocalPalette.current.ground.toComposeColor())
+
+/** The dark a window or the library's menu lays over what is behind it, as far as that has come. */
+internal fun Modifier.darkens(c: Coming): Modifier = drawBehind { drawRect(Color.Black, alpha = SCRIM * c.along.coerceIn(0f, 1f)) }
+
+/**
+ * The settings' window over everything in its box while [open]. It keeps one size, whatever its [content]. Closed,
+ * it is out of the way at once, and only a picture of it goes.
+ */
 @Composable
 internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
-    if (!open) return
-    val beside = Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
-    Box(beside.background(Color.Black.copy(alpha = SCRIM)))
-    BackHandler(onBack = onClose)
+    val coming = rememberComing(open, Pace.WINDOW)
+    if (!open && !coming.there) return
+    val beside = if (!open) Modifier.fillMaxSize() else Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+    Box(beside.darkens(coming))
+    BackHandler(enabled = open, onBack = onClose)
     // Its menus open over it, not over what is behind it.
     val view = LocalView.current
     val menus = remember(view) { GlassMenus(view) }
@@ -172,8 +182,8 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
         Box(
             Modifier.padding(horizontal = margin).widthIn(max = WINDOW_W).fillMaxWidth()
                 .height(minOf(maxHeight - margin * 2, WINDOW_H))
-                .windowSheet().solid(),
-        ) { CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
+                .comesUp(coming).then(if (open) Modifier.solid() else Modifier).keepsake(!open),
+        ) { if (open) CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
         GlassMenuLayer(menus)
     }
 }
@@ -210,43 +220,58 @@ internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, clo
     val parts = remember { WindowParts(!inParts) }
     val may by rememberUpdatedState(closeEnabled)
     val gone by rememberUpdatedState(onDismiss)
-    val leave = { if (may) gone() }
+    var leaving by remember { mutableStateOf(false) }
+    val leave = { if (may) leaving = true }
     LaunchedEffect(Unit) { delay(PARTS_WAIT_MS); parts.laid = true }
-    val sight = Modifier.graphicsLayer { alpha = if (parts.laid) 1f else UNSEEN }
+    // It starts on its way once all of it is there, so making it never holds the motion up.
+    val coming = rememberComing(parts.laid && !leaving, Pace.WINDOW)
+    LaunchedEffect(leaving) { if (leaving) { snapshotFlow { coming.there }.first { !it }; gone() } }
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MatchActivityWindow()
-        OwnMotion()
+        OwnMotion(leaving)
         CompositionLocalProvider(LocalWindowParts provides parts) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (maxWidth < SHEET_FROM) {
-                Box(Modifier.fillMaxSize().then(sight)) { content(leave) }
+                Box(Modifier.fillMaxSize().comesUp(coming, RectangleShape, 0.dp)) { content(leave) }
                 return@BoxWithConstraints
             }
             // While something is being typed a tap beside the sheet only ends that.
             val typing by rememberUpdatedState(WindowInsets.isImeVisible)
             val focus = LocalFocusManager.current
             Box(
-                Modifier.fillMaxSize().then(sight).background(Color.Black.copy(alpha = SCRIM))
+                Modifier.fillMaxSize().darkens(coming)
                     .clickable(remember { MutableInteractionSource() }, indication = null) { if (typing) focus.clearFocus() else if (closeBeside) leave() },
             )
             Box(
                 Modifier.windowInsetsPadding(WindowInsets.systemBars).padding(24.dp)
                     .size(if (maxWidth > maxHeight) SHEET_WIDE else SHEET_W, SHEET_H)
-                    .then(sight)
-                    .windowSheet().solid(),
+                    .comesUp(coming).solid(),
             ) { content(leave) }
         } } }
     }
 }
 
-/** The dialog's window neither dims what is behind it nor moves by itself: [TaskWindow] dims it, and simply stands there. */
+/** The dialog's window neither dims what is behind it nor moves by itself: [TaskWindow] does both. [leaving], it takes no touch and no key any more. */
 @Composable
-private fun OwnMotion() {
+private fun OwnMotion(leaving: Boolean) {
     val view = LocalView.current
+    LaunchedEffect(view, leaving) {
+        if (leaving) (view.parent as? DialogWindowProvider)?.window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+    }
     DisposableEffect(view) {
         (view.parent as? DialogWindowProvider)?.window?.apply {
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setWindowAnimations(0)
         }
+        onDispose { }
+    }
+}
+
+/** Has a small dialog's own window come and go as the app's other windows do. The system moves it, so it holds nothing up. */
+@Composable
+internal fun SmallWindowMotion() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(R.style.SmallWindowMotion)
         onDispose { }
     }
 }

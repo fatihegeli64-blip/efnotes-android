@@ -135,7 +135,7 @@ private fun NotePanel(
         if (page == NotePage.HOME) visit++
         page = to
     }
-    PanelPages(page) { p ->
+    PanelPages(page, { when (it) { NotePage.HOME -> 0; NotePage.PAPERS, NotePage.PATTERNS, NotePage.CUSTOMIZE, NotePage.FILTERS -> 2; else -> 1 } }) { p ->
         when (p) {
             NotePage.HOME -> HomePage(editor, fullscreen, onToggleFullscreen, { go(it) }, close)
             // The panel shuts, so the new page is in view.
