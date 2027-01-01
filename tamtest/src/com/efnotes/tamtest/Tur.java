@@ -60,7 +60,7 @@ final class Tur extends Ortak {
         if (tut("Dersler")) { bak("basili-tut-klasor", "Çöp Kutusuna Taşı"); s.geri(); bekle(700); kitapligaDon(); }
         bas("Favoriler", 1500); bekle(900); bak("favoriler", "Botanik"); bas("Klasörler", 1500); bekle(900); bak("klasorler", "Dersler"); bas("Kütüphane", 1500); bekle(900);
         bas("Görünüm Seçenekleri", 2000); bak("gorunum-menusu", "Galeri", "Liste", "Sütunlar", "Zaman Çizelgesi", "Ad", "Boyut", "Grupla"); s.geri(); bekle(800);
-        for (String t : new String[]{"Liste", "Sütunlar", "Zaman Çizelgesi", "Galeri"}) { bas("Görünüm Seçenekleri", 2000); bas(t, 2000); for (int i = 0; i < 2 && s.var("Grupla"); i++) { s.geri(); bekle(700); } bekle(1500); bak("gorunus-" + t, "Botanik"); }
+        for (String t : new String[]{"Liste", "Sütunlar", "Zaman Çizelgesi", "Galeri"}) { bas("Görünüm Seçenekleri", 2000); bas(t, 2000); for (int i = 0; i < 2 && s.var("Oluşturma Tarihi"); i++) { s.geri(); bekle(900); } bekle(1500); bak("gorunus-" + t, "Botanik"); }
         bas("Defter veya klasör ara", 2000); bekle(800);
         Surucu.Dugum y = s.bekle(l -> { for (Surucu.Dugum x : l) if (x.yazilir) return x; return null; }, 3000);
         if (y != null) { s.yaziGir(y, "ki"); bekle(2500); bak("arama", "Kitaplar"); s.yaziGir(y, "zzzz"); bekle(2500); bak("arama-bos"); } else s.denetle("tur", "arama-alani", false);
