@@ -166,8 +166,13 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
         resting = false
         rest.back(SystemClock.uptimeMillis())
         Log.i(TAG, "wet pad back from its rest")
-        renew(whole = true)
+        // All of it only where that is what went wrong: a hand may be writing, and it would feel the programs made again.
+        renew(whole = pulse.broken || !ready)
     }
+
+    /** Strokes the pad let down by being late and by failing, for the debug readout. */
+    private var lates = 0
+    private var fails = 0
 
     /** Whether the surface came up once, so it is worth building again after a try that failed. */
     private var worked = false
@@ -315,6 +320,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
     fun heal() {
         if (resting) return
         val failed = pulse.broken
+        if (failed) fails++ else lates++
         val ms = rest.strike(SystemClock.uptimeMillis())
         Log.w(TAG, "wet pad ${if (failed) "failed (${ink.why})" else "was late"}${if (ms > 0L) ", resting for $ms ms" else ""}")
         if (ms > 0L) restFor(ms) else if (failed) renew(whole = true)
@@ -938,6 +944,7 @@ class GlWetPad(context: Context, onTop: Boolean = false) : SurfaceView(context),
             if (surfaceW != width || surfaceH != height) append(" !${surfaceW}x$surfaceH")
             if (ink.lastDamage.isNotEmpty()) append(" d${ink.lastDamage}")
             append(" %.0f/s".format(rate))
+            if (lates + fails > 0) append(" late$lates fail$fails")
         }
 
     /** Presents a second, over the last window, so the pen's cadence is readable. */
