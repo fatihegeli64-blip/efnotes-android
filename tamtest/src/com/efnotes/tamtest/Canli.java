@@ -12,7 +12,7 @@ import java.util.List;
  */
 final class Canli extends Ortak {
     private static final String K = "Kucuk0", B = "canli";
-    private int no;
+    private int no, uzunKatman;
     private String dongu;
 
     Canli(Surucu s) { super(s); }
@@ -47,7 +47,7 @@ final class Canli extends Ortak {
                 int px = x + dx, py = y + dy;
                 if (px < 0 || py < 0 || px >= b.getWidth() || py >= b.getHeight()) continue;
                 int c = b.getPixel(px, py);
-                koyu = Color.red(c) + Color.green(c) + Color.blue(c) < 420;
+                koyu = Math.min(Color.green(c), Color.blue(c)) < 205;
             }
             top++;
             if (koyu) var++;
@@ -76,7 +76,7 @@ final class Canli extends Ortak {
     }
 
     private float[][] dalga(int i) {
-        float x = 60 + (i % 5) * (w - 130) / 5f, y = h * .24f + (i / 5) * 44;
+        float x = 60 + (i % 5) * (w - 130) / 5f, y = h * .41f + (i / 5) * 44;
         float[][] p = new float[13][];
         for (int k = 0; k < p.length; k++) p[k] = new float[]{x + k * 7, y + (float) Math.sin(k * 1.3 + i) * 13};
         return p;
@@ -92,7 +92,7 @@ final class Canli extends Ortak {
         int katman = 0;
         for (int i = 0; i < n; i++) {
             // Tek çekirdeğe bağlanan parçacığın önüne aynı çekirdekte gerçek zamanlı bir döngü: parçacık o süre yanıt veremez.
-            if (tikac > 0) s.arka("su 0 chrt -f 60 taskset 1 timeout " + tikac / 1000f + " sh " + dongu);
+            if (tikac > 0) s.arka("su 0 timeout " + tikac / 1000f + " chrt -f 60 taskset 1 sh " + dongu);
             Sonuc r = ciz(dalga(i), 180, tikac > 0 ? tikac + 250 : 120, true);
             basili.add(r.basili); kalkinca.add(r.kalkinca);
             if (r.katman) katman++;
@@ -128,22 +128,26 @@ final class Canli extends Ortak {
         if (hb != null) { s.resimYaz("hizli", hb); hb.recycle(); }
         de("hizli-yazi-eksiksiz", az(hl) >= 97, "enAz", az(hl), "hepsi", hl.toString());
 
-        // 3: uzun hızlı çizgi, sayfanın bir ucundan ötekine: 1024 pikseli aşınca da kesilmesin.
+        // 3: uzun hızlı çizgi, yakınlaşmış sayfada ekranın bir ucundan ötekine: 1024 pikseli aşınca da kesilmesin.
         temizSayfa();
+        yakin(); bekle(900);
+        s.kaydir(w * .8f, h * .6f, w * .3f, h * .6f, 400); bekle(900);
+        s.resim("yakinda");
         List<Double> ul = new ArrayList<>(), uk = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
-            float y = h * .26f + i * 60;
-            Sonuc r = ciz(new float[][]{{45, y}, {w * .35f, y + 6}, {w * .7f, y - 4}, {w - 45, y + 3}}, 110, 120, false);
-            ul.add(r.basili); uk.add(r.kalkinca);
+            float y = h * .5f + i * 60;
+            Sonuc r = ciz(new float[][]{{45, y}, {w * .35f, y + 6}, {w * .7f, y - 4}, {w - 45, y + 3}}, 110, 120, true);
+            ul.add(r.basili); uk.add(r.kalkinca); if (r.katman) uzunKatman++;
         }
-        de("uzun-cizgi-basiliyken-tam", az(ul) >= 97, "genislik", s.sh("wm size").trim(), "hepsi", ul.toString());
+        de("uzun-cizgi-basiliyken-tam", az(ul) >= 97, "genislik", s.sh("wm size").trim(), "katmanda", uzunKatman, "hepsi", ul.toString());
         de("uzun-cizgi-kalkinca-tam", az(uk) >= 97, "hepsi", uk.toString());
+        sigdir();
 
         // 4: katmanın parçacığı yazarken tıkanır: kısa aralıkla sekiz kez, her biri 300 ms.
         temizSayfa();
         s.dosya("dongu.sh", "while :; do :; done\n".getBytes());
         dongu = "/data/media/0/Android/data/com.efnotes.tamtest/files/" + s.cikti.getName() + "/dongu.sh";
-        s.not("baglandi", s.sh("su 0 taskset -p 1 " + tid).trim() + " | " + s.sh("su 0 chrt -f 60 taskset 1 timeout 0.2 sh " + dongu).trim());
+        s.not("baglandi", s.sh("su 0 taskset -p 1 " + tid).trim() + " | " + s.sh("su 0 timeout 0.2 chrt -f 60 taskset 1 sh " + dongu).trim());
         tur("tikanirken", 8, 300);
         s.sh("su 0 taskset -p f " + tid);
 

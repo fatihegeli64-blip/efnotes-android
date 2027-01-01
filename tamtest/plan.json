@@ -1,7 +1,7 @@
 {
- "apk_calismasi": "53106938323",
+ "apk_calismasi": "53108788933",
  "isler": [
-  {"ad": "canli-eski-yarim", "is": "canli", "sure": "1500"},
-  {"ad": "canli-eski-tam", "is": "canli", "sure": "1500", "ekran": "1200 1920 270"}
+  {"ad": "canli-yarim", "is": "canli", "sure": "1100", "apk2": "53106938323", "ikili": "eski yeni"},
+  {"ad": "canli-tam", "is": "canli", "sure": "1100", "ekran": "1200 1920 270", "apk2": "53106938323", "ikili": "yeni eski"}
  ]
 }
