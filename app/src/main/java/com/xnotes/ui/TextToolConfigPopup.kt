@@ -1,22 +1,13 @@
 package com.xnotes.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,17 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.pal.FontFace
 import com.xnotes.core.text.FlowDefaults
 import com.xnotes.core.text.FlowMargins
-import com.xnotes.ui.icons.XnotesIcons
-import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
 /**
@@ -64,14 +49,14 @@ internal fun TextToolConfigPopup(editor: Editor, onDismiss: () -> Unit) {
 
     ToolMenu(
         stringResource(R.string.tool_text), onDismiss,
-        action = { PanelChip(stringResource(R.string.reset)) { apply(editor.factoryFlow) } },
+        action = { AccentWord(stringResource(R.string.reset)) { apply(editor.factoryFlow) } },
     ) {
         MenuCard(buildList<MenuGroup> {
             add { MenuRow(stringResource(R.string.font)) { FaceDropdown(config.face) { apply(config.copy(face = it)) } } }
             add { MenuRow(stringResource(R.string.mono_font)) { FaceDropdown(config.monoFace, monoOnly = true) { apply(config.copy(monoFace = it)) } } }
             add {
                 MenuRow(stringResource(R.string.size_pt)) {
-                    SpinField(config.sizePt, min = 6.0, max = 96.0, Modifier.width(116.dp)) { apply(config.copy(sizePt = it)) }
+                    SpinField(config.sizePt, min = 6.0, max = 96.0, Modifier) { apply(config.copy(sizePt = it)) }
                 }
             }
             add {
@@ -82,19 +67,14 @@ internal fun TextToolConfigPopup(editor: Editor, onDismiss: () -> Unit) {
                 }
             }
         })
-        PanelCard(padding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 14.dp)) {
-            PanelCaption(stringResource(R.string.margins_mm))
-            val m = config.margins
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MarginField(stringResource(R.string.edge_left), m.leftMm, Modifier.weight(1f)) { apply(config.copy(margins = m.copy(leftMm = it))) }
-                MarginField(stringResource(R.string.edge_right), m.rightMm, Modifier.weight(1f)) { apply(config.copy(margins = m.copy(rightMm = it))) }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MarginField(stringResource(R.string.edge_top), m.topMm, Modifier.weight(1f)) { apply(config.copy(margins = m.copy(topMm = it))) }
-                MarginField(stringResource(R.string.edge_bottom), m.bottomMm, Modifier.weight(1f)) { apply(config.copy(margins = m.copy(bottomMm = it))) }
-            }
-        }
+        PanelCaption(stringResource(R.string.margins_mm))
+        val m = config.margins
+        MenuCard(buildList<MenuGroup> {
+            add { MenuRow(stringResource(R.string.edge_left)) { SpinField(m.leftMm, FlowMargins.MIN_MM, FlowMargins.MAX_MM) { apply(config.copy(margins = m.copy(leftMm = it))) } } }
+            add { MenuRow(stringResource(R.string.edge_right)) { SpinField(m.rightMm, FlowMargins.MIN_MM, FlowMargins.MAX_MM) { apply(config.copy(margins = m.copy(rightMm = it))) } } }
+            add { MenuRow(stringResource(R.string.edge_top)) { SpinField(m.topMm, FlowMargins.MIN_MM, FlowMargins.MAX_MM) { apply(config.copy(margins = m.copy(topMm = it))) } } }
+            add { MenuRow(stringResource(R.string.edge_bottom)) { SpinField(m.bottomMm, FlowMargins.MIN_MM, FlowMargins.MAX_MM) { apply(config.copy(margins = m.copy(bottomMm = it))) } } }
+        })
         if (showNewNoteRow && config != editor.factoryFlow) {
             MenuCard(buildList<MenuGroup> {
                 add {
@@ -108,55 +88,21 @@ internal fun TextToolConfigPopup(editor: Editor, onDismiss: () -> Unit) {
     }
 }
 
-/** A font as a field that opens the list of them. */
+/** A row's font, which opens the list of them. */
 @Composable
 internal fun FaceDropdown(current: FontFace, monoOnly: Boolean = false, onPick: (FontFace) -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier
-                .width(150.dp)
-                .height(36.dp)
-                .clip(shape)
-                .background(palette.bg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape)
-                .clickable(role = Role.DropdownList) { open = true }
-                .padding(start = 12.dp, end = 8.dp),
+            Modifier.widthIn(max = 190.dp).height(40.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.DropdownList) { open = true }.padding(start = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                fontLabel(current),
-                color = palette.text.toComposeColor(),
-                style = TextStyle(fontFamily = current.toComposeFamily(), fontSize = 13.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(XnotesIcons.chevronDown, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(14.dp))
-        }
+        ) { PickedValue(fontLabel(current)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             FontMenuItems(current = current, monoOnly = monoOnly) {
                 if (it != null) onPick(it)
                 open = false
             }
         }
-    }
-}
-
-/** One page margin: its edge's name over its millimetres. */
-@Composable
-private fun MarginField(label: String, mm: Double, modifier: Modifier = Modifier, onChange: (Double) -> Unit) {
-    Column(modifier) {
-        Text(
-            label,
-            color = LocalPalette.current.textDim.toComposeColor().copy(alpha = 0.8f),
-            fontSize = 12.sp,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-        )
-        SpinField(mm, FlowMargins.MIN_MM, FlowMargins.MAX_MM, Modifier.fillMaxWidth(), onChange)
     }
 }
 

@@ -2,7 +2,6 @@ package com.xnotes.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +32,7 @@ import com.xnotes.core.stroke.Sample
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
 import com.xnotes.platform.AndroidRasterSurface
-import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.picture
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.PI
 import kotlin.math.abs
@@ -54,14 +53,13 @@ internal fun StrokePreview(tool: Tool, config: ToolConfig, host: ToolPopupHost, 
     val paper = remember { host.hostPaperColor }
     val zoom = remember { host.hostZoom }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.picture
     Box(
         modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(shape)
             .background(paper.toComposeColor())
-            .border(1.dp, LocalPalette.current.border.toComposeColor(), shape)
             .onSizeChanged { size = it },
     ) {
         if (size.width > 0 && size.height > 0) {

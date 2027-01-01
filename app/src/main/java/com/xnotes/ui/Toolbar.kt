@@ -396,7 +396,7 @@ internal fun BarGlyph(icon: ImageVector, contentDescription: String?, active: Bo
 }
 
 /** The air between two pens, half of it either side. */
-private val PEN_GAP = 4.dp
+private val PEN_GAP = 10.dp
 
 /** A pen [long], lying across a bar [across] on [edge] with its tip toward the page, [back] short of the bar's side there. */
 @Composable

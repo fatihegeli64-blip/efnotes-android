@@ -2,18 +2,15 @@ package com.xnotes.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -39,8 +36,6 @@ import com.xnotes.core.model.Rgba
 import com.xnotes.core.note.NoteLook
 import com.xnotes.core.note.NoteShape
 import com.xnotes.core.note.NoteSheet
-import com.xnotes.ui.theme.LocalPalette
-import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -81,47 +76,46 @@ internal fun NotePopup(editor: Editor, onDismiss: () -> Unit) {
 /** Yapışkan not: the paper's cut, what is printed on it and its colour, each shown as it will be on the page. */
 @Composable
 internal fun NoteMenu(look: NoteLook, recents: List<Rgba>, onLook: (NoteLook) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
-    ToolMenu(stringResource(R.string.sticky_note), onDismiss) {
-        PanelCard(padding = PaddingValues(10.dp)) {
-            PanelCaption(stringResource(R.string.pref_shape))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    ToolMenu(
+        stringResource(R.string.sticky_note), onDismiss, width = 376.dp,
+        action = { Capsule(stringResource(R.string.text_add), kind = CapsuleKind.AHEAD, height = 38.dp, onClick = onAdd) },
+    ) {
+        PanelCaption(stringResource(R.string.pref_shape))
+        PanelCard(padding = PaddingValues(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 NoteShape.entries.chunked(4).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                         row.forEach { s -> NoteTile(look.copy(shape = s), stringResource(s.labelRes), s == look.shape, 62.dp) { onLook(look.copy(shape = s)) } }
                     }
                 }
             }
         }
-        PanelCard(padding = PaddingValues(10.dp)) {
-            PanelCaption(stringResource(R.string.caption_paper))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PanelCaption(stringResource(R.string.caption_paper))
+        PanelCard(padding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 NoteSheet.entries.forEach { s -> NoteTile(NoteLook(NoteShape.CLASSIC, s, look.rgb), stringResource(s.labelRes), s == look.sheet, 50.dp) { onLook(look.copy(sheet = s)) } }
             }
         }
-        PanelCard(padding = PaddingValues(start = 4.dp, top = 10.dp, end = 4.dp, bottom = 8.dp)) {
-            PanelCaption(stringResource(R.string.colour), Modifier.padding(horizontal = 6.dp))
-            EfnotesInkGrid(rgbaOf(look.rgb), recents, NOTE_INKS, across = NOTE_INKS.size + 1, cell = 30.dp, gap = 3.dp) { onLook(look.copy(rgb = (it.r shl 16) or (it.g shl 8) or it.b)) }
+        PanelCaption(stringResource(R.string.colour))
+        PanelCard(padding = NO_ROOM) {
+            EfnotesInkGrid(rgbaOf(look.rgb), recents, NOTE_INKS, across = NOTE_INKS.size + 1) { onLook(look.copy(rgb = (it.r shl 16) or (it.g shl 8) or it.b)) }
         }
-        SheetButton(stringResource(R.string.text_add), Modifier.fillMaxWidth(), ButtonKind.CONFIRM, onClick = onAdd)
     }
 }
 
-/** One choice, as the note it makes. */
+/** One choice, as the note it makes; the chosen one ringed. */
 @Composable
-private fun RowScope.NoteTile(look: NoteLook, name: String, on: Boolean, height: Dp, onClick: () -> Unit) {
-    val shape = MaterialTheme.shapes.small
+private fun NoteTile(look: NoteLook, name: String, on: Boolean, side: Dp, onClick: () -> Unit) {
     Box(
         Modifier
-            .weight(1f)
-            .height(height)
-            .clip(shape)
-            .background(panelColors().well)
-            .then(if (on) Modifier.border(2.dp, LocalPalette.current.accent.toComposeColor(), shape) else Modifier)
+            .size(side + 6.dp)
+            .ringed(on, gap = 0.dp, corner = 14.dp)
+            .clip(MaterialTheme.shapes.extraSmall)
             .semantics { contentDescription = name }
             .selectable(on, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        noteTile(look, height)?.let { Image(it, null, Modifier.fillMaxSize().padding(1.dp), contentScale = ContentScale.Fit) }
+        noteTile(look, side)?.let { Image(it, null, Modifier.size(side), contentScale = ContentScale.Fit) }
     }
 }
 

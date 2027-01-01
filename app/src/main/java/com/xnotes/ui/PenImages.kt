@@ -1,21 +1,32 @@
 package com.xnotes.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
-import com.xnotes.ui.theme.toComposeColor
+import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.Tool
+import com.xnotes.ui.theme.toComposeColor
 
 /**
  * Efnotes: the stroke tools and the eraser are shown on a horizontal bar as real pen pictures
@@ -45,78 +56,54 @@ internal val PEN_NAMES: Map<Tool, Int> = mapOf(
 )
 
 /** Efnotes' pen colours, in its palette's order: the grid a pen's menu opens on. */
-internal val EFNOTES_INKS: List<com.xnotes.core.model.Rgba> = listOf(
+internal val EFNOTES_INKS: List<Rgba> = listOf(
     0x2B2B2E, 0x2742C4, 0xD9452F, 0x7A4A33, 0x7B3FE4, 0x3B8FD9,
     0x2E9E5B, 0xF2C522, 0xF28A2E, 0xE8436A, 0x6B7A8C,
-).map { com.xnotes.core.model.Rgba((it shr 16) and 255, (it shr 8) and 255, it and 255, 255) }
+).map { Rgba((it shr 16) and 255, (it shr 8) and 255, it and 255, 255) }
 
 /**
  * Efnotes: a pen's colours as round swatches, [across] to a row, the last one a rainbow that opens the
- * full picker, which stays up while the colour is tried out. [selected] gets a ring; a pick goes to
+ * full picker, which stays up while the colour is tried out. [selected] wears a ring of itself; a pick goes to
  * [onPick], and the colour the picker is left on to [onKeep], for the recents.
  */
-@androidx.compose.runtime.Composable
+@Composable
 internal fun EfnotesInkGrid(
-    selected: com.xnotes.core.model.Rgba?,
-    recents: List<com.xnotes.core.model.Rgba>,
-    inks: List<com.xnotes.core.model.Rgba> = EFNOTES_INKS,
-    onKeep: (com.xnotes.core.model.Rgba) -> Unit = {},
+    selected: Rgba?,
+    recents: List<Rgba>,
+    inks: List<Rgba> = EFNOTES_INKS,
+    onKeep: (Rgba) -> Unit = {},
     across: Int = 6,
-    cell: androidx.compose.ui.unit.Dp = 36.dp,
-    gap: androidx.compose.ui.unit.Dp = 8.dp,
-    onPick: (com.xnotes.core.model.Rgba) -> Unit,
+    onPick: (Rgba) -> Unit,
 ) {
-    var pickerOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val own = androidx.compose.ui.res.stringResource(R.string.material_custom_colour)
-    val ring = com.xnotes.ui.theme.LocalPalette.current.accent.toComposeColor()
-    val edge = com.xnotes.ui.theme.LocalPalette.current.border.toComposeColor()
-    val cells = inks.map<com.xnotes.core.model.Rgba, com.xnotes.core.model.Rgba?> { it } + null
-    androidx.compose.foundation.layout.Column(
-        androidx.compose.ui.Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-    ) {
-        cells.chunked(across).forEach { row ->
-            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(gap)) {
+    var pickerOpen by remember { mutableStateOf(false) }
+    val own = stringResource(R.string.material_custom_colour)
+    fun same(c: Rgba) = selected != null && c.r == selected.r && c.g == selected.g && c.b == selected.b
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
+        (inks.map<Rgba, Rgba?> { it } + null).chunked(across).forEach { row ->
+            Row {
                 row.forEach { c ->
-                    val on = c != null && selected != null && c.r == selected.r && c.g == selected.g && c.b == selected.b
-                    val custom = c == null && selected != null && inks.none { it.r == selected.r && it.g == selected.g && it.b == selected.b }
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier
-                            .size(cell)
-                            .border(if (on || custom) 2.dp else 0.dp, if (on || custom) ring else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.CircleShape)
-                            .padding(4.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(
-                                if (c != null) androidx.compose.ui.graphics.SolidColor(c.toComposeColor())
-                                else androidx.compose.ui.graphics.Brush.sweepGradient(
-                                    listOf(
-                                        androidx.compose.ui.graphics.Color.Red, androidx.compose.ui.graphics.Color.Yellow,
-                                        androidx.compose.ui.graphics.Color.Green, androidx.compose.ui.graphics.Color.Cyan,
-                                        androidx.compose.ui.graphics.Color.Blue, androidx.compose.ui.graphics.Color.Magenta,
-                                        androidx.compose.ui.graphics.Color.Red,
-                                    ),
-                                ),
-                            )
-                            // An ink as pale as the card needs an edge to be seen on it.
-                            .then(if (c != null && c.r + c.g + c.b > 690) Modifier.border(1.dp, edge, androidx.compose.foundation.shape.CircleShape) else Modifier)
-                            .then(if (c != null) Modifier.saysColour(c.toComposeColor(), on) else Modifier.semantics { contentDescription = own; this.selected = custom })
-                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { if (c != null) onPick(c) else pickerOpen = true },
-                    )
+                    val on = if (c != null) same(c) else selected != null && inks.none(::same)
+                    Box(Modifier.weight(1f).height(42.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape)
+                                .then(if (c != null) Modifier.saysColour(c.toComposeColor(), on) else Modifier.semantics { contentDescription = own; this.selected = on })
+                                .clickable(role = Role.Button) { if (c != null) onPick(c) else pickerOpen = true },
+                            contentAlignment = Alignment.Center,
+                        ) { if (c != null) ColourDot(c.toComposeColor(), on) else RainbowDot(if (on) selected?.toComposeColor() else null) }
+                    }
                 }
             }
         }
     }
     if (pickerOpen) {
-        var kept by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.xnotes.core.model.Rgba?>(null) }
+        var kept by remember { mutableStateOf<Rgba?>(null) }
         ColorPickerPopup(selected, recents, onDismiss = { pickerOpen = false; kept?.let(onKeep) }, onPick = { kept = it; onPick(it) })
     }
 }
 
-/** The chip at a pen menu's title that shows or hides the rest of its settings, as in Efnotes. */
-@androidx.compose.runtime.Composable
-internal fun SettingsChip(open: Boolean, onClick: () -> Unit) {
-    PanelChip(androidx.compose.ui.res.stringResource(R.string.toolbar_settings_chip), selected = open, onClick = onClick)
-}
+/** The word at a pen menu's title that shows or hides the rest of its settings, as in Efnotes. */
+@Composable
+internal fun SettingsChip(open: Boolean, onClick: () -> Unit) = AccentWord(stringResource(R.string.toolbar_settings_chip), Modifier.marked(open), onClick = onClick)
 
 /** Efnotes: the short name written under a tool's icon on a horizontal bar. */
 internal val TOOL_SHORT_LABEL: Map<Tool, Int> = mapOf(

@@ -3,22 +3,16 @@ package com.xnotes.ui
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.xnotes.ui.glass.glass
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -28,8 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,16 +58,18 @@ import com.xnotes.platform.FontCatalog
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.rule
+import com.xnotes.ui.theme.sheet
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
 /**
- * A stroke tool's menu (spec 10 §3), in three cards. The stroke: a preview, its colour and WIDTH.
- * How it answers the hand: PRESSURE / SENSITIVITY, the tool's signature control (MULTIPLIER for
+ * A stroke tool's menu (spec 10 §3): its colours, and behind Settings the rest in one card. The stroke: a
+ * preview and WIDTH. How it answers the hand: PRESSURE / SENSITIVITY, the tool's signature control (MULTIPLIER for
  * calligraphy, THINNING / SMOOTHING / TOP SPEED for the speed pen, thinning towards the end for the
  * felt-tip) and STABILIZATION. How it sits on the page: OPACITY (hidden under neon), NEON, SCALE.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
     val base = remember { editor.toolConfig(tool) }
@@ -153,24 +146,21 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
     // Efnotes: the menu opens on the pen's colours; the rest waits behind Settings.
     var showSettings by remember { mutableStateOf(false) }
     ToolMenu(stringResource(PEN_NAMES[tool] ?: tool.labelRes), onDismiss, action = { SettingsChip(showSettings) { showSettings = !showSettings } }) {
-        EfnotesInkGrid(ink, editor.hostRecentColors, onKeep = editor::rememberColor) { colorOverride = it; emit() }
-        if (showSettings) {
-        // The stroke itself: how it comes out and its width.
-        MenuCard(buildList<MenuGroup> {
+        PanelCard(padding = NO_ROOM) { EfnotesInkGrid(ink, editor.hostRecentColors, onKeep = editor::rememberColor) { colorOverride = it; emit() } }
+        if (showSettings) MenuCard(buildList<MenuGroup> {
+            // The stroke itself: how it comes out and its width.
             add {
-                StrokePreview(tool, current().copy(rgba = ink), editor, Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp))
+                StrokePreview(tool, current().copy(rgba = ink), editor, Modifier.padding(horizontal = PLATE_IN, vertical = 6.dp))
             }
             add {
-                WidthSlider(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(range)) { width = it.toFloat(); emit() }
+                WidthDots(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(range), 4.dp, 14.dp, ink.copy(a = 255).toComposeColor()) { width = it.toFloat(); emit() }
             }
             if (tool == Tool.HIGHLIGHTER) add { MenuSlider(stringResource(R.string.caption_intensity), intensity, 10f..100f) { intensity = it; emit() } }
             if (tool == Tool.DASHED) {
                 add { MenuSlider(stringResource(R.string.caption_dash), dashLen, 2f..40f) { dashLen = it; emit() } }
                 add { MenuSlider(stringResource(R.string.caption_gap), gapLen, 2f..40f) { gapLen = it; emit() } }
             }
-        })
-        // How it answers the hand.
-        MenuCard(buildList<MenuGroup> {
+            // How it answers the hand.
             if (hasPressure) add {
                 MenuSwitch(stringResource(R.string.caption_pressure), pressure) { pressure = it; emit() }
                 if (pressure) MenuSlider(stringResource(R.string.caption_sensitivity), sensitivity, 0f..100f, child = true) { sensitivity = it; emit() }
@@ -195,9 +185,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
                     MenuSlider(stringResource(R.string.caption_crossover), crossover, 0f..100f, child = true) { crossover = it; emit() }
                 }
             }
-        })
-        // How it sits on the page.
-        MenuCard(buildList<MenuGroup> {
+            // How it sits on the page.
             // Neon paints at full strength whatever the opacity, so opacity hides under it.
             if (tool.isStroke && tool != Tool.HIGHLIGHTER && !(hasGlow && glow)) add {
                 MenuSwitch(stringResource(R.string.caption_opacity), faded) { faded = it; emit() }
@@ -213,7 +201,6 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onDismiss: () -> Unit) {
             // SCALE off: ink keeps a constant on-screen thickness whatever zoom you draw at.
             add { MenuSwitch(stringResource(R.string.caption_scale), scale) { scale = it; emit() } }
         })
-        }
     }
 }
 
@@ -364,16 +351,13 @@ fun EraserConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
     )
 
     ToolMenu(stringResource(R.string.title_eraser), onDismiss) {
-        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            PictureChoice(stringResource(R.string.eraser_stroke), !area, Modifier.weight(1f), 82.dp, { area = false; emit() }) { EraserPicture(area = false) }
-            PictureChoice(stringResource(R.string.eraser_area), area, Modifier.weight(1f), 82.dp, { area = true; emit() }) { EraserPicture(area = true) }
-        }
+        PanelSegmented(listOf(stringResource(R.string.eraser_stroke), stringResource(R.string.eraser_area)), if (area) 1 else 0, { area = it == 1; emit() })
         MenuCard(buildList<MenuGroup> {
             add {
                 val r = ToolConversions.widthRange(Tool.ERASER)
                 val lo = r.start.toFloat()
                 val hi = r.endInclusive.toFloat()
-                DotSlider(stringResource(R.string.caption_size), "${size.roundToInt()}", size, lo..hi, ((hi - lo).roundToInt() - 1).coerceAtLeast(0), 6.dp, 17.dp, ERASER_PINK) {
+                DotSlider(stringResource(R.string.caption_size), "${size.roundToInt()}", size, lo..hi, ((hi - lo).roundToInt() - 1).coerceAtLeast(0), 5.dp, 16.dp, ERASER_PINK) {
                     size = it.roundToInt().toFloat()
                     emit()
                 }
@@ -434,28 +418,28 @@ fun TapeConfigPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
     val active = editor.hostToolbarColors.getOrNull(editor.hostActiveColorIndex)
     val chosen = colorOverride ?: active ?: LocalPalette.current.text
     val tape = chosen.copy(a = 255).toComposeColor()
-    ToolMenu(stringResource(R.string.tool_tape), onDismiss) {
-        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (m in TapeMode.entries) PictureChoice(stringResource(m.labelRes), m == mode, Modifier.weight(1f), 68.dp, { mode = m; emit() }) { TapePicture(m, tape, pattern) }
-        }
-        PanelCard(padding = PaddingValues(top = 9.dp, bottom = if (mode == TapeMode.RECTANGLE) 9.dp else 2.dp)) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { EfnotesInkGrid(chosen, editor.hostRecentColors, onKeep = editor::rememberColor) { colorOverride = it; emit() } }
+    ToolMenu(stringResource(R.string.tool_tape), onDismiss, width = 344.dp) {
+        val modes = TapeMode.entries
+        PanelSegmented(modes.map { stringResource(it.labelRes) }, modes.indexOf(mode), { mode = modes[it]; emit() })
+        MenuCard(buildList<MenuGroup> {
+            add { Box(Modifier.padding(horizontal = 11.dp, vertical = 10.dp)) { TapePatterns(pattern, tape, { stringResource(it.labelRes) }) { pattern = it; emit() } } }
             // A rectangle is as tall as it is dragged, so only a strip and a band take a width.
             if (mode != TapeMode.RECTANGLE) {
-                WidthDots(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(ToolConversions.widthRange(Tool.TAPE)), 5.dp, 16.dp, tape) { width = it.toFloat(); emit() }
+                add {
+                    WidthDots(stringResource(R.string.caption_width), width.toDouble(), ToolConversions.widthStops(ToolConversions.widthRange(Tool.TAPE)), 4.dp, 14.dp, tape) { width = it.toFloat(); emit() }
+                }
+                add { MenuSwitch(stringResource(R.string.caption_scale_size), scale) { scale = it; emit() } }
             }
-        }
-        PanelCard(padding = PaddingValues(10.dp)) { TapePatterns(pattern, tape, { stringResource(it.labelRes) }) { pattern = it; emit() } }
-        if (mode != TapeMode.RECTANGLE) MenuCard(buildList<MenuGroup> { add { MenuSwitch(stringResource(R.string.caption_scale_size), scale) { scale = it; emit() } } })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MenuAction(stringResource(R.string.tape_reveal_all), XnotesIcons.eye, Modifier.weight(1f)) { editor.setAllTapePeeled(true) }
-            MenuAction(stringResource(R.string.tape_cover_all), XnotesIcons.eyeOff, Modifier.weight(1f)) { editor.setAllTapePeeled(false) }
+        })
+        PanelCard(padding = NO_ROOM) { EfnotesInkGrid(chosen, editor.hostRecentColors, onKeep = editor::rememberColor) { colorOverride = it; emit() } }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MenuAction(stringResource(R.string.tape_reveal_all), Modifier.weight(1f)) { editor.setAllTapePeeled(true) }
+            MenuAction(stringResource(R.string.tape_cover_all), Modifier.weight(1f)) { editor.setAllTapePeeled(false) }
         }
     }
 }
 
-/** Insert space popup: the colour new room takes. Default leaves it the page's own colour. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Insert space popup: the colour new room takes, the page's own unless one is picked. */
 @Composable
 fun InsertSpaceConfigPopup(editor: Editor, onDismiss: () -> Unit) {
     val base = remember { editor.toolConfig(Tool.INSERT_SPACE) }
@@ -467,17 +451,14 @@ fun InsertSpaceConfigPopup(editor: Editor, onDismiss: () -> Unit) {
     }
 
     ToolMenu(stringResource(R.string.tool_insert_space), onDismiss) {
-        PanelCard(padding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 14.dp)) {
-            PanelCaption(stringResource(R.string.caption_colour))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                PanelChip(stringResource(R.string.default_choice), color == null) { pick(null) }
-                SwatchCircles(editor, SwatchRole.PAPER, color) { pick(it) }
+        MenuCard(buildList<MenuGroup> {
+            add { MenuSwitch(stringResource(R.string.auto_colour), color == null) { pick(if (it) null else editor.swatches(SwatchRole.PAPER).firstOrNull() ?: Rgba(255, 255, 255)) } }
+            add {
+                Row(Modifier.fillMaxWidth().padding(horizontal = PLATE_IN, vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    SwatchCircles(editor, SwatchRole.PAPER, color) { pick(it) }
+                }
             }
-        }
+        })
     }
 }
 
@@ -495,20 +476,13 @@ fun MarkupToolPopup(editor: ToolPopupHost, onDismiss: () -> Unit) {
 
     ToolMenu(stringResource(R.string.tool_markup), onDismiss) {
         val modes = MarkupMode.entries
-        val shaded = mode == MarkupMode.HIGHLIGHT
-        MenuCard(buildList<MenuGroup> {
-            add {
-                Box(Modifier.padding(start = 10.dp, top = 10.dp, end = 10.dp, bottom = if (shaded) 0.dp else 10.dp)) {
-                    IconSegmented(modes.map { markupIcon(it) }, modes.map { stringResource(it.labelRes) }, modes.indexOf(mode), height = 38.dp) {
-                        mode = modes[it]
-                        emit()
-                    }
-                }
-                if (shaded) {
-                    val min = (ToolConfig.MARKUP_INTENSITY_MIN * 100).toFloat()
-                    MenuSlider(stringResource(R.string.caption_intensity), intensity, min..100f) { intensity = it; emit() }
-                }
-            }
+        IconSegmented(modes.map { markupIcon(it) }, modes.map { stringResource(it.labelRes) }, modes.indexOf(mode), height = 40.dp) {
+            mode = modes[it]
+            emit()
+        }
+        if (mode == MarkupMode.HIGHLIGHT) MenuCard(buildList<MenuGroup> {
+            val min = (ToolConfig.MARKUP_INTENSITY_MIN * 100).toFloat()
+            add { MenuSlider(stringResource(R.string.caption_intensity), intensity, min..100f) { intensity = it; emit() } }
         })
     }
 }
@@ -535,69 +509,7 @@ fun ColorSwitcherPopup(host: ToolPopupHost, index: Int, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun PopupTitle(text: String) {
-    Text(
-        text,
-        color = LocalPalette.current.accent.toComposeColor(),
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        modifier = Modifier.padding(vertical = 4.dp),
-    )
-}
-
-@Composable
-internal fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(220.dp).switches(checked, enabled, onChange)) {
-        val palette = LocalPalette.current
-        Text(label, color = (if (enabled) palette.text else palette.textDim).toComposeColor(), fontSize = 12.sp)
-        RowSwitch(checked, enabled)
-    }
-}
-
-@Composable
-internal fun SliderRow(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    step: Float = 0f,
-    suffix: String = "",
-    enabled: Boolean = true,
-    onChangeFinished: (() -> Unit)? = null,
-    onChange: (Float) -> Unit,
-) {
-    // A stepped row lands on its stops, so its label is the value given, not a rounding of it.
-    val shown = if (step > 0f) snapTo(value, range, step) else value
-    val number = if (step % 1f != 0f) "%.1f".format(shown).trimEnd('0').trimEnd('.', ',') else "%.0f".format(shown)
-    Column {
-        Text(
-            "$label  $number$suffix",
-            color = (if (enabled) LocalPalette.current.text else LocalPalette.current.textDim).toComposeColor(),
-            fontSize = 12.sp,
-        )
-        Slider(
-            value = shown,
-            onValueChange = { if (step > 0f) onChange(snapTo(it, range, step)) else onChange(it) },
-            onValueChangeFinished = onChangeFinished,
-            valueRange = range,
-            steps = if (step > 0f) {
-                (((range.endInclusive - range.start) / step).roundToInt() - 1).coerceAtLeast(0)
-            } else {
-                0
-            },
-            enabled = enabled,
-            // Stops this fine would draw as a speckled track; the label already names each one.
-            colors = if (step > 0f) NoTicks else SliderDefaults.colors(),
-        )
-    }
-}
-
-internal val NoTicks
-    @Composable get() = SliderDefaults.colors(
-        activeTickColor = Color.Transparent,
-        inactiveTickColor = Color.Transparent,
-        disabledActiveTickColor = Color.Transparent,
-        disabledInactiveTickColor = Color.Transparent,
-    )
+internal fun PopupTitle(text: String) = PanelText(text, Modifier.padding(vertical = 4.dp), weight = FontWeight.SemiBold)
 
 /** [value] moved to the nearest [step] from the start of [range], held at its ends. */
 internal fun snapTo(value: Float, range: ClosedFloatingPointRange<Float>, step: Float): Float {
@@ -608,32 +520,19 @@ internal fun snapTo(value: Float, range: ClosedFloatingPointRange<Float>, step: 
 
 @Composable
 internal fun KindChip(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
     Tooltip(label) {
         Box(
-            Modifier
-                .clip(MaterialTheme.shapes.small)
-                .background(if (selected) palette.selectionBackground.toComposeColor() else palette.surface.toComposeColor())
-                .border(1.dp, if (selected) palette.accent.toComposeColor() else palette.border.toComposeColor(), MaterialTheme.shapes.small)
-                .semantics { this.selected = selected }
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(8.dp),
-        ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = if (selected) palette.selectionForeground.toComposeColor() else palette.text.toComposeColor(),
-                modifier = Modifier.size(20.dp),
-            )
-        }
+            Modifier.size(44.dp, 40.dp).clip(MaterialTheme.shapes.extraSmall).background(chosenWash(selected))
+                .semantics { this.selected = selected }.clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = label, tint = chosenInk(selected), modifier = Modifier.size(22.dp)) }
     }
 }
 
 /**
- * The app's dropdown menu: material's, pinned to the palette menu surface and given a
- * hairline border so it reads against same-tone surfaces (the backstage, OLED black)
- * where a shadow alone vanishes. Shadows material3's composable for every same-package
- * caller that doesn't import material's directly.
+ * The app's dropdown menu: a white sheet that floats, drawn in the window it opens from wherever it can be
+ * ([com.xnotes.ui.glass.GlassMenu]) and material's popup elsewhere. Shadows material3's composable for every
+ * same-package caller that doesn't import material's directly.
  */
 @Composable
 internal fun DropdownMenu(
@@ -643,14 +542,13 @@ internal fun DropdownMenu(
     offset: DpOffset = LocalMenuOffset.current,
     properties: PopupProperties = PopupProperties(focusable = true),
     shape: Shape = MaterialTheme.shapes.large,
-    containerColor: Color = LocalPalette.current.menuBg.toComposeColor(),
+    containerColor: Color = LocalPalette.current.sheet.toComposeColor(),
     // A menu that does not take focus lets a touch outside it through, which only a popup can do.
     inWindow: Boolean = properties.focusable,
     // A pinned menu stays open while the page under it is used, until its caller closes it.
     pinned: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val palette = LocalPalette.current
     val opened = remember(expanded) { Eyedropper.ended }
     val ended = expanded && Eyedropper.ended != opened
     LaunchedEffect(ended) { if (ended) onDismissRequest() }
@@ -658,7 +556,7 @@ internal fun DropdownMenu(
     val menus = com.xnotes.ui.glass.reachableMenus()
     if (inWindow && menus != null) {
         com.xnotes.ui.glass.GlassMenu(expanded && Eyedropper.target == null && !ended, onDismissRequest, offset, menus, containerColor, pinned, modifier) {
-            CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false, com.xnotes.ui.glass.LocalMenuMark provides null) { content() }
+            CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, com.xnotes.ui.glass.LocalMenuPointer provides null, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false, com.xnotes.ui.glass.LocalMenuMark provides null) { content() }
         }
         return
     }
@@ -672,7 +570,7 @@ internal fun DropdownMenu(
         properties = if (pinned) PopupProperties(focusable = false, dismissOnClickOutside = false) else properties,
         shape = shape,
         containerColor = containerColor,
-        border = BorderStroke(1.dp, palette.border.toComposeColor()),
+        shadowElevation = 16.dp,
     ) {
         // A menu or tip opened from inside this one hangs off its own row, not beside the rail.
         CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false) { content() }
@@ -684,22 +582,21 @@ internal val BAR_END = 4.dp
 
 /** The frame of a bar or card floating by what it acts on: the menus' surface and corners, lifted off the page. */
 @Composable
-internal fun Modifier.floatingBar(shape: Shape = MaterialTheme.shapes.large, fill: Color = LocalPalette.current.menuBg.toComposeColor()): Modifier {
-    val palette = LocalPalette.current
+internal fun Modifier.floatingBar(shape: Shape = MaterialTheme.shapes.large, fill: Color = LocalPalette.current.sheet.toComposeColor()): Modifier {
     if (com.xnotes.ui.glass.glassHere()) return glass(shape, sheet = true).clip(shape)
-    return shadow(6.dp, shape)
-        .background(fill, shape)
-        .border(1.dp, palette.border.toComposeColor(), shape)
-        .clip(shape)
+    return floats(shape, 10.dp).background(fill, shape).clip(shape)
 }
 
-/** A menu's rows sit this far in from its edges, so a press or the current choice is a pill. */
-private val MENU_ROW_INSET = 8.dp
+/** How far in a menu's rows start and end, and the least height of one. */
+internal val MENU_IN = 20.dp
+internal val MENU_ROW = 44.dp
+
+/** The size of every menu row's icon. */
+internal val MENU_ICON = 21.dp
 
 /**
- * The app's menu row: rounded and inset from the menu's edges, its icons dim beside its label.
- * [selected] fills it with the selection container and [danger] colours a destructive action.
- * Shadows material3's composable like [DropdownMenu] does.
+ * The app's menu row: as wide as the menu, its icon before its label. [selected] marks the one in use with a tick
+ * and [danger] colours a destructive action. Shadows material3's composable like [DropdownMenu] does.
  */
 @Composable
 internal fun DropdownMenuItem(
@@ -713,38 +610,19 @@ internal fun DropdownMenuItem(
     danger: Boolean = false,
 ) {
     val palette = LocalPalette.current
-    val fg = when {
-        !enabled -> palette.disabled
-        selected -> palette.selectionForeground
-        danger -> palette.danger
-        else -> palette.text
-    }.toComposeColor()
-    val iconTint = if (enabled && !selected && !danger) palette.textDim.toComposeColor() else fg
+    val fg = (if (!enabled) palette.textFaint else if (danger) palette.danger else palette.text).toComposeColor()
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = MENU_ROW_INSET, vertical = 1.dp)
-            .sizeIn(minWidth = 112.dp, maxWidth = 280.dp, minHeight = 42.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else Color.Transparent)
+            .sizeIn(minWidth = 112.dp, maxWidth = 340.dp, minHeight = MENU_ROW)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(start = 12.dp, end = 14.dp),
+            .padding(horizontal = MENU_IN, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leadingIcon != null) {
-            CompositionLocalProvider(LocalContentColor provides iconTint) {
-                Box(Modifier.padding(end = 12.dp).widthIn(min = 20.dp), contentAlignment = Alignment.Center) { leadingIcon() }
-            }
-        }
         CompositionLocalProvider(LocalContentColor provides fg) {
-            ProvideTextStyle(TextStyle(fontSize = 14.sp, lineHeight = 20.sp)) {
-                Box(Modifier.weight(1f).padding(vertical = 6.dp)) { text() }
-            }
-        }
-        if (trailingIcon != null) {
-            CompositionLocalProvider(LocalContentColor provides iconTint) {
-                Box(Modifier.padding(start = 12.dp)) { trailingIcon() }
-            }
+            if (leadingIcon != null) Box(Modifier.padding(end = 12.dp).widthIn(min = MENU_ICON), contentAlignment = Alignment.Center) { leadingIcon() }
+            ProvideTextStyle(TextStyle(fontSize = ROW_TEXT, lineHeight = 22.sp, letterSpacing = 0.sp)) { Box(Modifier.weight(1f)) { text() } }
+            if (trailingIcon != null) Box(Modifier.padding(start = 12.dp)) { trailingIcon() } else if (selected) Box(Modifier.padding(start = 12.dp)) { ChosenTick(true) }
         }
     }
 }
@@ -763,30 +641,27 @@ internal fun MenuItem(
         text = { Text(label) },
         onClick = onClick,
         leadingIcon = icon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(MENU_ICON)) } },
-        trailingIcon = if (more) ({ Icon(XnotesIcons.next, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
+        trailingIcon = if (more) ({ RowArrow() }) else null,
         enabled = enabled,
         danger = danger,
     )
 }
-
-/** The size of every menu row's icon; the arrow into a sub-page is 16. */
-internal val MENU_ICON = 20.dp
 
 /** The first row of a menu's sub-page: its [label], and the way back to the rows it came from. */
 @Composable
 internal fun MenuBack(label: String, onBack: () -> Unit) {
     PageBack(onBack)
     DropdownMenuItem(
-        text = { Text(label, fontWeight = FontWeight.Medium) },
+        text = { Text(label, fontWeight = FontWeight.SemiBold) },
         onClick = onBack,
-        leadingIcon = { Icon(XnotesIcons.prev, contentDescription = stringResource(R.string.back), modifier = Modifier.size(MENU_ICON)) },
+        leadingIcon = { Icon(XnotesIcons.chevronLeft, contentDescription = stringResource(R.string.back), modifier = Modifier.size(MENU_ICON)) },
     )
 }
 
 /** The hairline between a menu's groups. */
 @Composable
 internal fun MenuDivider() {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).height(1.dp).background(LocalPalette.current.border.toComposeColor()))
+    Box(Modifier.fillMaxWidth().padding(horizontal = MENU_IN, vertical = 7.dp).height(1.dp).background(LocalPalette.current.rule.toComposeColor()))
 }
 
 /** A small heading over a group of a menu's rows. */
@@ -795,14 +670,15 @@ internal fun MenuCaption(text: String) {
     Text(
         text,
         color = LocalPalette.current.textDim.toComposeColor(),
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
+        fontSize = CAPTION_TEXT,
+        letterSpacing = 0.sp,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 1,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = MENU_IN, end = MENU_IN, top = 8.dp, bottom = 4.dp),
     )
 }
 
-/** A menu row for one of several choices; the current one wears the selection container. */
+/** A menu row for one of several choices, the one in use ticked before its words. */
 @Composable
 internal fun ChoiceMenuItem(
     selected: Boolean,
@@ -810,37 +686,18 @@ internal fun ChoiceMenuItem(
     trailingIcon: (@Composable (Color) -> Unit)? = null,
     text: @Composable (Color) -> Unit,
 ) {
-    val palette = LocalPalette.current
-    val fg = (if (selected) palette.selectionForeground else palette.text).toComposeColor()
+    val fg = LocalPalette.current.text.toComposeColor()
     DropdownMenuItem(
         text = { text(fg) },
         onClick = onClick,
         modifier = Modifier.semantics { this.selected = selected },
+        leadingIcon = { ChosenTick(selected) },
         trailingIcon = trailingIcon?.let { icon -> { icon(fg) } },
-        selected = selected,
     )
 }
 
 @Composable
-internal fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Box(
-        Modifier
-            .clip(MaterialTheme.shapes.small)
-            .background(if (selected) palette.selectionBackground.toComposeColor() else palette.surface.toComposeColor())
-            .border(1.dp, if (selected) palette.accent.toComposeColor() else palette.border.toComposeColor(), MaterialTheme.shapes.small)
-            .semantics { this.selected = selected }
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-    ) {
-        Text(
-            label,
-            color = if (selected) palette.selectionForeground.toComposeColor() else palette.text.toComposeColor(),
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-        )
-    }
-}
+internal fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) = PanelChip(label, selected, onClick = onClick)
 
 /**
  * The items of a font dropdown, shared by the flow format bar, the text tool
@@ -855,16 +712,15 @@ fun FontMenuItems(
     withDefault: Boolean = false,
     onPick: (FontFace?) -> Unit,
 ) {
-    val palette = LocalPalette.current
     if (withDefault) {
         ChoiceMenuItem(current == null, onClick = { onPick(null) }) { fg ->
-            Text(stringResource(R.string.default_choice), color = fg, fontSize = 14.sp)
+            Text(stringResource(R.string.default_choice), color = fg)
         }
     }
     for (choice in FontCatalog.choices()) {
         if (monoOnly && !choice.mono) continue
         ChoiceMenuItem(choice.face == current, onClick = { onPick(choice.face) }) { fg ->
-            Text(fontLabel(choice.face), color = fg, style = TextStyle(fontFamily = choice.face.toComposeFamily(), fontSize = 14.sp))
+            Text(fontLabel(choice.face), color = fg, style = TextStyle(fontFamily = choice.face.toComposeFamily(), fontSize = ROW_TEXT))
         }
     }
 }

@@ -2,15 +2,11 @@ package com.xnotes.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -61,14 +57,4 @@ internal fun InsertButton(
         recording != null && recording.owner === owner -> RecordingChip(recording)
         playback != null && playback.owner === owner -> PlaybackChip(playback)
     }
-}
-
-/** A row of a sound chip's menu. */
-@Composable
-internal fun InsertMenuRow(icon: ImageVector, label: String, color: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label, color = color ?: androidx.compose.ui.graphics.Color.Unspecified) },
-        leadingIcon = { Icon(icon, contentDescription = null, tint = color ?: androidx.compose.material3.LocalContentColor.current, modifier = Modifier.size(MENU_ICON)) },
-        onClick = onClick,
-    )
 }

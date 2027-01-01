@@ -3,26 +3,21 @@ package com.xnotes.ui
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,19 +36,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.PopupProperties
 import com.xnotes.R
 import com.xnotes.core.audio.AudioPill
 import com.xnotes.core.audio.AudioTime
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.fillHi
 import com.xnotes.ui.theme.toComposeColor
 
 /** A play triangle, or two pause bars while [playing], filled in [color]. */
@@ -91,13 +86,13 @@ internal fun PlaybackChip(session: AudioPlayback.Session, onOpenChange: (Boolean
         onDispose { if (open) onOpenChange(false) }
     }
     val time = AudioTime.format(session.position, session.duration >= 3_600_000)
-    val fg = palette.selectionForeground.toComposeColor()
+    val fg = chosenInk(true)
     val label = stringResource(R.string.audio_chip, time)
     Box(Modifier.chipAir(bar.vertical)) {
         val shape = RoundedCornerShape(bar.circle / 2)
         val base = Modifier
             .clip(shape)
-            .background(palette.selectionBackground.toComposeColor())
+            .background(chosenWash(true))
             .clickable { open = !open }
             .semantics { contentDescription = label }
         if (bar.vertical) {
@@ -131,12 +126,11 @@ internal fun PlaybackChip(session: AudioPlayback.Session, onOpenChange: (Boolean
 @Composable
 internal fun RecordingChip(session: AudioRecording.Session) {
     val palette = LocalPalette.current
-    val m = palette.materialColors
     val bar = LocalBar.current
     var open by remember { mutableStateOf(false) }
     val time = AudioTime.format(session.seconds * 1000)
     val label = stringResource(R.string.recording_chip, time)
-    val fg = (if (session.paused) m.error else m.onErrorContainer).toComposeColor()
+    val fg = palette.danger.toComposeColor()
     val shape = RoundedCornerShape(bar.circle / 2)
     val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "rec")
     val dotAlpha by pulse.animateFloat(
@@ -151,10 +145,7 @@ internal fun RecordingChip(session: AudioRecording.Session) {
     Box(Modifier.chipAir(bar.vertical)) {
         val base = Modifier
             .clip(shape)
-            .then(
-                if (session.paused) Modifier.border(1.dp, m.error.toComposeColor(), shape)
-                else Modifier.background(m.errorContainer.toComposeColor()),
-            )
+            .background(fg.copy(alpha = if (palette.isDark) 0.2f else 0.1f))
             .clickable { open = !open }
             .semantics { contentDescription = label }
         val marker: @Composable () -> Unit = {
@@ -184,30 +175,20 @@ internal fun RecordingChip(session: AudioRecording.Session) {
             }
         }
         if (open) {
-            DropdownMenu(expanded = true, onDismissRequest = { open = false }) {
-                Row(
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp).widthIn(min = 200.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(if (session.paused) R.string.recording_paused else R.string.recording),
-                        color = palette.textDim.toComposeColor(),
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f),
+            TileMenu(true, { open = false }, 262.dp) {
+                Row(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = MENU_IN), verticalAlignment = Alignment.CenterVertically) {
+                    PanelText(
+                        stringResource(if (session.paused) R.string.recording_paused else R.string.recording), Modifier.weight(1f),
+                        color = palette.textDim.toComposeColor(), size = 15f, weight = FontWeight.SemiBold,
                     )
-                    LevelMeter(session, m.error.toComposeColor(), palette.border.toComposeColor())
+                    LevelMeter(session, palette.danger.toComposeColor(), palette.fillHi.toComposeColor())
                 }
-                if (session.paused) {
-                    InsertMenuRow(XnotesIcons.mic, stringResource(R.string.recording_resume)) { open = false; AudioRecording.resume() }
-                } else {
-                    InsertMenuRow(XnotesIcons.pause, stringResource(R.string.recording_pause)) { open = false; AudioRecording.pause() }
+                Column {
+                    if (session.paused) CardRow(stringResource(R.string.recording_resume), XnotesIcons.mic) { open = false; AudioRecording.resume() }
+                    else CardRow(stringResource(R.string.recording_pause), XnotesIcons.pause) { open = false; AudioRecording.pause() }
+                    CardRow(stringResource(R.string.recording_stop_place), XnotesIcons.stop) { open = false; AudioRecording.stop() }
                 }
-                InsertMenuRow(XnotesIcons.stop, stringResource(R.string.recording_stop_place)) { open = false; AudioRecording.stop() }
-                MenuDivider()
-                InsertMenuRow(XnotesIcons.trash, stringResource(R.string.recording_discard), color = palette.danger.toComposeColor()) {
-                    open = false
-                    AudioRecording.discard()
-                }
+                CardRow(stringResource(R.string.recording_discard), XnotesIcons.trash, danger = true) { open = false; AudioRecording.discard() }
             }
         }
     }
@@ -248,44 +229,31 @@ private fun LevelMeter(session: AudioRecording.Session, on: Color, off: Color) {
     }
 }
 
-/** The player under the chip: the waveform to scrub, the time, play and the ten-second skips, speed, close. */
+/** The player under the chip: the waveform to scrub, the time, play and the ten-second skips, whether the ink follows, the speed, and the way to close it. */
 @Composable
 private fun PlayerPanel(session: AudioPlayback.Session, onDismiss: () -> Unit) {
     val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
-    val dim = palette.textDim.toComposeColor()
     val long = session.duration >= 3_600_000
     // Not focusable, so a tap on the page passes through: on ink it seeks, elsewhere it closes this.
-    DropdownMenu(expanded = true, onDismissRequest = onDismiss, properties = PopupProperties(focusable = false)) {
-        Column(Modifier.width(360.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(XnotesIcons.mic, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                Text(
-                    session.item.name,
-                    color = palette.text.toComposeColor(),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Scrubber(session, accent, palette.border.toComposeColor(), Modifier.padding(top = 10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(AudioTime.format(session.position, long), color = dim, fontSize = 12.sp)
-                Text(AudioTime.format(session.duration, long), color = dim, fontSize = 12.sp)
+    ToolMenu(session.item.name, onDismiss, width = 360.dp, focusable = false, action = { AccentWord(stringResource(R.string.audio_close)) { onDismiss(); AudioPlayback.close() } }) {
+        PanelCard(padding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+            Scrubber(session, palette.accent.toComposeColor(), palette.fillHi.toComposeColor())
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                PanelText(AudioTime.format(session.position, long), color = palette.textDim.toComposeColor(), size = 13f)
+                PanelText(AudioTime.format(session.duration, long), color = palette.textDim.toComposeColor(), size = 13f)
             }
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SkipButton(XnotesIcons.skipBack, stringResource(R.string.audio_back)) { AudioPlayback.skip(-10_000) }
                 val playLabel = stringResource(if (session.playing) R.string.audio_pause else R.string.audio_play)
                 Box(
                     Modifier
-                        .size(52.dp)
+                        .size(56.dp)
                         .clip(CircleShape)
-                        .background(accent)
+                        .background(palette.accent.toComposeColor())
                         .clickable { AudioPlayback.toggle() }
                         .semantics { contentDescription = playLabel },
                     contentAlignment = Alignment.Center,
@@ -294,43 +262,11 @@ private fun PlayerPanel(session: AudioPlayback.Session, onDismiss: () -> Unit) {
                 }
                 SkipButton(XnotesIcons.skipForward, stringResource(R.string.audio_forward)) { AudioPlayback.skip(10_000) }
             }
-            HorizontalDivider(Modifier.padding(top = 8.dp), color = palette.border.toComposeColor())
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                val followLabel = stringResource(R.string.audio_follow)
-                androidx.compose.material3.Switch(
-                    checked = AudioPlayback.follow,
-                    onCheckedChange = { AudioPlayback.follow = it },
-                    modifier = Modifier.semantics { contentDescription = followLabel },
-                )
-                Text(followLabel, color = palette.text.toComposeColor(), fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
-                Spacer(Modifier.weight(1f))
-                val speedLabel = stringResource(R.string.audio_speed)
-                Box(
-                    Modifier
-                        .heightIn(min = 32.dp)
-                        .widthIn(min = 60.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.small)
-                        .clickable { AudioPlayback.cycleSpeed() }
-                        .semantics { contentDescription = speedLabel }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(speedText(AudioPlayback.speed), color = palette.text.toComposeColor(), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-                Text(
-                    stringResource(R.string.audio_close),
-                    color = accent,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable { onDismiss(); AudioPlayback.close() }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                )
-            }
         }
+        MenuCard(listOf(
+            { MenuSwitch(stringResource(R.string.audio_follow), AudioPlayback.follow) { AudioPlayback.follow = it } },
+            { PanelLine(stringResource(R.string.audio_speed), Modifier.clickable(role = Role.Button) { AudioPlayback.cycleSpeed() }) { PickedValue(speedText(AudioPlayback.speed)) } },
+        ))
     }
 }
 
@@ -338,7 +274,7 @@ private fun speedText(s: Float): String = (if (s == s.toInt().toFloat()) s.toInt
 
 @Composable
 private fun SkipButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    val dim = LocalPalette.current.textDim.toComposeColor()
+    val dim = LocalPalette.current.text.toComposeColor()
     Box(
         Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,

@@ -1,17 +1,24 @@
 package com.xnotes.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.BoxStyle
 import com.xnotes.core.model.Rgba
@@ -25,28 +32,28 @@ private val FIRST_FILL = Rgba(255, 241, 150, 255)
 private const val FIRST_BORDER = 1.5
 
 /**
- * A card of a text box's frame: fill and border colour, each with None, then border thickness and
- * corner roundness. [onChange] hears every move; its flag is true while a slider is still dragged.
+ * A card of a text box's frame: fill and border, each a switch with its colour under it, then border
+ * thickness and corner roundness. [onChange] hears every move; its flag is true while a slider is still dragged.
  */
 @Composable
 internal fun BoxStyleCard(style: BoxStyle, recents: List<Rgba>, onChange: (BoxStyle, preview: Boolean) -> Unit) {
     val ink = LocalPalette.current.text
-    val none = stringResource(R.string.none)
+    var keptFill by remember { mutableStateOf(style.fill ?: FIRST_FILL) }
     MenuCard(buildList<MenuGroup> {
+        // Each is there or not, and has its colour below while it is.
+        add { MenuSwitch(stringResource(R.string.box_fill), style.fill != null) { onChange(style.copy(fill = if (it) keptFill else null), false) } }
+        style.fill?.let { fill ->
+            add { BoxColourRow(stringResource(R.string.box_fill_colour), fill, recents) { keptFill = it; onChange(style.copy(fill = it), false) } }
+        }
         add {
-            MenuRow(stringResource(R.string.box_fill)) {
-                ColorOrNone(none, style.fill, FIRST_FILL, onChange = { onChange(style.copy(fill = it), false) }) { d, p ->
-                    ColorPickerPopup(style.fill ?: FIRST_FILL, recents, d, p)
-                }
+            MenuSwitch(stringResource(R.string.box_border), style.outlined) {
+                onChange(if (it) style.copy(border = style.border ?: ink, borderWidth = if (style.borderWidth > 0.0) style.borderWidth else FIRST_BORDER) else style.copy(border = null), false)
             }
         }
         add {
-            MenuRow(stringResource(R.string.box_border)) {
-                ColorOrNone(
-                    none, style.border.takeIf { style.outlined }, style.border ?: ink,
-                    // A colour with no thickness would show nothing, so the first pick brings a thin line.
-                    onChange = { onChange(style.copy(border = it, borderWidth = if (it == null || style.borderWidth > 0.0) style.borderWidth else FIRST_BORDER), false) },
-                ) { d, p -> ColorPickerPopup(style.border ?: ink, recents, d, p) }
+            // A colour with no thickness would show nothing, so a pick brings a thin line.
+            BoxColourRow(stringResource(R.string.box_border_colour), style.border ?: ink, recents) {
+                onChange(style.copy(border = it, borderWidth = if (style.borderWidth > 0.0) style.borderWidth else FIRST_BORDER), false)
             }
         }
         add {
@@ -64,6 +71,21 @@ internal fun BoxStyleCard(style: BoxStyle, recents: List<Rgba>, onChange: (BoxSt
     })
 }
 
+/** A [label] with its colour at the row's end, which opens every other. */
+@Composable
+private fun BoxColourRow(label: String, colour: Rgba, recents: List<Rgba>, onPick: (Rgba) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val says = stringResource(R.string.material_custom_colour)
+    MenuRow(label) {
+        Box {
+            Box(Modifier.size(40.dp).clip(CircleShape).semantics { contentDescription = says }.clickable(role = Role.Button) { open = true }, contentAlignment = Alignment.Center) {
+                ColourWell(colour.toComposeColor())
+            }
+            if (open) ColorPickerPopup(colour, recents, onDismiss = { open = false }, onPick = onPick)
+        }
+    }
+}
+
 /**
  * The Text box tool's popup (re-tap the armed tool): what a new box starts as. Font, size and
  * text colour (Auto follows the theme), then its frame, which is off until set. App-wide, and
@@ -75,19 +97,13 @@ internal fun TextBoxConfigPopup(editor: Editor, onDismiss: () -> Unit) {
     val d = editor.boxDefaults
     ToolMenu(
         stringResource(R.string.tool_text_box), onDismiss,
-        action = { PanelChip(stringResource(R.string.reset)) { editor.saveBoxDefaults(editor.factoryBox) } },
+        action = { AccentWord(stringResource(R.string.reset)) { editor.saveBoxDefaults(editor.factoryBox) } },
     ) {
-        Text(
-            stringResource(R.string.box_defaults_hint),
-            color = palette.textDim.toComposeColor(),
-            fontSize = 12.sp,
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 2.dp),
-        )
         MenuCard(buildList<MenuGroup> {
             add { MenuRow(stringResource(R.string.font)) { FaceDropdown(d.face) { editor.saveBoxDefaults(d.copy(face = it)) } } }
             add {
                 MenuRow(stringResource(R.string.size_pt)) {
-                    SpinField(d.sizePt, min = 6.0, max = 96.0, Modifier.width(116.dp)) { editor.saveBoxDefaults(d.copy(sizePt = it)) }
+                    SpinField(d.sizePt, min = 6.0, max = 96.0, Modifier) { editor.saveBoxDefaults(d.copy(sizePt = it)) }
                 }
             }
             add {
@@ -99,6 +115,10 @@ internal fun TextBoxConfigPopup(editor: Editor, onDismiss: () -> Unit) {
             }
         })
         BoxStyleCard(d.box, editor.recentColors) { style, _ -> editor.saveBoxDefaults(d.copy(box = style)) }
+        PanelText(
+            stringResource(R.string.box_defaults_hint), Modifier.padding(start = PLATE_IN, end = PLATE_IN, bottom = 6.dp),
+            size = 13f, color = palette.textDim.toComposeColor(), maxLines = 3,
+        )
     }
 }
 

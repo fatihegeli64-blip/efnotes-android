@@ -19,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,13 +35,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,14 +63,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.roundToInt
 
@@ -108,14 +103,14 @@ private val SWATCHES: List<List<Rgba>> =
     SWATCH_SHADES.map { (s, v) -> SWATCH_HUES.map { ColorMath.hsvToRgb(it, s, v) } } +
         listOf((0 until COLUMNS).map { val g = ((1.0 - it / 12.0) * 255).roundToInt(); Rgba(g, g, g) })
 
-private val DIALOG_WIDTH = 300.dp
+private val DIALOG_WIDTH = 368.dp
 
 /** How many recent colours the row over the matrix holds, each a circle this wide. */
 private const val RECENTS = 8
-private val RECENT_SIZE = 26.dp
+private val RECENT_SIZE = 30.dp
 
 /** The gap between the recents and the matrix. */
-private val RECENTS_GAP = 10.dp
+private val RECENTS_GAP = 12.dp
 
 /** [recents] filled out with the [toolbar]'s colours it lacks, so a new user's row is not empty. */
 internal fun recentsWith(recents: List<Rgba>, toolbar: List<Rgba>): List<Rgba> = (recents + toolbar).distinct()
@@ -161,56 +156,36 @@ internal fun ColorPickerPopup(
     fun commit(c: Rgba) { applyLive(c); onPick(c) }
 
     DropdownMenu(expanded = true, onDismissRequest = onDismiss, shape = MaterialTheme.shapes.large, containerColor = menuSheet()) {
-        // Sized text keeps material's 24sp line otherwise, which the fixed rows clip.
-        CompositionLocalProvider(LocalOnGreySheet provides true, LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
-            Column(Modifier.width(DIALOG_WIDTH).padding(horizontal = 10.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OnPopover {
+            Column(Modifier.width(DIALOG_WIDTH).padding(start = POPOVER_IN, end = POPOVER_IN, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        PanelSegmented(listOf(stringResource(R.string.swatches), stringResource(R.string.spectrum)), tab, { tab = it }, height = 30.dp)
+                        PanelSegmented(listOf(stringResource(R.string.swatches), stringResource(R.string.spectrum)), tab, { tab = it }, height = 38.dp)
                     }
-                    if (LocalEyedropper.current) EyedropperButton { Eyedropper.arm { commit(it) } }
+                    if (LocalEyedropper.current) RoundPlate(XnotesIcons.eyedropper, stringResource(R.string.eyedropper), size = 42.dp, picture = 20.dp) { Eyedropper.arm { commit(it) } }
                 }
-                // The matrix is a square of the card's width, and both tabs take its height, so
-                // switching tabs never resizes the dialog.
-                val body = DIALOG_WIDTH - 40.dp + if (recents.isEmpty()) 0.dp else RECENT_SIZE + RECENTS_GAP
-                PanelCard(padding = PaddingValues(10.dp)) {
-                    when (tab) {
-                        0 -> SwatchesTab(recents, current, Modifier.height(body)) { commit(it) }
-                        else -> SpectrumTab(
-                            hue, sat, value, current,
-                            onShade = { s, v ->
-                                sat = s
-                                value = v
-                                current = ColorMath.hsvToRgb(hue, s, v)
-                            },
-                            onHue = { h ->
-                                hue = h
-                                current = ColorMath.hsvToRgb(h, sat, value)
-                            },
-                            onCommit = { onPick(current) },
-                            modifier = Modifier.height(body),
-                        )
-                    }
+                // Both tabs take the matrix's height and the recents', so switching tabs never resizes the dialog.
+                val matrix = DIALOG_WIDTH - POPOVER_IN * 2
+                val body = matrix + if (recents.isEmpty()) 0.dp else RECENT_SIZE + RECENTS_GAP
+                when (tab) {
+                    0 -> SwatchesTab(recents, current, Modifier.height(body)) { commit(it) }
+                    else -> SpectrumTab(
+                        hue, sat, value, current,
+                        onShade = { s, v ->
+                            sat = s
+                            value = v
+                            current = ColorMath.hsvToRgb(hue, s, v)
+                        },
+                        onHue = { h ->
+                            hue = h
+                            current = ColorMath.hsvToRgb(h, sat, value)
+                        },
+                        onCommit = { onPick(current) },
+                        modifier = Modifier.height(body),
+                    )
                 }
-                PanelCard(padding = PaddingValues(10.dp)) { ColorFooter(was, current) { commit(it) } }
+                PanelCard(padding = PaddingValues(12.dp)) { ColorFooter(was, current) { commit(it) } }
             }
-        }
-    }
-}
-
-@Composable
-private fun EyedropperButton(onClick: () -> Unit) {
-    val label = stringResource(R.string.eyedropper)
-    Tooltip(label) {
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(panelColors().card)
-                .clickable(role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(XnotesIcons.eyedropper, label, tint = LocalPalette.current.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -231,15 +206,13 @@ private fun SwatchesTab(recents: List<Rgba>, current: Rgba, modifier: Modifier =
     }
 }
 
-/** A recent colour; the one in use shrinks inside a ring. */
+/** A recent colour, ringed while it is the one in use. */
 @Composable
 private fun RecentDot(color: Rgba, selected: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val base = Modifier.size(RECENT_SIZE).clip(CircleShape).saysColour(color.toComposeColor(), selected).clickable(role = Role.Button, onClick = onClick)
     Box(
-        if (selected) base.border(2.dp, palette.text.toComposeColor(), CircleShape).padding(5.dp).background(color.toComposeColor(), CircleShape)
-        else base.background(color.toComposeColor()).border(1.dp, palette.border.toComposeColor(), CircleShape),
-    )
+        Modifier.size(RECENT_SIZE).saysColour(color.toComposeColor(), selected).clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { ColourDot(color.toComposeColor(), selected, RECENT_SIZE) }
 }
 
 /** The whole matrix as one drawing: flush cells, rounded outer corners, the chosen cell raised in a ring. */
@@ -250,7 +223,7 @@ private fun SwatchMatrix(current: Rgba, onPick: (Rgba) -> Unit, modifier: Modifi
         fun edge(i: Int, count: Int, span: Float) = (i * span / count).roundToInt().toFloat()
         val rows = SWATCHES.size
         var chosen: Rect? = null
-        val outline = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(10.dp.toPx()))) }
+        val outline = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(22.dp.toPx()))) }
         clipPath(outline) {
             for (row in 0 until rows) {
                 for (col in 0 until COLUMNS) {
@@ -364,7 +337,7 @@ private fun SpectrumTab(
             },
         ) {
             // White to the pure hue across, clear to black down.
-            val corner = CornerRadius(10.dp.toPx())
+            val corner = CornerRadius(22.dp.toPx())
             drawRoundRect(Brush.horizontalGradient(listOf(Color.White, pure)), cornerRadius = corner)
             drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)), cornerRadius = corner)
             // Held just inside the field at its edges, so the card never cuts into the knob.
@@ -430,7 +403,7 @@ private fun Modifier.pickByDrag(onEnd: () -> Unit, onMove: (Offset, IntSize) -> 
 
 @Composable
 private fun ColorFooter(was: Rgba?, current: Rgba, onColor: (Rgba) -> Unit) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WasNow(was, current) { was?.let(onColor) }
         LabelledField(stringResource(R.string.hex), Modifier.weight(1f)) {
             NativeField(
@@ -440,6 +413,7 @@ private fun ColorFooter(was: Rgba?, current: Rgba, onColor: (Rgba) -> Unit) {
                 maxLen = 6,
                 hexOnly = true,
                 centered = true,
+                textSp = 15f,
             )
         }
         ChannelField("R", current.r) { onColor(current.copy(r = it)) }
@@ -448,12 +422,12 @@ private fun ColorFooter(was: Rgba?, current: Rgba, onColor: (Rgba) -> Unit) {
     }
 }
 
-/** The colour the picker opened with beside the one it holds now; a tap on the first goes back to it. */
+/** The colour held now, beside it the one the picker opened with; a tap on that goes back to it. */
 @Composable
 private fun WasNow(was: Rgba?, current: Rgba, onRevert: () -> Unit) {
     val shape = MaterialTheme.shapes.small
-    Row(Modifier.size(52.dp, 36.dp).clip(shape).border(1.dp, LocalPalette.current.border.toComposeColor(), shape)) {
-        if (was != null) {
+    Row(Modifier.size(56.dp, 36.dp).clip(shape)) {
+        if (was != null && was != current) {
             Tooltip(stringResource(R.string.previous_colour), Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.fillMaxSize().background(was.toComposeColor()).clickable(role = Role.Button, onClick = onRevert))
             }
@@ -464,7 +438,7 @@ private fun WasNow(was: Rgba?, current: Rgba, onRevert: () -> Unit) {
 
 @Composable
 private fun ChannelField(label: String, value: Int, onChange: (Int) -> Unit) {
-    LabelledField(label, Modifier.width(38.dp)) {
+    LabelledField(label, Modifier.width(48.dp)) {
         NativeField(
             value = value.toString(),
             onText = { raw -> raw.toIntOrNull()?.let { onChange(it.coerceIn(0, 255)) } },
@@ -472,24 +446,19 @@ private fun ChannelField(label: String, value: Int, onChange: (Int) -> Unit) {
             numeric = true,
             maxLen = 3,
             centered = true,
+            textSp = 15f,
         )
     }
 }
 
-/** A sunken field under its [label]. */
+/** A field sunk in the plate, under its [label]. */
 @Composable
 private fun LabelledField(label: String, modifier: Modifier = Modifier, field: @Composable () -> Unit) {
     val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
-    Column(modifier) {
-        Text(label, color = palette.textDim.toComposeColor(), fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        PanelText(label, Modifier.padding(bottom = 4.dp), size = 13f, color = palette.textDim.toComposeColor())
         Box(
-            Modifier
-                .fillMaxWidth()
-                .height(36.dp)
-                .clip(shape)
-                .background(palette.bg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), shape),
+            Modifier.fillMaxWidth().height(36.dp).clip(MaterialTheme.shapes.small).background(palette.fill.toComposeColor()),
             contentAlignment = Alignment.Center,
         ) { field() }
     }

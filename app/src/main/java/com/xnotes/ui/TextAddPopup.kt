@@ -1,7 +1,6 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,7 @@ import com.xnotes.core.model.Rgba
 import com.xnotes.core.pal.FontFace
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 
 /**
@@ -91,11 +91,14 @@ internal fun TextToolPopup(editor: Editor, onDismiss: () -> Unit) {
 /** Metin, as in the first Efnotes: write, choose the hand and the ink, and put it on the page. */
 @Composable
 internal fun TextAddMenu(draft: TextDraft, recents: List<Rgba>, onDraft: (TextDraft) -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
-    ToolMenu(stringResource(R.string.tool_text), onDismiss, action = { SettingsChip(open = false, onSettings) }) {
+    ToolMenu(
+        stringResource(R.string.tool_text), onDismiss, width = 360.dp,
+        action = { Capsule(stringResource(R.string.text_add), kind = CapsuleKind.AHEAD, enabled = draft.text.isNotBlank(), height = 38.dp, onClick = onAdd) },
+    ) {
         TextAddField(draft) { onDraft(draft.copy(text = it)) }
-        PanelCard(padding = PaddingValues(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 10.dp)) {
-            PanelCaption(stringResource(R.string.font)) { CaptionValue(TEXT_STYLES.firstOrNull { it.first == draft.face }?.let { stringResource(it.second) } ?: fontLabel(draft.face)) }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PanelCaption(stringResource(R.string.font)) { CaptionValue(TEXT_STYLES.firstOrNull { it.first == draft.face }?.let { stringResource(it.second) } ?: fontLabel(draft.face)) }
+        PanelCard(padding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 (TEXT_STYLES + null).chunked(STYLES_ACROSS).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { s ->
@@ -106,11 +109,9 @@ internal fun TextAddMenu(draft: TextDraft, recents: List<Rgba>, onDraft: (TextDr
                 }
             }
         }
-        PanelCard(padding = PaddingValues(start = 4.dp, top = 10.dp, end = 4.dp, bottom = 8.dp)) {
-            PanelCaption(stringResource(R.string.colour), Modifier.padding(horizontal = 6.dp))
-            EfnotesInkGrid(draft.color, recents, TEXT_INKS) { onDraft(draft.copy(color = it)) }
-        }
-        SheetButton(stringResource(R.string.text_add), Modifier.fillMaxWidth(), ButtonKind.CONFIRM, enabled = draft.text.isNotBlank(), onClick = onAdd)
+        PanelCaption(stringResource(R.string.colour))
+        PanelCard(padding = NO_ROOM) { EfnotesInkGrid(draft.color, recents, TEXT_INKS) { onDraft(draft.copy(color = it)) } }
+        PanelCard(padding = NO_ROOM) { DoorLine(stringResource(R.string.text_settings), onClick = onSettings) }
     }
 }
 
@@ -135,14 +136,13 @@ private fun TextAddField(draft: TextDraft, onText: (String) -> Unit) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 84.dp)
+                    .heightIn(min = 92.dp)
                     .clip(shape)
                     .background(if (pale) Color(0xFF6B5B66) else cardFill())
-                    .border(1.5.dp, palette.accent.toComposeColor(), shape)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 contentAlignment = Alignment.TopStart,
             ) {
-                if (draft.text.isEmpty()) Text(stringResource(R.string.text_add_hint), color = palette.textDim.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family, maxLines = 2)
+                if (draft.text.isEmpty()) Text(stringResource(R.string.text_add_hint), color = palette.textFaint.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family, maxLines = 2)
                 inner()
             }
         },
@@ -167,20 +167,19 @@ private fun AllFontsTile(face: FontFace, modifier: Modifier, onPick: (FontFace) 
 /** One writing style, "Aa" in its own hand; none for the way to the others. */
 @Composable
 private fun StyleTile(style: Pair<FontFace, Int>?, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.extraSmall
     val name = stringResource(style?.second ?: R.string.text_all_fonts)
     Box(
         modifier
-            .height(42.dp)
+            .height(46.dp)
             .clip(shape)
-            .background(if (on) palette.selectionBackground.toComposeColor() else panelColors().well)
+            .background(chosenWash(on))
             .semantics { contentDescription = name }
             .selectable(on, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val ink = (if (on) palette.selectionForeground else palette.text).toComposeColor()
-        if (style != null) Text("Aa", color = ink, style = TextStyle(fontFamily = style.first.toComposeFamily(), fontSize = 21.sp), maxLines = 1)
-        else Icon(XnotesIcons.moreH, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(20.dp))
+        val ink = chosenInk(on)
+        if (style != null) Text("Aa", color = ink, style = TextStyle(fontFamily = style.first.toComposeFamily(), fontSize = 23.sp), maxLines = 1)
+        else Icon(XnotesIcons.moreH, null, tint = ink, modifier = Modifier.size(22.dp))
     }
 }

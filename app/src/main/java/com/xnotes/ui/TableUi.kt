@@ -5,13 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -44,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.text.FlowTable
@@ -55,6 +50,8 @@ import com.xnotes.core.text.TableSnapshot
 import com.xnotes.core.text.TableStyle
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.picture
+import com.xnotes.ui.theme.plate
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -99,74 +96,61 @@ fun TableDialog(editor: Editor, table: FlowTable?, onDismiss: () -> Unit) {
         onDismiss()
     }
 
-    SheetDialog(
+    val auto = editor.tableRuleColor()
+    val less = stringResource(R.string.decrease)
+    val more = stringResource(R.string.increase)
+    PlateDialog(
         title = stringResource(if (table == null) R.string.insert_table else R.string.table_style),
         onDismiss = { finish(insert = false) },
-        width = 360.dp,
-        gap = 8.dp,
-        action = {
-            PanelChip(stringResource(R.string.reset)) {
-                val factory = TableDefaults()
-                update(factory.rows, factory.cols, factory.style)
-            }
-        },
-        foot = {
-            if (table == null) ConfirmButtons(stringResource(R.string.insert), { finish(insert = false) }) { finish(insert = true) }
-            else SheetButton(stringResource(R.string.done), Modifier.fillMaxWidth(), ButtonKind.CONFIRM) { finish(insert = false) }
-        },
+        ahead = stringResource(if (table == null) R.string.insert else R.string.done),
+        onAhead = { finish(insert = table == null) },
     ) {
-        PanelCard(padding = PaddingValues(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TablePreview(
-                    if (table == null) rows else 4, if (table == null) cols else 3, style, editor.tableRuleColor(),
-                    Modifier.weight(1f).height(if (table == null) 120.dp else 104.dp),
-                )
-                if (table == null) {
-                    Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Stepper(stringResource(R.string.table_rows), "$rows", onMinus = { update(r = rows - 1) }, onPlus = { update(r = rows + 1) })
-                        Stepper(stringResource(R.string.table_columns), "$cols", onMinus = { update(c = cols - 1) }, onPlus = { update(c = cols + 1) })
-                    }
-                }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TablePreview(if (table == null) rows else 4, if (table == null) cols else 3, style, auto, Modifier.size(216.dp, 128.dp))
+        }
+        if (table == null) PanelCard(padding = NO_ROOM) {
+            PanelLine(stringResource(R.string.table_rows)) {
+                MenuStepper("$rows", less, more, canLess = rows > 1, canMore = rows < TableDefaults.MAX_ROWS, onLess = { update(r = rows - 1) }, onMore = { update(r = rows + 1) })
+            }
+            CardDivider()
+            PanelLine(stringResource(R.string.table_columns)) {
+                MenuStepper("$cols", less, more, canLess = cols > 1, canMore = cols < TableDefaults.MAX_COLS, onLess = { update(c = cols - 1) }, onMore = { update(c = cols + 1) })
             }
         }
-        MenuCard(buildList<MenuGroup> {
-            add {
-                MenuSegmented(BORDER_CHOICES.map { stringResource(it.labelRes) }, BORDER_CHOICES.indexOf(style.borders)) {
-                    update(s = style.copy(borders = BORDER_CHOICES[it]))
-                }
-                Spacer(Modifier.height(10.dp))
+        PanelCard(padding = NO_ROOM) {
+            PickLine(stringResource(R.string.table_borders), BORDER_CHOICES.map { stringResource(it.labelRes) }, BORDER_CHOICES.indexOf(style.borders)) { update(s = style.copy(borders = BORDER_CHOICES[it])) }
+            CardDivider()
+            PanelLine(stringResource(R.string.table_line_colour)) { TableColor(style.lineColor, auto, editor) { update(s = style.copy(lineColor = it)) } }
+            CardDivider()
+            PanelLine(stringResource(R.string.table_lines)) {
+                MenuStepper(
+                    stringResource(R.string.table_pt_value, "%.2f".format(style.lineWidthPt)), less, more,
+                    onLess = { update(s = style.copy(lineWidthPt = style.lineWidthPt - LINE_STEP)) }, onMore = { update(s = style.copy(lineWidthPt = style.lineWidthPt + LINE_STEP)) },
+                )
             }
-            add {
-                Row(Modifier.padding(start = 14.dp, top = 10.dp, end = 10.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Stepper(
-                        stringResource(R.string.table_padding), stringResource(R.string.table_pt_value, "%.0f".format(style.paddingPt)), Modifier.weight(1f),
-                        onMinus = { update(s = style.copy(paddingPt = style.paddingPt - 1.0)) },
-                        onPlus = { update(s = style.copy(paddingPt = style.paddingPt + 1.0)) },
-                    )
-                    Stepper(
-                        stringResource(R.string.table_lines), stringResource(R.string.table_pt_value, "%.2f".format(style.lineWidthPt)), Modifier.weight(1f),
-                        onMinus = { update(s = style.copy(lineWidthPt = style.lineWidthPt - LINE_STEP)) },
-                        onPlus = { update(s = style.copy(lineWidthPt = style.lineWidthPt + LINE_STEP)) },
-                    )
-                }
+            CardDivider()
+            PanelLine(stringResource(R.string.table_padding)) {
+                MenuStepper(
+                    stringResource(R.string.table_pt_value, "%.0f".format(style.paddingPt)), less, more,
+                    onLess = { update(s = style.copy(paddingPt = style.paddingPt - 1.0)) }, onMore = { update(s = style.copy(paddingPt = style.paddingPt + 1.0)) },
+                )
             }
-            add {
-                MenuRow(stringResource(R.string.table_line_colour)) {
-                    TableColor(style.lineColor, editor.tableRuleColor(), editor) { update(s = style.copy(lineColor = it)) }
-                }
-            }
-        })
-        MenuCard(buildList<MenuGroup> {
-            add { MenuSwitch(stringResource(R.string.table_header_row), style.headerRow) { update(s = style.copy(headerRow = it)) } }
-            add { MenuSwitch(stringResource(R.string.table_banded_rows), style.banded) { update(s = style.copy(banded = it)) } }
+        }
+        PanelCard(padding = NO_ROOM) {
+            SwitchLine(stringResource(R.string.table_header_row), style.headerRow) { update(s = style.copy(headerRow = it)) }
+            CardDivider()
+            SwitchLine(stringResource(R.string.table_banded_rows), style.banded) { update(s = style.copy(banded = it)) }
             if (style.headerRow || style.banded) {
-                add { MenuRow(stringResource(R.string.table_tint)) { TableColor(style.tint, palette.accent, editor) { update(s = style.copy(tint = it)) } } }
+                CardDivider()
+                PanelLine(stringResource(R.string.table_tint)) { TableColor(style.tint, palette.accent, editor) { update(s = style.copy(tint = it)) } }
             }
-        })
-        if (showDefaultRow && !current().isFactory) {
-            PanelCheck(stringResource(R.string.default_for_new_tables), !saved.isFactory && current() == saved) { on ->
-                editor.saveNewTableDefaults(if (on) current() else TableDefaults())
-            }
+        }
+        if (showDefaultRow && !current().isFactory) PanelCard(padding = NO_ROOM) {
+            SwitchLine(stringResource(R.string.default_for_new_tables), !saved.isFactory && current() == saved) { on -> editor.saveNewTableDefaults(if (on) current() else TableDefaults()) }
+        }
+        if (!current().isFactory) AccentWord(stringResource(R.string.reset), Modifier.align(Alignment.CenterHorizontally)) {
+            val factory = TableDefaults()
+            update(factory.rows, factory.cols, factory.style)
         }
     }
 }
@@ -179,7 +163,7 @@ private fun TablePreview(rows: Int, cols: Int, style: TableStyle, autoRule: com.
     val line = (style.lineColor ?: autoRule).toComposeColor()
     val header = tint.withAlpha(com.xnotes.core.text.FlowLayout.HEADER_ALPHA).toComposeColor()
     val band = tint.withAlpha(com.xnotes.core.text.FlowLayout.BAND_ALPHA).toComposeColor()
-    Canvas(modifier.clip(MaterialTheme.shapes.small).background(palette.bg.toComposeColor())) {
+    Canvas(modifier.clip(MaterialTheme.shapes.picture).background(palette.plate.toComposeColor())) {
         val r = rows.coerceAtMost(PREVIEW_MAX)
         val c = cols.coerceAtMost(PREVIEW_MAX)
         val margin = 10.dp.toPx()
@@ -208,15 +192,6 @@ private fun TablePreview(rows: Int, cols: Int, style: TableStyle, autoRule: com.
                 for (j in 0..c) vLine(margin + j * cw)
             }
         }
-    }
-}
-
-/** A number of the table under its [label], stepped one at a time. */
-@Composable
-private fun Stepper(label: String, value: String, modifier: Modifier = Modifier, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1)
-        MenuStepper(value, stringResource(R.string.decrease), stringResource(R.string.increase), Modifier.fillMaxWidth(), onLess = onMinus, onMore = onPlus)
     }
 }
 
