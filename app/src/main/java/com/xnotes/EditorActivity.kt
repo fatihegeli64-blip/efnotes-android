@@ -1955,7 +1955,7 @@ private fun EditorPane(
                         page(Modifier.fillMaxWidth())
                         if (editor.sidebarVisible) {
                             val clear = Modifier.padding(com.xnotes.ui.LocalToolbarCover.current)
-                            panel((if (floatingPanel) clear.padding(8.dp) else clear).leavesLetByTouches())
+                            panel((if (floatingPanel) clear.padding(12.dp) else clear).leavesLetByTouches())
                         }
                         if (menus == null) com.xnotes.ui.glass.GlassMenuLayer(
                             glassMenus,

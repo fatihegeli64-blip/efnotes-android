@@ -1,9 +1,7 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,21 +13,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -42,30 +38,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import com.xnotes.R
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.glass.GlassSides
-import com.xnotes.ui.glass.drawGlassBead
 import com.xnotes.ui.glass.glass
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.accentInk
+import com.xnotes.ui.theme.ground
+import com.xnotes.ui.theme.rule
+import com.xnotes.ui.theme.segment
+import com.xnotes.ui.theme.sheet
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 
 /** How wide the side panel is, docked or floating. */
-internal val SIDE_PANEL_WIDTH = 256.dp
+internal val SIDE_PANEL_WIDTH = 332.dp
+
+/** How far in the panel's tabs and its cards lie. */
+private val PANEL_IN = 12.dp
 
 /** The side panel's tabs; [SEARCH] is not a tab but the panel taken over by search, from the toolbar. */
 enum class SidePanelTab { PAGES, CONTENTS, BOOKMARKS, ANNOTATIONS, SEARCH }
@@ -108,7 +115,7 @@ fun SidePanel(
     }
     // The panel follows the toolbar: a sheet floating over the page beside a floating bar, a strip
     // docked along the page's edge beside a docked one. Either lies over the page, so keeps its touches.
-    val sheet = MaterialTheme.shapes.large
+    val sheet = MaterialTheme.shapes.extraLarge
     val glassy = com.xnotes.ui.glass.glassHere()
     val frame = when {
         LocalToolbarLook.current.floating -> Modifier.floatingBar(sheet, menuSheet())
@@ -117,7 +124,10 @@ fun SidePanel(
     }
     val pageActions = PageActions(onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf, onInsertPicturePages) { pickingCover = true }
     // Its cards lie on the palest grey, as in the bar's menus.
-    CompositionLocalProvider(LocalOnGreySheet provides true, com.xnotes.ui.glass.LocalOnGlass provides glassy) {
+    CompositionLocalProvider(
+        LocalOnGreySheet provides true, com.xnotes.ui.glass.LocalOnGlass provides glassy,
+        LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
+    ) {
         Column(
             modifier
                 .width(SIDE_PANEL_WIDTH)
@@ -125,7 +135,7 @@ fun SidePanel(
                 .then(frame)
                 .keepsTouches(),
         ) {
-            if (tab == SidePanelTab.SEARCH) SearchHeader(editor) else PanelTabs(editor, tab)
+            if (tab != SidePanelTab.SEARCH) PanelTabs(editor, tab)
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                 when (tab) {
                     SidePanelTab.PAGES -> PagesTab(editor, pageActions)
@@ -139,26 +149,27 @@ fun SidePanel(
     }
 }
 
-/** The tabs along the panel's top, each named under its icon; the chosen one sits in a wash. */
+/** The tabs along the panel's top, each its icon, which fills in on the one in view. */
 @Composable
 private fun PanelTabs(editor: Editor, current: SidePanelTab) {
     val palette = LocalPalette.current
     val tabs = shownTabs(editor)
-    val names = tabs.map { stringResource(it.label) }
-    // Four names have no room to spare, so the longest takes a little from the others.
-    val longest = names.indices.maxBy { names[it].length }
-    val shares = tabs.indices.map { if (tabs.size > 3 && it == longest) 1.14f else 1f }
-    val shape = MaterialTheme.shapes.medium
-    val fill = softAccent()
-    val bead = com.xnotes.ui.glass.glassHere()
-    Row(Modifier.fillMaxWidth().height(62.dp).padding(5.dp)) {
-        tabs.forEachIndexed { i, tab ->
-            val wash = if (tab != current) Modifier else Modifier.padding(horizontal = 1.dp).drawBehind {
-                if (bead) drawGlassBead(Offset.Zero, size, fill, palette.isDark) else drawOutline(shape.createOutline(size, layoutDirection, this), fill)
-            }
-            Box(Modifier.weight(shares[i]).fillMaxHeight().then(wash)) { PanelTab(editor, tab, names[i], if (tabs.size > 3) 11f else 11.5f) }
+    Box(Modifier.padding(start = PANEL_IN, top = PANEL_IN, end = PANEL_IN)) {
+        PanelSegmented(tabs.size, tabs.indexOf(current), { editor.sidePanelTab = tabs[it] }, height = 40.dp, shape = MaterialTheme.shapes.medium) { i, on ->
+            val ink = (if (on) palette.accentInk else palette.text).toComposeColor()
+            BarGlyph(tabs[i].icon, stringResource(tabs[i].label), on, ink, palette.segment.toComposeColor(), 21.dp)
         }
     }
+}
+
+/** A tab's name, large, with the one button it has at the end. */
+@Composable
+internal fun PanelHead(title: String, button: (@Composable () -> Unit)? = null) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 22.dp, end = PANEL_IN, top = PANEL_IN, bottom = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    PanelText(title, Modifier.weight(1f), size = 24f, weight = FontWeight.Bold)
+    if (button != null) button() else Spacer(Modifier.height(44.dp))
 }
 
 private val SidePanelTab.label: Int
@@ -175,27 +186,9 @@ private val SidePanelTab.icon: ImageVector
         SidePanelTab.PAGES -> XnotesIcons.thumbnails
         SidePanelTab.CONTENTS -> XnotesIcons.contents
         SidePanelTab.BOOKMARKS -> XnotesIcons.bookmark
-        SidePanelTab.ANNOTATIONS -> XnotesIcons.markup
+        SidePanelTab.ANNOTATIONS -> XnotesIcons.highlight
         SidePanelTab.SEARCH -> XnotesIcons.search
     }
-
-@Composable
-private fun PanelTab(editor: Editor, tab: SidePanelTab, name: String, size: Float) {
-    val palette = LocalPalette.current
-    val selected = editor.sidePanelTab == tab
-    val tint = (if (selected) palette.accent else palette.textDim).toComposeColor()
-    // No ripple: the wash is the feedback, as on the toolbar.
-    Column(
-        Modifier.fillMaxSize()
-            .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { editor.sidePanelTab = tab },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(3.dp))
-        PanelText(name, size = size, color = tint, weight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
-    }
-}
 
 /** The current text style with figures of one width, so counts and page numbers line up. */
 @Composable
@@ -203,20 +196,19 @@ internal fun tabular(): TextStyle = LocalTextStyle.current.copy(fontFeatureSetti
 
 @Composable
 private fun BookmarksTab(editor: Editor) {
-    val palette = LocalPalette.current
     var showAdd by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<com.xnotes.core.model.Bookmark?>(null) }
     // Read the versions so the list recomposes on add/remove, and when pages move under the marks.
     val bookmarks = remember(editor.bookmarkVersion, editor.contentVersion) { editor.bookmarks }
 
     Column(Modifier.fillMaxSize()) {
-        PanelAdd(stringResource(R.string.bookmark_this_page)) { showAdd = true }
+        PanelHead(stringResource(R.string.bookmarks)) { RoundPlate(XnotesIcons.plus, stringResource(R.string.bookmark_this_page)) { showAdd = true } }
         if (bookmarks.isEmpty()) {
             EmptySheet(stringResource(R.string.no_bookmarks), EmptyArt.PAGES)
         } else {
-            LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 12.dp)) {
+            LazyColumn(Modifier.fillMaxWidth(), contentPadding = LIST_IN) {
                 itemsIndexed(bookmarks) { i, bm ->
-                    BookmarkRow(editor, bm, bm.label, bm.page, here = bm.page == editor.pageIndex, cardPiece(i, bookmarks.size)) { renaming = bm }
+                    BookmarkRow(editor, bm, bm.label, bm.page, here = bm.page == editor.pageIndex, cardPiece(i, bookmarks.size, line = 50.dp)) { renaming = bm }
                 }
             }
         }
@@ -248,21 +240,8 @@ private fun BookmarksTab(editor: Editor) {
     }
 }
 
-/** The button over a tab's list that puts something new in it. */
-@Composable
-internal fun PanelAdd(label: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    Row(
-        Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(42.dp).clip(MaterialTheme.shapes.medium)
-            .background(palette.accent.toComposeColor()).clickable(role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(XnotesIcons.plus, null, tint = palette.onAccent.toComposeColor(), modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(7.dp))
-        PanelText(label, size = 13.5f, color = palette.onAccent.toComposeColor(), weight = FontWeight.Medium)
-    }
-}
+/** Round a tab's cards. */
+internal val LIST_IN = PaddingValues(start = PANEL_IN, end = PANEL_IN, bottom = PANEL_IN)
 
 /** What a tab with nothing in it shows: a picture and what is missing, a little above the middle. */
 @Composable
@@ -276,9 +255,9 @@ internal fun EmptySheet(text: String, art: EmptyArt) = Column(
     PanelText(text, size = 14f, color = LocalPalette.current.text.toComposeColor().copy(alpha = 0.8f), weight = FontWeight.Medium, align = TextAlign.Center, maxLines = 3)
 }
 
-/** The ground of row [i] of the [count] that make up one card of a long list, which is built row by row. */
+/** The ground of row [i] of the [count] that make up one card of a long list, which is built row by row, a hairline over all but the first from [line] in, or none. */
 @Composable
-internal fun cardPiece(i: Int, count: Int): Modifier {
+internal fun cardPiece(i: Int, count: Int, line: Dp? = 18.dp, end: Dp = 18.dp, wash: Boolean = false): Modifier {
     val round = MaterialTheme.shapes.medium
     val none = CornerSize(0.dp)
     val shape = when {
@@ -287,87 +266,75 @@ internal fun cardPiece(i: Int, count: Int): Modifier {
         i == count - 1 -> round.copy(topStart = none, topEnd = none)
         else -> RectangleShape
     }
-    return Modifier.clip(shape).background(cardFill())
+    val rule = LocalPalette.current.rule.toComposeColor()
+    return Modifier.clip(shape).background(cardFill()).then(if (wash) Modifier.background(softAccent()) else Modifier).then(
+        if (i == 0 || line == null) Modifier else Modifier.drawWithContent {
+            drawContent()
+            drawRect(rule, Offset(line.toPx(), 0f), Size(size.width - line.toPx() - end.toPx(), 1.dp.toPx()))
+        },
+    )
 }
 
 /** Every text markup in the note, page by page: the marked text, its note when it has one, and its page. */
 @Composable
 private fun AnnotationsTab(editor: Editor) {
-    val palette = LocalPalette.current
     val marks = remember(editor.contentVersion) {
         editor.pagesSnapshot().flatMapIndexed { i, page -> page.markups.map { i to it } }
     }
-    if (marks.isEmpty()) {
-        EmptyHint(stringResource(R.string.no_annotations))
-        return
-    }
-    LazyColumn(Modifier.fillMaxWidth()) {
-        // Keyed by place: a copied page carries its markups with their ids, so an id can show twice.
-        itemsIndexed(marks) { i, (page, mark) ->
-            if (i > 0) Box(Modifier.padding(start = 26.dp, end = 8.dp).fillMaxWidth().height(1.dp).background(palette.border.toComposeColor()))
-            AnnotationRow(mark, page, here = page == editor.pageIndex) { editor.goToPage(page) }
+    Column(Modifier.fillMaxSize()) {
+        PanelHead(stringResource(R.string.annotations))
+        if (marks.isEmpty()) {
+            EmptySheet(stringResource(R.string.no_annotations), EmptyArt.PAGES)
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = LIST_IN) {
+            // Keyed by place: a copied page carries its markups with their ids, so an id can show twice.
+            itemsIndexed(marks) { i, (page, mark) ->
+                AnnotationRow(mark, page, cardPiece(i, marks.size, line = 32.dp, end = PLATE_IN, wash = page == editor.pageIndex)) { editor.goToPage(page) }
+            }
         }
     }
 }
 
-/** One markup: a bar in its colour, the text it marks, its note, and its page. */
+/** One markup: a bar in its colour, the text it marks with its note, and its page. */
 @Composable
-private fun AnnotationRow(mark: com.xnotes.core.model.TextMarkup, page: Int, here: Boolean, onClick: () -> Unit) {
+private fun AnnotationRow(mark: com.xnotes.core.model.TextMarkup, page: Int, ground: Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick).padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        ground.fillMaxWidth().height(IntrinsicSize.Min).clickable(onClick = onClick).padding(horizontal = PLATE_IN, vertical = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.width(3.dp).fillMaxHeight().clip(CircleShape).background(mark.color.toComposeColor()))
-        Spacer(Modifier.width(9.dp))
+        Box(Modifier.width(4.dp).fillMaxHeight().background(mark.color.toComposeColor(), CircleShape))
         Column(Modifier.weight(1f)) {
-            Text(
-                mark.text.replace('\n', ' ').trim(),
-                color = palette.textDim.toComposeColor(),
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            mark.note?.takeIf { it.isNotBlank() }?.let { note ->
-                Text(
-                    note,
-                    color = palette.text.toComposeColor(),
-                    fontSize = 13.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            PanelText(mark.text.replace('\n', ' ').trim(), size = 16f, maxLines = 3)
+            mark.note?.takeIf { it.isNotBlank() }?.let { PanelText(it, Modifier.padding(top = 4.dp), size = 14f, color = palette.textDim.toComposeColor(), maxLines = 3) }
         }
-        Text(
-            "${page + 1}",
-            color = if (here) accent else palette.textDim.toComposeColor(),
-            fontSize = 12.sp,
-            style = tabular(),
-            modifier = Modifier.padding(start = 8.dp),
-        )
+        PageNumber(page)
     }
 }
+
+/** The number of the [page] a row leads to. */
+@Composable
+internal fun PageNumber(page: Int, modifier: Modifier = Modifier, ink: Color = LocalPalette.current.textDim.toComposeColor()) = PanelText("${page + 1}", modifier, color = ink)
+
+/** A quiet button at a row's end, as tall as the row. */
+@Composable
+internal fun RowEnd(icon: ImageVector, says: String, picture: Dp = 20.dp, ink: Color = LocalPalette.current.textFaint.toComposeColor(), onClick: () -> Unit) = Box(
+    Modifier.size(40.dp, 46.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = says },
+    contentAlignment = Alignment.Center,
+) { Icon(icon, null, tint = ink, modifier = Modifier.size(picture)) }
 
 /** One bookmark: its ribbon, filled when it marks the page in view, its label and page, and its menu. */
 @Composable
 private fun BookmarkRow(editor: Editor, mark: com.xnotes.core.model.Bookmark, label: String, page: Int, here: Boolean, ground: Modifier, onRename: () -> Unit) {
     val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
     Row(
-        ground.fillMaxWidth().height(46.dp).clickable { editor.goToPage(page) }.padding(start = 12.dp, end = 2.dp),
+        ground.fillMaxWidth().heightIn(min = 50.dp).then(if (here) Modifier.background(softAccent()) else Modifier).clickable { editor.goToPage(page) }.padding(start = PLATE_IN, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (here) XnotesIcons.bookmarkFilled else XnotesIcons.bookmark, null, tint = accent, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(12.dp))
-        PanelText(
-            label, Modifier.weight(1f), size = 14f,
-            color = if (here) accent else palette.text.toComposeColor(), weight = if (here) FontWeight.SemiBold else FontWeight.Normal,
-        )
-        PanelText(
-            "${page + 1}", Modifier.padding(start = 8.dp), size = 13f,
-            color = if (here) accent else palette.textDim.toComposeColor(), weight = if (here) FontWeight.SemiBold else FontWeight.Medium,
-        )
+        Icon(if (here) XnotesIcons.bookmarkFilled else XnotesIcons.bookmark, null, tint = if (here) palette.accentInk.toComposeColor() else navInk(), modifier = Modifier.size(21.dp))
+        PanelText(label, Modifier.weight(1f).padding(start = 12.dp), weight = if (here) FontWeight.SemiBold else FontWeight.Normal)
+        PageNumber(page, Modifier.padding(start = 8.dp))
         BookmarkMenu(editor, mark, onRename)
     }
 }
@@ -375,24 +342,12 @@ private fun BookmarkRow(editor: Editor, mark: com.xnotes.core.model.Bookmark, la
 /** A bookmark row's three-dot menu: Rename and Delete. */
 @Composable
 private fun BookmarkMenu(editor: Editor, mark: com.xnotes.core.model.Bookmark, onRename: () -> Unit) {
-    val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
-        Tooltip(stringResource(R.string.bookmark_options)) {
-            IconButton(onClick = { open = true }, modifier = Modifier.size(36.dp)) {
-                Icon(XnotesIcons.more, stringResource(R.string.bookmark_options), tint = palette.textDim.toComposeColor(), modifier = Modifier.size(16.dp))
-            }
-        }
+        RowEnd(XnotesIcons.moreH, stringResource(R.string.bookmark_options)) { open = true }
         TileMenu(open, { open = false }, 214.dp) {
             PanelCard(padding = PaddingValues(0.dp)) { CardRow(stringResource(R.string.rename), XnotesIcons.edit) { open = false; onRename() } }
             PanelCard(padding = PaddingValues(0.dp)) { CardRow(stringResource(R.string.delete), XnotesIcons.trash, danger = true) { open = false; editor.removeBookmark(mark) } }
         }
-    }
-}
-
-@Composable
-internal fun EmptyHint(text: String) {
-    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = LocalPalette.current.textDim.toComposeColor(), fontSize = 12.sp)
     }
 }
