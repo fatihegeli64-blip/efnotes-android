@@ -184,7 +184,8 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
                 .height(minOf(maxHeight - margin * 2, WINDOW_H))
                 .comesUp(coming).then(if (open) Modifier.solid() else Modifier).keepsake(!open),
         ) { if (open) CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
-        GlassMenuLayer(menus)
+        // Gone with the window's own touches: over a window on its way out it would hold up what lies behind it.
+        if (open) GlassMenuLayer(menus)
     }
 }
 
