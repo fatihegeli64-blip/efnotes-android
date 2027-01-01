@@ -52,7 +52,6 @@
     <string name="toolbar_sidebar">Sidebar</string>
     <string name="undo">Undo</string>
     <string name="redo">Redo</string>
-    <string name="toolbar_view">View</string>
     <string name="toolbar_fullscreen">Full screen</string>
     <string name="toolbar_colours">Colours</string>
     <string name="toolbar_minimap">Minimap</string>
@@ -509,7 +508,7 @@
 
     <!-- Home screen and explorer -->
     <string name="collapse_sidebar">Close the left menu</string>
-    <string name="home">Home</string>
+    <string name="home">All Notebooks</string>
     <string name="close_new_note">Close without creating</string>
     <string name="cover">Cover</string>
     <string name="no_cover">No cover</string>
@@ -552,7 +551,6 @@
     <string name="new_canvas">New canvas</string>
     <string name="about">About</string>
     <string name="new_note_menu">New Note</string>
-    <string name="new_canvas_menu">New Canvas</string>
     <string name="import_pdf">Import PDF</string>
     <string name="create_new">New</string>
     <string name="choose_folder_hint">Choose a folder to keep and browse your notes in. Notes in App storage are deleted when Efnotes is uninstalled.</string>
@@ -562,7 +560,6 @@
     <string name="paste">Paste</string>
     <string name="clear_clipboard">Clear clipboard</string>
     <string name="more">More</string>
-    <string name="sort_by">Sort by</string>
     <string name="sort_name">Name</string>
     <string name="sort_size">Size</string>
     <string name="forget_folder">Disconnect</string>
@@ -571,7 +568,7 @@
     <string name="delete">Delete</string>
     <string name="searching">Searching…</string>
     <string name="loading">Loading…</string>
-    <string name="folder_empty">This folder is empty</string>
+    <string name="folder_empty">This Folder Is Empty</string>
     <string name="import_title">Import</string>
     <string name="keep_as_pdf">Keep as PDF</string>
     <string name="convert_to_pdf">Convert to PDF</string>
@@ -594,12 +591,10 @@
     <string name="no_matches">No matches</string>
     <string name="search_position">%1$s / %2$s</string>
     <string name="share">Share</string>
-    <string name="export_pdf">Export to PDF</string>
     <string name="export_pdf_action">Export PDF</string>
     <string name="folder">Folder</string>
     <string name="err_paste_some">Couldn’t paste some items here.</string>
     <string name="err_move_some">Couldn’t move some items.</string>
-    <string name="no_notes_match">Nothing matches “%1$s”.</string>
     <string name="save">Save</string>
     <string name="create">Create</string>
     <string name="err_save_that_note">Couldn’t save that note.</string>
@@ -614,26 +609,21 @@
         <item quantity="one">Delete %d item? This can’t be undone.</item>
         <item quantity="other">Delete %d items? This can’t be undone.</item>
     </plurals>
-    <string name="expand_sidebar">Expand the left menu</string>
     <string name="unpin_from_sidebar">Remove from the left menu</string>
-    <string name="new_folder_menu">New Folder</string>
     <string name="recent_empty">Nothing opened yet. Notes and canvases you open show up here.</string>
     <string name="nothing_to_show">Nothing to show here.</string>
     <string name="no_pdf_notes_here">No PDFs here.</string>
     <string name="include_subfolders">Include subfolders</string>
-    <string name="opened_on_device">opened on this device</string>
     <string name="clear">Clear</string>
     <string name="top_folder">Home</string>
     <string name="view_options">View options</string>
     <string name="move_to_folder">Move to folder</string>
-    <string name="move_here">Move here</string>
     <string name="preview">Preview</string>
     <string name="err_open_folder">Couldn’t open that folder.</string>
     <string name="moved_one_to_trash">Moved “%1$s” to Trash</string>
     <string name="move_to_trash">Move to trash</string>
     <string name="kind_no_notes">No notes here.</string>
     <string name="kind_no_canvases">No canvases here.</string>
-    <string name="move_one_to">Move “%1$s”</string>
     <plurals name="moved_items_to_trash">
         <item quantity="one">Moved %d item to Trash</item>
         <item quantity="other">Moved %d items to Trash</item>
@@ -649,10 +639,6 @@
     <plurals name="paste_items_here">
         <item quantity="one">Paste %d item here</item>
         <item quantity="other">Paste %d items here</item>
-    </plurals>
-    <plurals name="move_items_to">
-        <item quantity="one">Move %d item</item>
-        <item quantity="other">Move %d items</item>
     </plurals>
 
     <!-- Messages, sharing and export -->
@@ -1072,7 +1058,6 @@
     <string name="smallest_first">Smallest first</string>
     <string name="newest_first">Newest first</string>
     <string name="oldest_first">Oldest first</string>
-    <string name="n_selected">%1$d selected</string>
     <string name="modified">Modified</string>
     <string name="created">Created</string>
     <string name="kind_note">Note</string>
@@ -1082,7 +1067,7 @@
     <string name="pinned_to_sidebar">Pinned to the left menu</string>
     <string name="recent">Recent</string>
     <string name="see_all">See all</string>
-    <string name="pinned">Pinned folders</string>
+    <string name="pinned">Pinned</string>
     <string name="in_folder">In %1$s</string>
     <plurals name="pages_added">
         <item quantity="one">%d page added</item>
@@ -1098,26 +1083,19 @@
     <string name="nothing_created_in">Nothing was created in %1$s.</string>
     <string name="nothing_saved_in">Nothing was saved in %1$s.</string>
     <string name="open">Open</string>
-    <string name="close_preview">Close preview</string>
     <string name="where_label">Where</string>
-    <string name="no_folders_here">No other folders in here</string>
 
     <!-- Trash -->
     <string name="trash">Trash</string>
-    <string name="empty_trash">Empty trash</string>
     <string name="trash_off_hint">Trash is off. Deleting is permanent. Items already here stay until you empty the trash.</string>
     <string name="trash_forever_hint">Items stay here until you empty the trash.</string>
     <string name="trash_no_root">Choose a folder to keep your notes in first.</string>
-    <string name="trash_empty">Trash is empty.</string>
-    <string name="trash_was_in">Was in</string>
-    <string name="trash_deleted">Deleted</string>
-    <string name="trash_removed_in">Removed in</string>
+    <string name="trash_empty">Trash Is Empty</string>
     <string name="empty_trash_confirm">Empty trash?</string>
     <string name="empty_trash_body">Everything in Trash will be permanently deleted. This can’t be undone.</string>
     <string name="delete_permanently_confirm">Delete permanently?</string>
     <string name="restore">Restore</string>
     <string name="delete_permanently">Delete permanently</string>
-    <string name="trash_no_match">Nothing in Trash matches “%1$s”.</string>
     <string name="the_top_folder">the top folder</string>
     <string name="restored_item">Restored “%1$s”</string>
     <string name="err_restore_item">Couldn’t restore “%1$s”</string>
@@ -1125,10 +1103,8 @@
         <item quantity="one">Couldn’t restore %d item. It is still in Trash.</item>
         <item quantity="other">Couldn’t restore %d items. They are still in Trash.</item>
     </plurals>
-    <string name="restore_hint">Restoring puts an item back in the folder it came from, or in %1$s if that folder is gone.</string>
     <string name="delete_permanently_body">“%1$s” will be permanently deleted. This can’t be undone.</string>
     <string name="trash_row_sub">%1$s · from %2$s · %3$s</string>
-    <string name="never">Never</string>
     <plurals name="trash_deleted_after">
         <item quantity="one">Items are permanently deleted after %d day.</item>
         <item quantity="other">Items are permanently deleted after %d days.</item>
@@ -1569,7 +1545,7 @@
     <string name="sticker_pack_name">Pack name</string>
     <string name="sticker_pack_delete">Delete the pack “%1$s”?</string>
     <string name="sticker_pack_count">%1$d stickers</string>
-    <string name="quick_note">Quick note</string>
+    <string name="quick_note">Quick Note</string>
     <string name="library_title">Library</string>
     <string name="planner_new">Planner</string>
     <string name="diary_new">Journal</string>
@@ -1791,7 +1767,7 @@
     <string name="favourite">Favourite</string>
     <string name="favourites">Favourites</string>
     <string name="folders">Folders</string>
-    <string name="favourites_empty">No favourites yet</string>
+    <string name="favourites_empty">No Favourites</string>
     <string name="pref_reset_ask">Reset %1$s?</string>
     <string name="pref_reset_ask_body">Every setting on this page goes back to its default.</string>
     <string name="prefs_look_tools">Look and tools</string>
@@ -1842,8 +1818,6 @@
     <string name="zoom_fit">Fit</string>
     <string name="tile_style">Paper</string>
     <string name="tile_margins">Margins</string>
-    <string name="layout_columns_short">Columns</string>
-    <string name="colour_short">Colour</string>
     <string name="folders_on_top_short">On top</string>
     <string name="opening_named">Opening %1$s</string>
     <string name="fit_page_tile">Page</string>
@@ -1871,7 +1845,6 @@
     <string name="pref_toolbar_colours_canvas">Colours on the canvas bar</string>
     <string name="opt_show_on_rows">Show on rows</string>
     <string name="pref_new_notes_style_hint">To give every new note a pattern and a paper colour too, open Note settings > Paper in a note and turn on \"Start new notes like this\".</string>
-    <string name="select_several">Select several</string>
     <string name="moved_one_into">“%1$s” moved to “%2$s”</string>
     <string name="zoom_hold">Lock zoom</string>
     <string name="paper_white">White</string>
@@ -1922,31 +1895,23 @@
     <string name="turn_ruler_left">Turn ruler left</string>
     <string name="turn_ruler_right">Turn ruler right</string>
     <string name="lay_ruler_level">Lay level</string>
-    <string name="favourites_how">Press and hold a notebook, then pick Add to favourites.</string>
-    <string name="folders_empty">No folders yet</string>
-    <string name="welcome">Welcome!</string>
-    <string name="welcome_note">Start by making your first notebook.</string>
+    <string name="favourites_how">Hold a notebook, then tap Favourite.</string>
+    <string name="folders_empty">No Folders</string>
+    <string name="welcome">Welcome</string>
+    <string name="welcome_note">Make your first notebook to begin.</string>
     <string name="theme_colour">Theme colour</string>
     <string name="another_colour">Another colour</string>
-    <string name="send">Send</string>
-    <string name="keep_on_device">Save to device</string>
-    <string name="efnotes_file">Efnotes file</string>
-    <string name="folder_colour">Folder colour</string>
     <string name="folder_pin">Pin</string>
     <string name="folder_unpin">Pinned</string>
     <string name="rename_short">Rename</string>
     <string name="edit_cover">Edit cover</string>
     <string name="main_folder">Main folder</string>
     <string name="choose_other_folder">Choose another folder</string>
-    <string name="sort_modified_short">Changed</string>
-    <string name="sort_created_short">Created</string>
-    <string name="side_by_side">Side by side</string>
     <string name="sieve_all">All</string>
     <string name="sieve_notes">Notebook</string>
     <string name="sieve_pdfs">PDF</string>
     <string name="sieve_canvases">Canvas</string>
     <string name="kind_no_favourites">No favourites here.</string>
-    <string name="show_kind_mark">Kind mark</string>
     <string name="photo">Photo</string>
     <string name="cover_label">Label</string>
     <string name="covers">Covers</string>
@@ -1978,4 +1943,54 @@
     <string name="about_meals">Seven days, three meals and a shopping list.</string>
     <string name="about_budget">The month’s income, spending and what is left, over a list of expenses.</string>
     <string name="about_mood">A square for every day of the year, in colours you choose below.</string>
+    <string name="end_search">End the search</string>
+    <string name="make_notebook">Notebook…</string>
+    <string name="make_planner">Planner…</string>
+    <string name="make_diary">Journal…</string>
+    <string name="make_canvas">Canvas</string>
+    <string name="make_folder">Folder…</string>
+    <string name="make_from_pdf">Import PDF…</string>
+    <plurals name="search_count">
+        <item quantity="one">%1$d Result</item>
+        <item quantity="other">%1$d Results</item>
+    </plurals>
+    <string name="search_none">No Results for “%1$s”</string>
+    <string name="search_none_how">Check the spelling or try another name.</string>
+    <string name="pick_items">Select</string>
+    <string name="pick_none">Select Items</string>
+    <plurals name="pick_count">
+        <item quantity="one">%1$d Item Selected</item>
+        <item quantity="other">%1$d Items Selected</item>
+    </plurals>
+    <string name="sort_by_modified">Date Modified</string>
+    <string name="sort_by_created">Date Created</string>
+    <string name="size_s">Small</string>
+    <string name="size_m">Medium</string>
+    <string name="size_l">Large</string>
+    <string name="size_xl">Extra Large</string>
+    <string name="rename_more">Rename…</string>
+    <string name="edit_cover_more">Edit Cover…</string>
+    <string name="send_efnotes">Send Efnotes File</string>
+    <string name="send_pdf">Send PDF</string>
+    <string name="keep_efnotes">Save Efnotes File</string>
+    <string name="keep_pdf">Save as PDF</string>
+    <string name="open_beside">Open Side by Side</string>
+    <string name="select_none">Deselect All</string>
+    <string name="empty_short">Empty</string>
+    <plurals name="days_left">
+        <item quantity="one">%d Day Left</item>
+        <item quantity="other">%d Days Left</item>
+    </plurals>
+    <string name="last_day">Deleted Today</string>
+    <plurals name="delete_items_permanently">
+        <item quantity="one">%d item will be deleted permanently. This can’t be undone.</item>
+        <item quantity="other">%d items will be deleted permanently. This can’t be undone.</item>
+    </plurals>
+    <plurals name="restored_items">
+        <item quantity="one">%d item restored</item>
+        <item quantity="other">%d items restored</item>
+    </plurals>
+    <string name="make_notebook_plain">New Notebook</string>
+    <string name="page">Page</string>
+    <string name="new_folder_more">New Folder…</string>
 </resources>

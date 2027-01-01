@@ -3,7 +3,6 @@ package com.xnotes.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -11,13 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -54,13 +52,15 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -69,10 +69,13 @@ import com.xnotes.settings.ExplorerLayout
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
+import com.xnotes.ui.theme.plate
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 /**
  * Efnotes: what a held finger has taken off the shelf. With [menu] it stands lifted over the dimmed library,
@@ -86,6 +89,9 @@ internal class Held(entry: BrowseEntry, val frame: Rect?, val covers: Boolean, v
         private set
 
     var carried by mutableStateOf<List<BrowseEntry>>(emptyList())
+    /** Whether its menu has turned to the ways of sharing. */
+    var sharing by mutableStateOf(false)
+
     /** The finger's way since it took hold. */
     var shift by mutableStateOf(Offset.Zero)
     /** The folder it goes into, once let go over one. */
@@ -124,11 +130,10 @@ internal class Held(entry: BrowseEntry, val frame: Rect?, val covers: Boolean, v
 }
 
 /** How far a lifted cover stands out, and the one under a finger that has only pressed. */
-internal const val LIFTED = 1.045f
+internal const val LIFTED = 1.04f
 internal const val PRESSED = 0.965f
 
-private val HOLD_MENU = 264.dp
-private val HOLD_GAP = 22.dp
+private val HOLD_GAP = 14.dp
 private val HOLD_EDGE = 12.dp
 
 /**
@@ -180,7 +185,7 @@ internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: ()
                         addRect(Rect(Offset.Zero, size))
                         if (row != null) { addRoundRect(RoundRect(row, CornerRadius(hole))); fillType = PathFillType.EvenOdd }
                     }
-                    drawPath(veil, Color(0xFF261622).copy(alpha = 0.36f))
+                    drawPath(veil, Color.Black.copy(alpha = 0.3f))
                 }
                 .pointerInput(held) {
                     awaitEachGesture {
@@ -259,8 +264,8 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
     val density = LocalDensity.current
     val shape = MaterialTheme.shapes.large
     val edge = with(density) { HOLD_EDGE.toPx() }
-    val width = with(density) { minOf(HOLD_MENU.toPx(), windowW - 2 * edge) }
-    val x = remember(held, windowW) {
+    val width = with(density) { minOf(entryMenuWidth(held).toPx(), windowW - 2 * edge) }
+    val x = remember(held, windowW, width) {
         val f = held.frame
         if (f == null || f.width > windowW * 0.6f) (windowW - width) / 2f
         else holdMenuX(f.left, f.right, width, with(density) { HOLD_GAP.toPx() }, edge, windowW)
@@ -281,10 +286,9 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
                     p.place(x.roundToInt(), top.coerceIn(edge, (windowH - edge - p.height).coerceAtLeast(edge)).roundToInt())
                 }
             }
-            .shadow(14.dp, shape)
-            .background(menuSheet(), shape)
-            .border(1.dp, palette.border.toComposeColor(), shape)
+            .floats(shape)
             .clip(shape)
+            .background(palette.plate.toComposeColor())
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
             .verticalScroll(rememberScrollState())
             .padding(vertical = 8.dp),
@@ -293,50 +297,36 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
     }
 }
 
-/** While items are picked the header itself says so: leave, how many, and all of them. */
+/** While items are picked the top row itself says so: all of them, how many, and the way out. */
 @Composable
-internal fun SelectionHeader(count: Int, lift: () -> Float, onClear: () -> Unit, onSelectAll: () -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalPalette.current
-    val fill = palette.surface.toComposeColor()
-    val edge = palette.border.toComposeColor()
-    Box(modifier.fillMaxWidth().height(EXPLORER_HEADER).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
-        Box(Modifier.align(Alignment.CenterStart)) { HeaderButton(XnotesIcons.close, stringResource(R.string.clear_selection), Modifier.floatingBacking(lift, CircleShape, fill, edge), onClear) }
-        Box(Modifier.align(Alignment.Center).height(40.dp).floatingBacking(lift, CircleShape, fill, edge).liftPadding(lift, 16.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.n_selected, count), color = palette.text.toComposeColor(), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-        Box(
-            Modifier.align(Alignment.CenterEnd).height(40.dp).floatingBacking(lift, CircleShape, fill, edge).clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onSelectAll).padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text(stringResource(R.string.select_all), color = palette.accent.toComposeColor(), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+internal fun SelectionHeader(count: Int, all: Boolean, onDone: () -> Unit, onSelectAll: () -> Unit, modifier: Modifier = Modifier) = LibraryBar(
+    start = { FloatPill { PillWord(stringResource(if (all) R.string.select_none else R.string.select_all), onClick = onSelectAll) } },
+    end = { RoundPlate(XnotesIcons.check, stringResource(R.string.done), ahead = true, onClick = onDone) },
+    modifier = modifier,
+) {
+    FloatPill(pad = 18.dp) {
+        PanelText(if (count == 0) stringResource(R.string.pick_none) else pluralStringResource(R.plurals.pick_count, count, count), weight = FontWeight.SemiBold)
     }
 }
 
-/** What can be done with the picked items, each by its name, floating where the thumb is. */
+/** What can be done with the picked items, floating where the thumb is; what throws them away stands by itself. */
 @Composable
-internal fun SelectionDock(modifier: Modifier = Modifier, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        modifier.widthIn(max = 520.dp).fillMaxWidth().height(76.dp).shadow(14.dp, shape)
-            .background(palette.menuBg.toComposeColor(), shape).border(1.dp, palette.border.toComposeColor(), shape).clip(shape)
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = actions,
-    )
-}
+internal fun SelectionDock(modifier: Modifier = Modifier, delete: @Composable RowScope.() -> Unit, actions: @Composable RowScope.() -> Unit) =
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FloatPill(height = DOCK, pad = 8.dp, content = actions)
+        FloatPill(height = DOCK, pad = 6.dp, content = delete)
+    }
 
+private val DOCK = 50.dp
+
+/** One of the dock's actions: its name, or where a narrow screen has no room for the names ([brief]) its [icon]. */
 @Composable
-internal fun androidx.compose.foundation.layout.RowScope.DockAction(icon: ImageVector, label: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+internal fun DockAction(icon: ImageVector, label: String, brief: Boolean, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    if (!brief) return PillWord(label, enabled, danger, onClick)
     val palette = LocalPalette.current
-    val ink = (if (!enabled) palette.disabled else if (danger) palette.danger else palette.text).toComposeColor()
-    Column(
-        Modifier.weight(1f).fillMaxHeight().padding(vertical = 6.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-    ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(22.dp))
-        Text(label, color = ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    Tooltip(label) {
+        Box(Modifier.size(DOCK).clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, label, tint = (if (!enabled) palette.textFaint else if (danger) palette.danger else palette.text).toComposeColor(), modifier = Modifier.size(23.dp))
+        }
     }
 }

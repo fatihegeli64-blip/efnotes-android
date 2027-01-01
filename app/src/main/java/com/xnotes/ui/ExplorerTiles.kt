@@ -1,28 +1,33 @@
 package com.xnotes.ui
 
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,38 +46,56 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
+import com.xnotes.canvas.Fit
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.sync.Mark
 import com.xnotes.core.sync.SyncPaths
@@ -81,11 +104,17 @@ import com.xnotes.platform.DocMetaStore
 import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.settings.ExplorerView
+import com.xnotes.settings.PinnedFolder
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Motion
+import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.ground
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -94,8 +123,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** What tiles do when they're used: every callback an explorer tile reaches for, built once per folder tree. */
 @Stable
@@ -343,27 +374,12 @@ private fun BoxScope.CoverMarks(b: ExplorerBody, e: BrowseEntry) {
     }
 }
 
-/** Efnotes: a yellow star on a white disc on the cover of a favourite. */
+/** Efnotes: a white star on a dark round on the cover of a favourite. */
 @Composable
 internal fun FavouriteStar(b: ExplorerBody, e: BrowseEntry) {
     if (e.isDir || !b.host.isNotePinned(e)) return
-    val label = stringResource(R.string.favourite)
-    androidx.compose.foundation.Canvas(Modifier.size(26.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape).padding(5.dp).semantics { contentDescription = label }) {
-        val star = androidx.compose.ui.graphics.Path()
-        val cx = size.width / 2f
-        val cy = size.height / 2f + size.height * 0.04f
-        val outer = size.minDimension * 0.5f
-        val inner = outer * 0.45f
-        for (k in 0 until 10) {
-            val r = if (k % 2 == 0) outer else inner
-            val a = Math.toRadians(-90.0 + k * 36.0)
-            val x = cx + (r * kotlin.math.cos(a)).toFloat()
-            val y = cy + (r * kotlin.math.sin(a)).toFloat()
-            if (k == 0) star.moveTo(x, y) else star.lineTo(x, y)
-        }
-        star.close()
-        drawPath(star, Color(0xFFF2B632))
-        drawPath(star, Color(0xFFF2B632), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    Box(Modifier.size(28.dp).background(Color(0x75141014), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(XnotesIcons.starFilled, stringResource(R.string.favourite), tint = Color.White, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -589,91 +605,21 @@ internal fun OpenMark(b: ExplorerBody, e: BrowseEntry, gap: Dp = 7.dp) {
     )
 }
 
-/**
- * A folder as a chip in the folder row: its icon, name, how many items it holds, and ⋮. Selected (or under a
- * dragged selection) it fills with the accent; a dropped move flicks it.
- */
+/** One row of the List layout, on the [ground] of its card. [wide] shows the Pages, Size and date columns. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun FolderChipTile(b: ExplorerBody, e: BrowseEntry, height: Dp = 60.dp) {
+internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean, ground: Modifier) {
     val palette = LocalPalette.current
     val selecting = b.host.selecting()
-    val active = b.host.isSelected(e) || b.host.isDropTarget(e)
-    val code = b.colorOf(e)?.toComposeColor()
-    val accent = palette.accent.toComposeColor()
-    val onAccent = palette.selectionForeground.toComposeColor()
-    val pulse = remember { Animatable(1f) }
-    val pulsing = b.host.isPulsing(e)
-    LaunchedEffect(pulsing) {
-        if (pulsing) {
-            pulse.animateTo(1.08f, tween(110))
-            pulse.animateTo(1f, tween(160))
-            b.host.onPulseDone(e)
-        }
-    }
-    val shape = MaterialTheme.shapes.small
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .scale(pulse.value)
-            .registered(b, e)
-            .clip(shape)
-            .background((if (active) palette.selectionBackground else palette.chipFill).toComposeColor())
-            .then(if (!active && code != null) Modifier.colorHatch(code) else Modifier)
-            .border(1.dp, if (active) accent else (code ?: palette.border.toComposeColor()), shape)
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { b.host.onClick(e) },
-                onLongClick = { b.host.onLongClick(e) },
-            )
-            .alpha(b.dim(e))
-            .marked(b.host.isSelected(e))
-            .padding(start = 12.dp, end = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(XnotesIcons.folder, null, tint = if (active) onAccent else (code ?: palette.textDim.toComposeColor()), modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SyncMark(b, e)
-                Text(b.label(e), color = if (active) onAccent else palette.text.toComposeColor(), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            val meta = b.metaOverride?.invoke(e) ?: b.counts[e.documentUri]?.let { itemsLabel(b.words, it) }
-            if (meta != null) Text(meta, color = if (active) onAccent else palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1)
-        }
-        if (b.host.isPinned(e)) Icon(XnotesIcons.pin, stringResource(R.string.pinned_to_sidebar), tint = if (active) onAccent else palette.textDim.toComposeColor(), modifier = Modifier.size(14.dp))
-        // Kept in select mode so the chip never changes width; there it only ends the selection.
-        if (selecting) {
-            IconButton(onClick = { b.host.onClick(e) }, modifier = Modifier.size(width = 32.dp, height = 40.dp)) {
-                Icon(XnotesIcons.moreH, null, tint = if (active) onAccent else palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-            }
-        } else {
-            EntryMenuButton(b, e, palette.textDim.toComposeColor())
-        }
-    }
-}
-
-/** One row of the List layout. [wide] shows the Kind, Pages and Size columns. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean) {
-    val palette = LocalPalette.current
-    val selecting = b.host.selecting()
-    val selected = b.host.isSelected(e) || b.host.isDropTarget(e)
     val compact = b.view.compactRows
-    val code = b.colorOf(e)?.toComposeColor()
     val kind = b.kind(e)
-    val fg = (if (selected) palette.selectionForeground else palette.text).toComposeColor()
-    val dim = if (selected) fg.copy(alpha = 0.72f) else palette.textDim.toComposeColor()
+    val dim = palette.textDim.toComposeColor()
     Row(
-        Modifier
+        ground
             .fillMaxWidth()
-            .height(if (compact) 40.dp else 56.dp)
+            .heightIn(min = if (compact) 48.dp else 66.dp)
             .alpha(b.dim(e))
             .marked(b.host.isSelected(e))
-            .background(if (selected) palette.selectionBackground.toComposeColor() else Color.Transparent)
             .registered(b, e)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -681,65 +627,69 @@ internal fun ListRow(b: ExplorerBody, e: BrowseEntry, wide: Boolean) {
                 onClick = { b.host.onClick(e) },
                 onLongClick = if (e.isDir) ({ b.host.onLongClick(e) }) else null,
             )
-            .padding(start = 8.dp, end = 4.dp),
+            .padding(start = ROW_LINE_IN, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selecting) {
-            RowCheck(b.host.isSelected(e))
+            RoundCheck(b.host.isSelected(e))
             Spacer(Modifier.width(14.dp))
         }
-        val box = if (compact) 28.dp else 40.dp
-        val shape = MaterialTheme.shapes.small
-        if (e.isDir || compact) {
-            Box(Modifier.size(box).clip(shape).background(palette.surface.toComposeColor()), contentAlignment = Alignment.Center) {
-                Icon(kindIcon(kind), null, tint = code ?: dim, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
+        Box(Modifier.width(LIST_COVER), contentAlignment = Alignment.Center) {
+            when {
+                e.isDir -> Icon(XnotesIcons.folderFilled, null, tint = folderTint(b.colorOf(e)), modifier = Modifier.size(if (compact) 26.dp else 30.dp))
+                compact -> Icon(kindIcon(kind), null, tint = dim, modifier = Modifier.size(22.dp))
+                else -> SmallCover(b, e, LIST_COVER)
             }
-        } else {
-            EntryThumb(b.editor, e, Modifier.size(box).clip(shape).border(1.dp, palette.border.toComposeColor(), shape))
         }
-        Row(Modifier.weight(1f).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f, fill = false)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OpenMark(b, e)
-                    SyncMark(b, e)
-                    Text(b.label(e), color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                val where = b.whereOf?.invoke(e)
-                if (!wide && !compact) Text(listOfNotNull(where, b.metaText(e).ifEmpty { null }).joinToString(" · "), color = dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                else if (where != null && !compact) Text(where, color = dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OpenMark(b, e, 0.dp)
+                SyncMark(b, e, 0.dp)
+                PanelText(b.label(e), Modifier.weight(1f, fill = false), weight = FontWeight.Medium)
+                if (b.host.isPinned(e)) Icon(XnotesIcons.pin, stringResource(R.string.pinned_to_sidebar), tint = dim, modifier = Modifier.size(14.dp))
+                if (!e.isDir && b.host.isNotePinned(e)) Icon(XnotesIcons.starFilled, stringResource(R.string.favourite), tint = palette.textFaint.toComposeColor(), modifier = Modifier.size(14.dp))
             }
-            if (b.host.isPinned(e)) Icon(XnotesIcons.pin, stringResource(R.string.pinned_to_sidebar), tint = dim, modifier = Modifier.size(14.dp))
+            val said = listOfNotNull(b.whereOf?.invoke(e), b.metaText(e).ifEmpty { null }.takeIf { !wide })
+            if (!compact && said.isNotEmpty()) PanelText(said.joinToString(" · "), size = 13f, color = dim)
         }
         if (wide) {
-            Row(Modifier.width(LIST_KIND_W), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(kindIcon(kind), null, tint = dim, modifier = Modifier.size(16.dp))
-                Text(kindLabel(kind), color = dim, fontSize = 13.sp, maxLines = 1)
-            }
-            Text(if (e.isDir || kind == EntryKind.CANVAS) "–" else b.pages(e).takeIf { it > 0 }?.toString() ?: "", color = fg, fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.width(LIST_PAGES_W))
-            Text(
-                if (e.isDir) b.counts[e.documentUri]?.let { itemsLabel(b.words, it) } ?: "" else formatSize(e.size),
-                color = if (e.isDir) dim else fg, fontSize = 13.sp, textAlign = TextAlign.End, maxLines = 1,
-                modifier = Modifier.width(LIST_SIZE_W),
-            )
-            Text(b.metaOverride?.invoke(e) ?: b.whenText(e, withTime = true), color = dim, fontSize = 13.sp, maxLines = 1, modifier = Modifier.width(LIST_WHEN_W).padding(start = 28.dp))
+            @Composable
+            fun cell(text: String, width: Dp) = PanelText(text, Modifier.width(width), size = 15f, color = dim, align = TextAlign.End)
+            cell(if (e.isDir || kind == EntryKind.CANVAS) "" else b.pages(e).takeIf { it > 0 }?.toString().orEmpty(), LIST_PAGES_W)
+            cell(if (e.isDir) b.counts[e.documentUri]?.let { itemsLabel(b.words, it) }.orEmpty() else formatSize(e.size), LIST_SIZE_W)
+            cell(b.metaOverride?.invoke(e) ?: b.whenText(e, withTime = true), LIST_WHEN_W)
         }
-        if (!selecting) EntryMenuButton(b, e, dim, size = 40.dp) else Spacer(Modifier.width(40.dp))
+        if (!selecting) EntryMenuButton(b, e, dim, size = LIST_MORE) else Spacer(Modifier.width(LIST_MORE))
     }
 }
 
-/** The width from which the list has room for its columns. */
-internal val LIST_WIDE = 720.dp
-internal val LIST_KIND_W = 120.dp
-internal val LIST_PAGES_W = 70.dp
-internal val LIST_SIZE_W = 90.dp
-internal val LIST_WHEN_W = 170.dp
+/** A file's cover small enough for a row: the picture alone, bound on its left. */
+@Composable
+internal fun SmallCover(b: ExplorerBody, e: BrowseEntry, width: Dp) {
+    val shape = RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = 5.dp, bottomEnd = 5.dp)
+    val palette = LocalPalette.current
+    val img = rememberThumb(b.editor, e, whole = true)
+    Box(Modifier.size(width, width / BOOK_RATIO).shadow(1.5.dp, shape).clip(shape).background(palette.paper.toComposeColor()), contentAlignment = Alignment.Center) {
+        if (img != null) Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else Icon(kindIcon(b.kind(e)), null, tint = palette.textFaint.toComposeColor(), modifier = Modifier.size(width * 0.5f))
+    }
+}
+
+/** The width from which the list has room for its columns, and how wide each is. */
+internal val LIST_WIDE = 620.dp
+internal val LIST_PAGES_W = 64.dp
+internal val LIST_SIZE_W = 96.dp
+internal val LIST_WHEN_W = 136.dp
+
+/** A row's room before its cover, the cover, and its ••• after everything. */
+internal val ROW_LINE_IN = 18.dp
+internal val LIST_COVER = 34.dp
+internal val LIST_MORE = 40.dp
 
 /** A file in the gallery: its cover in the frame every item shares, and only its name under it. */
 @Composable
 internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry) {
-    val palette = LocalPalette.current
-    val selecting = b.host.selecting()
-    val selected = b.host.isSelected(e)
     val press = remember { MutableInteractionSource() }
     Column(
         Modifier
@@ -749,101 +699,42 @@ internal fun GalleryItem(b: ExplorerBody, e: BrowseEntry) {
             .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
             .registered(b, e),
     ) {
-        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO).onShelf(b, e, press)) { if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
-        // Efnotes: only the name under a notebook; no page count or date.
-        Row(
-            Modifier.fillMaxWidth().height(GALLERY_NAME).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-        ) {
-            OpenMark(b, e)
-            Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO).onShelf(b, e, press)) { PickMark(b, e) }
+        ShelfName(b, e)
     }
 }
 
-/** The height of the name under a gallery item, a folder's with its ••• included, so names line up along a row. */
-private val GALLERY_NAME = 44.dp
-
-/** A file on the timeline: a square card, then its name, the time that placed it there and the folder it's in. */
+/** The mark of an item that can be picked, in its picture's corner while items are. */
 @Composable
-internal fun TimelineCard(b: ExplorerBody, e: BrowseEntry, side: Dp) {
-    val palette = LocalPalette.current
-    val selecting = b.host.selecting()
-    val selected = b.host.isSelected(e)
-    val shape = MaterialTheme.shapes.medium
+private fun BoxScope.PickMark(b: ExplorerBody, e: BrowseEntry, inset: Dp = 9.dp) {
+    if (b.host.selecting()) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.BottomEnd).padding(inset))
+}
+
+/** What an item is called, under its picture; nothing else stands there. */
+@Composable
+private fun ShelfName(b: ExplorerBody, e: BrowseEntry) = Row(
+    Modifier.fillMaxWidth().padding(top = 13.dp).heightIn(min = 20.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+) {
+    OpenMark(b, e)
+    if (e.isDir) SyncMark(b, e)
+    PanelText(b.label(e), size = 15f, weight = FontWeight.Medium, align = TextAlign.Center)
+}
+
+/** A file on the timeline: its cover, [width] wide, over its name. */
+@Composable
+internal fun TimelineCard(b: ExplorerBody, e: BrowseEntry, width: Dp) {
+    val press = remember { MutableInteractionSource() }
     Column(
         Modifier
-            .width(side)
+            .width(width)
             .alpha(b.dim(e))
             .marked(b.host.isSelected(e))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { b.host.onClick(e) }
+            .clickable(interactionSource = press, indication = null) { b.host.onClick(e) }
             .registered(b, e),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Box(Modifier.size(side).clip(shape).border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), shape)) {
-            EntryThumb(b.editor, e, Modifier.fillMaxSize())
-            if (b.view.showKind) {
-                val kind = b.kind(e)
-                if (kind == EntryKind.PDF || kind == EntryKind.CANVAS) {
-                    TileBadge(kindIcon(kind), if (kind == EntryKind.PDF) "PDF" else stringResource(R.string.kind_canvas), Modifier.align(Alignment.BottomStart).padding(6.dp))
-                }
-            }
-            ExportRing(e, Modifier.align(Alignment.TopEnd).padding(6.dp))
-            SyncBadge(b, e, Modifier.align(Alignment.TopStart).padding(6.dp))
-            if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OpenMark(b, e)
-                Text(b.label(e), color = palette.text.toComposeColor(), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(formatClock(b.words, b.view.timelineTime(e), b.clock24, b.zone), color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1)
-                val where = b.whereOf?.invoke(e)
-                if (where != null) {
-                    Icon(XnotesIcons.folder, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(12.dp))
-                    Text(where, color = palette.textDim.toComposeColor(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
-}
-
-/** A small folder chip for the gallery's folder row: the icon, the name and how many items it holds. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun GalleryFolderChip(b: ExplorerBody, e: BrowseEntry) {
-    val palette = LocalPalette.current
-    val active = b.host.isSelected(e) || b.host.isDropTarget(e)
-    val code = b.colorOf(e)?.toComposeColor()
-    val shape = MaterialTheme.shapes.small
-    Row(
-        Modifier
-            .height(44.dp)
-            .registered(b, e)
-            .clip(shape)
-            .background((if (active) palette.selectionBackground else palette.chipFill).toComposeColor())
-            .then(if (!active && code != null) Modifier.colorHatch(code) else Modifier)
-            .border(1.dp, if (active) palette.accent.toComposeColor() else (code ?: palette.border.toComposeColor()), shape)
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { b.host.onClick(e) },
-                onLongClick = { b.host.onLongClick(e) },
-            )
-            .alpha(b.dim(e))
-            .marked(b.host.isSelected(e))
-            .padding(start = 12.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        val fg = if (active) palette.selectionForeground.toComposeColor() else palette.text.toComposeColor()
-        Icon(XnotesIcons.folder, null, tint = if (active) fg else (code ?: palette.textDim.toComposeColor()), modifier = Modifier.size(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SyncMark(b, e)
-            Text(b.label(e), color = fg, fontSize = 14.sp, maxLines = 1)
-        }
-        b.counts[e.documentUri]?.let { Text("$it", color = if (active) fg else palette.textDim.toComposeColor(), fontSize = 12.sp) }
+        EntryCover(b, e, Modifier.size(width, width / BOOK_RATIO).onShelf(b, e, press)) { PickMark(b, e, 6.dp) }
+        ShelfName(b, e)
     }
 }
 
@@ -963,14 +854,14 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
     ) {
         if (whole) {
             BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.size(width, width / BOOK_RATIO)) {
-                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(6.dp)) else ThumbBadges(b, e, 6.dp, named = false)
+                if (selecting) CheckRing(selected, Modifier.align(Alignment.BottomEnd).padding(6.dp)) else ThumbBadges(b, e, 6.dp, named = false)
             }
         } else {
             val shape = MaterialTheme.shapes.medium
             Box(Modifier.size(width).clip(shape).border(if (selected) 2.dp else 1.dp, (if (selected) palette.accent else palette.border).toComposeColor(), shape)) {
                 EntryThumb(b.editor, e, Modifier.fillMaxSize())
                 ThumbBadges(b, e, 6.dp)
-                if (selecting) CheckRing(selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                if (selecting) CheckRing(selected, Modifier.align(Alignment.BottomEnd).padding(6.dp))
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -1003,15 +894,12 @@ internal fun ShelfTitle(title: String, action: String? = null, onAction: () -> U
 }
 
 /**
- * Efnotes: a folder as the web app draws it, a big coloured folder (its colour code, else the theme
- * colour) with sheets peeking out and how many items it holds, its name and ••• under it.
- * It takes the frame the covers beside it do; in the [gallery] its name sits as theirs do.
+ * Efnotes: a folder among the books, in the frame their covers take: in its colour (else the theme's), the
+ * covers of what is in it leaning out, how many it holds on its front, and its name under it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry) {
-    val palette = LocalPalette.current
-    val selecting = b.host.selecting()
     val press = remember { MutableInteractionSource() }
     val pulse = remember { Animatable(1f) }
     val pulsing = b.host.isPulsing(e)
@@ -1027,7 +915,7 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry) {
             .fillMaxWidth()
             .alpha(b.dim(e))
             .marked(b.host.isSelected(e))
-            .scale(pulse.value)
+            .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
             .registered(b, e)
             .combinedClickable(
                 interactionSource = press,
@@ -1035,27 +923,9 @@ internal fun BigFolderTile(b: ExplorerBody, e: BrowseEntry) {
                 onClick = { b.host.onClick(e) },
                 onLongClick = { b.host.onLongClick(e) },
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO).onShelf(b, e, press)) {
-            if (selecting) CheckRing(b.host.isSelected(e), Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 8.dp))
-        }
-        Row(
-            Modifier.fillMaxWidth().height(GALLERY_NAME),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(40.dp))
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                SyncMark(b, e)
-                Text(
-                    b.label(e), color = palette.text.toComposeColor(), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-                if (!selecting) EntryMenuButton(b, e, palette.textDim.toComposeColor())
-            }
-        }
+        EntryCover(b, e, Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO).onShelf(b, e, press)) { PickMark(b, e) }
+        ShelfName(b, e)
     }
 }
 
@@ -1094,58 +964,81 @@ internal fun EntryCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, mar
     }
 }
 
-/** A folder in [base], its corners [round] px: the back, its tab, the sheets inside, then the front with its glow. */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.folder(base: Color, round: Float) {
-    val back = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
-    val light = androidx.compose.ui.graphics.lerp(base, Color.White, 0.22f)
-    val w = size.width
-    val h = size.height
-    val r = androidx.compose.ui.geometry.CornerRadius(round)
-    val tab = androidx.compose.ui.geometry.CornerRadius(round * 5f / 7f)
-    val sheet = androidx.compose.ui.geometry.CornerRadius(round * 3f / 7f)
-    drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.45f, h * 0.2f), cornerRadius = tab)
-    drawRoundRect(back, topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.06f), size = androidx.compose.ui.geometry.Size(w, h * 0.94f), cornerRadius = r)
-    rotate(-3f, pivot = androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.3f)) {
-        drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(w * 0.07f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.4f), cornerRadius = sheet)
+/** The covers that lean out of a folder: where each stands and how it is turned, for one, two or three of them, the front one last. */
+private val PEEK_PLACES = listOf(
+    listOf(Triple(56f, 32f, 0.5f)),
+    listOf(Triple(20f, 38f, -5f), Triple(90f, 34f, 5f)),
+    listOf(Triple(100f, 40f, 7f), Triple(12f, 39f, -6f), Triple(56f, 32f, 0.5f)),
+)
+
+/** A folder's back with its tab, and its front, in a frame [FOLDER_W] wide. */
+private val folderBack by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M0 14A14 14 0 0 1 14 0H64c6 0 9 2 12 6l5 7c2 3 5 5 9 5h80a14 14 0 0 1 14 14V200H0Z").toPath() }
+private const val FOLDER_W = 184f
+private const val FOLDER_FRONT = 108f
+
+/** A folder in [base], the [covers] of what is in it leaning out between its back and its front; [veil] whitens one that is picked. */
+private fun DrawScope.folder(base: Color, covers: List<ImageBitmap>, veil: Boolean, ring: Color?) {
+    val unit = size.width / FOLDER_W
+    val high = size.height / unit
+    val front = Path().apply { addRoundRect(RoundRect(0f, FOLDER_FRONT, FOLDER_W, high, CornerRadius(14f))) }
+    scale(unit, unit, Offset.Zero) {
+        drawPath(folderBack, lerp(base, Color.Black, 0.25f))
+        PEEK_PLACES.getOrNull(covers.size - 1)?.forEachIndexed { i, (x, y, turn) -> leaning(covers[covers.size - 1 - i], x, y, turn) }
+        drawPath(front, Brush.verticalGradient(listOf(lerp(base, Color.White, 0.28f), base), startY = FOLDER_FRONT, endY = high))
+        clipPath(front) { drawRoundRect(Color.White.copy(alpha = 0.45f), Offset(0f, FOLDER_FRONT + 0.5f), Size(FOLDER_W, high), CornerRadius(14f), Stroke(1f)) }
+        if (veil || ring != null) {
+            val whole = Path.combine(PathOperation.Union, folderBack, front)
+            if (veil) drawPath(whole, Color.White.copy(alpha = 0.3f))
+            if (ring != null) drawPath(whole, ring, style = Stroke(3.dp.toPx() / unit))
+        }
     }
-    drawRoundRect(Color(0xFFF8F4EA), topLeft = androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.17f), size = androidx.compose.ui.geometry.Size(w * 0.77f, h * 0.4f), cornerRadius = sheet)
-    drawRoundRect(base.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(w * 0.02f, h * 0.36f), size = androidx.compose.ui.geometry.Size(w * 0.96f, h * 0.655f), cornerRadius = r)
-    drawRoundRect(
-        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(light, base), startY = h * 0.3f, endY = h),
-        topLeft = androidx.compose.ui.geometry.Offset(0f, h * 0.3f), size = androidx.compose.ui.geometry.Size(w, h * 0.7f), cornerRadius = r,
-    )
 }
 
-/** A folder's big coloured face (its colour code, else the theme colour), sheets peeking out of it. */
+/** A cover standing in a folder, cut to a book's frame and turned about its middle. */
+private fun DrawScope.leaning(img: ImageBitmap, x: Float, y: Float, turn: Float) = rotate(turn, Offset(x + PEEK_W / 2f, y + PEEK_H / 2f)) {
+    translate(x, y) {
+        val edge = Path().apply { addRoundRect(RoundRect(0f, 0f, PEEK_W.toFloat(), PEEK_H.toFloat(), CornerRadius(2f), CornerRadius(5f), CornerRadius(5f), CornerRadius(2f))) }
+        drawRoundRect(Color.Black.copy(alpha = 0.16f), Offset(-0.8f, -0.4f), Size(PEEK_W + 1.6f, PEEK_H + 2f), CornerRadius(5f))
+        clipPath(edge) {
+            val across = minOf(img.width, img.height * PEEK_W / PEEK_H)
+            val down = minOf(img.height, img.width * PEEK_H / PEEK_W)
+            drawImage(img, IntOffset((img.width - across) / 2, (img.height - down) / 2), IntSize(across, down), IntOffset.Zero, IntSize(PEEK_W, PEEK_H))
+            drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.14f), 0.08f to Color.Transparent, 1f to Color.Transparent, endX = PEEK_W.toFloat()), size = Size(PEEK_W.toFloat(), PEEK_H.toFloat()))
+        }
+    }
+}
+
+private const val PEEK_W = 72
+private const val PEEK_H = 101
+
+/** The covers that lean out of the folder [e]: what each last stood as, drawn only for one never seen before. */
+@Composable
+private fun rememberPeek(editor: Editor, e: BrowseEntry): List<ImageBitmap> {
+    if (e.cloud) return emptyList()
+    val covers by key(editor, e.documentUri) {
+        produceState(editor.peekCovers(e), e.modified, editor.thumbnailVersion) {
+            value = kotlinx.coroutines.withContext(Dispatchers.IO) { editor.folderPeek(e) }.first
+                .mapNotNull { editor.loadLastCover(it.documentUri) ?: editor.pageThumbnail(it.documentUri, it.name, it.modified) }
+        }
+    }
+    return covers
+}
+
+/** A folder in [base] with what leans out of it, whitened when [picked]. */
+@Composable
+internal fun FolderPocket(editor: Editor, e: BrowseEntry, base: Color, picked: Boolean, modifier: Modifier, ring: Color? = null) {
+    val covers = rememberPeek(editor, e)
+    androidx.compose.foundation.Canvas(modifier) { folder(base, covers, picked, ring) }
+}
+
+/** A folder's face: its colour, what leans out of it, and how many it holds. */
 @Composable
 private fun FolderFace(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, over: @Composable BoxScope.() -> Unit) {
-    val palette = LocalPalette.current
-    val active = b.host.isSelected(e) || b.host.isDropTarget(e)
-    val base = folderTint(b.colorOf(e))
+    val ring = if (b.host.isDropTarget(e)) LocalPalette.current.accent.toComposeColor() else null
     Box(modifier) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            folder(base, 14.dp.toPx())
-            // Picked, or under what is being carried: a line about it, clear of a folder of the same colour.
-            if (active) {
-                val off = 4.dp.toPx()
-                fun about(x: Float, y: Float, wide: Float, high: Float, r: Float) = androidx.compose.ui.graphics.Path().apply {
-                    addRoundRect(androidx.compose.ui.geometry.RoundRect(x - off, y - off, x + wide + off, y + high + off, androidx.compose.ui.geometry.CornerRadius(r + off)))
-                }
-                val line = androidx.compose.ui.graphics.Path.combine(
-                    androidx.compose.ui.graphics.PathOperation.Union,
-                    about(0f, 0f, w * 0.45f, h * 0.2f, 10.dp.toPx()), about(0f, h * 0.06f, w, h * 0.94f, 14.dp.toPx()),
-                )
-                drawPath(line, palette.accent.toComposeColor(), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-            }
-        }
-        b.counts[e.documentUri]?.let { n ->
-            Text(
-                "$n", color = Color.White, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(MaterialTheme.shapes.small)
-                    .background(Color.White.copy(alpha = 0.25f)).padding(horizontal = 10.dp, vertical = 3.dp),
-            )
+        FolderPocket(b.editor, e, folderTint(b.colorOf(e)), b.host.isSelected(e), Modifier.fillMaxSize(), ring)
+        if (!b.host.selecting()) b.counts[e.documentUri]?.let { n ->
+            PanelText("$n", Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp), size = 15f, color = Color.White, weight = FontWeight.SemiBold)
         }
         SyncBadge(b, e, Modifier.align(Alignment.BottomStart).padding(10.dp))
         over()

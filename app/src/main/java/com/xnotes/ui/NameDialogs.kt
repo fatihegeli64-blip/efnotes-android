@@ -1,21 +1,16 @@
 package com.xnotes.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -28,7 +23,7 @@ import com.xnotes.core.model.Rgba
  * on the keyboard's Done action or hardware Enter, and dismisses on Cancel, the scrim, or Esc.
  * When [allowEmpty] is false the confirm button stays disabled until something is typed; a
  * non-null [error] shows under the field and keeps the dialog open after a failed operation.
- * What is being named stands beside the field as its [picture], and [below] holds what else is chosen.
+ * [below] holds what else is chosen.
  */
 @Composable
 internal fun NameDialog(
@@ -43,7 +38,6 @@ internal fun NameDialog(
     /** A second way to confirm, beside [confirmLabel], for a name that can be put to two uses. */
     secondLabel: String? = null,
     onSecond: (String) -> Unit = {},
-    picture: (@Composable () -> Unit)? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     var text by remember { mutableStateOf(TextFieldValue(initial, selection = TextRange(0, initial.length))) }
@@ -66,12 +60,7 @@ internal fun NameDialog(
             } else ConfirmButtons(confirmLabel, onDismiss, enabled = ready) { onConfirm(text.text.trim()) }
         },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (picture != null) Box(Modifier.padding(start = 4.dp)) { picture() }
-            Box(Modifier.weight(1f)) {
-                DialogField(text, { text = it }, placeholder = placeholder, error = error, autoFocus = true, onDone = confirm, onEscape = onDismiss)
-            }
-        }
+        DialogField(text, { text = it }, placeholder = placeholder, error = error, autoFocus = true, onDone = confirm, onEscape = onDismiss)
         below?.invoke(this)
     }
 }
@@ -89,18 +78,16 @@ internal fun NewFolderDialog(error: String?, onConfirm: (name: String, color: Rg
         error = error,
         onConfirm = { onConfirm(it, color) },
         onDismiss = onDismiss,
-        picture = { FolderPicture(color, 58.dp) },
-    ) { PanelCard(padding = PaddingValues(6.dp)) { FolderColours(color, 6) { color = it } } }
+    ) { FolderColours(color, 28.dp, Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) { color = it } }
 }
 
-/** Renames [e], shown beside its name as it stands on the shelf; [onConfirm] gets the name without a file's suffix. */
+/** Renames [e]; [onConfirm] gets the name without a file's suffix. */
 @Composable
-internal fun RenameDialog(b: ExplorerBody, e: BrowseEntry, onConfirm: (String) -> Unit, onDismiss: () -> Unit) = NameDialog(
+internal fun RenameDialog(e: BrowseEntry, onConfirm: (String) -> Unit, onDismiss: () -> Unit) = NameDialog(
     title = stringResource(if (e.isDir) R.string.rename_folder else R.string.rename_note),
     initial = entryLabel(e),
     confirmLabel = stringResource(R.string.save),
     allowEmpty = false,
     onConfirm = onConfirm,
     onDismiss = onDismiss,
-    picture = { if (e.isDir) FolderPicture(e.color, 58.dp) else FileCover(b, e, Modifier.size(52.dp, 73.dp)) },
 )

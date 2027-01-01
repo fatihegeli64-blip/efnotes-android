@@ -60,7 +60,7 @@ import com.xnotes.ui.theme.toComposeColor
  */
 
 /** Height of a home page's header; the library's is the same. */
-internal val SCREEN_HEADER = EXPLORER_HEADER
+internal val SCREEN_HEADER = WINDOW_BAR
 
 /** Whether what is drawn lies straight on the desk rather than on a sheet, which cards must stand apart from. */
 internal val LocalOnDesk = staticCompositionLocalOf { false }

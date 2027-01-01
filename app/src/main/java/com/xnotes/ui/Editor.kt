@@ -1,9 +1,33 @@
 package com.xnotes.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.util.LruCache
+import android.view.KeyEvent
+import android.view.MotionEvent
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +35,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.coerceIn
 import com.xnotes.R
 import com.xnotes.canvas.CanvasState
 import com.xnotes.canvas.CanvasView
@@ -19,8 +53,11 @@ import com.xnotes.canvas.Fit
 import com.xnotes.canvas.FlowTextController
 import com.xnotes.canvas.InitialView
 import com.xnotes.canvas.InteractionController
+import com.xnotes.canvas.ItemClipboard
 import com.xnotes.canvas.StylusButtonLatch
 import com.xnotes.canvas.TextBar
+import com.xnotes.canvas.ViewOverrides
+import com.xnotes.canvas.ViewSettings
 import com.xnotes.core.fill.ColorDrop
 import com.xnotes.core.fill.DropAction
 import com.xnotes.core.fill.FillGrid
@@ -41,7 +78,14 @@ import com.xnotes.core.history.RemoveMarkup
 import com.xnotes.core.history.ReplaceMarkup
 import com.xnotes.core.history.ReshapePages
 import com.xnotes.core.history.RestyleItems
+import com.xnotes.core.infinite.CanvasBackground
+import com.xnotes.core.infinite.InfiniteDocument
+import com.xnotes.core.model.AudioData
+import com.xnotes.core.model.AudioItem
+import com.xnotes.core.model.AudioLook
 import com.xnotes.core.model.Bookmark
+import com.xnotes.core.model.BoxDefaults
+import com.xnotes.core.model.BoxStyle
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.CoverChange
 import com.xnotes.core.model.Document
@@ -52,10 +96,10 @@ import com.xnotes.core.model.MarkupType
 import com.xnotes.core.model.NoteCover
 import com.xnotes.core.model.Orientation
 import com.xnotes.core.model.Page
+import com.xnotes.core.model.PageCargo
 import com.xnotes.core.model.PageDress
 import com.xnotes.core.model.PageLayers
 import com.xnotes.core.model.PageMargins
-import com.xnotes.core.model.PagePattern
 import com.xnotes.core.model.PageShape
 import com.xnotes.core.model.PageSize
 import com.xnotes.core.model.PageSizeChoice
@@ -63,10 +107,10 @@ import com.xnotes.core.model.PageStyle
 import com.xnotes.core.model.PageTemplates
 import com.xnotes.core.model.PageTurn
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.model.TapePattern
 import com.xnotes.core.model.TemplateMemory
 import com.xnotes.core.model.TextItem
 import com.xnotes.core.model.TextMarkup
-import com.xnotes.core.model.TextStyle
 import com.xnotes.core.model.deepCopy
 import com.xnotes.core.model.displayRects
 import com.xnotes.core.model.forExport
@@ -78,6 +122,8 @@ import com.xnotes.core.model.snapshot
 import com.xnotes.core.model.sourceHeight
 import com.xnotes.core.model.sourcePoint
 import com.xnotes.core.model.sourceWidth
+import com.xnotes.core.model.withTemplate
+import com.xnotes.core.note.NoteLook
 import com.xnotes.core.pal.FontFace
 import com.xnotes.core.pal.Renderer
 import com.xnotes.core.pal.TextMeasurer
@@ -90,9 +136,16 @@ import com.xnotes.core.search.SearchSession
 import com.xnotes.core.search.SearchText
 import com.xnotes.core.search.TypedText
 import com.xnotes.core.search.TypedTexts
+import com.xnotes.core.shapes.ShapeKind
+import com.xnotes.core.shapes.ShapePresets
+import com.xnotes.core.tabs.TabBudget
+import com.xnotes.core.template.Template
+import com.xnotes.core.template.TemplateKind
+import com.xnotes.core.text.CalloutKind
 import com.xnotes.core.text.CellIndex
 import com.xnotes.core.text.CharStyle
 import com.xnotes.core.text.DeadKeyLatch
+import com.xnotes.core.text.EmojiShortcodes
 import com.xnotes.core.text.FlowDefaults
 import com.xnotes.core.text.FlowEditor
 import com.xnotes.core.text.FlowFrame
@@ -111,6 +164,7 @@ import com.xnotes.core.text.Paragraph
 import com.xnotes.core.text.SlashCommands
 import com.xnotes.core.text.TableDefaults
 import com.xnotes.core.text.TableEditor
+import com.xnotes.core.text.TableFrag
 import com.xnotes.core.text.TableSnapshot
 import com.xnotes.core.text.TableStyle
 import com.xnotes.core.text.withTableSeparators
@@ -118,11 +172,14 @@ import com.xnotes.core.text.wordBoundary
 import com.xnotes.core.tools.InkPalette
 import com.xnotes.core.tools.ShapeConfig
 import com.xnotes.core.tools.Tool
+import com.xnotes.core.tools.ToolConfig
 import com.xnotes.core.tools.ToolDefaults
 import com.xnotes.core.tools.ToolbarLayout
+import com.xnotes.core.tray.Run
 import com.xnotes.core.util.DocumentKind
 import com.xnotes.core.util.FileStamp
 import com.xnotes.core.util.NameTemplate
+import com.xnotes.core.util.PlannerContents
 import com.xnotes.core.util.layDown
 import com.xnotes.core.util.settle
 import com.xnotes.format.DocumentCodec
@@ -131,35 +188,68 @@ import com.xnotes.format.SvgColors
 import com.xnotes.format.XNoteFormatException
 import com.xnotes.format.XnotesPdf
 import com.xnotes.platform.AndroidImageCodec
+import com.xnotes.platform.AndroidRasterSurface
+import com.xnotes.platform.AndroidRenderer
 import com.xnotes.platform.AndroidSurfaceFactory
 import com.xnotes.platform.AndroidTextMeasurer
+import com.xnotes.platform.AudioFiles
+import com.xnotes.platform.DeskPictures
+import com.xnotes.platform.DocMetaStore
+import com.xnotes.platform.FontCatalog
+import com.xnotes.platform.ImageDecoder
+import com.xnotes.platform.JsonStore
+import com.xnotes.platform.PdfOpenError
+import com.xnotes.platform.PdfOutlineEntry
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.platform.picture
+import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.CornerStyle
+import com.xnotes.settings.ExplorerLayout
 import com.xnotes.settings.ExplorerView
 import com.xnotes.settings.LiveSettings
 import com.xnotes.settings.MaterialColourMode
+import com.xnotes.settings.PinnedFolder
 import com.xnotes.settings.Preferences
 import com.xnotes.settings.Settings
 import com.xnotes.settings.SettingsRepository
 import com.xnotes.settings.SwatchRole
 import com.xnotes.settings.ToolbarLook
+import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.glass.glass
 import com.xnotes.ui.theme.MaterialColors
 import com.xnotes.ui.theme.Palette
 import com.xnotes.ui.theme.audioLook
 import com.xnotes.ui.theme.deskGround
 import com.xnotes.ui.theme.dynamicMaterialColors
+import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.rule
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.lang.ref.WeakReference
+import java.time.Instant
+import java.util.concurrent.Executors
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * The app-side glue between the imperative canvas (CanvasView + CanvasState +
@@ -177,6 +267,9 @@ data class ContextMenuTarget(
     val content: com.xnotes.core.geometry.Pt,
     val locked: com.xnotes.core.model.CanvasItem? = null,
 )
+
+/** How many covers lean out of a folder in the library. */
+private const val FOLDER_PEEK = 3
 
 /**
  * One entry (folder or .xnote file) in the in-app explorer. [documentUri] is a SAF document URI.
@@ -8068,30 +8161,61 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         return runCatching { appContext.contentResolver.openInputStream(u)?.use { viaStream(it) } }.getOrNull()
     }
 
-    private val folderCounts = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Int>>()
+    private val folderPeeks = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Pair<List<BrowseEntry>, Int>>>()
 
     /** How many notes, canvases and folders [folder] holds, as the explorer would list them. IO, cached by the folder's mtime. */
-    fun folderItemCount(treeUri: String, folder: BrowseEntry): Int {
-        folderCounts[folder.documentUri]?.takeIf { it.first == folder.modified && folder.modified > 0 }?.let { return it.second }
-        val tree = android.net.Uri.parse(treeUri)
-        val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, browseDocId(folder.documentUri))
+    fun folderItemCount(folder: BrowseEntry): Int = folderPeek(folder).second
+
+    /** Efnotes: the last changed files in [folder], the newest first, and how many items it holds in all. IO, cached by the folder's mtime. */
+    fun folderPeek(folder: BrowseEntry): Pair<List<BrowseEntry>, Int> {
+        folderPeeks[folder.documentUri]?.takeIf { it.first == folder.modified && folder.modified > 0 }?.let { return it.second }
+        val tree = android.net.Uri.parse(folder.documentUri)
+        val docId = browseDocId(folder.documentUri)
+        val files = ArrayList<BrowseEntry>()
         var n = 0
         runCatching {
             appContext.contentResolver.query(
-                childrenUri,
-                arrayOf(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE),
+                android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId),
+                arrayOf(
+                    android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                ),
                 null, null, null,
             )?.use { c ->
                 while (c.moveToNext()) {
                     val name = c.getString(0) ?: continue
                     val isDir = c.getString(1) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
-                    if (if (isDir) !name.startsWith(".") else DocumentKind.isDocument(name)) n++
+                    if (if (isDir) name.startsWith(".") else !DocumentKind.isDocument(name)) continue
+                    n++
+                    val id = c.getString(2).takeIf { !isDir } ?: continue
+                    files += BrowseEntry(name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id).toString(), false, 0L, if (c.isNull(3)) 0L else c.getLong(3), parentDocId = docId)
                 }
             }
         }
-        folderCounts[folder.documentUri] = folder.modified to n
-        return n
+        val peek = files.sortedByDescending { it.modified }.take(FOLDER_PEEK) to n
+        folderPeeks[folder.documentUri] = folder.modified to peek
+        return peek
     }
+
+    /** How each of [pins] stands in the left menu, as far as it is known. */
+    fun knownLooks(pins: List<PinnedFolder>): Map<String, PinLook> = pins.mapNotNull { p ->
+        val e = browseCache.values.firstNotNullOfOrNull { l -> l.firstOrNull { it.documentUri == p.uri } } ?: return@mapNotNull null
+        p.uri to PinLook(e.color, folderPeeks[p.uri]?.second?.second ?: 0)
+    }.toMap()
+
+    /** [knownLooks], with what is not known read: each folder's colour off the one it is in, and how many it holds. IO. */
+    fun folderLooks(treeUri: String, pins: List<PinnedFolder>): Map<String, PinLook> = pins.mapNotNull { p ->
+        fun listed(l: List<BrowseEntry>) = l.firstOrNull { it.documentUri == p.uri }
+        val e = browseCache.values.firstNotNullOfOrNull { listed(it) } ?: folderChain(treeUri, p.uri)?.let { chain ->
+            listed(browseChildren(treeUri, chain.getOrNull(chain.size - 2)?.first ?: browseRootDocId(treeUri)))
+        } ?: return@mapNotNull null
+        p.uri to PinLook(e.color, folderItemCount(e))
+    }.toMap()
+
+    /** The covers that lean out of [folder] as far as memory has them, to draw it with from the start. */
+    fun peekCovers(folder: BrowseEntry): List<ImageBitmap> = folderPeeks[folder.documentUri]?.second?.first?.mapNotNull { lastCover(it.documentUri) }.orEmpty()
 
     /** Last-listed children for a folder, to seed the explorer instantly before the refresh. */
     fun cachedChildren(treeUri: String, parentDocId: String): List<BrowseEntry>? = browseCache["$treeUri|$parentDocId"]

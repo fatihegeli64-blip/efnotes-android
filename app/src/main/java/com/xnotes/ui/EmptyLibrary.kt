@@ -1,8 +1,6 @@
 package com.xnotes.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,10 +8,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,17 +16,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +39,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -50,7 +49,14 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.rule
+import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import java.time.LocalDate
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 
 /** A place in the library with nothing in it yet. */
 internal enum class EmptyPlace { LIBRARY, FOLDER, FAVOURITES, FOLDERS }
@@ -58,110 +64,71 @@ internal enum class EmptyPlace { LIBRARY, FOLDER, FAVOURITES, FOLDERS }
 /** What can be started from an empty place. */
 internal class Starts(
     val quick: () -> Unit, val planner: () -> Unit, val diary: () -> Unit, val note: () -> Unit,
-    val importPdf: () -> Unit, val canvas: () -> Unit, val folder: () -> Unit,
+    val importPdf: () -> Unit, val folder: () -> Unit,
 )
 
 private val GREEN = Color(0xFF3E8E5A)
-private val BLUE = Color(0xFF3D6FB6)
-private val AMBER = Color(0xFFD9893A)
-private val GOLD = Color(0xFFF2B705)
 private val PAPER = Color(0xFFFBF7EC)
 private val PAPER_LINE = Color(0xBFCFC6B4)
 
-/** An empty [place]: a picture of what belongs there and the ways to begin. */
 @Composable
-internal fun EmptyLibrary(place: EmptyPlace, starts: Starts) = CompositionLocalProvider(LocalOnGreySheet provides true) {
-    val accent = LocalPalette.current.accent.toComposeColor()
+internal fun EmptyLibrary(place: EmptyPlace, starts: Starts) = when (place) {
+    EmptyPlace.LIBRARY -> StartPage(stringResource(R.string.welcome), stringResource(R.string.welcome_note), fan = true) { starts(starts) }
+    EmptyPlace.FOLDER -> StartPage(stringResource(R.string.folder_empty), null, fan = false) { starts(starts) }
+    EmptyPlace.FAVOURITES -> EmptyPane(stringResource(R.string.favourites_empty), XnotesIcons.star, stringResource(R.string.favourites_how))
+    EmptyPlace.FOLDERS -> EmptyPane(stringResource(R.string.folders_empty), XnotesIcons.folder) {
+        Capsule(stringResource(R.string.make_folder), Modifier.padding(top = 20.dp), CapsuleKind.AHEAD, onClick = starts.folder)
+    }
+}
+
+/** The library before it has a folder to keep its notebooks in: the two ways to one. */
+@Composable
+internal fun NoLibrary(onPick: () -> Unit, onInternal: () -> Unit) = StartPage(stringResource(R.string.welcome), stringResource(R.string.choose_folder_hint), fan = true) {
+    StartRow(XnotesIcons.folder, stringResource(R.string.choose_folder), first = true, onClick = onPick)
+    StartRow(XnotesIcons.database, stringResource(R.string.use_app_storage), onClick = onInternal)
+}
+
+/** An empty place to begin from: its picture, its [title] and what it says, then a card of what can be made. */
+@Composable
+private fun StartPage(title: String, note: String?, fan: Boolean, rows: @Composable ColumnScope.() -> Unit) = CompositionLocalProvider(LocalOnGreySheet provides true) {
+    val palette = LocalPalette.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // On its side a tablet has room for the picture and the card only with the picture smaller.
         val low = maxHeight < 760.dp
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            when (place) {
-                EmptyPlace.LIBRARY -> {
-                    CoverFan(if (low) 76.dp else 132.dp, accent)
-                    Heading(stringResource(R.string.welcome), if (low) 14.dp else 30.dp, 29f)
-                    PanelText(stringResource(R.string.welcome_note), Modifier.padding(top = 6.dp), size = 15.5f, color = LocalPalette.current.textDim.toComposeColor())
-                    StartCard(starts, if (low) 16.dp else 26.dp, if (low) 58.dp else 70.dp)
-                }
-                EmptyPlace.FOLDER -> {
-                    OpenFolder(if (low) 96.dp else 150.dp)
-                    Heading(stringResource(R.string.folder_empty), if (low) 14.dp else 24.dp, 23f)
-                    StartCard(starts, if (low) 16.dp else 22.dp, if (low) 58.dp else 70.dp)
-                }
-                EmptyPlace.FAVOURITES -> {
-                    Box {
-                        Cover(128.dp, 182.dp, accent)
-                        Box(
-                            Modifier.align(Alignment.TopEnd).offset(17.dp, (-15).dp).size(50.dp).paintedShade(4.dp, CircleShape).clip(CircleShape).background(cardFill()),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(XnotesIcons.starFilled, null, tint = GOLD, modifier = Modifier.size(30.dp)) }
-                    }
-                    Heading(stringResource(R.string.favourites_empty), 28.dp, 23f)
-                    PanelText(stringResource(R.string.favourites_how), Modifier.padding(top = 8.dp).widthIn(max = 420.dp), size = 15.5f, color = LocalPalette.current.textDim.toComposeColor(), align = TextAlign.Center, maxLines = 3)
-                }
-                EmptyPlace.FOLDERS -> {
-                    OpenFolder(170.dp)
-                    Heading(stringResource(R.string.folders_empty), 26.dp, 23f)
-                    Spacer(Modifier.height(20.dp))
-                    StartPill(XnotesIcons.newFolder, stringResource(R.string.new_folder_menu), filled = true, onClick = starts.folder)
-                }
-            }
+            if (fan) CoverFan(if (low) 72.dp else 118.dp, palette.accent.toComposeColor())
+            else Icon(XnotesIcons.folder, null, tint = palette.textFaint.toComposeColor(), modifier = Modifier.size(64.dp))
+            PanelText(title, Modifier.padding(top = if (low) 12.dp else 24.dp), size = if (fan) 28f else 22f, weight = FontWeight.Bold, align = TextAlign.Center)
+            if (note != null) PanelText(note, Modifier.padding(top = 6.dp).widthIn(max = 439.dp), color = palette.textDim.toComposeColor(), align = TextAlign.Center, maxLines = 5)
+            PanelCard(Modifier.padding(top = if (low) 18.dp else 30.dp).widthIn(max = 439.dp), padding = NO_ROOM, content = rows)
         }
     }
 }
 
+/** What a book begins as, a line each, and a PDF. */
 @Composable
-private fun Heading(text: String, gap: Dp, size: Float) {
-    PanelText(text, Modifier.padding(top = gap), size = size, weight = FontWeight.Bold)
-}
-
-/** The four things a book begins as, a line each, and under them the PDF and the canvas. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColumnScope.StartCard(starts: Starts, gap: Dp, line: Dp) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(24.dp)
-    Spacer(Modifier.height(gap))
-    Column(Modifier.widthIn(max = 470.dp).fillMaxWidth().paintedShade(3.dp, shape).clip(shape).background(cardFill()).padding(vertical = 6.dp)) {
-        @Composable
-        fun start(icon: ImageVector, tint: Color, label: String, first: Boolean = false, onClick: () -> Unit) {
-            if (!first) Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(palette.border.toComposeColor().copy(alpha = 0.55f)))
-            Row(Modifier.fillMaxWidth().height(line).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)).background(lerp(cardFill(), tint, 0.17f)), contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = if (palette.isDark) lerp(tint, Color.White, 0.3f) else lerp(tint, Color.Black, 0.12f), modifier = Modifier.size(23.dp))
-                }
-                PanelText(label, Modifier.padding(start = 16.dp).weight(1f), size = 17f, weight = FontWeight.SemiBold)
-                Icon(XnotesIcons.next, null, tint = palette.textDim.toComposeColor(), modifier = Modifier.size(18.dp))
-            }
-        }
-        start(XnotesIcons.quickPen, GREEN, stringResource(R.string.quick_note), first = true, onClick = starts.quick)
-        start(XnotesIcons.calendar, palette.accent.toComposeColor(), stringResource(R.string.planner_new), onClick = starts.planner)
-        start(XnotesIcons.bookOpen, BLUE, stringResource(R.string.diary_new), onClick = starts.diary)
-        start(XnotesIcons.notebook, AMBER, stringResource(R.string.new_note_menu), onClick = starts.note)
-    }
-    Spacer(Modifier.height(20.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StartPill(XnotesIcons.importDoc, stringResource(R.string.import_pdf), onClick = starts.importPdf)
-        StartPill(XnotesIcons.canvas, stringResource(R.string.new_canvas_menu), onClick = starts.canvas)
-    }
+private fun ColumnScope.starts(starts: Starts) {
+    StartRow(XnotesIcons.quickPen, stringResource(R.string.quick_note), first = true, onClick = starts.quick)
+    StartRow(XnotesIcons.notebook, stringResource(R.string.make_notebook_plain), onClick = starts.note)
+    StartRow(XnotesIcons.calendar, stringResource(R.string.planner_new), onClick = starts.planner)
+    StartRow(XnotesIcons.bookOpen, stringResource(R.string.diary_new), onClick = starts.diary)
+    StartRow(XnotesIcons.importDoc, stringResource(R.string.import_pdf), onClick = starts.importPdf)
 }
 
 @Composable
-private fun StartPill(icon: ImageVector, label: String, filled: Boolean = false, onClick: () -> Unit) {
+private fun StartRow(icon: ImageVector, label: String, first: Boolean = false, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val accent = palette.accent.toComposeColor()
+    if (!first) Box(Modifier.padding(horizontal = ROW_IN).fillMaxWidth().height(1.dp).background(palette.rule.toComposeColor()))
     Row(
-        Modifier.height(44.dp).clip(CircleShape).background(if (filled) accent else cardFill())
-            .then(if (filled) Modifier else Modifier.border(1.dp, palette.border.toComposeColor(), CircleShape))
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().heightIn(min = ROW_MIN).clickable(role = Role.Button, onClick = onClick).padding(horizontal = ROW_IN),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        val ink = if (filled) palette.onAccent.toComposeColor() else accent
-        Icon(icon, null, tint = ink, modifier = Modifier.size(19.dp))
-        PanelText(label, Modifier.padding(start = 9.dp), size = 14.5f, color = if (filled) ink else palette.text.toComposeColor(), weight = FontWeight.Medium)
+        Icon(icon, null, tint = palette.text.toComposeColor(), modifier = Modifier.size(23.dp))
+        PanelText(label, Modifier.weight(1f))
+        RowArrow()
     }
 }
 
@@ -170,9 +137,9 @@ private fun StartPill(icon: ImageVector, label: String, filled: Boolean = false,
 private fun CoverFan(w: Dp, accent: Color) {
     val h = w * 1.42f
     Box(Modifier.size(w * 2.75f, h * 1.2f)) {
-        Cover(w, h, GREEN, Modifier.align(Alignment.CenterStart).offset(w * 0.10f, h * 0.06f).graphicsLayer { rotationZ = -10f }) { YearMark(w) }
+        Cover(w, h, GREEN, Modifier.align(Alignment.CenterStart).offset(w * 0.10f, h * 0.06f).graphicsLayer { rotationZ = -9f }) { YearMark(w) }
         Box(
-            Modifier.align(Alignment.CenterEnd).offset(-w * 0.10f, h * 0.06f).graphicsLayer { rotationZ = 10f }.size(w, h)
+            Modifier.align(Alignment.CenterEnd).offset(-w * 0.10f, h * 0.06f).graphicsLayer { rotationZ = 9f }.size(w, h)
                 .paintedShade(4.dp, SHEET).clip(SHEET).background(PAPER).drawWithCache {
                     val cell = size.width / 11
                     val line = 1.dp.toPx()
@@ -221,7 +188,3 @@ private fun BoxScope.YearMark(w: Dp) {
     )
 }
 
-@Composable
-private fun OpenFolder(w: Dp) {
-    Canvas(Modifier.size(w, w * 0.92f)) { folder(BLUE, w.toPx() * 0.05f) }
-}

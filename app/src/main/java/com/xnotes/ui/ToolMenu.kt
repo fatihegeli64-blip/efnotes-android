@@ -39,11 +39,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.window.PopupProperties
@@ -52,10 +59,15 @@ import com.xnotes.core.model.Rgba
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.fill
+import com.xnotes.ui.theme.picture
 import com.xnotes.ui.theme.rule
 import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.map
 
 /*
  * The pieces of a tool's menu, the one a second tap on an armed tool opens: a popover of white plates on a
@@ -212,6 +224,27 @@ internal fun CardRow(
             if (note != null) PanelText(note, size = 13f, color = palette.textDim.toComposeColor(), maxLines = 2)
         }
         if (value != null) PanelText(value, Modifier.widthIn(max = 150.dp).padding(start = 8.dp, end = 6.dp), color = palette.textDim.toComposeColor())
+        if (more) RowArrow()
+    }
+}
+
+/**
+ * A choice as a row of a plain menu: ticked while [on], the words of every row in line whether ticked or not. [note]
+ * under it says what is set there, [more] marks one that opens further rows, and [end] is a mark at its end, called [endLabel].
+ */
+@Composable
+internal fun PickRow(label: String, on: Boolean = false, note: String? = null, more: Boolean = false, end: ImageVector? = null, endLabel: String? = null, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MENU_ROW).semantics { if (!more) selected = on }.clickable(role = Role.Button, onClick = onClick).padding(horizontal = MENU_IN, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChosenTick(on)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            PanelText(label)
+            if (note != null) PanelText(note, size = 13f, color = palette.textDim.toComposeColor())
+        }
+        if (end != null) Icon(end, endLabel, tint = palette.text.toComposeColor(), modifier = Modifier.size(18.dp))
         if (more) RowArrow()
     }
 }

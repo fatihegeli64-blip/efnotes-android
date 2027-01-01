@@ -226,6 +226,7 @@ object XnotesIcons {
     val minus = icon("M5 12h14")
     // The flow bar's font-face button (Lucide "type").
     val fontFace = icon("M12 4v16", "M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2", "M9 20h6")
+    val trashFilled = solid("M3 6h18", "M5 6v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2")
     val trash = icon("M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2")
     val close = icon("M18 6 6 18", "M6 6l12 12")
     val bookmark = icon("M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z")
@@ -310,7 +311,9 @@ object XnotesIcons {
     val swapSides = icon("M7 7h13", "M16 3l4 4-4 4", "M17 17H4", "M8 13l-4 4 4 4")
 
     // Backstage (File area) commands.
-    val folder = icon("M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z")
+    private const val FOLDER = "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"
+    val folder = icon(FOLDER)
+    val folderFilled = solid(FOLDER)
     val save = icon("M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z", "M17 21v-8H7v8", "M7 3v5h8")
     val database = icon(ellipse(12.0, 5.0, 9.0, 3.0), "M3 5V19A9 3 0 0 0 21 19V5", "M3 12A9 3 0 0 0 21 12")
     val importDoc = icon("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3")
@@ -326,6 +329,7 @@ object XnotesIcons {
     )
     val view = icon("M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z", circle(12.0, 12.0, 3.0))
     val home = icon("M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", "M9 22V12h6v10")
+    val homeFilled = solid("M3 9l9-7 9 7v11a2 2 0 0 1-2 2h-3.5v-7.5a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1V22H5a2 2 0 0 1-2-2Z")
     val share = icon("M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "M16 6l-4-4-4 4", "M12 2v13")
     val check = icon("M20 6 9 17l-5-5")
     /** A page with an arrow leaving it: pages taken out into a note of their own. */
@@ -352,6 +356,7 @@ object XnotesIcons {
         circle(15.0, 5.0, 1.0), circle(15.0, 12.0, 1.0), circle(15.0, 19.0, 1.0),
     )
     /** Two ticks: select every one. */
+    val circleCheck = icon(circle(12.0, 12.0, 9.5), "M8 12.3l2.8 2.8 5.2-5.6")
     val selectAll = icon("M18 6 7 17l-5-5", "M22 10l-7.5 7.5L13 16")
     val arrowUp = icon("M12 19V5", "M5 12l7-7 7 7")
     val arrowDown = icon("M12 5v14", "M19 12l-7 7-7-7")
@@ -421,6 +426,7 @@ object XnotesIcons {
     // The Sync page's set: where a note lives, which way it moves, and what sync did.
     val synced = icon(roundRect(2.5, 8.0, 8.5, 12.5, 1.6), "M5.5 17.8h2.5", "M13.2 15.5h5.3a3.3 3.3 0 0 0 .5-6.55 4.6 4.6 0 0 0-8.6-.9")
     val cloud = icon("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z")
+    val cloudFilled = solid("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z")
     val push = exportDoc
     val pull = importDoc
     val conflict = icon(circle(6.5, 5.5, 2.0), circle(17.5, 5.5, 2.0), circle(12.0, 18.5, 2.0), "M6.5 7.5v1.5a3 3 0 0 0 3 3h5a3 3 0 0 0 3-3V7.5", "M12 12v4.5")

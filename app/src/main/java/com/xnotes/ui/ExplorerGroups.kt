@@ -24,6 +24,8 @@ internal interface ExplorerWords {
     fun month(m: Month): String
     fun shortMonth(m: Month): String
     fun shortWeekday(d: DayOfWeek): String
+    /** The day's whole name. */
+    fun weekday(d: DayOfWeek): String = d.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.getDefault()).replaceFirstChar { it.titlecase() }
     val today: String
     val yesterday: String
     val earlierThisWeek: String
