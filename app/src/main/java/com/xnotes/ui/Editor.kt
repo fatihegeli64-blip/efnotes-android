@@ -9155,9 +9155,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     internal suspend fun openFront(): NoteFront {
         val doc = state.document
         val cover = NoteCover.of(doc)
-        val now = cover?.takeIf { needsPicture(it) }?.let { pageThumbnail(it, pageThumbPx) }
+        val art = withContext(Dispatchers.IO) { artOf(doc) }
+        val now = cover?.takeIf { art == null && needsPicture(it) }?.let { pageThumbnail(it, pageThumbPx) }
         val filter = pdfPageFilter()
-        return withContext(Dispatchers.IO) { frontOf(doc, now, filter) }
+        return withContext(Dispatchers.IO) { frontOf(doc, now, art, filter) }
     }
 
     /** What stands on the front of the note at [uri], read from its file; null when that cannot be read. */
@@ -9166,8 +9167,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         try {
             val vs = viewSettingsFor(uri)
             val filter = pdfPageFilterFor(vs)
-            val now = NoteCover.of(doc)?.takeIf { needsPicture(it) }?.let { runCatching { renderDocPage(doc, 0, pageThumbPx, filter) }.getOrNull()?.asImageBitmap() }
-            frontOf(doc, now, filter)
+            val art = artOf(doc)
+            val now = NoteCover.of(doc)?.takeIf { art == null && needsPicture(it) }?.let { runCatching { renderDocPage(doc, 0, pageThumbPx, filter) }.getOrNull()?.asImageBitmap() }
+            frontOf(doc, now, art, filter)
         } finally {
             doc.pdfFile?.delete()
             deleteImageTemps(doc)
@@ -9178,7 +9180,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun needsPicture(cover: Page): Boolean =
         cover.pdfPage != PageDress.OWN && (cover.pdfPage != null || cover.style.template?.let { TemplateLibrary.entry(it) } == null)
 
-    private fun frontOf(doc: Document, now: ImageBitmap?, filter: com.xnotes.canvas.PdfPageFilter): NoteFront {
+    /** What [doc]'s cover is made of, when it was made in the app. IO. */
+    private fun artOf(doc: Document): com.xnotes.core.model.CoverArt? {
+        val key = NoteCover.of(doc)?.takeIf { it.pdfPage == null }?.style?.template ?: return null
+        val pkg = doc.templatePackages[key] ?: TemplateLibrary.entry(key)?.file ?: return null
+        return com.xnotes.platform.CoverMaker.read(appContext, pkg)
+    }
+
+    private fun frontOf(doc: Document, now: ImageBitmap?, art: com.xnotes.core.model.CoverArt?, filter: com.xnotes.canvas.PdfPageFilter): NoteFront {
         val first = doc.pages.firstOrNull()
         val cover = NoteCover.of(doc)
         val (w, h) = first?.let { it.width to it.height } ?: PageSize.A4.pixels(Orientation.PORTRAIT, doc.dpi)
@@ -9188,7 +9197,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val alone = Document(mutableListOf(Page(w, h, pdfPage = PageDress.OWN)), doc.dpi, pdfFile = pdf)
             runCatching { renderDocPage(alone, 0, pageThumbPx, filter) }.getOrNull()?.asImageBitmap()
         }
-        return NoteFront(w * k to h * k, cover?.takeIf { it.pdfPage == null }?.style, now, madeWith, NoteCover.wearsOwn(doc), cover?.items?.isNotEmpty() == true)
+        return NoteFront(w * k to h * k, cover?.takeIf { it.pdfPage == null && art == null }?.style, now, art, madeWith, NoteCover.wearsOwn(doc), cover?.items?.isNotEmpty() == true)
     }
 
     /**

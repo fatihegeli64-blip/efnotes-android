@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -78,6 +79,7 @@ import com.xnotes.core.model.withTemplate
 import com.xnotes.core.template.ParamType
 import com.xnotes.core.template.Template
 import com.xnotes.core.template.TemplateKind
+import com.xnotes.platform.CoverMaker
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -87,8 +89,11 @@ import com.xnotes.ui.theme.picture
 import com.xnotes.ui.theme.toComposeColor
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The dialog's own window, made to behave like the activity's: the system bars hidden when the app
@@ -179,6 +184,15 @@ internal fun NewNoteScreen(
         var tag by remember { mutableStateOf<String?>(null) }
         // Only the first rows of the page templates show until all are asked for, so the settings after them are near.
         var allShown by remember { mutableStateOf(false) }
+        // A cover made here is drawn and put together before the notebook is.
+        var making by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        val context = LocalContext.current
+        val coverFailed = stringResource(R.string.err_change_cover)
+
+        // A cover may be made here instead of a ready-made one, the notebook's name on it.
+        val kit = rememberCoverKit(null)
+        if (kit.title != name.text) kit.title = name.text
 
         // A template the library gains while this is open was imported from here: select it.
         var handled by remember { mutableStateOf(editor.adoptedTemplate) }
@@ -190,6 +204,7 @@ internal fun NewNoteScreen(
             when {
                 e.template.kind == TemplateKind.COVER -> {
                     coverStyle = PageStyle(template = e.key)
+                    kit.kind = CoverWay.READY
                     coverOn = true
                     face = Face.COVER
                     aiOpen = false
@@ -214,7 +229,7 @@ internal fun NewNoteScreen(
         }
         val portrait = pageMm.first <= pageMm.second
         val sizeOk = !custom || (cw != null && ch != null)
-        val canCreate = !busy && sizeOk
+        val canCreate = !busy && !making && sizeOk
 
         val look = TemplateLook.of(style, null, palette.paper)
         // A cover draws in its own colours, on the pages' paper unless it has its own.
@@ -223,18 +238,28 @@ internal fun NewNoteScreen(
         val pageT = pages.firstOrNull { it.key == pageKey }?.template
         val coverKey = coverStyle.template
         val coverT = covers.firstOrNull { it.key == coverKey }?.template
-        val hasCover = coverOn && coverT != null
-        val canCustomize = face == Face.PAGES || hasCover
+        val made = kit.made?.takeIf { coverOn }
+        var sticking by remember { mutableStateOf(false) }
+        LaunchedEffect(kit.kind, face) { if (kit.kind == CoverWay.READY || face == Face.PAGES) sticking = false }
+        val hasCover = coverOn && (coverT != null || made != null)
+        val canCustomize = face == Face.PAGES || hasCover && made == null
         LaunchedEffect(canCustomize) { if (!canCustomize) customOpen = false }
         val faceTitle = when {
             face == Face.PAGES -> pageT?.let { templateName(it) } ?: stringResource(R.string.plain_paper)
-            hasCover -> templateName(coverT!!)
+            hasCover && coverT != null -> templateName(coverT)
             else -> stringResource(R.string.no_cover)
         }
 
         fun create() {
             if (!canCreate) return
-            onCreate(name.text, Editor.NewNoteSetup(pageMm.first, pageMm.second, style, coverStyle.takeIf { hasCover }, pageCount))
+            fun create(cover: PageStyle?) = onCreate(name.text, Editor.NewNoteSetup(pageMm.first, pageMm.second, style, cover, pageCount))
+            if (made == null) return create(coverStyle.takeIf { hasCover })
+            making = true
+            scope.launch {
+                val key = withContext(Dispatchers.Default) { runCatching { CoverMaker.make(context.applicationContext, made.copy(title = made.title.trim()), pageMm) }.getOrNull() }
+                making = false
+                if (key != null) create(PageStyle(template = key)) else editor.message = coverFailed
+            }
         }
 
         fun setOrientation(o: Orientation) {
@@ -363,9 +388,10 @@ internal fun NewNoteScreen(
                 HeroSheet(122.dp, 172.dp, aspect, stringResource(if (hasCover) R.string.cover else R.string.add_cover), face == Face.COVER, corner = 12.dp, onClick = {
                     face = Face.COVER
                     aiOpen = false
-                    if (!coverOn && coverT != null) coverOn = true
+                    if (!coverOn && (coverT != null || kit.kind != CoverWay.READY)) coverOn = true
                 }) { w, h ->
-                    if (hasCover) BookCover(w, h) { Thumb(coverT, coverKey!!, coverStyle.settings, coverPaper, w, h, keep = false) }
+                    if (made != null) BookCover(w, h) { MadeCover(made, w, h) }
+                    else if (hasCover) BookCover(w, h) { Thumb(coverT, coverKey!!, coverStyle.settings, coverPaper, w, h, keep = false) }
                     else NoCover(w, h)
                 }
                 HeroSheet(122.dp, 172.dp, aspect, stringResource(R.string.create_page), face == Face.PAGES, onClick = { face = Face.PAGES; aiOpen = false }) { w, h ->
@@ -375,7 +401,8 @@ internal fun NewNoteScreen(
             Spacer(Modifier.height(CARD_GAP))
             MenuCard(buildList<MenuGroup> {
                 add { NameField(name, initialName, error) { name = it } }
-                if (clothKey != null) add { CoverColours(dyed) { dye(it) } }
+                if (made != null) add { KitColours(kit, stringResource(R.string.create_cover_colour)) }
+                else if (clothKey != null) add { CoverColours(dyed) { dye(it) } }
             })
         }
 
@@ -436,6 +463,17 @@ internal fun NewNoteScreen(
         fun AiHeader() = Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(48.dp)) {
             BackMark { aiOpen = false }
             PanelText(stringResource(R.string.tab_generate_ai), Modifier.align(Alignment.Center).padding(horizontal = 52.dp), weight = FontWeight.SemiBold)
+        }
+
+        // Ready-made, or made here; either puts the cover on.
+        @Composable
+        fun Kinds() = Column {
+            Spacer(Modifier.height(CARD_GAP))
+            CoverKinds(kit) { kind ->
+                kit.lend(dyed)
+                kit.kind = kind
+                if (kind != CoverWay.READY || coverT != null) coverOn = true
+            }
         }
 
         // The templates to pick from: none, the app's own in the order they are used most, then the imported.
@@ -501,7 +539,7 @@ internal fun NewNoteScreen(
             onClose = close,
             action = {
                 // While the note is written the button spins; create() ignores another tap.
-                BarButton(stringResource(R.string.create), enabled = sizeOk, busy = busy) { create() }
+                BarButton(stringResource(R.string.create), enabled = sizeOk, busy = busy || making) { create() }
             },
             picture = if (face == Face.PAGES) 88.dp else 100.dp,
             list = list,
@@ -521,6 +559,7 @@ internal fun NewNoteScreen(
                 // Customize shows each change on the first card, so that comes back into view for it.
                 LaunchedEffect(customOpen) { if (customOpen && !layout.split) list.scrollToItem(0) }
                 if (customOpen) CreateCustomize(layout, { customOpen = false }) { CustomizeContent() }
+                if (sticking && made != null) KitStickers(kit, editor, layout) { sticking = false }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             },
             hero = { Hero() },
@@ -543,7 +582,11 @@ internal fun NewNoteScreen(
             if (aiOpen) {
                 item("ai-head") { AiHeader() }
                 item("ai") { AiTemplateTab(wide = layout.split || layout.roomy, onImport = onImportTemplate, modifier = Modifier.padding(top = 12.dp)) }
+            } else if (face == Face.COVER && made != null) {
+                item("kinds") { Kinds() }
+                coverKit(kit, editor, layout, (pageMm.first / pageMm.second).toFloat()) { sticking = true }
             } else {
+                if (face == Face.COVER) item("kinds") { Kinds() }
                 item("tools") { Tools() }
                 val first = groups[0].tiles
                 val few = layout.columns * 2

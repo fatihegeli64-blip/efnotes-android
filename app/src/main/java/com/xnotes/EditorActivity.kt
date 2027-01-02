@@ -1271,10 +1271,6 @@ private fun EditorScreen(
                     }
                 },
                 onImportTemplate = { importTemplateLauncher.launch(arrayOf("*/*")) },
-                onTemplateFromImage = { kind ->
-                    pendingTemplateKind = kind
-                    templateFromImageLauncher.launch(arrayOf("image/*"))
-                },
                 onSharePages = { pane, pages, asPdf -> sharePages(pane, pages, asPdf) },
                 onSavePagesAsPdf = { pane, pages -> savePagesAsPdf(pane, pages) },
                 onSavePagesAsImages = { pane, pages -> savePagesAsImages(pane, pages) },
@@ -1565,7 +1561,6 @@ private class PaneActions(
     /** Open a stored note in [Editor]'s pane, as a tap on it in the explorer would. */
     val onOpenFile: (Editor, String) -> Unit,
     val onImportTemplate: () -> Unit,
-    val onTemplateFromImage: (com.xnotes.core.template.TemplateKind) -> Unit,
     val onSharePages: (Editor, List<Int>, Boolean) -> Unit,
     val onSavePagesAsPdf: (Editor, List<Int>) -> Unit,
     val onSavePagesAsImages: (Editor, List<Int>) -> Unit,
@@ -1906,7 +1901,6 @@ private fun EditorPane(
                             onSavePagesAsImages = { pages -> actions.onSavePagesAsImages(editor, pages) },
                             onInsertPdf = { after -> actions.onInsertPdf(editor, after) },
                             onInsertPicturePages = { after -> actions.onInsertPicturePages(editor, after) },
-                            onTemplateFromImage = actions.onTemplateFromImage,
                             modifier = m,
                         )
                     }

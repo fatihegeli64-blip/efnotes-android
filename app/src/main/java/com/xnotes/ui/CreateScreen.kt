@@ -574,6 +574,13 @@ internal fun LazyListScope.tileCard(layout: CreateLayout, aspect: Float, groups:
     }
 }
 
+/** A card of a few [tiles] and no more, [columns] to a row, all laid at once. */
+@Composable
+internal fun TileRows(tiles: List<PageTile>, columns: Int, picture: Dp, aspect: Float) = Column(Modifier.fillMaxWidth()) {
+    val rows = tiles.chunked(columns)
+    rows.forEachIndexed { r, row -> TileRow(row, columns, picture, aspect, null, first = r == 0, last = r == rows.lastIndex) }
+}
+
 /** Which row of [tileCard] the first tile that is on stands in, or null when none is. */
 internal fun tileRowOf(columns: Int, groups: List<TileGroup>): Int? {
     var before = 0

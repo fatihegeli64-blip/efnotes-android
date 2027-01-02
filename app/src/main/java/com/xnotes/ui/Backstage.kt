@@ -1774,7 +1774,6 @@ private fun ExplorerSection(
             name = entryLabel(e),
             picture = remember(e.documentUri) { editor.cachedPageThumb(e.documentUri, e.name, e.modified) ?: editor.lastCover(e.documentUri) },
             front = front,
-            onPhoto = { callsNow.value.templateFromImage(com.xnotes.core.template.TemplateKind.COVER) },
             onDone = { change -> editor.changeStoredCover(e.documentUri, e.name, change) },
             onClose = { covering = null },
         )

@@ -96,7 +96,6 @@ fun SidePanel(
     onInsertPdf: (after: Int) -> Unit = {},
     /** Efnotes: pictures picked become pages of their own after that page. */
     onInsertPicturePages: (after: Int) -> Unit = {},
-    onTemplateFromImage: (com.xnotes.core.template.TemplateKind) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
@@ -109,7 +108,6 @@ fun SidePanel(
             name = editor.title,
             picture = null,
             front = front,
-            onPhoto = { onTemplateFromImage(com.xnotes.core.template.TemplateKind.COVER) },
             onDone = { editor.changeCover(it); true },
             onClose = { pickingCover = false },
         )

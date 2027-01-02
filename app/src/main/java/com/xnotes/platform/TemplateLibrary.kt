@@ -95,6 +95,9 @@ object TemplateLibrary {
     private var bundled: List<Entry> = emptyList()
     @Volatile
     private var imported: Map<String, Entry> = emptyMap()
+    /** Efnotes: covers made for one note and never offered to another: here only until the note they are for has taken them. */
+    @Volatile
+    private var made: Map<String, Entry> = emptyMap()
     @Volatile
     private var handles: Map<String, String> = emptyMap()
     private val parsed = ConcurrentHashMap<String, Template>()
@@ -122,7 +125,7 @@ object TemplateLibrary {
     /** Every template to offer, built-ins first, then the bundled examples, then imports. */
     fun all(): List<Entry> = bundled + imported.values.sortedBy { it.template.name.lowercase() }
 
-    fun entry(key: String): Entry? = bundled.firstOrNull { it.key == key } ?: imported[key]
+    fun entry(key: String): Entry? = bundled.firstOrNull { it.key == key } ?: imported[key] ?: made[key]
         ?: FORMER_KEYS[key]?.let { id -> bundled.firstOrNull { it.template.id == id } }
 
     /** The key of a plain template that is not built in: a hash of its text. */
@@ -243,6 +246,12 @@ object TemplateLibrary {
             tmp.delete()
         }
     }
+
+    /** Efnotes: has the package in [file], which goes into the cache, at hand for [embed] without offering it to pick from. IO. */
+    fun keep(file: File): Entry = entryOf(file, Source.IMPORTED, move = true).also { e -> synchronized(lock) { made = made + (e.key to e) } }
+
+    /** Efnotes: picture [src] of the app's own template [id], out of its package. IO. */
+    fun bundledPicture(id: String, src: String): File? = bundled.firstOrNull { it.template.id == id }?.let { picture(null, it.key, src) }?.file
 
     fun remove(key: String) {
         synchronized(lock) {

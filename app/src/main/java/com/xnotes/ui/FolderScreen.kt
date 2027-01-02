@@ -219,7 +219,7 @@ private fun Front(dress: FolderDress, name: String, base: Color) {
 }
 
 /** Every sticker there is, [columns] to a row of one card; each row an item of its own, so only those in sight are read. */
-private fun LazyListScope.stickerCard(files: List<File>, columns: Int, chosen: String?, onPick: (File) -> Unit) {
+internal fun LazyListScope.stickerCard(files: List<File>, columns: Int, chosen: String?, onPick: (File) -> Unit) {
     if (files.isEmpty()) {
         item("sticker/none") { PanelCard { NoStickers(XnotesIcons.sticker, stringResource(R.string.no_stickers)) } }
         return
