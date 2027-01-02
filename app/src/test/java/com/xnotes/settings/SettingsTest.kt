@@ -767,6 +767,12 @@ class SettingsTest {
         assertTrue(Preferences().toJson().getBoolean("toolbar_floating"))
     }
 
+    @Test fun theLibrarysGroundComesBackAndIsOnlyWrittenWhenChosen() {
+        for (g in LibraryGround.entries) assertEquals(g, Preferences.fromJson(Preferences(libraryGround = g).toJson()).libraryGround)
+        assertFalse(Preferences().toJson().has("library_ground"))
+        assertEquals(LibraryGround.PLAIN, Preferences.fromJson(JSONObject().put("library_ground", "lava")).libraryGround)
+    }
+
     @Test fun theBarsLookRoundTripsAndDefaults() {
         for (skin in BarSkin.entries) for (pens in PenLook.entries) {
             val p = Preferences(toolbarLook = ToolbarLook(skin = skin, pens = pens))

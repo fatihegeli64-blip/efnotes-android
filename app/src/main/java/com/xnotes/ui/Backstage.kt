@@ -121,10 +121,8 @@ import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Pace
 import com.xnotes.ui.theme.Palette
 import com.xnotes.ui.theme.nested
-import com.xnotes.ui.theme.paler
 import com.xnotes.ui.theme.picture
 import com.xnotes.ui.theme.rememberComing
-import com.xnotes.ui.theme.shelfLayers
 import com.xnotes.ui.theme.toComposeColor
 import java.time.Instant
 import java.time.YearMonth
@@ -221,14 +219,6 @@ internal const val COMPACT_WIDTH_DP = 600
 
 /** The library's own room from the screen's sides. */
 private val PANE_GUTTER = 16.dp
-
-/**
- * Efnotes: the library's backdrop, the same soft wash as behind a note's pages, tinted by the theme
- * colour (plain in dark mode).
- */
-internal fun Modifier.efnotesDesk(palette: com.xnotes.ui.theme.Palette): Modifier =
-    // The library's desk is the pages' one, faded: the books stand out, not the wash behind them.
-    drawBehind { drawEfnotesDesk(palette.shelfLayers.paler(palette, if (palette.isDark) 0.4 else 0.6)) }
 
 /** Efnotes: the desk's washes over this whole area. */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEfnotesDesk(layers: List<com.xnotes.ui.theme.DeskLayer>) {
@@ -357,7 +347,8 @@ private fun BackstageContent(
     }
 
     // Efnotes: the menu stands over the library, from its button, on every screen.
-    MenuHost(Modifier.fillMaxSize().efnotesDesk(palette), mark = CircleShape) {
+    val ground = editor.preferences.libraryGround
+    MenuHost(Modifier.fillMaxSize().libraryGround(ground, palette), mark = CircleShape) {
         val trash = view == BackstageView.TRASH
         BackstageMain(
             if (trash) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize(), editor, { drawerOpen = true },
@@ -365,7 +356,7 @@ private fun BackstageContent(
         )
         // Trash is a page of its own in the library's place, which stays as it is under it.
         val bin = rememberComing(trash, Pace.PAGE, standing = true)
-        if (trash || bin.there) Box(Modifier.fillMaxSize().graphicsLayer { alpha = bin.seen }.efnotesDesk(palette).then(if (trash) Modifier.solid() else Modifier).keepsake(!trash)) {
+        if (trash || bin.there) Box(Modifier.fillMaxSize().graphicsLayer { alpha = bin.seen }.libraryGround(ground, palette).then(if (trash) Modifier.solid() else Modifier).keepsake(!trash)) {
             if (trash) CompositionLocalProvider(LocalOnDesk provides true) {
                 Box(Modifier.fillMaxSize().padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp)) {
                     TrashPane(editor, { drawerOpen = true }) { selectView(BackstageView.HOME) }

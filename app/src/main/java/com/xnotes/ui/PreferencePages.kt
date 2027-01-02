@@ -112,6 +112,7 @@ internal fun SubPage(s: PrefsState, sub: PrefSub, onBack: () -> Unit) {
         PrefSub.NOTE_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = false, onBack)
         PrefSub.CANVAS_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = true, onBack)
         PrefSub.PAPER -> PaperPage(s.editor, onBack)
+        PrefSub.LIBRARY_GROUND -> LibraryGroundPage(s, onBack)
         PrefSub.BAR_SKIN -> BarSkinPage(s, onBack)
         PrefSub.PEN_LOOK -> PenLookPage(s, onBack)
         PrefSub.INK_SET -> InkSetPage(s, onBack)
@@ -136,6 +137,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 materialContrast = d.materialContrast,
                 materialSurface = d.materialSurface,
                 deskStyle = d.deskStyle,
+                libraryGround = d.libraryGround,
                 cornerStyle = d.cornerStyle,
                 liquidGlass = d.liquidGlass,
                 glassIntensity = d.glassIntensity,
@@ -287,6 +289,7 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
             ),
             caption = desk,
         ),
+        PrefGroup(listOf(navItem(stringResource(R.string.pref_library_ground), stringResource(p.libraryGround.labelRes)) { s.open(PrefCategory.APPEARANCE, PrefSub.LIBRARY_GROUND) })),
         PrefGroup(
             buildList {
                 add(choiceItem(stringResource(R.string.look_mode), modes, p.uiAppearance, about = "OLED") { s.update(p.copy(uiAppearance = it)) })

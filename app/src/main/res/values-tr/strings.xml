@@ -1591,6 +1591,12 @@
     <string name="look_desk_leather">Deri</string>
     <string name="look_desk_night">Gece</string>
     <string name="pref_bar_skin">Çubuk Görünümü</string>
+    <string name="pref_library_ground">Kütüphane Zemini</string>
+    <string name="look_plain">Sade</string>
+    <string name="ground_paper">Kâğıt</string>
+    <string name="ground_water">Suluboya</string>
+    <string name="ground_photo">Fotoğrafın</string>
+    <string name="ground_photo_change">Başka Fotoğraf Seç</string>
     <string name="bar_skin_plain">Sade</string>
     <string name="pref_pen_look">Kalem Görünümü</string>
     <string name="pref_ink_set">Renk Takımı</string>
