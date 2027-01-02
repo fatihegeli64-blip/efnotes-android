@@ -7,20 +7,6 @@
    "sure": "2400",
    "ekran": "1200 1920 270",
    "ek": "-e x y"
-  },
-  {
-   "ad": "ek",
-   "is": "ek",
-   "sure": "5400",
-   "ekran": "1200 1920 270",
-   "ek": "-e x y"
-  },
-  {
-   "ad": "kis-resim",
-   "is": "kisisel",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum resim"
   }
  ]
 }

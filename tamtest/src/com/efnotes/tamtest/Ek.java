@@ -64,6 +64,8 @@ final class Ek extends Ortak {
         Rect m = durgunMagenta(3000);
         de("kenar-sticker-kondu", kondu && m != null && s.var("Kilitle"), "ekranda", String.valueOf(m));
         if (m == null) return;
+        // Sticker iki sayfanın arasına konur, öteki sayfaya taşan yanı görünmez: kenarı ekranda ölçülebilsin diye önce sayfanın ortasına.
+        s.kaydir(m.centerX(), m.centerY(), w * .25f, m.centerY(), 500); bekle(900);
         s.resim("kenar-secili");
         String[] ad = {"sag", "sol", "ust", "alt"};
         for (int tip : new int[]{Surucu.PARMAK, Surucu.KALEM}) for (int y = 0; y < 4; y++) for (int kac : new int[]{70, -35}) {
