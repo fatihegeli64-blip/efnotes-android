@@ -1,26 +1,11 @@
 {
-  "apk_calismasi": "53311562220",
-  "isler": [
-    {
-      "ad": "kis-cubuk",
-      "is": "kisisel",
-      "sure": "3600",
-      "ekran": "1200 1920 270",
-      "ek": "-e bolum cubuk"
-    },
-    {
-      "ad": "kis-yuz",
-      "is": "kisisel",
-      "sure": "3600",
-      "ekran": "1200 1920 270",
-      "ek": "-e bolum yuz"
-    },
-    {
-      "ad": "kis-resim",
-      "is": "kisisel",
-      "sure": "3600",
-      "ekran": "1200 1920 270",
-      "ek": "-e bolum resim"
-    }
-  ]
+ "apk_calismasi": "53312788942",
+ "isler": [
+  {"ad": "kis-yuz", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum yuz"},
+  {"ad": "kis-cubuk", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum cubuk"},
+  {"ad": "kis-resim", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum resim"},
+  {"ad": "raf-hiz", "is": "gecis", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum raf", "apk2": "53307276222", "ikili": "eski yeni eski yeni"},
+  {"ad": "tur-kutuphane", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kutuphane,pencereler,cop"},
+  {"ad": "raf", "is": "yeniraf", "sure": "5400", "ekran": "1200 1920 270", "ek": "-e x y"}
+ ]
 }

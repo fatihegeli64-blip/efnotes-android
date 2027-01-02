@@ -25,6 +25,7 @@ final class Gecis extends Ortak {
     void kos(String b) {
         v.kur();
         bolum(b, "olcum", this::olcum);
+        if (!b.equals("hepsi")) bolum(b, "raf", this::raf);
         bolum(b, "yutma", this::yutma);
         bolum(b, "yavas", this::yavas);
         bolum(b, "kapali", this::kapali);
@@ -89,6 +90,24 @@ final class Gecis extends Ortak {
         say("sayfalar-paneli", 5, () -> bas(syf), () -> bas(syf));
         say("not-penceresi-ayar", 4, () -> { Surucu.Dugum m = s.cubukta("Defter ayarları"); s.kareSifirla(); if (m != null) s.dokun(m.x(), m.y()); }, () -> s.geri());
         kitapligaDon();
+    }
+
+    /** Kütüphane parmakla kayarken kare başına iş: kapaklar ve gölgeleri hep yeniden çizilir. */
+    private void raf() {
+        kitapligaDon(); s.durul(3000); v.cek("raf-duz");
+        List<Double> ui = new ArrayList<>(), p95 = new ArrayList<>(), tum = new ArrayList<>(), en = new ArrayList<>();
+        int kare = 0, a33 = 0;
+        for (int i = -2; i < 16; i++) {
+            s.kareSifirla();
+            s.kaydir(w / 2f, h * .8f, w / 2f, h * .35f, 260); bekle(450);
+            if (i == 0) v.cek("raf-duz-alt");
+            s.kaydir(w / 2f, h * .35f, w / 2f, h * .8f, 260); bekle(450);
+            Surucu.Kare k = s.kareOku();
+            if (i < 0 || i == 0) continue;
+            kare += k.kare; a33 += k.yavas33; ui.add(k.uiOrt); p95.add(k.uiP95); tum.add(k.tumOrt); en.add(k.uiEn);
+        }
+        s.yaz(Surucu.j("tur", "raf-hizi", "kare", kare, "ui33", a33, "uiOrt", seri(ui), "uiP95", seri(p95), "uiEn", seri(en), "tumOrt", seri(tum)));
+        de("raf-kayar", kare > 60, "kare", kare);
     }
 
     private int oge(String ad) { bekle(2600); Defter d = Defter.oku(s, ad); return d.hata == null ? d.oge() : -1; }
