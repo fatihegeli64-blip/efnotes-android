@@ -74,20 +74,22 @@ internal fun IconPicker(current: AppIcon, onPick: (AppIcon) -> Unit, onDismiss: 
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.large
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.padding(24.dp)) {
-            val size = ((maxWidth - FRAME_PAD * 2 - GAP * 3) / 4 - CELL_PAD * 2).coerceIn(40.dp, 64.dp)
-            Column(
-                Modifier
-                    .clip(shape)
-                    .background(palette.menuBg.toComposeColor())
-                    .border(1.dp, palette.border.toComposeColor(), shape)
-                    .padding(FRAME_PAD)
-                    .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(GAP),
-            ) {
-                AppIcon.entries.chunked(4).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                        row.forEach { icon -> IconChoice(icon, icon == current, size) { onPick(icon) } }
+        Opened {
+            BoxWithConstraints(Modifier.padding(24.dp)) {
+                val size = ((maxWidth - FRAME_PAD * 2 - GAP * 3) / 4 - CELL_PAD * 2).coerceIn(40.dp, 64.dp)
+                Column(
+                    Modifier
+                        .clip(shape)
+                        .background(palette.menuBg.toComposeColor())
+                        .border(1.dp, palette.border.toComposeColor(), shape)
+                        .padding(FRAME_PAD)
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(GAP),
+                ) {
+                    AppIcon.entries.chunked(4).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                            row.forEach { icon -> IconChoice(icon, icon == current, size) { onPick(icon) } }
+                        }
                     }
                 }
             }

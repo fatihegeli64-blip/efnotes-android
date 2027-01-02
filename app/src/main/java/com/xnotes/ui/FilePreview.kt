@@ -162,7 +162,7 @@ internal fun FilePreviewDialog(b: ExplorerBody, e: BrowseEntry, where: String?, 
         val shape = MaterialTheme.shapes.extraLarge
         val palette = LocalPalette.current
         val kind = b.kind(e)
-        CompositionLocalProvider(LocalOnDesk provides true, LocalRoomy provides true) {
+        CompositionLocalProvider(LocalOnDesk provides true, LocalRoomy provides true, LocalDensity provides openedDensity()) {
             Column(Modifier.padding(24.dp).widthIn(max = 540.dp).heightIn(max = 940.dp).floats(shape).clip(shape).background(palette.ground.toComposeColor())) {
                 WindowBar("", start = { WindowClose(onDismiss) }) {
                     FloatPill {

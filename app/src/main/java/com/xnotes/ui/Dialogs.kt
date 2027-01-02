@@ -51,6 +51,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -173,7 +174,7 @@ internal fun PlateDialog(
         SmallWindowMotion()
         val shape = MaterialTheme.shapes.extraLarge
         OnOwnSheet {
-            CompositionLocalProvider(LocalOnGreySheet provides true, LocalRoomy provides true) {
+            CompositionLocalProvider(LocalOnGreySheet provides true, LocalRoomy provides true, LocalDensity provides openedDensity()) {
                 Column(Modifier.padding(24.dp).width(width).floats(shape).clip(shape).background(panelColors().sheet)) {
                     WindowBar(title, start = { WindowClose(onDismiss) }) { Capsule(ahead, kind = CapsuleKind.AHEAD, enabled = aheadEnabled, pad = 16.dp, onClick = onAhead) }
                     Column(
@@ -208,16 +209,18 @@ private fun OnOwnSheet(content: @Composable () -> Unit) = CompositionLocalProvid
 private fun DialogSheet(width: Dp, gap: Dp, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.extraLarge
     OnOwnSheet {
-        Column(
-            Modifier
-                .width(width)
-                .floats(shape)
-                .clip(shape)
-                .background(panelColors().sheet)
-                .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(gap),
-            content = content,
-        )
+        Opened {
+            Column(
+                Modifier
+                    .width(width)
+                    .floats(shape)
+                    .clip(shape)
+                    .background(panelColors().sheet)
+                    .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(gap),
+                content = content,
+            )
+        }
     }
 }
 

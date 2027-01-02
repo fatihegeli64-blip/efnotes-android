@@ -379,7 +379,7 @@ private fun BackstageContent(
                 Modifier.fillMaxSize().darkens(drawer)
                     .then(if (!drawerOpen) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null) { dismissDrawer() }),
             )
-            Box(Modifier.padding(SIDEBAR_IN).slidesIn(drawer, SIDEBAR_IN).keepsake(!drawerOpen)) { if (drawerOpen) LibrarySidebar(Modifier, nav, dismissDrawer) }
+            Box(Modifier.padding(SIDEBAR_IN).slidesIn(drawer, SIDEBAR_IN).keepsake(!drawerOpen)) { if (drawerOpen) Opened { LibrarySidebar(Modifier, nav, dismissDrawer) } }
         }
     }
 }

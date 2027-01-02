@@ -231,7 +231,7 @@ internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: ()
             Rect(held.grab.x - 55.dp.toPx(), held.grab.y - 77.dp.toPx(), held.grab.x + 55.dp.toPx(), held.grab.y + 77.dp.toPx())
         }
         if (cover != null) LiftedCover(b, held, over, cover)
-        if (menu) HoldMenu(b, held, window.width.toFloat(), window.height.toFloat(), onDismiss)
+        if (menu) Opened { HoldMenu(b, held, window.width.toFloat(), window.height.toFloat(), onDismiss) }
     }
 }
 
