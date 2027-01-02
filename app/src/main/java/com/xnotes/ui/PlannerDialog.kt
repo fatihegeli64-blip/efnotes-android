@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
+import com.xnotes.planner.PlannerDesign
 import com.xnotes.planner.PlannerPdf
 import com.xnotes.planner.PlannerPdf.Sample
 import com.xnotes.ui.theme.picture
@@ -105,7 +106,7 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                     }
                     val day = stringResource(R.string.create_day_page)
                     HeroSheet(140.dp, 196.dp, 1f / PAGE_ASPECT) { w, h ->
-                        PageStack(w, h, if (set.cream) CREAM else Rgba(255, 255, 255)) { pw, ph -> SamplePicture(set, Sample.DAY, day, pw, ph) }
+                        PageStack(w, h, Rgba.fromArgb(PlannerPdf.paperOf(set))) { pw, ph -> SamplePicture(set, Sample.DAY, day, pw, ph) }
                     }
                 }
                 Spacer(Modifier.height(CARD_GAP))
@@ -119,7 +120,15 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                 ))
             },
             options = { layout ->
-                if (!layout.split) Spacer(Modifier.height(CARD_GAP))
+                PrefCaption(stringResource(R.string.planner_design))
+                TileRows(
+                    PlannerDesign.values().map { d ->
+                        val word = stringResource(d.label)
+                        PageTile(d.name, word, on = set.design == d, onClick = { set = set.copy(design = d) }) { w, h -> SamplePicture(set.copy(design = d), Sample.DAY, word, w, h) }
+                    },
+                    columns = if (layout.roomy) 6 else 3, picture = layout.picture, aspect = PAGE_ASPECT,
+                )
+                Spacer(Modifier.height(CARD_GAP))
                 MenuCard(buildList<MenuGroup> {
                     if (!planner) add {
                         PickLine(
@@ -135,7 +144,8 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
                             listOf(stringResource(R.string.planner_mon), stringResource(R.string.planner_sun)), if (set.mondayFirst) 0 else 1,
                         ) { set = set.copy(mondayFirst = it == 0) }
                     }
-                    add {
+                    // The other designs bring their own paper.
+                    if (set.design == PlannerDesign.CLASSIC) add {
                         ChoiceRow(
                             stringResource(R.string.planner_paper),
                             listOf(stringResource(R.string.planner_cream), stringResource(R.string.planner_white)), if (set.cream) 0 else 1,
@@ -172,7 +182,14 @@ internal fun PlannerDialog(kind: PlannerPdf.Kind, busy: Float?, onDismiss: () ->
     }
 }
 
-private val CREAM = Rgba(0xFB, 0xF7, 0xEE)
+private val PlannerDesign.label get() = when (this) {
+    PlannerDesign.CLASSIC -> R.string.planner_design_classic
+    PlannerDesign.PASTEL -> R.string.planner_design_pastel
+    PlannerDesign.FLOWERS -> R.string.planner_design_flowers
+    PlannerDesign.PLAIN -> R.string.planner_design_plain
+    PlannerDesign.KRAFT -> R.string.planner_design_kraft
+    PlannerDesign.NIGHT -> R.string.planner_design_night
+}
 
 /** The page of [spec] that [which] names, exactly as it will be made. The last picture stays until the new one is drawn. */
 @Composable

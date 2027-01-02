@@ -1608,6 +1608,13 @@
     <string name="planner_week_start">Week starts</string>
     <string name="planner_mon">Monday</string>
     <string name="planner_sun">Sunday</string>
+    <string name="planner_design">Design</string>
+    <string name="planner_design_classic">Classic</string>
+    <string name="planner_design_pastel">Pastel</string>
+    <string name="planner_design_flowers">Flowers</string>
+    <string name="planner_design_plain">Plain</string>
+    <string name="planner_design_kraft">Kraft</string>
+    <string name="planner_design_night">Night</string>
     <string name="planner_paper">Paper</string>
     <string name="planner_cream">Cream</string>
     <string name="planner_white">White</string>

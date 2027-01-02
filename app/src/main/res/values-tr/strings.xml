@@ -1564,6 +1564,13 @@
     <string name="planner_week_start">Hafta Başı</string>
     <string name="planner_mon">Pazartesi</string>
     <string name="planner_sun">Pazar</string>
+    <string name="planner_design">Tasarım</string>
+    <string name="planner_design_classic">Klasik</string>
+    <string name="planner_design_pastel">Pastel</string>
+    <string name="planner_design_flowers">Çiçekli</string>
+    <string name="planner_design_plain">Sade</string>
+    <string name="planner_design_kraft">Kraft</string>
+    <string name="planner_design_night">Gece</string>
     <string name="planner_paper">Kâğıt</string>
     <string name="planner_cream">Krem</string>
     <string name="planner_white">Beyaz</string>
