@@ -9,25 +9,20 @@
    "ek": "-e x y"
   },
   {
-   "ad": "on-metin",
-   "is": "onmadde",
-   "sure": "2400",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum metin"
-  },
-  {
-   "ad": "kis-resim",
-   "is": "kisisel",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum resim"
-  },
-  {
-   "ad": "ek-kenar",
-   "is": "ek-kenar",
+   "ad": "yazitus",
+   "is": "yazitus",
    "sure": "2400",
    "ekran": "1200 1920 270",
    "ek": "-e x y"
+  },
+  {
+   "ad": "yazitus-eski",
+   "is": "yazitus",
+   "sure": "2400",
+   "ekran": "1200 1920 270",
+   "ek": "-e x y",
+   "apk2": "53329397583",
+   "ikili": "eski"
   }
  ]
 }

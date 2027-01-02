@@ -142,6 +142,9 @@ final class Yazi extends Ortak {
     /** Metin elde, penceresi kapalı: boş sayfada hiçbir şey açılmaz; yazıya ilk dokunuş seçer, ikincisi pencereyi açar. */
     private void metinElde() {
         new Araclar(s).sec("Kalem");
+        // Önceki büyük yazı ortada durur ve üstüne gelirdi: ekranda tek yeşil yazı kalsın.
+        Rect eski = durgun();
+        if (eski != null) { s.uzunBas(eski.centerX(), eski.centerY()); bekle(900); s.dokunAd("Sil", 1500); bekle(900); }
         if (!koy("Deneme yaz")) { de("deneme-yazisi-konur", false); return; }
         bekle(1800);
         s.dokun(w * .85f, h * .9f); bekle(900);
@@ -168,7 +171,8 @@ final class Yazi extends Ortak {
         de("ikinci-dokunus-pencereyi-acar", pencere() && cubukYok() && a != null && a.yazi.equals("Deneme yaz"), "alan", String.valueOf(a));
         if (a == null) return;
         s.sh("input text Abc"); bekle(900);
-        s.dokunAd("Kaligrafi", 1500); bekle(500);
+        // Çubukta da bu adda bir kalem var.
+        Surucu.Dugum tip = s.bul(n -> n.r.top > 125 && Surucu.uyar(n, "Kaligrafi")); if (tip != null) s.dokun(tip.x(), tip.y()); bekle(500);
         s.resim("ikinci-dokunus-duzeltildi");
         // Dışarı dokunup kapatmak da düzeltmeyi tutar.
         pencereKapat();
@@ -200,6 +204,80 @@ final class Yazi extends Ortak {
         de("katliyken-de-pencere", var && pencere() && cubukYok() && a != null, "alan", String.valueOf(a));
         pencereKapat();
         s.dokunAd("Araç çubuğunu göster", 2000); bekle(900);
+    }
+
+    private static final String[] SIRA = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+
+    /** Ekran klavyesinin tuşlarına parmakla basar: 1200 × 1920, 270 dpi tabletteki Gboard'un yerleri. */
+    private void tuslar(String soz, long ara) {
+        for (char c : soz.toCharArray()) {
+            for (int r = 0; r < 3; r++) {
+                int i = SIRA[r].indexOf(c);
+                if (i < 0) continue;
+                float x = r == 0 ? 64 + 105.2f * i : r == 1 ? 116 + 102.7f * i : 170 + 109.2f * i, y = r == 0 ? 1429 : r == 1 ? 1545 : 1658;
+                s.basKaldir(x, y, 30, Surucu.PARMAK);
+            }
+            bekle(ara);
+        }
+    }
+
+    private String alanda() { Surucu.Dugum d = alan(); return d == null ? "-" : d.yazi; }
+
+    /** Yazılan her harf geliyor mu: kablolu klavye gibi verilen tuşlarla ve ekran klavyesine basarak; bir de çubuktaki Ara'da. */
+    void tusDenemesi() {
+        hazirla(K, "Kucuk1");
+        defterAc();
+        String uzun = "merhabagunaydin";
+        for (int i = 0; i < 3; i++) {
+            new Araclar(s).sec("Kalem");
+            if (!pencereAc()) { de("pencere-acilir-" + i, false); return; }
+            s.yaziGir(alan(), i == 0 ? "x" : "deneme"); bekle(900);
+            String o = alanda();
+            s.sh("input text Abcdef"); bekle(1500);
+            String a = alanda();
+            s.yaz(Surucu.j("tur", "tus", "yer", "metin", "yol", "kablolu", "once", o, "sonra", a, "tam", a.equals(o + "Abcdef")));
+            Surucu.Dugum d = alan(); if (d != null) { s.dokun(d.r.right - 30, d.r.bottom - 20); bekle(1200); }
+            o = alanda();
+            long ara = new long[]{160, 90, 40}[i];
+            tuslar(uzun, ara); bekle(1500);
+            a = alanda();
+            if (i == 0) s.resim("ekran-klavyesi");
+            s.yaz(Surucu.j("tur", "tus", "yer", "metin", "yol", "ekran-" + ara, "once", o, "sonra", a, "tam", a.equals(o + uzun)));
+            pencereKapat(); if (!defterde()) defterAc();
+        }
+        // Sayfadaki yazıyı düzeltirken.
+        if (koy("gun")) {
+            bekle(1500);
+            for (int i = 0; i < 3; i++) {
+                if (!s.dokunAd("Metni düzenle", 2000)) { s.not("duzelt-dugmesi-yok", i); break; }
+                bekle(1800);
+                if (!pencere()) { s.not("duzelt-penceresiz", i); break; }
+                String o = alanda(), a;
+                if (i == 0) { s.sh("input text Abcdef"); bekle(1500); a = alanda(); s.yaz(Surucu.j("tur", "tus", "yer", "duzelt", "yol", "kablolu", "once", o, "sonra", a, "tam", a.equals(o + "Abcdef"))); o = a; }
+                long ara = new long[]{160, 90, 40}[i];
+                tuslar(uzun, ara); bekle(1500);
+                a = alanda();
+                s.yaz(Surucu.j("tur", "tus", "yer", "duzelt", "yol", "ekran-" + ara, "once", o, "sonra", a, "tam", a.equals(o + uzun)));
+                de("duzeltirken-her-harf-gelir-" + ara, a.equals(o + uzun), "once", o, "sonra", a);
+                Surucu.Dugum b = dugme("Bitti"); if (b != null) s.dokun(b.x(), b.y()); bekle(1500);
+                String k = ne(son());
+                de("duzeltilen-sayfada-" + ara, k.equals(a), "pencerede", a, "sayfada", k);
+            }
+        }
+        s.dokun(w * .85f, h * .9f); bekle(700);
+        new Araclar(s).sec("Kalem");
+        s.cubukta("Ara");
+        if (s.dokunAd("Ara", 2000)) {
+            bekle(1800);
+            Surucu.Dugum d = alan(); if (d != null) { s.dokun(d.x(), d.y()); bekle(1500); }
+            String o = alanda();
+            s.sh("input text Abcdef"); bekle(1500);
+            s.yaz(Surucu.j("tur", "tus", "yer", "ara", "yol", "kablolu", "once", o, "sonra", alanda()));
+            o = alanda(); tuslar(uzun, 90); bekle(1500);
+            s.yaz(Surucu.j("tur", "tus", "yer", "ara", "yol", "ekran-90", "once", o, "sonra", alanda()));
+            s.resim("ara");
+        }
+        de("ayakta", s.ayakta("yazitus"));
     }
 
     void kos() {
@@ -315,7 +393,7 @@ final class Yazi extends Ortak {
         pencereAc();
         Surucu.Dugum b = alan();
         // Başlığın sağında seçili tipin adı yazar; kutucukların adı ise yazı değil, açıklamadır.
-        Surucu.Dugum tip = s.bul(d -> d.yazi.equals("El yazısı"));
+        Surucu.Dugum tip = s.bul(d -> d.yazi.equalsIgnoreCase("El yazısı"));
         de("pencere-son-tipi-hatirlar", tip != null && b != null && !b.yazi.contains(SOZ), "tip", String.valueOf(tip), "alan", String.valueOf(b));
         s.geri(); bekle(600);
         if (!defterde()) defterAc();
