@@ -1,5 +1,6 @@
 package com.efnotes.tamtest;
 
+import android.graphics.Bitmap;
 import android.view.KeyEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -146,13 +147,21 @@ final class Kisisel extends Ortak {
 
     // ---- üst çubuk: adlar, görünüm, kalemler ----
 
+    /** Düğmenin altında adının koyu kutusu var mı: ad ayrı bir pencerede çizilir, görünüm ağacına girmez. */
+    private boolean koyuKutu(float x, float y) {
+        Bitmap b = s.tamResim(); if (b == null) return false;
+        int n = 0;
+        for (int dy = 70; dy < 190; dy += 4) for (int dx = -60; dx <= 60; dx += 6) { int px = Math.round(x + dx), py = Math.round(y + dy); if (px < 0 || py < 0 || px >= b.getWidth() || py >= b.getHeight()) continue; int c = b.getPixel(px, py); if (((c >> 16) & 255) < 70 && ((c >> 8) & 255) < 70 && (c & 255) < 75) n++; }
+        b.recycle(); return n > 60;
+    }
+
     private void cubuk() {
         defterResmi("Botanik", "cubuk-adsiz"); s.dok("cubuk-adsiz");
         // Parmakla basılı tutunca düğmenin adı çıkar.
         Surucu.Dugum d = s.cubukta("Kement");
         if (d != null) {
             boolean[] gordu = {false};
-            s.kalkmadan = () -> { v.cek("cubuk-ad-tutunca"); for (Surucu.Dugum x : s.ekran()) if (x.yazi.equals("Kement")) gordu[0] = true; };
+            s.kalkmadan = () -> { v.cek("cubuk-ad-tutunca"); gordu[0] = koyuKutu(d.x(), d.y()); };
             s.yol(new float[][]{{d.x(), d.y()}, {d.x(), d.y()}}, 900, Surucu.PARMAK, 300); bekle(600);
             de("tutunca-ad", gordu[0]);
         } else de("kement-yok", false);
@@ -166,7 +175,7 @@ final class Kisisel extends Ortak {
         kitapligaDon();
         String[] skin = {"rose", "linen", "wood", "leather", "night"}, kal = {"rose", "sea", "wood", "black", "pastel"}, boya = {"rose", "sea", "earth", "forest", "pastel"}, yer = {"top", "bottom", "left", "right", "top"};
         v.ayar("toolbar_names", false);
-        if (ayarSayfasi("Araç Çubuğu", "Çubuk Görünümü")) { v.cek("cubuk-gorunumu"); sagdaBas("Ahşap", true); de("cubuk-ahsap", tercihOlur("toolbar_skin", "wood")); }
+        if (ayarSayfasi("Araç Çubuğu", "Çubuk Görünümü")) { bekle(3500); v.cek("cubuk-gorunumu"); sagdaBas("Ahşap", true); de("cubuk-ahsap", tercihOlur("toolbar_skin", "wood")); }
         if (ayarSayfasi("Kalem", "Kalem Görünümü")) { bekle(3000); v.cek("kalem-gorunumu"); sagdaBas("Deniz", true); de("kalem-deniz", tercihOlur("pen_look", "sea")); }
         if (ayarSayfasi("Kalem", "Renk Takımı")) { v.cek("renk-takimi"); s.dok("renk-takimi"); sagdaBas("Pastel", true); de("renk-pastel", tercihOlur("ink_set", "pastel")); v.cek("renk-takimi-pastel"); }
         for (int i = 0; i < skin.length; i++) {
@@ -181,27 +190,35 @@ final class Kisisel extends Ortak {
 
     // ---- 8 · simge ve yazı tipi ----
 
-    private String simge() { String[] o = s.sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " + Surucu.PKT).trim().split("\n"); return o[o.length - 1].trim(); }
+    /** Açık duran simgeler: seçimden sonra iki, uygulamadan çıkınca tek olmalı. */
+    private TreeSet<String> simgeler() {
+        TreeSet<String> l = new TreeSet<>();
+        for (String x : s.sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER").split("\n")) { x = x.trim(); if (x.startsWith(Surucu.PKT + "/")) l.add(x.substring(x.lastIndexOf('.') + 1)); }
+        return l;
+    }
 
     private void yuz() {
         if (ayarSayfasi("Görünüm", "Uygulama Simgesi")) {
             v.cek("simgeler"); s.dok("simgeler");
             String once = s.surec();
-            TreeSet<String> gorulen = new TreeSet<>();
             for (String x : new String[]{"Krem", "Gül", "Lavanta", "Deniz", "Orman", "Siyah", "Gece"}) {
                 sagdaBas(x, true); bekle(2500);
-                String g = simge(); gorulen.add(g);
-                s.not("simge-" + x, g);
-                if (!s.var("Uygulama Simgesi")) { de("simge-uygulama-acik-" + x, false); break; }
+                de("simge-uygulama-acik-" + x, s.var("Uygulama Simgesi"), "simgeler", String.join(" ", simgeler()));
             }
             v.cek("simge-gece");
-            de("simgeler-degisir", gorulen.size() == 7, "gorulen", String.join(" ", gorulen));
+            // Uygulamadan açılan seçici geri döndüğünde uygulama yerinde olmalı.
+            kitapligaDon(); ac("Astronomi"); bekle(2500); new Araclar(s).sec("Kaydır"); s.cubukta("Fotoğraf"); s.dokunAd("Fotoğraf", 2500); bekle(5000);
+            v.cek("simge-secici"); s.tus(KeyEvent.KEYCODE_BACK); bekle(3000);
+            de("simge-seciciden-donus", s.cubukta("Kement") != null, "simgeler", String.join(" ", simgeler())); v.cek("simge-seciciden-donus"); kapat();
             de("simge-degisince-kapanmaz", once.equals(s.surec()), "once", once, "sonra", s.surec());
-            s.tus(KeyEvent.KEYCODE_HOME); bekle(2500); s.kaydir(w * .5f, h * .9f, w * .5f, h * .2f, 300); bekle(2500); v.cek("simge-cekmecede");
+            s.tus(KeyEvent.KEYCODE_HOME); bekle(6000);
+            TreeSet<String> l = simgeler(); de("simge-cikinca-tek", l.size() == 1 && l.contains("IconNight"), "simgeler", String.join(" ", l));
+            s.kaydir(w * .5f, h * .9f, w * .5f, h * .2f, 300); bekle(2500); v.cek("simge-cekmecede");
             s.tus(KeyEvent.KEYCODE_HOME); bekle(900);
             s.baslat(true); de("simge-gece-acilir", kitaplikBekle(15000));
             ayarSayfasi("Görünüm", "Uygulama Simgesi"); sagdaBas("Beyaz", true); bekle(2500);
-            de("simge-beyaza-doner", !gorulen.contains(simge()), "simge", simge());
+            s.tus(KeyEvent.KEYCODE_HOME); bekle(6000);
+            l = simgeler(); de("simge-beyaza-doner", l.size() == 1 && l.contains("MainActivity"), "simgeler", String.join(" ", l));
             s.baslat(true); kitaplikBekle(15000);
         }
         v.ayar("toolbar_names", true);
@@ -383,7 +400,7 @@ final class Kisisel extends Ortak {
         de("foto-dugmesi", s.dokunAd("Fotoğraf", 2500));
         boolean sec = rs.secilir(1); bekle(4500); v.cek("foto-kondu"); s.dok("foto-kondu");
         de("foto-konur", sec);
-        s.dokun(w * .25f, h * .53f); bekle(1200); v.cek("foto-secili"); s.dok("foto-secili");
+        s.uzunBas(Math.round(w * .25f), Math.round(h * .53f)); bekle(1200); v.cek("foto-secili"); s.dok("foto-secili");
         if (bas("Çerçeve", 3000)) {
             s.bekle("Bitti", 9000); bekle(2500); v.cek("cerceve"); s.dok("cerceve");
             for (String f : new String[]{"Beyaz Kenar", "Pul", "Yuvarlak", "Albüm Köşesi", "Film", "Eski Fotoğraf", "Polaroid"}) { bas(f, 2500); bekle(900); v.cek("cerceve-" + f); }

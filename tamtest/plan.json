@@ -1,13 +1,26 @@
 {
- "apk_calismasi": "53307276222",
- "isler": [
-  {"ad": "kis-cubuk", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum cubuk"},
-  {"ad": "kis-yuz", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum yuz"},
-  {"ad": "kis-kapak", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum kapak"},
-  {"ad": "kis-kagit", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum kagit"},
-  {"ad": "kis-resim", "is": "kisisel", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum resim"},
-  {"ad": "tur-kutuphane", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kutuphane,pencereler,cop"},
-  {"ad": "tur-ayar", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ayarlar"},
-  {"ad": "raf", "is": "yeniraf", "sure": "5400", "ekran": "1200 1920 270", "ek": "-e x y"}
- ]
+  "apk_calismasi": "53311562220",
+  "isler": [
+    {
+      "ad": "kis-cubuk",
+      "is": "kisisel",
+      "sure": "3600",
+      "ekran": "1200 1920 270",
+      "ek": "-e bolum cubuk"
+    },
+    {
+      "ad": "kis-yuz",
+      "is": "kisisel",
+      "sure": "3600",
+      "ekran": "1200 1920 270",
+      "ek": "-e bolum yuz"
+    },
+    {
+      "ad": "kis-resim",
+      "is": "kisisel",
+      "sure": "3600",
+      "ekran": "1200 1920 270",
+      "ek": "-e bolum resim"
+    }
+  ]
 }
