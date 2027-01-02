@@ -211,7 +211,7 @@ private fun LockedFront(editor: Editor, uri: String) {
     val face = remember(uri) { editor.lockedFace(uri) }
     val cover by produceState(if (face.hidden) null else editor.lastCover(uri), uri) { if (!face.hidden && value == null) value = editor.loadLastCover(uri) }
     Box(Modifier.padding(top = 26.dp)) {
-        BookCover(cover, face.kind, LocalPalette.current.accent.toComposeColor(), false, face.pages, Modifier.size(LOCK_COVER, LOCK_COVER / BOOK_RATIO))
+        BookCover(cover, face.kind, LocalPalette.current.accent.toComposeColor(), false, Modifier.size(LOCK_COVER, LOCK_COVER / BOOK_RATIO))
         LockBadge(Modifier.align(Alignment.BottomEnd).offset(10.dp, 8.dp))
     }
     PanelText(NoteLock.nameOf(com.xnotes.platform.PdfExports.keyOf(uri)), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp), weight = FontWeight.SemiBold, align = TextAlign.Center)

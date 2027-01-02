@@ -1,5 +1,10 @@
 package com.xnotes.ui
 
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,22 +28,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.xnotes.canvas.Fit
 import com.xnotes.ui.icons.XnotesIcons
@@ -47,6 +54,8 @@ import com.xnotes.ui.theme.rule
 import com.xnotes.ui.theme.sheet
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -94,95 +103,6 @@ private fun rememberPlain(img: ImageBitmap?, ask: Boolean): Boolean {
     return plain
 }
 
-/** How far (dp) a book of [pages] stands off the shelf behind its cover: a hair for a single sheet, a thick block for a year's planner. */
-internal fun bookDepth(pages: Int): Float = 2.5f + 7.5f * pages.coerceIn(1, THICKEST) / THICKEST
-
-/** The page count from which a book looks no thicker. */
-private const val THICKEST = 400
-
-/** The mean of [px], colours sampled off a cover's free edge; null of nothing. */
-internal fun meanColour(px: IntArray): Int? {
-    if (px.isEmpty()) return null
-    var r = 0L
-    var g = 0L
-    var b = 0L
-    for (c in px) { r += c shr 16 and 0xFF; g += c shr 8 and 0xFF; b += c and 0xFF }
-    val n = px.size
-    return (0xFF shl 24) or ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt()
-}
-
-/** The colour the back board takes from a cover: that of its outer quarter, read off a few of its rows. */
-private fun boardColour(img: ImageBitmap): Color? = runCatching {
-    val w = img.width / 4
-    val rows = 9
-    val px = IntArray(w * rows)
-    for (i in 0 until rows) img.readPixels(px, 0, img.height * (i + 1) / (rows + 1), w, 1, bufferOffset = i * w, stride = w)
-    meanColour(px)?.let { Color(it) }
-}.getOrNull()
-
-/**
- * Efnotes: a file as it stands in the library, in the one frame they all share ([modifier] sizes it): its
- * cover bound on the left, a notebook with no cover in [cloth] at the binding (ruled while its first page
- * is empty), a canvas as a dotted sheet until something is on it. [marks] are laid over it.
- *
- * Its [pages] show behind the cover as the block of leaves they are, with the back board under them, so a
- * full book looks full; the frame stays the same and the cover gives up the room.
- */
-@Composable
-internal fun BookCover(
-    img: ImageBitmap?,
-    kind: CoverKind,
-    cloth: Color,
-    selected: Boolean,
-    pages: Int,
-    modifier: Modifier = Modifier,
-    marks: @Composable BoxScope.() -> Unit = {},
-) {
-    if (kind == CoverKind.CANVAS) return CoverFace(img, kind, cloth, selected, 5.dp, modifier, marks)
-    val palette = LocalPalette.current
-    val depth = bookDepth(pages).dp
-    val board = lerp(remember(img, kind, cloth) { img?.takeIf { kind == CoverKind.BOOK }?.let(::boardColour) ?: cloth }, Color.Black, 0.28f)
-    // The leaves are the paper the cover shows: a bare notebook's own in dark theme, cream inside a bound one.
-    val own = palette.isDark && kind == CoverKind.BARE
-    val paper = palette.paper.toComposeColor()
-    val ink = palette.text.toComposeColor()
-    val sheet = if (own) lerp(paper, ink, 0.34f) else if (palette.isDark) Color(0xFFD9D3C7) else Color(0xFFFAF6EC)
-    val line = if (own) lerp(paper, ink, 0.14f) else if (palette.isDark) Color(0xFFA39C8E) else Color(0xFFCFC6B4)
-    Box(modifier) {
-        Box(Modifier.fillMaxSize().padding(start = depth, top = depth).coverShade { 5.dp })
-        Box(Modifier.fillMaxSize().drawBehind { drawBlock(depth.toPx(), board, sheet, line) })
-        CoverFace(img, kind, cloth, selected, 1.5.dp, Modifier.fillMaxSize().padding(end = depth, bottom = depth), marks)
-    }
-}
-
-/** What stands behind a cover: the back board [depth] down and to the right, then the leaves between, each a sheet with its line of shade. */
-private fun DrawScope.drawBlock(depth: Float, board: Color, sheet: Color, line: Color) {
-    val w = size.width - depth
-    val h = size.height - depth
-    val leaf = Path()
-    fun lay(at: Float, inset: Float, bound: Dp, free: Dp, color: Color) {
-        val l = CornerRadius(bound.toPx())
-        val r = CornerRadius(free.toPx())
-        leaf.rewind()
-        leaf.addRoundRect(RoundRect(at, at + inset, at + w - inset, at + h - inset, l, r, r, l))
-        drawPath(leaf, color)
-    }
-    val thick = minOf(1.6.dp.toPx(), depth * 0.6f)
-    lay(depth, 0f, 5.dp, 12.dp, lerp(board, Color.Black, 0.25f))
-    lay(depth - thick * 0.35f, 0f, 5.dp, 12.dp, board)
-    lay(depth - thick * 0.7f, 0f, 5.dp, 12.dp, board)
-    val step = 1.15.dp.toPx()
-    val hair = 0.35.dp.toPx()
-    var at = depth - thick
-    // The boards stand past the leaves, by less where there are few, so some paper always shows.
-    val square = minOf(1.3.dp.toPx(), at * 0.35f)
-    while (at > 0f) {
-        lay(at, square, 3.dp, 11.dp, line)
-        lay(at - hair, square, 3.dp, 11.dp, sheet)
-        at -= step
-    }
-}
-
 /**
  * The shade a cover casts from [height] up; for a pane with nothing on it, behind the cover. Under a solid pane the
  * platform leaves the shade out, and low on the screen that gap comes out below the cover as a light line; under one
@@ -198,23 +118,89 @@ internal fun Modifier.coverShade(solid: Boolean = false, height: () -> Dp): Modi
 /** A book's cover, bound on the left. */
 private val BOUND = RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 12.dp, bottomEnd = 12.dp)
 
-/** The front of what [BookCover] stands up, [lift] off what is under it. */
+/**
+ * The soft shade a cover lies over on the shelf: a hairline of it close by, and a wide faint one below. It is painted
+ * with the cover, so it neither moves nor comes and goes as the shelf scrolls; the wide one is a small blurred picture
+ * that all covers of a size share, so a full shelf blurs nothing and draws one picture a book.
+ */
+private fun Modifier.shelfShade(bound: Dp, free: Dp, dark: Boolean): Modifier = drawWithCache {
+    val k = (size.width / SHADE_FULL_W.toPx()).coerceIn(0.35f, 1f)
+    val wide = SHADES.of(ShadeKey(size.width.roundToInt(), size.height.roundToInt(), bound.toPx(), free.toPx(), SHADE_SOFT.toPx() * k, dark))
+    val reach = wide.reach
+    val to = IntOffset(-reach, (SHADE_FALL.toPx() * k).roundToInt() - reach)
+    val over = IntSize(size.width.roundToInt() + 2 * reach, size.height.roundToInt() + 2 * reach)
+    val near = List(2) { i ->
+        val out = (0.4f + 0.7f * i) * density
+        val l = CornerRadius(bound.toPx() + out)
+        val r = CornerRadius(free.toPx() + out)
+        Path().apply { addRoundRect(RoundRect(-out, density - out, size.width + out, size.height + density + out, l, r, r, l)) }
+    }
+    val close = Color.Black.copy(alpha = if (dark) 0.16f else 0.045f)
+    onDrawBehind {
+        drawImage(wide.picture, dstOffset = to, dstSize = over, filterQuality = FilterQuality.Low)
+        near.forEach { drawPath(it, close) }
+    }
+}
+
+/** How far below a cover its wide shade falls, how soft it is, and how wide a cover throws all of it. */
+private val SHADE_FALL = 7.5.dp
+private val SHADE_SOFT = 9.dp
+private val SHADE_FULL_W = 170.dp
+
+/** A wide shade for covers of one size: [w] by [h] px, the corners at the binding and the free edge, how [soft], and for which theme. */
+private data class ShadeKey(val w: Int, val h: Int, val bound: Float, val free: Float, val soft: Float, val dark: Boolean)
+
+/** The shade's [picture], a quarter its size, and how far it reaches past the cover. */
+private class Shade(val picture: ImageBitmap, val reach: Int)
+
+/** The shades in use, asked for while drawing only. */
+private val SHADES = object : LinkedHashMap<ShadeKey, Shade>(8, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<ShadeKey, Shade>) = size > 12
+
+    fun of(key: ShadeKey): Shade = getOrPut(key) { paintShade(key) }
+}
+
+private fun paintShade(key: ShadeKey): Shade {
+    val small = 4f
+    val reach = (ceil(key.soft * 2.8f / small) * small).toInt()
+    val at = reach / small
+    val w = key.w / small
+    val h = key.h / small
+    val bitmap = Bitmap.createBitmap(ceil(w + 2 * at).toInt(), ceil(h + 2 * at).toInt(), Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (key.dark) 0x80000000.toInt() else 0x2B1E192D
+        maskFilter = BlurMaskFilter(((key.soft / small - 0.5f) / 0.57735f).coerceAtLeast(0.1f), BlurMaskFilter.Blur.NORMAL)
+    }
+    val l = key.bound / small
+    val r = key.free / small
+    val face = android.graphics.Path().apply {
+        addRoundRect(RectF(at, at, at + w, at + h), floatArrayOf(l, l, r, r, r, r, l, l), android.graphics.Path.Direction.CW)
+    }
+    Canvas(bitmap).drawPath(face, paint)
+    return Shade(bitmap.asImageBitmap(), reach)
+}
+
+/**
+ * Efnotes: a file as it stands in the library, in the one frame they all share ([modifier] sizes it): its flat
+ * cover bound on the left, a notebook with no cover in [cloth] at the binding (ruled while its first page is
+ * empty), a canvas as a dotted sheet until something is on it. [marks] are laid over it.
+ */
 @Composable
-private fun CoverFace(
+internal fun BookCover(
     img: ImageBitmap?,
     kind: CoverKind,
     cloth: Color,
     selected: Boolean,
-    lift: Dp,
-    modifier: Modifier,
-    marks: @Composable BoxScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    marks: @Composable BoxScope.() -> Unit = {},
 ) {
     val palette = LocalPalette.current
     val shape = if (kind == CoverKind.CANVAS) RoundedCornerShape(9.dp) else BOUND
     val paper = palette.paper.toComposeColor()
     val ink = palette.text.toComposeColor()
     val plain = rememberPlain(img, kind != CoverKind.BOOK)
-    Box(modifier.shadow(lift, shape).clip(shape).background(paper)) {
+    val canvas = kind == CoverKind.CANVAS
+    Box(modifier.shelfShade(if (canvas) 9.dp else 5.dp, if (canvas) 9.dp else 12.dp, palette.isDark).clip(shape).background(paper)) {
         when {
             kind == CoverKind.CANVAS && (plain || img == null) -> {
                 val dot = lerp(paper, ink, 0.2f)

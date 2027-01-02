@@ -235,7 +235,7 @@ internal class ExplorerBody(
 
     fun pages(e: BrowseEntry): Int = meta(e)?.pages ?: 0
 
-    /** Efnotes: how many pages thick [e] stands: as last read when the file has changed since, so its cover never shifts while it is read again. */
+    /** Efnotes: how many pages [e] has: as last read when the file has changed since. */
     fun leaves(e: BrowseEntry): Int = pages(e).takeIf { it > 0 } ?: editor.knownPages(e)
 
     /** Efnotes: what stands in the library for [e]: a canvas's sheet, a notebook without a cover, or a cover. */
@@ -868,7 +868,7 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         if (whole) {
-            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.size(width, width / BOOK_RATIO)) {
+            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), palette.accent.toComposeColor(), selected, Modifier.size(width, width / BOOK_RATIO)) {
                 if (selecting) CheckRing(selected, Modifier.align(Alignment.BottomEnd).padding(6.dp)) else ThumbBadges(b, e, 6.dp, named = false)
             }
         } else {
@@ -959,7 +959,7 @@ private fun Modifier.onShelf(b: ExplorerBody, e: BrowseEntry, press: MutableInte
 /** [e]'s cover as the shelf shows it, with nothing on it: what stands for a file in a window about it. */
 @Composable
 internal fun FileCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier) =
-    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), LocalPalette.current.accent.toComposeColor(), false, b.leaves(e), modifier)
+    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), LocalPalette.current.accent.toComposeColor(), false, modifier)
 
 /**
  * Efnotes: an entry as it stands in the library, the same on its shelf and in the hand: a book's cover or a
@@ -973,7 +973,7 @@ internal fun EntryCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, mar
     val selecting = b.host.selecting()
     val selected = b.host.isSelected(e)
     val accent = palette.accent.toComposeColor()
-    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), accent, selected, b.leaves(e), modifier) {
+    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), accent, selected, modifier) {
         if (marks && !selecting) Box(Modifier.fillMaxSize().padding(8.dp)) { CoverMarks(b, e) }
         over()
     }

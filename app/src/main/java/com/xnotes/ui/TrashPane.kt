@@ -230,7 +230,7 @@ private fun TrashTile(
             if (e.isDir) FolderPocket(editor, e, picked, Modifier.fillMaxSize()) else {
                 val meta = editor.cachedMeta(e)
                 val kind = if (entryKind(e) == EntryKind.CANVAS) CoverKind.CANVAS else if (meta?.bare == true) CoverKind.BARE else CoverKind.BOOK
-                BookCover(rememberThumb(editor, e, whole = true), kind, palette.accent.toComposeColor(), picked, meta?.pages ?: editor.knownPages(e), Modifier.fillMaxSize()) {
+                BookCover(rememberThumb(editor, e, whole = true), kind, palette.accent.toComposeColor(), picked, Modifier.fillMaxSize()) {
                     if (!picking && editor.lock.isLocked(e.documentUri)) LockBadge(Modifier.align(Alignment.BottomEnd).padding(8.dp))
                 }
             }

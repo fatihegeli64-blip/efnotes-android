@@ -756,12 +756,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     internal val lock = NoteLock.of(appContext)
 
     /** What a locked file looks like from outside, and whether its picture would give away what is in it. */
-    internal class LockedFace(val kind: CoverKind, val pages: Int, val hidden: Boolean)
+    internal class LockedFace(val kind: CoverKind, val hidden: Boolean)
 
     internal fun lockedFace(uri: String): LockedFace {
         val meta = docMeta.latest(documentKey(uri))
         val canvas = DocumentKind.ofName(NoteLock.fileOf(documentKey(uri))) == DocumentKind.CANVAS
-        return LockedFace(if (canvas) CoverKind.CANVAS else if (meta?.bare == true) CoverKind.BARE else CoverKind.BOOK, meta?.pages ?: 0, veils(uri))
+        return LockedFace(if (canvas) CoverKind.CANVAS else if (meta?.bare == true) CoverKind.BARE else CoverKind.BOOK, veils(uri))
     }
 
     /** Whether the library keeps the picture of [uri] to itself: it is locked, and what it would show is a page, not a cover. */
@@ -1004,8 +1004,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Efnotes: whether the note opened shows by now, its cover painted; so too where none is on its way. */
     internal val bookUp: Boolean get() = !noteOpen || canvasOpen || state.bookShown === state.document
 
-    /** A note as the library stands it up: its cover, whether it has none, and how many pages thick it is. */
-    internal class ShelfBook(val picture: ImageBitmap?, val bare: Boolean, val pages: Int)
+    /** A note as the library stands it up: its cover, and whether it has none. */
+    internal class ShelfBook(val picture: ImageBitmap?, val bare: Boolean)
     /** True while a dirty note is being flushed to its folder file off-thread on close; drives the
      *  "Saving your notes…" dialog so quitting a large note never freezes the UI (ANR). */
     var savingNote by mutableStateOf(false)
@@ -5533,7 +5533,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val picture = synchronized(noteThumbs) { noteThumbs.get(key) } ?: runCatching { thumbCache.load(key, generation)?.asImageBitmap() }.getOrNull()
             ?: loadLastCover(note.uri)
         val meta = docMeta.latest(documentKey(note.uri))
-        ShelfBook(picture, picture == null || meta?.bare == true, meta?.pages ?: 0)
+        ShelfBook(picture, picture == null || meta?.bare == true)
     }
 
     /**
