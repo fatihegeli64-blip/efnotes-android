@@ -1,8 +1,13 @@
 {
- "apk_calismasi": "53241967475",
+ "apk_calismasi": "53248155366",
  "isler": [
-  {"ad": "araclar-1", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "araclar-2", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "araclar-3", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"}
+  {"ad": "cubuk", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum cubuk"},
+  {"ad": "pencere2", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum pencere2"},
+  {"ad": "tur-ayar", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ayarlar"},
+  {"ad": "tur-kutuphane", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kutuphane,pencereler,cop"},
+  {"ad": "sifre", "is": "tur", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum sifre,unuttum"},
+  {"ad": "raf", "is": "yeniraf", "sure": "5400", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "araclar", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "ek", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"}
  ]
 }
