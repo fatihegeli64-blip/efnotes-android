@@ -142,7 +142,7 @@ private val FLOAT_MARGIN = 8.dp
 /** How far the pill of a folded bar sits in from its edge, and what it and its air take there. */
 private val PILL_MARGIN = 10.dp
 private val PILL_ACROSS = 40.dp
-private val PILL_DEPTH = PILL_MARGIN + PILL_ACROSS
+internal val PILL_DEPTH = PILL_MARGIN + PILL_ACROSS
 
 /** What a floating bar covers of the canvas, for overlays that must stay out from under it. */
 internal val LocalToolbarCover = compositionLocalOf { PaddingValues(0.dp) }

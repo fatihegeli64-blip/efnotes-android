@@ -44,6 +44,7 @@ import com.xnotes.core.model.BoxDefaults
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.model.TextItem
 import com.xnotes.core.pal.FontFace
+import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.glass.LocalPopover
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -79,6 +80,7 @@ internal val TEXT_STYLES: List<Pair<FontFace, Int>> = listOf(
 internal fun textInks(inks: List<Rgba>): List<Rgba> = inks.dropLast(1) + Rgba(255, 255, 255)
 
 private const val STYLES_ACROSS = 5
+private val WORDS_WIDTH = 360.dp
 
 /** Words already on page [page], [item], the Metin menu was opened to correct, and what it makes of them in [draft]. */
 internal class WordsOn(val page: Int, val item: TextItem, val was: TextDraft) {
@@ -116,8 +118,9 @@ internal fun TextToolPopup(editor: Editor, onDismiss: () -> Unit) {
 @Composable
 internal fun WordsHost(editor: Editor, modifier: Modifier) {
     if (editor.wordsOn == null || editor.wordsDoors.isNotEmpty()) return
-    // Of some size: a menu finds no place beside what has none.
-    Box(modifier.size(1.dp)) { CompositionLocalProvider(LocalPopover provides true) { TextToolPopup(editor, editor::endWords) } }
+    // As wide as the menu, which starts where this does. A folded bar's pill hangs from the middle of the top, over what else lies there.
+    val pill = if (editor.tray.barCollapsed && LocalToolbarLook.current.position == ToolbarPosition.TOP) PILL_DEPTH else 0.dp
+    Box(modifier.padding(top = pill + 8.dp).size(WORDS_WIDTH * OPENED_SCALE, 1.dp)) { CompositionLocalProvider(LocalPopover provides true) { TextToolPopup(editor, editor::endWords) } }
 }
 
 /**
@@ -130,7 +133,7 @@ internal fun TextAddMenu(
     onSettings: (() -> Unit)? = null, onDone: () -> Unit, onDismiss: () -> Unit,
 ) {
     ToolMenu(
-        stringResource(R.string.tool_text), onDismiss, width = 360.dp,
+        stringResource(R.string.tool_text), onDismiss, width = WORDS_WIDTH,
         action = { Capsule(done, kind = CapsuleKind.AHEAD, enabled = draft.text.isNotBlank(), height = 38.dp, onClick = onDone) },
     ) {
         TextAddField(draft, typing) { onDraft(draft.copy(text = it)) }
@@ -164,13 +167,15 @@ private fun TextAddField(draft: TextDraft, typing: Boolean, onText: (String) -> 
     val pale = draft.color.r + draft.color.g + draft.color.b > 690
     val focus = remember { FocusRequester() }
     LaunchedEffect(typing) { if (typing) runCatching { focus.requestFocus() } }
-    // The caret starts after what is there already.
+    // What is typed is the field's own: a menu gets its words back a moment later, and a key pressed meanwhile would be
+    // lost over them. The caret starts after what is there already.
     var field by remember { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
     BasicTextField(
-        value = if (field.text == draft.text) field else field.copy(draft.text),
+        value = field,
         onValueChange = {
+            val typed = it.text != field.text
             field = it
-            if (it.text != draft.text) onText(it.text)
+            if (typed) onText(it.text)
         },
         textStyle = TextStyle(color = draft.color.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family),
         minLines = 2,
@@ -187,7 +192,7 @@ private fun TextAddField(draft: TextDraft, typing: Boolean, onText: (String) -> 
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 contentAlignment = Alignment.TopStart,
             ) {
-                if (draft.text.isEmpty()) Text(stringResource(R.string.text_add_hint), color = palette.textFaint.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family, maxLines = 2)
+                if (field.text.isEmpty()) Text(stringResource(R.string.text_add_hint), color = palette.textFaint.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family, maxLines = 2)
                 inner()
             }
         },
