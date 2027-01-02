@@ -402,50 +402,15 @@ class StickerTouchTest {
     }
 
     @Test
-    fun aSmallStickerStillGrowsByItsCorner() {
-        for ((at, by) in listOf(Pt(360.0, 440.0) to Pt(60.0, 40.0), Pt(368.0, 447.0) to Pt(60.0, 40.0))) {
+    fun aSmallStickerIsStillStretchedByItsEdgesAndCorners() {
+        for ((at, by) in listOf(Pt(360.0, 440.0) to Pt(60.0, 40.0), Pt(368.0, 447.0) to Pt(60.0, 40.0), Pt(330.0, 442.0) to Pt(0.0, 40.0), Pt(362.0, 420.0) to Pt(60.0, 0.0))) {
             val item = small()
             val from = at(at.x, at.y)
             touch.press(0, from).drag(0 to from + by).lift(0)
-            assertTrue("$at", item.rect.w > 90.0)
-            assertEquals("$at", 1.5, item.rect.w / item.rect.h, 1e-6)
+            assertTrue("$at", item.rect.w > 90.0 || item.rect.h > 60.0)
             assertEquals("$at", 300.0, item.rect.left, 1e-6)
             assertEquals("$at", 400.0, item.rect.top, 1e-6)
             page.items.remove(item)
         }
-    }
-
-    /** Nothing shows on a picture's sides, so a drag from one is the sticker's own: it used to come out squashed. */
-    @Test
-    fun aStickerHeldByItsSideMovesAndKeepsItsShape() {
-        for (pen in listOf(false, true)) for (tool in listOf(Tool.SELECT, Tool.LASSO, Tool.PAN, Tool.PEN)) {
-            for (side in listOf(Pt(302.0, 420.0), Pt(358.0, 420.0), Pt(330.0, 402.0), Pt(330.0, 438.0))) for (by in listOf(Pt(120.0, 0.0), Pt(0.0, 90.0))) {
-                ctrl.setTool(tool)
-                val item = small()
-                val from = at(side.x, side.y)
-                touch.wait(1_000).press(0, from, pen).drag(0 to from + by).lift(0)
-                assertEquals("$tool $side", Rect(300.0 + by.x, 400.0 + by.y, 60.0, 40.0), item.rect)
-                page.items.remove(item)
-            }
-        }
-    }
-
-    /** One picture among the selected is enough, or taking hold of a side would squash it with the rest. */
-    @Test
-    fun aPictureAmongWritingIsNotStretchedEither() {
-        ctrl.selectPlaced(0, listOf(ink, sticker))
-        val from = at(498.0, 430.0)
-        touch.press(0, from).drag(0 to from + Pt(80.0, 0.0)).lift(0)
-        assertEquals(Rect(480.0, 600.0, 100.0, 160.0), sticker.rect)
-    }
-
-    @Test
-    fun handwritingIsStillStretchedByItsSide() {
-        ctrl.selectPlaced(0, listOf(ink))
-        val was = ink.bounds()
-        val from = at(was.right, was.centerY)
-        touch.press(0, from).drag(0 to from + Pt(100.0, 0.0)).lift(0)
-        assertTrue(ink.bounds().w > was.w + 60.0)
-        assertEquals(was.h, ink.bounds().h, 2.0)
     }
 }

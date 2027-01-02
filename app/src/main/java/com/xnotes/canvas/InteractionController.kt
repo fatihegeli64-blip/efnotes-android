@@ -2124,7 +2124,7 @@ class InteractionController(
 
     /** Resize handles for the current selection in content space: a single line/arrow's two
      *  endpoint handles, else the handles of the oriented selection box (corners only for a lone
-     *  shape that keeps its aspect, or with a picture among the selected). */
+     *  shape that keeps its aspect). */
     private fun selectionResizeHandles(): List<ResizeHandle> {
         val endpoint = singleEndpointShape()
         if (endpoint != null) return endpointHandles(endpoint)
@@ -2135,10 +2135,8 @@ class InteractionController(
             return all.filter { it.id != HandleId.T && it.id != HandleId.B }
         }
         val square = (selection.singleOrNull()?.item as? ShapeItem)?.shape?.keepsAspect == true
-        // Efnotes: a sticky note keeps its shape, and what is written on it with it. So does a picture: its side is no
-        // handle that shows, and a sticker held there to be moved came out squashed.
-        val corners = square || noteAlone() || loneTapeBox() != null || selection.any { it.item is ImageItem }
-        return if (corners) all.filter { it.id in CORNER_HANDLES } else all
+        // Efnotes: a sticky note keeps its shape, and what is written on it with it.
+        return if (square || noteAlone() || loneTapeBox() != null) all.filter { it.id in CORNER_HANDLES } else all
     }
 
     /** Which resize handle of the selection a press at [content] takes; a line's two ends have no box round them. */
