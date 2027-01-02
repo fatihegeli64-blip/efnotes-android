@@ -665,7 +665,7 @@ private fun NoteInsertMenu(editor: Editor, onInsertImage: () -> Unit, onInsertPi
 private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Unit, onDismiss: () -> Unit) {
     val palette = LocalPalette.current
     // Efnotes: the web app's sticker menu: lately used, then Favoriler and Benimkiler (the packs, as
-    // folders), then the ways to make more. "root", "favs", "mine" or a pack's name.
+    // folders), then the ways to make more. "root", "favs", "mine", "stamps" or a pack's name.
     val loose = stringResource(R.string.sticker_loose)
     val packs = buildList {
         addAll(editor.stickerPacks)
@@ -687,6 +687,7 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
                 }
                 MenuItem(stringResource(R.string.sticker_favorites), XnotesIcons.star, more = true) { at = "favs" }
                 MenuItem(stringResource(R.string.sticker_pack_mine), XnotesIcons.sticker, more = true) { at = "mine" }
+                MenuItem(stringResource(R.string.stamps), XnotesIcons.stamp, more = true) { at = "stamps" }
                 MenuDivider()
                 MenuItem(stringResource(R.string.sticker_maker_menu), XnotesIcons.stickerPhoto) { onDismiss(); onMaker() }
                 MenuItem(stringResource(R.string.sticker_sheet_menu), XnotesIcons.stickerSheet) { onDismiss(); onSheet() }
@@ -696,6 +697,11 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
                 MenuDivider()
                 if (editor.stickerFavorites.isEmpty()) NoStickers(XnotesIcons.star, stringResource(R.string.sticker_favorites_none), stringResource(R.string.sticker_favorites_empty))
                 else StickerGrid(editor, editor.stickerFavorites, insert)
+            }
+            "stamps" -> {
+                MenuBack(stringResource(R.string.stamps)) { at = "root" }
+                MenuDivider()
+                StampPage(editor) { editor.insertStamp(it); onDismiss() }
             }
             "mine" -> {
                 MenuBack(stringResource(R.string.sticker_pack_mine)) { at = "root" }
@@ -737,8 +743,8 @@ private fun StickersMenu(editor: Editor, onSheet: () -> Unit, onMaker: () -> Uni
 }
 
 /** How wide the sticker menu's pages are, the room between what lies on them, and a sticker's square, four across. */
-private val STICKER_PAGE = 320.dp
-private val STICKER_GAP = 8.dp
+internal val STICKER_PAGE = 320.dp
+internal val STICKER_GAP = 8.dp
 private val STICKER_CELL = (STICKER_PAGE - MENU_IN * 2 - STICKER_GAP * 3) / 4
 
 /** A page of the sticker menu with nothing on it: what it is for under its [icon], and [more] of how to fill it. */

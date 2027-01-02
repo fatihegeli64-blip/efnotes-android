@@ -3179,7 +3179,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * all of it in view. Its file is written, measured and read off the main thread, down to the very sizes it is
      * about to be drawn at, so the page never stands still for it. Where it goes is settled now.
      */
-    private fun placeImage(atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean, unreadable: Int, had: () -> ImageData? = { null }, read: () -> ByteArray?) {
+    private fun placeImage(
+        atContent: com.xnotes.core.geometry.Pt?, maxFraction: Double, select: Boolean, unreadable: Int, angle: Double = 0.0, had: () -> ImageData? = { null }, read: () -> ByteArray?,
+    ) {
         val doc = state.document
         val index = (atContent?.let { state.pageIndexAtContent(it) } ?: state.pageMostSeen())
             .coerceIn(0, doc.pages.lastIndex)
@@ -3244,7 +3246,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     if (same == null) file.delete()
                     return@withLock
                 }
-                val item = ImageItem(same ?: ImageData(file, size.width, size.height), rect, orientation = turn)
+                val item = ImageItem(same ?: ImageData(file, size.width, size.height), rect, orientation = turn, angle = angle)
                 page.items.add(item)
                 // One left picked is drawn over the page's ink, not in it.
                 if (!select) state.appendToCache(page, item)
@@ -3357,6 +3359,22 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             file.takeIf { it.isFile }?.readBytes()
         }
         noteStickerUsed(file)
+    }
+
+    /** Efnotes: the stamps as they are today. Not for the main thread: their letters have to be read and measured. */
+    internal fun stamps(): List<com.xnotes.platform.Stamp> =
+        com.xnotes.platform.StampPainter.all(com.xnotes.platform.StampPainter.words(appContext, preferences.ownerName), java.time.LocalDate.now())
+
+    /** Efnotes: [stamp] in the middle of what is on screen, a little askew, picked as a new sticker is. */
+    internal fun insertStamp(stamp: com.xnotes.platform.Stamp) {
+        if (readOnly || !noteOpen || canvasOpen) return
+        val seen = state.visibleContentRect()
+        placeImage(
+            com.xnotes.core.geometry.Pt(seen.centerX, seen.centerY), stamp.share, select = true, unreadable = R.string.err_read_sticker, angle = Math.toRadians(stamp.tilt.toDouble()),
+        ) {
+            // A menu that stayed open past midnight still stamps the new day.
+            com.xnotes.platform.StampPainter.png(stamps().firstOrNull { it.id == stamp.id } ?: stamp)
+        }
     }
 
     /** Efnotes: the sticky note the menu opens on: the last one put on a page. */
