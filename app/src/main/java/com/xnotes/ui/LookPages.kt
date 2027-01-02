@@ -34,6 +34,7 @@ import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.BarSkin
 import com.xnotes.settings.InkSet
+import com.xnotes.settings.Look
 import com.xnotes.settings.PenLook
 import com.xnotes.ui.theme.toComposeColor
 
@@ -49,6 +50,17 @@ internal val PenLook.labelRes: Int
         PenLook.SEA -> R.string.look_sea
         PenLook.WOOD -> R.string.look_wood
         PenLook.BLACK -> R.string.look_black
+    }
+
+internal val Look.labelRes: Int
+    get() = when (this) {
+        Look.PLAIN -> R.string.look_plain
+        Look.ROSE -> R.string.look_rose
+        Look.LAVENDER -> R.string.look_lavender
+        Look.SEA -> R.string.look_sea
+        Look.FOREST -> R.string.look_forest
+        Look.COFFEE -> R.string.look_coffee
+        Look.NIGHT -> R.string.look_desk_night
     }
 
 internal val InkSet.labelRes: Int

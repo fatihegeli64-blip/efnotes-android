@@ -56,7 +56,13 @@ import com.xnotes.platform.AppIcons
 import com.xnotes.settings.CornerStyle
 import com.xnotes.settings.Desk
 import com.xnotes.settings.ExplorerLayout
+import com.xnotes.settings.Look
 import com.xnotes.settings.Preferences
+import com.xnotes.settings.look
+import com.xnotes.settings.own
+import com.xnotes.settings.pick
+import com.xnotes.settings.pickOwn
+import com.xnotes.settings.worn
 import com.xnotes.settings.SwatchRole
 import com.xnotes.settings.ToolbarLook
 import com.xnotes.settings.ToolbarPosition
@@ -141,6 +147,11 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 materialContrast = d.materialContrast,
                 materialSurface = d.materialSurface,
                 deskStyle = d.deskStyle,
+                bookBoard = d.bookBoard,
+                lightPages = d.lightPages,
+                inks = p.inks.copy(set = if (p.look == null) p.inks.set else d.inks.set),
+                ownLook = p.own,
+                ownLookOn = d.ownLookOn,
                 deskDecor = d.deskDecor,
                 libraryGround = d.libraryGround,
                 cornerStyle = d.cornerStyle,
@@ -254,6 +265,25 @@ private fun deskName(desk: Desk): Int = when (desk) {
 /** The air between two lines of desks. */
 private val DESK_LINES = 12.dp
 
+/** The looks made up beforehand, and after them one's own. */
+@Composable
+private fun looks(s: PrefsState): PrefItem {
+    val p = s.prefs
+    val names = Look.entries.map { stringResource(it.labelRes) } + stringResource(R.string.look_own)
+    return PrefItem(stringResource(R.string.pref_looks), words = names.joinToString(" ")) {
+        Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 12.dp).selectableGroup()) {
+            Later(1, lookTileHeight() * 2 + LOOK_LINES) {
+                TileGrid(names.size, 4, gap = 2.dp, rowGap = LOOK_LINES) { i, m ->
+                    val look = Look.entries.getOrNull(i)
+                    LookTile(look, look?.over(p.worn) ?: p.own, names[i], p.look == look, m) { s.updateAll(if (look != null) p.pick(look) else p.pickOwn()) }
+                }
+            }
+        }
+    }
+}
+
+private val LOOK_LINES = 8.dp
+
 @Composable
 private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     val p = s.prefs
@@ -270,6 +300,7 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
     val glass = Build.VERSION.SDK_INT >= 31
     return listOf(
         PrefGroup(listOf(PrefItem("", searchable = false) { LookPreview(p) }), bare = true),
+        PrefGroup(listOf(looks(s))),
         PrefGroup(
             listOf(
                 PrefItem(colour, words = stringResource(R.string.pref_theme)) {
@@ -308,7 +339,7 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
         ),
         PrefGroup(
             buildList {
-                add(choiceItem(stringResource(R.string.look_mode), modes, p.uiAppearance, about = "OLED") { s.update(p.copy(uiAppearance = it)) })
+                add(choiceItem(stringResource(R.string.look_mode), modes, p.uiAppearance, about = "OLED") { s.update(p.copy(uiAppearance = it, lightPages = false)) })
                 add(choiceItem(stringResource(R.string.pref_corners), corners, p.cornerStyle) { s.updateHome(p.copy(cornerStyle = it)) })
                 if (glass) add(switchItem(stringResource(R.string.pref_glass), p.liquidGlass) { s.updateHome(p.copy(liquidGlass = it)) })
                 if (glass && p.liquidGlass) add(glassStrength(p) { s.updateHome(it) })

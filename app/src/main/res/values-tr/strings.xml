@@ -1636,6 +1636,9 @@
     <string name="ui_font_sample_school">Okul</string>
     <string name="ui_font_sample_trip">Gezi</string>
     <string name="look_plain">Sade</string>
+    <string name="pref_looks">Hazır Görünümler</string>
+    <string name="look_own">Kendi Görünümüm</string>
+    <string name="look_coffee">Kahve</string>
     <string name="ground_paper">Kâğıt</string>
     <string name="ground_water">Suluboya</string>
     <string name="ground_photo">Fotoğrafın</string>

@@ -32,6 +32,13 @@ data class Preferences(
     val glassIntensity: Int = GLASS_DEFAULT,
     /** Efnotes: what a book lies on while it is written in. */
     val deskStyle: Desk = Desk.PLAIN,
+    /** The open book's cover, as a look has it; null for the theme's own. */
+    val bookBoard: Rgba? = null,
+    /** Whether the pages stay as they are by day while the app itself is dark. */
+    val lightPages: Boolean = false,
+    /** Efnotes: the look of one's own, and whether it is the one chosen; see [look]. */
+    val ownLook: Worn? = null,
+    val ownLookOn: Boolean = false,
     /** What lies on that desk beside the book. */
     val deskDecor: DeskDecor = DeskDecor.NONE,
     /** Efnotes: what the library stands before. */
@@ -220,6 +227,10 @@ data class Preferences(
             inks.write(this)
             put("liquid_glass", liquidGlass)
             put("desk_style", deskStyle.id)
+            if (bookBoard != null) put("book_board", Rgba.toHex(bookBoard))
+            if (lightPages) put("light_pages", true)
+            if (ownLook != null) put("own_look", ownLook.write())
+            if (ownLookOn) put("own_look_on", true)
             if (deskDecor != DeskDecor.NONE) put("desk_decor", deskDecor.id)
             if (libraryGround != LibraryGround.PLAIN) put("library_ground", libraryGround.id)
             if (ownerName.isNotEmpty()) put("owner_name", ownerName)
@@ -335,6 +346,10 @@ data class Preferences(
                 inks = Inks.read(o),
                 liquidGlass = o.optBoolean("liquid_glass", true),
                 deskStyle = Desk.fromId(o.optString("desk_style")),
+                bookBoard = Rgba.fromHex(o.optString("book_board")),
+                lightPages = o.optBoolean("light_pages", false),
+                ownLook = Worn.read(o.optJSONObject("own_look")),
+                ownLookOn = o.optBoolean("own_look_on", false),
                 deskDecor = DeskDecor.fromId(o.optString("desk_decor")),
                 libraryGround = LibraryGround.fromId(o.optString("library_ground")),
                 ownerName = o.optString("owner_name"),

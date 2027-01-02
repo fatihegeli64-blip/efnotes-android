@@ -26,6 +26,8 @@ data class Palette(
     val deskStyle: Desk = Desk.PLAIN,
     /** Efnotes: what lies on it beside the book. */
     val deskDecor: DeskDecor = DeskDecor.NONE,
+    /** Efnotes: the open book's cover, null for the one the accent gives it, see [bookCover]. */
+    val board: Rgba? = null,
 ) {
     fun accentAlpha(alpha: Int): Rgba = accent.withAlpha(alpha)
 
@@ -239,8 +241,11 @@ val Palette.accentInk: Rgba get() = barChosen
 /** What lies behind a thing that is chosen. */
 val Palette.accentWash: Rgba get() = accent.withAlpha(if (isDark) 51 else 31)
 
-/** Efnotes: the book's hard cover, a deep graphite with a hint of the theme colour (calm, like cloth board). */
-val Palette.bookCover: Rgba get() = accent.mixTo(if (isDark) GRAPHITE_DARK else GRAPHITE, if (isDark) 0.78 else 0.8)
+/** Efnotes: the book's hard cover: the look's own, or a deep graphite with a hint of the theme colour (calm, like cloth board). */
+val Palette.bookCover: Rgba get() = board ?: coverIn(accent, isDark)
+
+/** The cover [accent] gives a book. */
+internal fun coverIn(accent: Rgba, dark: Boolean): Rgba = accent.mixTo(if (dark) GRAPHITE_DARK else GRAPHITE, if (dark) 0.78 else 0.8)
 
 /**
  * Efnotes: the desk wash behind the pages and the library, a quiet grey barely tinted by the theme

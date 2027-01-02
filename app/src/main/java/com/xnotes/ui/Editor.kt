@@ -683,7 +683,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
 
     private fun activeCodeTheme(): com.xnotes.core.text.HighlightTheme = customCodeTheme
-        ?: if (resolvedAppearance(settings.prefs) != "light") {
+        ?: if (pagesDark(settings.prefs)) {
             com.xnotes.core.text.HighlightTheme.DARK
         } else {
             com.xnotes.core.text.HighlightTheme.LIGHT
@@ -1016,7 +1016,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         private set
 
     /** Whether [viewDefaults] is the dark and OLED set rather than the light one. */
-    var viewDefaultsDark by mutableStateOf(resolvedAppearance(settings.prefs) != "light")
+    var viewDefaultsDark by mutableStateOf(pagesDark(settings.prefs))
         private set
 
     /** The theme's global View-menu defaults every note without overrides follows (persisted in settings.json). */
@@ -3531,7 +3531,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun applySettings() {
-        swatchesDark = resolvedAppearance(settings.prefs) != "light"
+        swatchesDark = pagesDark(settings.prefs)
         toolbarColors = settings.toolbarColors(swatchesDark)
         otherSwatches = settings.toolbarColors(!swatchesDark)
         toolbarColorCount = settings.toolbarColorCount
@@ -3564,8 +3564,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             MaterialColourMode.SYSTEM -> dynamicMaterialColors(appContext, dark = dark)
                 ?: MaterialColors.seeded(Preferences.DEFAULT_MATERIAL_ACCENT, dark, surfaceSeed = Preferences.DEFAULT_MATERIAL_SURFACE)
         }
-        return Palette.material(appearance, m).copy(deskStyle = p.deskStyle, deskDecor = p.deskDecor)
+        val made = Palette.material(appearance, m).copy(deskStyle = p.deskStyle, deskDecor = p.deskDecor, board = p.bookBoard)
+        return if (dark && p.lightPages) made.copy(paper = Rgba(255, 255, 255, 255)) else made
     }
+
+    /** Whether the pages are dark under [p], and so what is set apart for a dark page is used: its pens' colours, its View settings. */
+    private fun pagesDark(p: Preferences): Boolean = !p.lightPages && resolvedAppearance(p) != "light"
 
     /** The OS dark/light state flipped (uiMode arrives via onConfigurationChanged, no activity
      *  recreation): under the "system" appearance, rebuild the chrome and themed content live. */
@@ -3598,7 +3602,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     private fun applyPagePrefsToState(p: Preferences) {
         palette = buildPalette(p)
         com.xnotes.platform.AppNightMode.follow(appContext, p.uiAppearance)
-        useSwatchesFor(dark = resolvedAppearance(p) != "light")
+        useSwatchesFor(dark = pagesDark(p))
         cornerStyle = p.cornerStyle
         uiFont = p.uiFont
         toolbarLook = p.toolbarLook
@@ -3624,7 +3628,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         pad.frontBuffering = !p.disableFrontBuffering
         infiniteOrNull?.pad?.frontBuffering = !p.disableFrontBuffering
         state.pageColorOverride = if (p.defaultTemplate == "color") p.pageColor else null
-        useViewDefaultsFor(dark = resolvedAppearance(p) != "light")
+        useViewDefaultsFor(dark = pagesDark(p))
         useThumbnailTheme()
         controller.fingerDraws = p.fingerDraws
         controller.zoomLockPan = p.zoomLockPan
@@ -10444,7 +10448,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * dark/OLED paper, a near-black on light paper (where near-white would vanish).
      */
     private fun defaultTextColor(): Rgba =
-        if (palette.isDark) com.xnotes.core.text.TextFlow.DEFAULT_COLOR else Rgba(28, 28, 28, 255)
+        if (pagesDark(settings.prefs)) com.xnotes.core.text.TextFlow.DEFAULT_COLOR else Rgba(28, 28, 28, 255)
 
     /** The effective base text colour: the flow's explicit default, else the theme auto colour. */
     fun flowDefaultColor(): Rgba = barFlow().defaultColor ?: defaultTextColor()
@@ -10945,7 +10949,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     /** A table's Auto rule colour: a grey, lighter on dark paper and darker on light paper. */
-    fun tableRuleColor(): Rgba = if (palette.isDark) Rgba(140, 140, 140) else Rgba(100, 100, 100)
+    fun tableRuleColor(): Rgba = if (pagesDark(settings.prefs)) Rgba(140, 140, 140) else Rgba(100, 100, 100)
 
     /** The table the caret or selection start sits in, or null. */
     fun flowCaretTable(): FlowTable? = flowCaretParagraph()?.table

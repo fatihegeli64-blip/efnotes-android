@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -42,11 +43,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +61,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -70,13 +76,18 @@ import com.xnotes.platform.smallPicture
 import com.xnotes.settings.BarSkin
 import com.xnotes.settings.Desk
 import com.xnotes.settings.DeskDecor
+import com.xnotes.settings.Look
 import com.xnotes.settings.PenLook
 import com.xnotes.settings.Preferences
 import com.xnotes.settings.ToolbarLook
+import com.xnotes.settings.Worn
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.MaterialColors
 import com.xnotes.ui.theme.Palette
+import com.xnotes.ui.theme.accentInk
 import com.xnotes.ui.theme.bookCover
+import com.xnotes.ui.theme.coverIn
 import com.xnotes.ui.theme.decorLight
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.deskLight
@@ -373,4 +384,77 @@ internal fun DeskTile(desk: Desk, name: String, on: Boolean, modifier: Modifier 
         }
         PictureName(name, on, size = 13f, top = 0.dp)
     }
+}
+
+/** How high a [LookTile] is: the picture in its ring, and the one or two lines under it. */
+@Composable
+internal fun lookTileHeight(): Dp = LOOK_HIGH + 8.dp + 2.dp + with(LocalDensity.current) { LOOK_LINE.toDp() * 2 }
+
+private val LOOK_HIGH = 46.dp
+private val LOOK_LINE = 14.sp
+private val LOOK_NAME = 74.dp
+
+/**
+ * One look to choose: the writing screen in [worn], in a few strokes, over its [name]. One's own, not [look], is a
+ * plus in a dashed line for as long as there is none.
+ */
+@Composable
+internal fun LookTile(look: Look?, worn: Worn?, name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val touches = remember { MutableInteractionSource() }
+    Column(
+        modifier.selectable(on, touches, indication = null, role = Role.RadioButton, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().ringed(on, gap = 4.dp, corner = 14.dp)) {
+            val face = Modifier.fillMaxWidth().height(LOOK_HIGH)
+            if (worn == null) {
+                val dim = palette.textDim.toComposeColor().copy(alpha = 0.55f)
+                Box(
+                    face.clip(LOOK_SHAPE).indication(touches, ripple()).drawBehind {
+                        val w = 1.5.dp.toPx()
+                        val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                        drawRoundRect(dim, Offset(w / 2f, w / 2f), Size(size.width - w, size.height - w), CornerRadius(10.dp.toPx()), style = Stroke(w, pathEffect = dash))
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(XnotesIcons.plus, null, tint = palette.accentInk.toComposeColor(), modifier = Modifier.size(20.dp)) }
+            } else {
+                val dark = if (on) palette.isDark else worn.appearance == "dark" || worn.appearance == "oled"
+                val accent = if (on) palette.accent else look?.shown ?: remember(worn.accent, dark) { MaterialColors.seeded(worn.accent, dark).primary }
+                val cover = (worn.board ?: coverIn(accent, dark)).toComposeColor()
+                val pictures = picturesOf(remember(worn.desk) { listOfNotNull(worn.desk.smallPicture) })
+                val edge = (if (palette.isDark) Color.White else Color.Black).copy(alpha = 0.1f)
+                Box(
+                    face.border(1.dp, edge, LOOK_SHAPE).clip(LOOK_SHAPE).indication(touches, ripple())
+                        .drawBehind { drawLook(worn.desk, pictures.firstOrNull(), dark, accent.toComposeColor(), cover, pages = if (dark && !worn.lightPages) Color(0xFF24222A) else Color.White) },
+                )
+            }
+        }
+        // A long name may stand a little over the picture at either side.
+        PanelText(name, Modifier.requiredWidth(LOOK_NAME), size = 12f, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, align = TextAlign.Center, maxLines = 2)
+    }
+}
+
+private val LOOK_SHAPE = RoundedCornerShape(10.dp)
+private val PLAIN_DAY = Brush.verticalGradient(listOf(Color(0xFFE9E8F0), Color(0xFFDCDCE7)))
+private val PLAIN_NIGHT = Brush.verticalGradient(listOf(Color(0xFF2C2636), Color(0xFF15121C)))
+
+/** The writing screen in a few strokes: the [desk], a bar with a thing in it chosen, and an open book in its [cover]. */
+private fun DrawScope.drawLook(desk: Desk, picture: ImageBitmap?, dark: Boolean, accent: Color, cover: Color, pages: Color) {
+    if (picture == null) drawRect(if (dark || desk == Desk.NIGHT) PLAIN_NIGHT else PLAIN_DAY)
+    else {
+        val to = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        val (w, h) = deskPart(picture.width, picture.height, to.width, to.height)
+        val light = if (dark) desk.dusk.toFloat() else 1f
+        drawImage(picture, srcSize = IntSize(w, h), dstSize = to, colorFilter = if (light < 1f) ColorFilter.lighting(Color(light, light, light), Color.Black) else null)
+    }
+    val u = size.width / 104f
+    drawRoundRect(if (dark) Color(0xFF3A3644) else Color.White, Offset(8f * u, 7f * u), Size(size.width - 16f * u, 12f * u), CornerRadius(6f * u))
+    drawRoundRect(accent, Offset(13f * u, 10f * u), Size(20f * u, 6f * u), CornerRadius(3f * u))
+    val (left, top, rim) = Triple(21f * u, 27f * u, 3f * u)
+    val wide = size.width - left * 2f
+    drawRoundRect(cover, Offset(left, top), Size(wide, size.height), CornerRadius(3f * u))
+    drawRect(pages, Offset(left + rim, top + rim), Size(wide - rim * 2f, size.height))
+    drawRect(Color.Black.copy(alpha = 0.16f), Offset(size.width / 2f - 0.6f * u, top + rim), Size(1.2f * u, size.height))
 }

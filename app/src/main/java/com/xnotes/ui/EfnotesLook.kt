@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
+import com.xnotes.settings.Look
 import com.xnotes.settings.MaterialColourMode
 import com.xnotes.settings.Preferences
 import com.xnotes.ui.theme.toComposeColor
@@ -40,7 +41,8 @@ private val EFNOTES_THEMES = listOf(
 @Composable
 internal fun themeColourName(p: Preferences): String {
     val named = EFNOTES_THEMES.firstOrNull { p.materialMode == MaterialColourMode.CUSTOM && it.second == p.materialAccent }
-    return stringResource(if (named != null) named.first else R.string.look_custom)
+    val look = if (named != null || p.materialMode != MaterialColourMode.CUSTOM) null else Look.entries.firstOrNull { it.accent == p.materialAccent }
+    return stringResource(named?.first ?: look?.labelRes ?: R.string.look_custom)
 }
 
 /** The theme colours to pick from, and every other for one of your own, seven to a line. */
@@ -49,7 +51,7 @@ internal fun ThemeColours(p: Preferences, update: (Preferences) -> Unit) {
     val preset = p.materialMode == MaterialColourMode.CUSTOM
     val custom = !preset || EFNOTES_THEMES.none { it.second == p.materialAccent }
     var picking by remember { mutableStateOf(false) }
-    fun pick(c: Rgba) = update(p.copy(materialMode = MaterialColourMode.CUSTOM, materialAccent = c, materialSurface = null))
+    fun pick(c: Rgba) = update(p.copy(materialMode = MaterialColourMode.CUSTOM, materialAccent = c, materialSurface = null, bookBoard = null))
     TileGrid(EFNOTES_THEMES.size + 1, THEMES_A_LINE, Modifier.selectableGroup(), gap = 0.dp, rowGap = 2.dp) { i, m ->
         Box(m, contentAlignment = Alignment.Center) {
             if (i < EFNOTES_THEMES.size) {
