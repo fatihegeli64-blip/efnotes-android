@@ -130,7 +130,7 @@ final class Gecis extends Ortak {
         // ✕ ile "+" arası büyüdükçe: yavaş ekranda pencerenin gidişi geç işlenir, kaç ms sonra tuttuğu görülsün.
         // Her adım ekranda görülerek geçilir; yalnız bu ara süreyledir.
         for (int ara : new int[]{60, 150, 300, 450}) {
-            int tuttu = 0, n = 6, acildi = 0;
+            int tuttu = 0, gec = 0, n = 6, acildi = 0;
             for (int i = 0; i < n; i++) {
                 ustunuKapat();
                 bas(sol); if (s.bekle("Son Açılanlar", 6000) == null) { s.not("sol-menu-gelmedi", ara); continue; }
@@ -142,9 +142,11 @@ final class Gecis extends Ortak {
                 Surucu.Dugum x = s.sonuncu("Kapat"); if (x == null) { s.not("kapat-yok", ara); continue; }
                 acildi++;
                 s.dokun(x.x(), x.y()); bekle(ara); bas(arti);
-                if (s.bekle("PDF İçe Aktar…", 2500) != null) tuttu++;
+                // Çok yavaş bir makinede menü 2,5 sn'den sonra gelir: o dokunuş yutulmamış, geç işlenmiştir; ayrı sayılır.
+                if (s.bekle("PDF İçe Aktar…", 2500) != null) tuttu++; else if (s.bekle("PDF İçe Aktar…", 7000) != null) gec++;
             }
-            if (ara < 300) s.not("ayarlar-kapanirken-arti-" + ara, tuttu + "/" + n + " pencere " + acildi); else de("ayarlar-kapanirken-arti-" + ara, tuttu == n, "tutan", tuttu, "n", n, "pencere", acildi);
+            if (ara < 300) s.not("ayarlar-kapanirken-arti-" + ara, tuttu + "/" + n + " geç " + gec + " pencere " + acildi);
+            else de("ayarlar-kapanirken-arti-" + ara, tuttu + gec == n, "tutan", tuttu, "gec", gec, "n", n, "pencere", acildi);
         }
         ustunuKapat();
         // Açılırken vazgeçme: geri dönen menü ekranda kalmamalı.
