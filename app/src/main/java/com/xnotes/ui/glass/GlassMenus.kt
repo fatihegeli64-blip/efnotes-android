@@ -376,8 +376,9 @@ internal fun pointedPlace(edge: ToolbarPosition, at: Rect, w: Int, h: Int, dx: I
  */
 private fun Modifier.placeBy(entry: GlassMenuEntry, host: LayoutCoordinates?, edge: Int, rtl: Boolean, arrow: Int, keep: Int): Modifier = layout { measurable, constraints ->
     val area = host?.takeIf { it.isAttached }
-    val w = area?.size?.width ?: constraints.maxWidth
-    val h = area?.size?.height ?: constraints.maxHeight
+    // The room there is now: while this is laid out the host still tells the size it had, which a keyboard coming up changes.
+    val w = constraints.maxWidth
+    val h = constraints.maxHeight
     val a = entry.anchor?.let { r -> area?.let { Rect(it.windowToLocal(r.topLeft), it.windowToLocal(r.bottomRight)) } }
     val dx = entry.offset.x.roundToPx()
     val dy = entry.offset.y.roundToPx()
