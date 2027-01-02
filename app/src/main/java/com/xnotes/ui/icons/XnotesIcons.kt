@@ -160,11 +160,6 @@ object XnotesIcons {
         "M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z", "M15 3v4a2 2 0 0 0 2 2h4",
         "M8 13h.01", "M16 13h.01", "M10 16s.8 1 2 1c1.3 0 2-1 2-1",
     )
-    /** Efnotes: a rubber stamp by its handle, and the line it leaves (Lucide). */
-    val stamp = icon(
-        "M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13",
-        "M20 15.5a2.5 2.5 0 0 0-2.5-2.5h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1z", "M5 22h14",
-    )
     // Its two makers, from the same peeled square: one with a photo in it, and a sheet of four.
     val stickerPhoto = icon(
         "M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z", "M15 3v4a2 2 0 0 0 2 2h4",
