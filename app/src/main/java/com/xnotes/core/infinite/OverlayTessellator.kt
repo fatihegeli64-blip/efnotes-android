@@ -63,7 +63,7 @@ object OverlayTessellator {
 
     /**
      * The selection's [SelectionChrome]: its frame, its [handles] (the four corners unless it names
-     * others), the knob that turns it and its stem unless [grip] is off, and over a lone shape the dots
+     * others), the marks on its [sides], the knob that turns it and its stem unless [grip] is off, and over a lone shape the dots
      * that edit its points: faint ones halfway along each edge, solid ones on the vertices.
      */
     fun selection(
@@ -77,11 +77,13 @@ object OverlayTessellator {
         edgeDots: List<Pt> = emptyList(),
         knobs: List<Pt> = emptyList(),
         grip: Boolean = true,
+        sides: List<List<Pt>> = emptyList(),
     ): List<MeshPart> {
         if (zoom <= 0.0) return emptyList()
         val dp = devicePxPerDp / zoom
         val outline = MeshBuilder()
         outline.polylineRibbon(SelectionChrome.frame(box, dp), SelectionChrome.FRAME_DP * dp / 2.0, closed = true, tolerance = tolerance)
+        for (side in sides) outline.polylineRibbon(side, SelectionChrome.SIDE_THICK_DP * dp / 2.0, closed = false, tolerance = tolerance)
 
         val rings = MeshBuilder()
         val whites = MeshBuilder()

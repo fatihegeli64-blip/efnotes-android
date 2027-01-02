@@ -1648,9 +1648,11 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, Frame
         selection.chromeBox(margin)?.let { box ->
             // A lone shape also shows the dots that edit its points, except while a drag carries it.
             val shape = (selection.items.singleOrNull() as? ShapeItem)?.takeIf { interaction.showsEditDots }
+            val handles = selection.handles(margin)
             parts += OverlayTessellator.selection(
                 box, zoom, accent, StrokeTessellator.DEFAULT_TOLERANCE, devicePxPerDp,
-                handles = SelectionChrome.drawn(selection.handles(margin)).map { it.content },
+                handles = SelectionChrome.drawn(handles).map { it.content },
+                sides = SelectionChrome.sides(box, handles, devicePxPerDp / zoom),
                 vertexDots = shape?.vertexDots()?.map { it.at }.orEmpty(),
                 edgeDots = shape?.edgeDots(OverlayTessellator.EDGE_DOT_MIN_PX / zoom)?.map { it.at }.orEmpty(),
                 knobs = shape?.knobDots().orEmpty(),

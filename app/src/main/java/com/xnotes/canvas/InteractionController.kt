@@ -3946,6 +3946,11 @@ class InteractionController(
         r.fillCircle(at, out - SelectionChrome.RING_DP * dp, SelectionChrome.FILL)
     }
 
+    /** The marks on the sides that stretch. */
+    private fun drawSides(r: Renderer, sides: List<List<Pt>>) {
+        for (side in sides) r.strokePolyline(side.map { it + moveOffset }, Pen(chrome, SelectionChrome.SIDE_THICK_DP * state.devicePxPerDp, cosmetic = true))
+    }
+
     /** The knob that turns the selection, at [at] on its stem from [foot]. */
     private fun drawKnob(r: Renderer, foot: Pt, at: Pt) {
         val dp = dpInContent()
@@ -5619,7 +5624,9 @@ class InteractionController(
             // Resize + rotate handles for the settled selection (single, multi, or mixed).
             if (selection.isNotEmpty() && mode != PointerMode.BAND && mode != PointerMode.LASSO_DRAW) {
                 selectionRotatePoint()?.let { at -> selectionChromeBox()?.let { drawKnob(r, ResizeMath.obbFootMid(it) + moveOffset, at + moveOffset) } }
-                for (h in SelectionChrome.drawn(selectionResizeHandles())) drawHandle(r, h.content + moveOffset)
+                val handles = selectionResizeHandles()
+                selectionChromeBox()?.let { drawSides(r, SelectionChrome.sides(it, handles, dpInContent())) }
+                for (h in SelectionChrome.drawn(handles)) drawHandle(r, h.content + moveOffset)
                 drawEditDots(r)
                 drawConnectorChrome(r)
             }

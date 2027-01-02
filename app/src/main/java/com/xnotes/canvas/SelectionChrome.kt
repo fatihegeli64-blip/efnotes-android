@@ -23,6 +23,11 @@ object SelectionChrome {
     const val HANDLE_DP = 15.0
     const val RING_DP = 1.8
 
+    /** The mark halfway along a side that stretches: how long it is, how thick, and the shortest side with room for one between its corners' handles. */
+    const val SIDE_DP = 20.0
+    const val SIDE_THICK_DP = 4.0
+    const val SIDE_ROOM_DP = SIDE_DP + HANDLE_DP + 14.0
+
     /** The knob from side to side, how far its middle lies below the frame, and how near to that a press takes it. */
     const val KNOB_DP = 28.0
     const val ARM_DP = 31.0
@@ -43,8 +48,20 @@ object SelectionChrome {
         return if (radius <= 0.0) box.corners() else TextItem.roundedRect(Rect(-box.halfW, -box.halfH, 2.0 * box.halfW, 2.0 * box.halfH), radius).map(box::localToWorld)
     }
 
-    /** Those of [handles] that are drawn: of all eight the four corners, the sides between them being grabbed as they are. */
+    /** Those of [handles] that are drawn round: of all eight the four corners, the sides between them wearing [sides]. */
     fun drawn(handles: List<ResizeHandle>): List<ResizeHandle> = if (handles.size == 8) handles.filter { it.id in CORNERS } else handles
+
+    /** The lines marked thick, ends round, on the sides of [box] that stretch: none unless all eight [handles] are there, nor on a side too short for one. */
+    fun sides(box: Obb, handles: List<ResizeHandle>, dp: Double): List<List<Pt>> {
+        if (handles.size != 8) return emptyList()
+        val reach = (SIDE_DP - SIDE_THICK_DP) / 2.0 * dp
+        return handles.mapNotNull { h ->
+            val level = h.id == HandleId.T || h.id == HandleId.B
+            if (h.id in CORNERS || 2.0 * (if (level) box.halfW else box.halfH) < SIDE_ROOM_DP * dp) return@mapNotNull null
+            val along = if (level) Pt(reach * cos(box.angle), reach * sin(box.angle)) else Pt(-reach * sin(box.angle), reach * cos(box.angle))
+            listOf(h.content - along, h.content + along)
+        }
+    }
 
     private val CORNERS = setOf(HandleId.TL, HandleId.TR, HandleId.BL, HandleId.BR)
 
