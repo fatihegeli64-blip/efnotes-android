@@ -559,6 +559,7 @@ class TemplateTest {
     fun everyOtherBundledTemplateIsAPage() {
         val pages = File("src/main/assets/templates").walk().filter { it.isFile && it.name.endsWith(".xtemplate") && !it.name.startsWith("cover-") }.toList()
         assertTrue(pages.size >= 20)
-        for (f in pages) assertEquals(f.name, TemplateKind.PAGE, TemplateReader.read(f.readText()).kind)
+        // A paper with a picture on it is a package, like a cover.
+        for (f in pages) assertEquals(f.name, TemplateKind.PAGE, TemplateReader.read(if (TemplatePackage.isPackage(f)) TemplatePackage.readJson(f) else f.readText()).kind)
     }
 }
