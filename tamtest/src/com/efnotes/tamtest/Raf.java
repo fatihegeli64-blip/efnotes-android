@@ -419,7 +419,7 @@ final class Raf extends Ortak {
         // Fotoğraf seçici açılır ve dönülür.
         pencereyiAc("Kucuk1"); pencerede("Fotoğraflı");
         boolean cikti = bek(() -> !bizde(), 4000);
-        if (!cikti) { pencerede("Fotoğraf"); cikti = bek(() -> !bizde(), 8000); }
+        if (!cikti) { pencerede(s.var("Değiştir") ? "Değiştir" : "Fotoğraf"); cikti = bek(() -> !bizde(), 8000); }
         bekle(900);
         for (int g = 0; g < 5 && !bizde(); g++) { s.geri(); bekle(900); }
         de("kapak-fotograf-secici", cikti && s.bekle("Bitti", 4000) != null);

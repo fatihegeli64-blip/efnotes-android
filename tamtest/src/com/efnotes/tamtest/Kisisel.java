@@ -167,7 +167,7 @@ final class Kisisel extends Ortak {
         String[] skin = {"rose", "linen", "wood", "leather", "night"}, kal = {"rose", "sea", "wood", "black", "pastel"}, boya = {"rose", "sea", "earth", "forest", "pastel"}, yer = {"top", "bottom", "left", "right", "top"};
         v.ayar("toolbar_names", false);
         if (ayarSayfasi("Araç Çubuğu", "Çubuk Görünümü")) { v.cek("cubuk-gorunumu"); sagdaBas("Ahşap", true); de("cubuk-ahsap", tercihOlur("toolbar_skin", "wood")); }
-        if (ayarSayfasi("Kalem", "Kalem Görünümü")) { v.cek("kalem-gorunumu"); sagdaBas("Deniz", true); de("kalem-deniz", tercihOlur("pen_look", "sea")); }
+        if (ayarSayfasi("Kalem", "Kalem Görünümü")) { bekle(3000); v.cek("kalem-gorunumu"); sagdaBas("Deniz", true); de("kalem-deniz", tercihOlur("pen_look", "sea")); }
         if (ayarSayfasi("Kalem", "Renk Takımı")) { v.cek("renk-takimi"); s.dok("renk-takimi"); sagdaBas("Pastel", true); de("renk-pastel", tercihOlur("ink_set", "pastel")); v.cek("renk-takimi-pastel"); }
         for (int i = 0; i < skin.length; i++) {
             v.ayar("toolbar_skin", skin[i], "pen_look", kal[i], "ink_set", boya[i], "toolbar_position", yer[i]);
