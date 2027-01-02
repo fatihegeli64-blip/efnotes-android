@@ -484,10 +484,14 @@ internal fun NewNoteScreen(
             val plain = PageTile("none", stringResource(R.string.plain_paper), on = pageKey == PageTemplates.NONE, onClick = { pickPage(PageTemplates.NONE) }) { w, h ->
                 Thumb(null, PageTemplates.NONE, TemplateSettings(), look.paper, w, h, keep = true)
             }
+            val (pretty, usual) = ours.sortedBy { templatePlace(it.template) }.partition { tag == null && DECORATED in it.template.tags }
+            @Composable
+            fun tiles(of: List<TemplateLibrary.Entry>) = of.map { e ->
+                PageTile(e.key, templateName(e.template), on = pageKey == e.key, onClick = { pickPage(e.key) }) { w, h -> PageThumb(e, w, h) }
+            }
             listOf(
-                TileGroup(null, listOfNotNull(plain.takeIf { tag == null }) + ours.sortedBy { templatePlace(it.template) }.map { e ->
-                    PageTile(e.key, templateName(e.template), on = pageKey == e.key, onClick = { pickPage(e.key) }) { w, h -> PageThumb(e, w, h) }
-                }),
+                TileGroup(null, listOfNotNull(plain.takeIf { tag == null }) + tiles(usual)),
+                TileGroup(stringResource(R.string.decorated_papers), tiles(pretty)),
                 TileGroup(imports, theirs.map { e ->
                     PageTile(e.key, templateName(e.template), on = pageKey == e.key, onClick = { pickPage(e.key) }, onRemove = {
                         editor.removeTemplate(e.key)
@@ -590,9 +594,9 @@ internal fun NewNoteScreen(
                 item("tools") { Tools() }
                 val first = groups[0].tiles
                 val few = layout.columns * 2
-                val short = face == Face.PAGES && !allShown && tag == null && !layout.split && first.size > few && first.indexOfFirst { it.on } in 0 until few
+                val short = face == Face.PAGES && !allShown && tag == null && !layout.split && first.size > few && first.drop(few).none { it.on }
                 tileCard(
-                    layout, (pageMm.first / pageMm.second).toFloat(), if (short) listOf(TileGroup(null, first.take(few))) else groups,
+                    layout, (pageMm.first / pageMm.second).toFloat(), if (short) listOf(TileGroup(null, first.take(few)), groups[1]) else groups,
                     foot = if (!short) null else ({ AccentWord(stringResource(R.string.all_templates)) { allShown = true } }),
                 )
             }

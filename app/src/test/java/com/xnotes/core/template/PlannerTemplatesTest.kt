@@ -1,6 +1,7 @@
 package com.xnotes.core.template
 
 import com.xnotes.core.model.Rgba
+import com.xnotes.format.TemplatePackage
 import com.xnotes.format.TemplateReader
 import com.xnotes.platform.TemplateLibrary
 import org.junit.Assert.assertEquals
@@ -54,8 +55,10 @@ class PlannerTemplatesTest {
 
     @Test
     fun aPaperKeptUnderItsEarlierKeyIsFound() {
-        val all = dir.walkTopDown().filter { it.name.endsWith(".xtemplate") && !it.name.startsWith("cover-") }.toList()
-        val ids = all.map { TemplateReader.read(it.readText()).id }
+        val files = dir.walkTopDown().filter { it.name.endsWith(".xtemplate") }.toList()
+        // The covers and the paper with a sky are packages, pictures and all.
+        val (packages, all) = files.partition { f -> TemplatePackage.isPackage(f.inputStream().use { it.readNBytes(2) }) }
+        val ids = files.map { TemplateReader.read(if (it in packages) TemplatePackage.readJson(it) else it.readText()).id }
         assertEquals("every id is one template's", ids.size, ids.toSet().size)
         val now = all.map { TemplateLibrary.keyOf(it.readText()) }.toSet()
         assertEquals(4, TemplateLibrary.FORMER_KEYS.size)

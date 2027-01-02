@@ -10,7 +10,7 @@ import com.xnotes.core.template.TemplateParam
 /** A template the app comes with: the name its file gives, the app's own word for it and what it says of it. */
 private class Known(val id: String, val name: String, @StringRes val label: Int, @StringRes val about: Int? = null)
 
-/** In the order New notebook shows them: everyday paper first, then planning, writing, music and drawing. */
+/** In the order New notebook shows them: everyday paper first, then the decorated, planning, writing, music and drawing. */
 private val KNOWN = listOf(
     Known("com.xnotes.lines", "Lines", R.string.tpl_lines),
     Known("com.xnotes.dots", "Dots", R.string.tpl_dots),
@@ -18,6 +18,14 @@ private val KNOWN = listOf(
     Known("xtemplate.examples.todo", "Checklist", R.string.tpl_todo, R.string.about_todo),
     Known("xtemplate.examples.cornell", "Cornell notes", R.string.tpl_cornell, R.string.about_cornell),
     Known("xtemplate.examples.ruled", "Ruled with margin", R.string.tpl_ruled, R.string.about_ruled),
+    Known("com.efnotes.paper-flowers", "Flowers", R.string.tpl_paper_flowers, R.string.about_paper_flowers),
+    Known("com.efnotes.paper-leaves", "Leaves", R.string.tpl_paper_leaves, R.string.about_paper_leaves),
+    Known("com.efnotes.paper-clouds", "Clouds", R.string.tpl_paper_clouds, R.string.about_paper_clouds),
+    Known("com.efnotes.paper-mountains", "Mountains", R.string.tpl_paper_mountains, R.string.about_paper_mountains),
+    Known("com.efnotes.paper-night", "Night", R.string.tpl_paper_night, R.string.about_paper_night),
+    Known("com.efnotes.paper-frame", "Frame", R.string.tpl_paper_frame, R.string.about_paper_frame),
+    Known("com.efnotes.paper-ribbon", "Ribbon", R.string.tpl_paper_ribbon, R.string.about_paper_ribbon),
+    Known("com.efnotes.paper-daisies", "Daisies", R.string.tpl_paper_daisies, R.string.about_paper_daisies),
     Known("xtemplate.examples.daily-planner", "Daily planner", R.string.tpl_daily, R.string.about_daily),
     Known("xtemplate.examples.weekly-planner", "Weekly planner", R.string.tpl_weekly, R.string.about_weekly),
     Known("com.efnotes.year-planner", "Year planner", R.string.tpl_year, R.string.about_year),
@@ -52,6 +60,9 @@ private val KNOWN = listOf(
     Known("xtemplate.examples.cover-saint-tropez", "Saint-Tropez", R.string.tpl_cover_tropez, R.string.about_cover_tropez),
     Known("xtemplate.examples.cover-strawberry-thief", "Strawberry Thief", R.string.tpl_cover_strawberry, R.string.about_cover_strawberry),
 )
+
+/** What the papers with pictures on them are tagged with. */
+internal const val DECORATED = "decorated"
 
 /** The cover whose cloth takes any colour. */
 internal const val CLOTH_COVER = "xtemplate.examples.cover-book-cloth"
@@ -95,6 +106,7 @@ internal fun tagName(tag: String): String = when (tag) {
     "school" -> stringResource(R.string.tag_school)
     "writing" -> stringResource(R.string.tag_writing)
     "isometric" -> stringResource(R.string.tag_isometric)
+    DECORATED -> stringResource(R.string.tag_decorated)
     else -> tag.replaceFirstChar { it.uppercase() }
 }
 
