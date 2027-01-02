@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +69,7 @@ import com.xnotes.ui.theme.sheet
 import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
 
-/** How wide the side panel is, docked or floating. */
+/** How wide the side panel is laid out, docked or floating; on the screen it is [OPENED_SCALE] of it. */
 internal val SIDE_PANEL_WIDTH = 332.dp
 
 /** How far in the panel's tabs and its cards lie. */
@@ -125,7 +126,7 @@ fun SidePanel(
     val pageActions = PageActions(onSharePages, onSavePagesAsPdf, onSavePagesAsImages, onInsertPdf, onInsertPicturePages) { pickingCover = true }
     // Its cards lie on the palest grey, as in the bar's menus.
     CompositionLocalProvider(
-        LocalOnGreySheet provides true, com.xnotes.ui.glass.LocalOnGlass provides glassy,
+        LocalOnGreySheet provides true, com.xnotes.ui.glass.LocalOnGlass provides glassy, LocalDensity provides openedDensity(),
         LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = 1.3.em),
     ) {
         Column(

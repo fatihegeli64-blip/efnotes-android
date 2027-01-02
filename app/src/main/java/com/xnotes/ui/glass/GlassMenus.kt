@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.Eyedropper
 import com.xnotes.ui.arrives
+import com.xnotes.ui.openedDensity
 import com.xnotes.ui.theme.Coming
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Pace
@@ -280,6 +281,8 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
     val locals = entry.locals ?: return
     val shape = MaterialTheme.shapes.large
     val density = LocalDensity.current
+    // Inside, everything is smaller than on the screen it lies on.
+    val inner = openedDensity()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val glassy = glassHere()
     // Out of its button: glass where the page passes under it; otherwise a solid sheet, its arrow standing out of the side toward its button.
@@ -292,13 +295,13 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
     }.glass(shape, sheet = true).clip(shape)
     else Modifier.arrives(entry.coming, shape, 16.dp, small, beneath = Modifier.drawBehind { entry.arrow?.let { menuArrow(it, entry.container) } }) { entry.root }.background(entry.container)
     CompositionLocalProvider(locals) {
-        CompositionLocalProvider(LocalOnGlass provides glassy) {
+        CompositionLocalProvider(LocalOnGlass provides glassy, LocalDensity provides inner) {
             Box(
                 Modifier
                     .placeBy(
-                        entry, host, density.run { EDGE.roundToPx() }, rtl, if (glassy) 0 else density.run { ARROW.roundToPx() },
+                        entry, host, density.run { EDGE.roundToPx() }, rtl, if (glassy) 0 else inner.run { ARROW.roundToPx() },
                         // Past the round corner, and then half the arrow's own foot.
-                        (shape.topStart.toPx(Size.Unspecified, density) + density.run { ARROW.toPx() }).roundToInt(),
+                        (shape.topStart.toPx(Size.Unspecified, inner) + inner.run { ARROW.toPx() }).roundToInt(),
                     )
                     .then(sheet)
                     .then(if (entry.leaving) Modifier else touch)

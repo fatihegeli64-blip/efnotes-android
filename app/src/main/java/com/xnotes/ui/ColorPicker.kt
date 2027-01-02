@@ -62,6 +62,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.xnotes.R
@@ -488,6 +490,8 @@ internal fun NativeField(
     onBlur: (() -> Unit)? = null,
 ) {
     val textColor = LocalPalette.current.text.toArgb()
+    // A view of its own reads the screen's density, not the one it is laid out at here.
+    val textPx = with(LocalDensity.current) { TextUnit(textSp, TextUnitType.Sp).toPx() }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -498,7 +502,6 @@ internal fun NativeField(
                 minimumHeight = 0
                 includeFontPadding = false
                 isSingleLine = true
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, textSp)
                 inputType = when {
                     decimal -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                     numeric -> InputType.TYPE_CLASS_NUMBER
@@ -542,6 +545,7 @@ internal fun NativeField(
         },
         update = { et ->
             et.setTextColor(textColor)
+            if (et.textSize != textPx) et.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx)
             // Mirror the live colour only while the user isn't typing, so an edit isn't clobbered.
             if (!et.hasFocus() && et.text?.toString() != value) {
                 et.setText(value)

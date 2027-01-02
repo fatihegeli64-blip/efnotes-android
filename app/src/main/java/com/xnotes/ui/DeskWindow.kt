@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -87,14 +88,14 @@ import kotlinx.coroutines.flow.first
  * or stickers in a large one. A tap beside it, its ✕ and Back all close it.
  */
 
-/** The room the settings' window takes, less where the screen has less. */
-private val WINDOW_W = 760.dp
-private val WINDOW_H = 1000.dp
+/** The room the settings' window takes on the screen, less where the screen has less. What is in it is laid out as [Opened] does. */
+private val WINDOW_W = 572.dp
+private val WINDOW_H = 800.dp
 
 /** The room a [TaskWindow]'s sheet takes, wider on a screen lying flat for its two columns, and the width of a screen from which it is a window at all. */
-private val SHEET_W = 640.dp
-private val SHEET_WIDE = 1000.dp
-private val SHEET_H = 1066.dp
+private val SHEET_W = 538.dp
+private val SHEET_WIDE = 840.dp
+private val SHEET_H = 896.dp
 private val SHEET_FROM = 600.dp
 
 /** How far a [TaskWindow] laid out in parts has come. It stays out of sight until [laid], so it is never seen half made. */
@@ -183,7 +184,7 @@ internal fun FloatWindow(open: Boolean, onClose: () -> Unit, content: @Composabl
             Modifier.padding(horizontal = margin).widthIn(max = WINDOW_W).fillMaxWidth()
                 .height(minOf(maxHeight - margin * 2, WINDOW_H))
                 .comesUp(coming).then(if (open) Modifier.solid() else Modifier).keepsake(!open),
-        ) { if (open) CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, content = content) }
+        ) { if (open) CompositionLocalProvider(LocalOnDesk provides true, LocalGlassMenus provides menus, LocalGlassBackdrop provides null, LocalOnGlass provides false, LocalMenuMark provides null, LocalDensity provides openedDensity(), content = content) }
         // Gone with the window's own touches: over a window on its way out it would hold up what lies behind it.
         if (open) GlassMenuLayer(menus)
     }
@@ -232,7 +233,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, clo
         OwnMotion(leaving)
         CompositionLocalProvider(LocalWindowParts provides parts) { MenuHost(Modifier.fillMaxSize()) { BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (maxWidth < SHEET_FROM) {
-                Box(Modifier.fillMaxSize().comesUp(coming, RectangleShape, 0.dp)) { content(leave) }
+                Box(Modifier.fillMaxSize().comesUp(coming, RectangleShape, 0.dp)) { Opened { content(leave) } }
                 return@BoxWithConstraints
             }
             // While something is being typed a tap beside the sheet only ends that.
@@ -246,7 +247,7 @@ internal fun TaskWindow(onDismiss: () -> Unit, closeEnabled: Boolean = true, clo
                 Modifier.windowInsetsPadding(WindowInsets.systemBars).padding(24.dp)
                     .size(if (maxWidth > maxHeight) SHEET_WIDE else SHEET_W, SHEET_H)
                     .comesUp(coming).solid(),
-            ) { content(leave) }
+            ) { Opened { content(leave) } }
         } } }
     }
 }

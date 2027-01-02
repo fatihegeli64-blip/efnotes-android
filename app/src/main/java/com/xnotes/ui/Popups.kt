@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.xnotes.ui.glass.glass
@@ -573,7 +574,7 @@ internal fun DropdownMenu(
         shadowElevation = 16.dp,
     ) {
         // A menu or tip opened from inside this one hangs off its own row, not beside the rail.
-        CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false) { content() }
+        CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false, LocalDensity provides openedDensity()) { content() }
     }
 }
 

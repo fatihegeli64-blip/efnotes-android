@@ -1948,7 +1948,7 @@ private fun EditorPane(
                     // The panel follows the toolbar: floating beside a floating bar, docked beside a docked one.
                     // Docked, it lies over the page's left edge and the pages keep clear of it as they do of the bar.
                     val floatingPanel = com.xnotes.ui.LocalToolbarLook.current.floating
-                    val panelPx = if (!floatingPanel && editor.sidebarVisible) with(LocalDensity.current) { com.xnotes.ui.SIDE_PANEL_WIDTH.toPx().toDouble() } else 0.0
+                    val panelPx = if (!floatingPanel && editor.sidebarVisible) with(com.xnotes.ui.openedDensity()) { com.xnotes.ui.SIDE_PANEL_WIDTH.toPx().toDouble() } else 0.0
                     SideEffect { editor.setPanelCover(panelPx) }
                     Box(Modifier.fillMaxSize()) {
                         page(Modifier.fillMaxWidth())
