@@ -1939,8 +1939,10 @@ private fun EditorPane(
                             val inset = if (floatingPanel) 12.dp else 0.dp
                             Box(clear.slidesIn(coming, PaddingValues(inset)).keepsake(!panelUp)) { if (panelUp) panel(Modifier.leavesLetByTouches()) }
                         }
+                        DisposableEffect(editor) { onDispose { editor.menuHasKeys = false } }
                         if (menus == null) com.xnotes.ui.glass.GlassMenuLayer(
                             glassMenus,
+                            Modifier.onFocusChanged { editor.menuHasKeys = it.hasFocus },
                             writes = { editor.pressWrites(com.xnotes.ui.glass.Press.pen) },
                             onWrite = editor::menuPutAway,
                         )

@@ -10216,13 +10216,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** A text field in the side panel has the keyboard: typing and its editing keys are its own. */
     var panelFieldFocused = false
 
+    /** A menu over the page has the keyboard, as its field does while it is typed in: a letter there arms no tool, and Delete leaves the page alone. */
+    var menuHasKeys = false
+
     /** True while anything in the window holds the focus; the screen sets it, and a pane takes the keys back when it goes. */
     var focusHeld by mutableStateOf(true)
 
     fun handleKeyDown(e: android.view.KeyEvent): Boolean {
         // A canvas is on top: it owns the keyboard, and understands only its own shortcuts.
         if (canvasOpen) return infinite.handleKeyDown(e)
-        if (panelFieldFocused && (!e.isCtrlPressed || e.keyCode in FIELD_CTRL_KEYS)) return false
+        if ((panelFieldFocused || menuHasKeys) && (!e.isCtrlPressed || e.keyCode in FIELD_CTRL_KEYS)) return false
         // A live flow caret session owns the keyboard first (Ctrl+B means bold here).
         if (flowText.active && handleFlowKey(e)) return true
         // While editing a text box, let the field consume keys (only Escape commits).

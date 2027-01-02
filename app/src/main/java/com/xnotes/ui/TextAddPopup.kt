@@ -167,8 +167,7 @@ private fun TextAddField(draft: TextDraft, typing: Boolean, onText: (String) -> 
     val pale = draft.color.r + draft.color.g + draft.color.b > 690
     val focus = remember { FocusRequester() }
     LaunchedEffect(typing) { if (typing) runCatching { focus.requestFocus() } }
-    // What is typed is the field's own: a menu gets its words back a moment later, and a key pressed meanwhile would be
-    // lost over them. The caret starts after what is there already.
+    // The field's own text: nothing else changes it while the menu is up. The caret starts after what is there already.
     var field by remember { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
     BasicTextField(
         value = field,
