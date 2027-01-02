@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -341,6 +342,20 @@ internal fun ColourDot(colour: Color, on: Boolean, size: Dp = 28.dp, modifier: M
         val pale = colour.alpha < 1f || (colour.luminance() > 0.72f) != (edge.luminance() > 0.5f)
         if (pale) drawCircle(edge, this.size.minDimension / 2 - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
         if (on) drawCircle(if (colour.luminance() > 0.9f && edge.luminance() < 0.5f) dim else colour, this.size.minDimension / 2 + 4.25.dp.toPx(), style = Stroke(2.5.dp.toPx()))
+    }
+}
+
+/** The round for no colour at all: bare, with a line struck through it. */
+@Composable
+internal fun NoDot(on: Boolean, size: Dp = 28.dp, modifier: Modifier = Modifier) {
+    val palette = LocalPalette.current
+    val edge = lerp(palette.plate.toComposeColor(), palette.text.toComposeColor(), 0.28f)
+    Canvas(modifier.size(size)) {
+        val r = this.size.minDimension / 2
+        drawCircle(edge, r - 0.7.dp.toPx(), style = Stroke(1.4.dp.toPx()))
+        val d = r * 0.62f
+        drawLine(palette.danger.toComposeColor(), Offset(r - d, r + d), Offset(r + d, r - d), 1.8.dp.toPx(), StrokeCap.Round)
+        if (on) drawCircle(palette.accent.toComposeColor(), r + 4.25.dp.toPx(), style = Stroke(2.5.dp.toPx()))
     }
 }
 

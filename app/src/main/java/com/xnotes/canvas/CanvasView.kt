@@ -781,6 +781,7 @@ class CanvasView @JvmOverloads constructor(
                 drawJoint(canvas, lies)
             }
             neighbour?.let { (row, offset) -> drawSpineShade(canvas, st, st.rowRanges()[row], origin + offset) }
+            if (lies != null) drawTrim(canvas, st, if (pulled && !lies.shut) lies.at(lies.spine + st.flipOffsetX) else lies, 1.0)
         }
 
         if (held) canvas.restore()
@@ -861,16 +862,16 @@ class CanvasView @JvmOverloads constructor(
     /**
      * How a row lies in its book on screen: [spine] and [top] where it is bound (viewport px), [unit] a
      * book unit ([BookDepth]) in px, and its pages either side of the spine. [shut]: the book is closed,
-     * the page alone its cover, on the side it lies when shut.
+     * the page alone its cover, on the side it lies when shut. [flat]: wire-bound, its pages do not go down into the spine.
      */
-    private class Lie(val spine: Double, val top: Double, val unit: Double, val h: Double, val left: Half?, val right: Half?, val shut: Boolean) {
+    private class Lie(val spine: Double, val top: Double, val unit: Double, val h: Double, val left: Half?, val right: Half?, val shut: Boolean, val flat: Boolean) {
         /** 1 for a book bound at the left of its page, or open; -1 for a page alone that is bound at its right. */
         val turn: Int get() = if (right == null) -1 else 1
         val alone: Half? get() = if (left == null) right else if (right == null) left else null
-        val dip: Double get() = if (left != null && right != null) BookDepth.dip(left.stack, right.stack) else 0.0
+        val dip: Double get() = if (!flat && left != null && right != null) BookDepth.dip(left.stack, right.stack) else 0.0
 
-        fun with(left: Half?, right: Half?) = Lie(spine, top, unit, h, left, right, shut)
-        fun at(spine: Double) = Lie(spine, top, unit, h, left, right, shut)
+        fun with(left: Half?, right: Half?) = Lie(spine, top, unit, h, left, right, shut, flat)
+        fun at(spine: Double) = Lie(spine, top, unit, h, left, right, shut, flat)
     }
 
     private fun lie(st: CanvasState, row: Int, origin: Pt): Lie? {
@@ -888,12 +889,12 @@ class CanvasView @JvmOverloads constructor(
         val unit = content * st.zoom
         if (b != null) {
             val stacks = BookDepth.open(n, pages.first, pages.first + 1)
-            return Lie(x((a.right + b.left) / 2.0), y, unit, h, half(pages.first, a, stacks.left), half(pages.first + 1, b, stacks.right), false)
+            return Lie(x((a.right + b.left) / 2.0), y, unit, h, half(pages.first, a, stacks.left), half(pages.first + 1, b, stacks.right), false, st.document.make.spiral)
         }
         // A page alone is bound at its left, but the last of a book of spreads lies left of the spine.
         val bound = !st.paired || row == 0
         val it = half(pages.first, a, BookDepth.alone(n, pages.first, bound))
-        return Lie(x(if (bound) a.left else a.right), y, unit, h, if (bound) null else it, if (bound) it else null, st.paired && st.isCover(pages.first))
+        return Lie(x(if (bound) a.left else a.right), y, unit, h, if (bound) null else it, if (bound) it else null, st.paired && st.isCover(pages.first), st.document.make.spiral)
     }
 
     /** Stand [canvas] in [lie]'s book units, the spine at x 0 and the pages' top at y 0; [turn] -1 with left and right changed over. */
@@ -1008,7 +1009,8 @@ class CanvasView @JvmOverloads constructor(
         val paper = st.paperColor(page).toArgb()
         val built = st.bandsBuilt(page)
         val seen = seenEdges[key]
-        if (seen != null && (moving || (seen.paper == paper && seen.built >= built))) return seen.edge
+        val tint = st.document.make.edge
+        if (seen != null && seen.edge.tint == tint && (moving || (seen.paper == paper && seen.built >= built))) return seen.edge
         val content = pr.w / half.w
         val outer = if (side > 0) pr.right else pr.left
         val bound = if (side > 0) pr.left else pr.right
@@ -1026,7 +1028,7 @@ class CanvasView @JvmOverloads constructor(
                 middle(IntArray(9) { k -> foot[(k / 3) * PageEdge.FOOT + (x + k % 3 - 1).coerceIn(0, PageEdge.FOOT - 1)] })
             },
             // A page may be printed to its edges, or its paper be the PDF's and not the note's: the lightest there is.
-            listOf(low, middle(sides), middle(foot)).maxBy(::light), low,
+            listOf(low, middle(sides), middle(foot)).maxBy(::light), low, tint,
         )
         seenEdges[key] = SeenEdge(edge, built, paper)
         return edge
@@ -1173,6 +1175,11 @@ class CanvasView @JvmOverloads constructor(
             if (!starts(if (a.shut) cover?.bmp != null else inside.lifts)) return
             if (a.shut) drawCoverTurn(canvas, st, a, fromOrigin, b, toOrigin, p, cover?.bmp, inside?.bmp)
             else drawCoverTurn(canvas, st, b, toOrigin, a, fromOrigin, 1.0 - p, cover?.bmp, inside?.bmp)
+            // The band is off before the cover lifts, and the ribbon is found as it comes to lie; the wire goes round with it.
+            val open = if (a.shut) p else 1.0 - p
+            fun past(from: Double, over: Double) = BookDepth.ease((open - from) / over)
+            drawTrim(canvas, st, if (a.shut) a else b, 1.0 - past(0.2, 0.25), band = 1.0 - past(0.0, 0.07), wire = 1.0 - past(0.45, 0.2))
+            drawTrim(canvas, st, if (a.shut) b else a, past(0.6, 0.3), wire = past(0.38, 0.2))
             return
         }
         val (face, reverse) = leafFaces(canvas, st, t)
@@ -1216,6 +1223,8 @@ class CanvasView @JvmOverloads constructor(
             // Its shade falls on the desk there, and fades on it.
             pages.inset(-pages.height() * 0.1f, -pages.height() * 0.1f)
             drawCurl(canvas, st, print, under, frontAt, side, p, pages, null, lies.unit.toFloat(), colour)
+            drawTrim(canvas, st, a, 1.0 - p)
+            drawTrim(canvas, st, b, p)
             return
         }
         val foot = (lies.top + (lies.h + maxOf(lies.left?.stack ?: 0.0, lies.right?.stack ?: 0.0) * BookDepth.FALL + BookDepth.SQUARE) * lies.unit).toFloat()
@@ -1224,6 +1233,7 @@ class CanvasView @JvmOverloads constructor(
             (spine + ((lies.right?.let { it.w + it.stack } ?: 0.0) + BookDepth.SQUARE) * lies.unit).toFloat(), foot,
         )
         drawCurl(canvas, st, print, under, frontAt, side, p, pages, board, lies.unit.toFloat(), colour)
+        trimUnderLeaf(canvas, st, lies, p)
     }
 
     /** The colour of the paper [half] is printed on. */
@@ -1288,6 +1298,7 @@ class CanvasView @JvmOverloads constructor(
         val turned = leavesOf(st, inner, -shut.turn, shut.unit, false) ?: return
         val left = leavesOf(st, rest, shut.turn, shut.unit, false) ?: return
         art.ink(st.palette.bookCover, st.palette.isDark)
+        art.wired = shut.flat
         canvas.save()
         toUnits(canvas, shut, shut.turn)
         art.turn(canvas, block, cover, inside, turned, left, still, sinkEdge(st), sinkHair(st, shut))
@@ -1311,9 +1322,58 @@ class CanvasView @JvmOverloads constructor(
         turnCover(canvas, st, lie, face, null, inner, rest, null)
     }
 
+    private val trim = BookTrim()
+
+    /** [drawTrim] over [lie] while a leaf turns above it, [p] of the way over: hidden by what of it has gone over, and found again on it as it comes to lie. */
+    private fun trimUnderLeaf(canvas: Canvas, st: CanvasState, lie: Lie, p: Double) {
+        if (!trimmed(st)) return
+        leafEdge.rewind()
+        for (k in 0 until LeafCurl.EDGE_POINTS) {
+            val x = curl.edge[k * 2]
+            val y = curl.edge[k * 2 + 1]
+            if (k == 0) leafEdge.moveTo(x, y) else leafEdge.lineTo(x, y)
+        }
+        leafEdge.close()
+        canvas.save()
+        canvas.clipOutPath(leafEdge)
+        drawTrim(canvas, st, lie, 1.0)
+        canvas.restore()
+        drawTrim(canvas, st, lie, BookDepth.ease((p - 0.8) / 0.2))
+    }
+
+    /** Whether the notebook has anything to be drawn by [drawTrim]. */
+    private fun trimmed(st: CanvasState): Boolean = st.document.make.let { it.ribbon != null || it.band != null || it.spiral }
+
+    /**
+     * What the notebook is made up with, over [lie] as it lies: open, the [ribbon] and the [wire] down its middle; a
+     * page alone, the ribbon's end below it and the wire at its edge, and round it, shut, the [band]; so much of each.
+     */
+    private fun drawTrim(canvas: Canvas, st: CanvasState, lie: Lie, ribbon: Double, band: Double = ribbon, wire: Double = ribbon) {
+        if (!trimmed(st)) return
+        val make = st.document.make
+        canvas.save()
+        val alone = lie.alone
+        if (alone != null) {
+            toUnits(canvas, lie, lie.turn)
+            val size = alone.w / BookDepth.PAGE
+            val low = lie.h + (if (lie.shut) BookDepth.whole(st.document.pages.size) else alone.stack) * BookDepth.FALL
+            val foot = low + BookDepth.SQUARE + BookDepth.BOARD
+            make.ribbon?.let { trim.tail(canvas, it, alone.w * 0.64, if (lie.shut) (lie.h + BookDepth.SQUARE + low) / 2 else lie.h, foot, size, ribbon) }
+            if (lie.shut) make.band?.let { trim.band(canvas, it, alone.w * 0.89, BookBlock.COVER_TOP, foot, size, band) }
+            if (make.spiral) trim.wire(canvas, lie.h, size, open = false, wire)
+        } else {
+            toUnits(canvas, lie)
+            val size = lie.left!!.w / BookDepth.PAGE
+            val fall = BookDepth.fall(0.0, lie.left.stack, lie.right!!.stack)
+            make.ribbon?.let { trim.ribbon(canvas, it, lie.h + fall + BookDepth.SQUARE + BookDepth.BOARD, size, ribbon) }
+            if (make.spiral) trim.wire(canvas, lie.h, size, open = true, wire)
+        }
+        canvas.restore()
+    }
+
     /** The fold of a shut book's cover, over the page printed on it. */
     private fun drawJoint(canvas: Canvas, lie: Lie) {
-        if (!lie.shut) return
+        if (!lie.shut || lie.flat) return
         canvas.save()
         toUnits(canvas, lie, lie.turn)
         art.joint(canvas, 0.0, lie.h)
@@ -1350,6 +1410,7 @@ class CanvasView @JvmOverloads constructor(
             canvas, st, front, back, lr, 1, gone, over, board, leaf.unit.toFloat(), sheetColour(st, page, 1),
             1f - BookDepth.ease((gone - 0.6) / 0.36).toFloat(),
         )
+        trimUnderLeaf(canvas, st, lies, gone)
     }
 
     private val curl = LeafCurl()
@@ -1602,12 +1663,14 @@ class CanvasView @JvmOverloads constructor(
             drawPagesAt(canvas, st, listOf(page.page), origin, borders = false)
             canvas.restore()
             drawJoint(canvas, lie)
+            drawTrim(canvas, st, lie, 1.0)
             return
         }
         drawBoards(canvas, st, lie, moving = true)
         drawLeaves(canvas, st, lie, moving = true)
         drawPagesAt(canvas, st, listOfNotNull(lie.left?.page, lie.right?.page), origin)
         drawSinks(canvas, st, lie, moving = true)
+        drawTrim(canvas, st, lie, 1.0)
     }
 
     /** Has the leaves painted that may turn next, on and back, once the book has lain still a while. */

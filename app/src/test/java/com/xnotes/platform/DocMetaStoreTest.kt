@@ -1,5 +1,8 @@
 package com.xnotes.platform
 
+import com.xnotes.core.model.BookMake
+import com.xnotes.core.model.EdgeTint
+import com.xnotes.core.model.Rgba
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -27,5 +30,14 @@ class DocMetaStoreTest {
         assertTrue(store.get("n", 9)!!.bare)
         assertFalse(store.get("n", 9)!!.imported)
         assertEquals(3, store.get("n", 9)!!.pages)
+    }
+
+    @Test fun whatANotebookIsMadeUpWithIsKeptForTheShelf() {
+        val file = dir.newFile("made.json")
+        val make = BookMake(ribbon = Rgba(63, 109, 181), edge = EdgeTint.PINK, spiral = true)
+        val store = DocMetaStore(JsonStore(file))
+        store.put("n", DocMetaStore.Meta(3, false, 9))
+        store.put("n", DocMetaStore.Meta(3, false, 9, make = make))
+        assertEquals(make, store.get("n", 9)!!.make)
     }
 }

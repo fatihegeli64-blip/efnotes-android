@@ -756,12 +756,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     internal val lock = NoteLock.of(appContext)
 
     /** What a locked file looks like from outside, and whether its picture would give away what is in it. */
-    internal class LockedFace(val kind: CoverKind, val pages: Int, val hidden: Boolean)
+    internal class LockedFace(val kind: CoverKind, val pages: Int, val hidden: Boolean, val make: com.xnotes.core.model.BookMake)
 
     internal fun lockedFace(uri: String): LockedFace {
         val meta = docMeta.latest(documentKey(uri))
         val canvas = DocumentKind.ofName(NoteLock.fileOf(documentKey(uri))) == DocumentKind.CANVAS
-        return LockedFace(if (canvas) CoverKind.CANVAS else if (meta?.bare == true) CoverKind.BARE else CoverKind.BOOK, meta?.pages ?: 0, veils(uri))
+        return LockedFace(if (canvas) CoverKind.CANVAS else if (meta?.bare == true) CoverKind.BARE else CoverKind.BOOK, meta?.pages ?: 0, veils(uri), meta?.make ?: com.xnotes.core.model.BookMake.PLAIN)
     }
 
     /** Whether the library keeps the picture of [uri] to itself: it is locked, and what it would show is a page, not a cover. */
@@ -1002,7 +1002,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     internal val bookUp: Boolean get() = !noteOpen || canvasOpen || state.bookShown === state.document
 
     /** A note as the library stands it up: its cover, whether it has none, and how many pages thick it is. */
-    internal class ShelfBook(val picture: ImageBitmap?, val bare: Boolean, val pages: Int)
+    internal class ShelfBook(val picture: ImageBitmap?, val bare: Boolean, val pages: Int, val make: com.xnotes.core.model.BookMake)
     /** True while a dirty note is being flushed to its folder file off-thread on close; drives the
      *  "Saving your notes…" dialog so quitting a large note never freezes the UI (ANR). */
     var savingNote by mutableStateOf(false)
@@ -4281,6 +4281,17 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         refreshContent()
     }
 
+    /** The notebook's ribbon, band, edges and binding; saved with it and, like a style change, not an undo step. */
+    val bookMake: com.xnotes.core.model.BookMake get() = state.document.make
+
+    fun setBookMake(make: com.xnotes.core.model.BookMake) {
+        if (state.document.make == make) return
+        state.document.make = make
+        state.document.dirty = true
+        refreshContent()
+        view.requestRender()
+    }
+
     /**
      * Apply a style change to the caches and persist it (dirty -> autosave) — deliberately **not**
      * onto the undo stack. The paper colour is filled live each frame, so a colour-only change just
@@ -5524,7 +5535,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val picture = synchronized(noteThumbs) { noteThumbs.get(key) } ?: runCatching { thumbCache.load(key, generation)?.asImageBitmap() }.getOrNull()
             ?: loadLastCover(note.uri)
         val meta = docMeta.latest(documentKey(note.uri))
-        ShelfBook(picture, picture == null || meta?.bare == true, meta?.pages ?: 0)
+        ShelfBook(picture, picture == null || meta?.bare == true, meta?.pages ?: 0, meta?.make ?: com.xnotes.core.model.BookMake.PLAIN)
     }
 
     /**
@@ -8232,12 +8243,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 // The note inside says how many pages; a PDF without one is counted when its tile is drawn.
                 val peek = runCatching { withNoteInside(android.net.Uri.parse(entry.documentUri)) { codec.peek(it) } }.getOrNull()
                 peek?.created?.let { createdStore.put(key, it) }
-                com.xnotes.platform.DocMetaStore.Meta(peek?.pages ?: 0, false, entry.modified)
+                com.xnotes.platform.DocMetaStore.Meta(peek?.pages ?: 0, false, entry.modified, make = peek?.make ?: com.xnotes.core.model.BookMake.PLAIN)
             }
             DocumentKind.NOTE -> {
                 val peek = peekFile(entry.documentUri, { codec.peek(it) }, { codec.peek(it) }) ?: return null
                 peek.created?.let { createdStore.put(key, it) }
-                com.xnotes.platform.DocMetaStore.Meta(peek.pages, peek.hasPdf, entry.modified, peek.bare, peek.imported)
+                com.xnotes.platform.DocMetaStore.Meta(peek.pages, peek.hasPdf, entry.modified, peek.bare, peek.imported, peek.make)
             }
         }
         return meta.also { docMeta.put(key, it) }
@@ -8245,7 +8256,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Record how many pages [doc] has, just read from the PDF at [uri] as it was at [modified]: a PDF without a note inside is only counted by opening it. */
     private fun countPages(uri: String, doc: Document, modified: Long) {
-        docMeta.put(documentKey(uri), com.xnotes.platform.DocMetaStore.Meta(doc.pages.size, false, modified))
+        docMeta.put(documentKey(uri), com.xnotes.platform.DocMetaStore.Meta(doc.pages.size, false, modified, make = doc.make))
     }
 
     /** [entry]'s created time as known now, which its file's own record, read after the listing, may have replaced. Instant. */
@@ -8256,6 +8267,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** How many pages a note has, from whatever was last read of it, however old; 0 when it never was. */
     fun knownPages(entry: BrowseEntry): Int = docMeta.latest(documentKey(entry.documentUri))?.pages ?: 0
+
+    /** A notebook's ribbon, band, edges and binding, from whatever was last read of it. */
+    fun knownMake(entry: BrowseEntry): com.xnotes.core.model.BookMake = docMeta.latest(documentKey(entry.documentUri))?.make ?: com.xnotes.core.model.BookMake.PLAIN
 
     private fun <T> peekFile(uri: String, viaChannel: (java.nio.channels.FileChannel) -> T?, viaStream: (java.io.InputStream) -> T?): T? {
         val u = android.net.Uri.parse(uri)
@@ -9782,6 +9796,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         note.style = from.style
         note.margins = from.margins
         note.newPageSize = from.newPageSize
+        note.make = from.make
         from.style.template?.let { key ->
             from.templates[key]?.let { note.templates = note.templates + (key to it) }
             from.templatePackages[key]?.let { note.templatePackages = note.templatePackages + (key to it) }

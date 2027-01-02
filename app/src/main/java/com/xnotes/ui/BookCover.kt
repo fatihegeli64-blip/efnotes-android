@@ -27,26 +27,36 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import com.xnotes.canvas.BookDepth
+import com.xnotes.canvas.BookTrim
 import com.xnotes.canvas.Fit
+import com.xnotes.core.model.BookMake
+import com.xnotes.core.model.Rgba
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.rule
 import com.xnotes.ui.theme.sheet
 import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -126,7 +136,8 @@ private fun boardColour(img: ImageBitmap): Color? = runCatching {
  * is empty), a canvas as a dotted sheet until something is on it. [marks] are laid over it.
  *
  * Its [pages] show behind the cover as the block of leaves they are, with the back board under them, so a
- * full book looks full; the frame stays the same and the cover gives up the room.
+ * full book looks full; the frame stays the same and the cover gives up the room. What it is made up with ([make])
+ * goes round that: its ribbon hangs out below the frame, a wire binding stands a little out of it on the left.
  */
 @Composable
 internal fun BookCover(
@@ -136,9 +147,10 @@ internal fun BookCover(
     selected: Boolean,
     pages: Int,
     modifier: Modifier = Modifier,
+    make: BookMake = BookMake.PLAIN,
     marks: @Composable BoxScope.() -> Unit = {},
 ) {
-    if (kind == CoverKind.CANVAS) return CoverFace(img, kind, cloth, selected, 5.dp, modifier, marks)
+    if (kind == CoverKind.CANVAS) return CoverFace(img, kind, cloth, selected, 5.dp, modifier, false, marks)
     val palette = LocalPalette.current
     val depth = bookDepth(pages).dp
     val board = lerp(remember(img, kind, cloth) { img?.takeIf { kind == CoverKind.BOOK }?.let(::boardColour) ?: cloth }, Color.Black, 0.28f)
@@ -146,12 +158,18 @@ internal fun BookCover(
     val own = palette.isDark && kind == CoverKind.BARE
     val paper = palette.paper.toComposeColor()
     val ink = palette.text.toComposeColor()
-    val sheet = if (own) lerp(paper, ink, 0.34f) else if (palette.isDark) Color(0xFFD9D3C7) else Color(0xFFFAF6EC)
-    val line = if (own) lerp(paper, ink, 0.14f) else if (palette.isDark) Color(0xFFA39C8E) else Color(0xFFCFC6B4)
+    val tint = make.edge.light
+    val sheet = if (tint != null) tint.toComposeColor().let { if (palette.isDark) lerp(it, Color.Black, 0.18f) else it } else if (own) lerp(paper, ink, 0.34f) else if (palette.isDark) Color(0xFFD9D3C7) else Color(0xFFFAF6EC)
+    val line = if (tint != null) make.edge.line!!.toComposeColor().let { if (palette.isDark) lerp(it, Color.Black, 0.18f) else it } else if (own) lerp(paper, ink, 0.14f) else if (palette.isDark) Color(0xFFA39C8E) else Color(0xFFCFC6B4)
     Box(modifier) {
+        make.ribbon?.let { c -> Box(Modifier.fillMaxSize().drawBehind { drawRibbonEnd(c) }) }
         Box(Modifier.fillMaxSize().padding(start = depth, top = depth).coverShade { 5.dp })
         Box(Modifier.fillMaxSize().drawBehind { drawBlock(depth.toPx(), board, sheet, line) })
-        CoverFace(img, kind, cloth, selected, 1.5.dp, Modifier.fillMaxSize().padding(end = depth, bottom = depth), marks)
+        CoverFace(img, kind, cloth, selected, 1.5.dp, Modifier.fillMaxSize().padding(end = depth, bottom = depth), make.spiral, marks)
+        if (make.band != null || make.spiral) Box(Modifier.fillMaxSize().drawBehind {
+            make.band?.let { drawBand(it, depth.toPx()) }
+            if (make.spiral) drawWire(depth.toPx())
+        })
     }
 }
 
@@ -183,6 +201,52 @@ private fun DrawScope.drawBlock(depth: Float, board: Color, sheet: Color, line: 
     }
 }
 
+/** Across a strip of cloth in [colour] from [left], [wide]: its edges turned from the light and a sheen left of the middle. */
+private fun cloth(colour: Rgba, left: Float, wide: Float): Brush {
+    val c = colour.toComposeColor()
+    val dark = lerp(c, Color.Black, 0.24f)
+    return Brush.horizontalGradient(0f to dark, 0.16f to c, 0.36f to lerp(c, Color.White, 0.2f), 0.66f to c, 1f to dark, startX = left, endX = left + wide)
+}
+
+/** How far a book's ribbon hangs out below it. */
+internal val RIBBON_HANG = 11.dp
+
+/** The end of a ribbon, out from under the book and notched. */
+private fun DrawScope.drawRibbonEnd(colour: Rgba) {
+    val wide = size.width * 0.06f
+    val left = size.width * 0.62f
+    val top = size.height - 6.dp.toPx()
+    val foot = size.height + RIBBON_HANG.toPx()
+    val p = Path().apply {
+        moveTo(left, top); lineTo(left + wide, top); lineTo(left + wide, foot); lineTo(left + wide / 2, foot - wide * 0.45f); lineTo(left, foot); close()
+    }
+    drawPath(p, cloth(colour, left, wide))
+}
+
+/** The band round a book whose leaves stand [depth] out behind its cover. */
+private fun DrawScope.drawBand(colour: Rgba, depth: Float) {
+    val wide = (size.width - depth) * 0.045f
+    val left = (size.width - depth) * 0.865f
+    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.24f), Color.Transparent), left + wide, left + wide * 1.5f), Offset(left + wide, 0f), Size(wide * 0.5f, size.height - depth))
+    val p = Path().apply {
+        // Over the cover's foot it goes back with the leaves, down and to the right as they stand.
+        moveTo(left, 0f); lineTo(left + wide, 0f); lineTo(left + wide, size.height - depth); lineTo(left + wide + depth, size.height); lineTo(left + depth, size.height); lineTo(left, size.height - depth); close()
+    }
+    drawPath(p, cloth(colour, left, wide))
+}
+
+private val wireRing by lazy { BookTrim.shutRing.asImageBitmap() }
+
+/** The wire down the left edge of a book whose leaves stand [depth] out behind its cover, as on the book itself but for its rings, a little larger to be seen. */
+private fun DrawScope.drawWire(depth: Float) {
+    val high = size.height - depth
+    val k = size.width / BookDepth.PAGE.toFloat() * 1.3f
+    val n = (high / (BookTrim.RING_STEP.toFloat() * k)).roundToInt()
+    val ring = IntSize((BookTrim.RING_SHUT * k).roundToInt(), (BookTrim.RING_HIGH * k).roundToInt())
+    val step = high / n
+    for (i in 0 until n) drawImage(wireRing, dstOffset = IntOffset((-BookTrim.RING_OUT * k).roundToInt(), (step * (i + 0.5f) - ring.height / 2f).roundToInt()), dstSize = ring, filterQuality = FilterQuality.Low)
+}
+
 /**
  * The shade a cover casts from [height] up; for a pane with nothing on it, behind the cover. Under a solid pane the
  * platform leaves the shade out, and low on the screen that gap comes out below the cover as a light line; under one
@@ -207,6 +271,7 @@ private fun CoverFace(
     selected: Boolean,
     lift: Dp,
     modifier: Modifier,
+    wired: Boolean,
     marks: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -249,7 +314,7 @@ private fun CoverFace(
             }
         }
         // The binding: light on the board's edge, then the fold it opens at.
-        if (kind == CoverKind.BOOK) Box(
+        if (kind == CoverKind.BOOK && !wired) Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
                     0f to Color.Black.copy(alpha = 0.10f), 0.016f to Color.White.copy(alpha = 0.18f), 0.034f to Color.Transparent,

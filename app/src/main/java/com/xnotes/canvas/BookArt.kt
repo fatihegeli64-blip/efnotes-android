@@ -12,6 +12,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
+import com.xnotes.core.model.EdgeTint
 import com.xnotes.core.model.Rgba
 import java.util.Random
 import kotlin.math.PI
@@ -27,8 +28,9 @@ import kotlin.math.sin
 /**
  * The colours a page shows at its edges, for the leaves under it to carry on: down its [outer] edge,
  * and along its foot from the spine out ([foot], [FOOT_REACH] units of it). [paper] is what shows of its paper.
+ * [tint]: the notebook's leaves are coloured at their edges, and carry little of the page on.
  */
-internal class PageEdge(val outer: IntArray, val foot: IntArray, val paper: Int, val footColor: Int) {
+internal class PageEdge(val outer: IntArray, val foot: IntArray, val paper: Int, val footColor: Int, val tint: EdgeTint = EdgeTint.PLAIN) {
     companion object {
         const val OUTER = 256
         const val FOOT = 48
@@ -44,6 +46,12 @@ internal class PageEdge(val outer: IntArray, val foot: IntArray, val paper: Int,
 internal class BookArt {
     private var board = Rgba(0x3a, 0x3e, 0x46)
     private var dark = false
+
+    /** Wire-bound: the pages lie flat to the spine, and there is no cloth at the back. */
+    var wired = false
+
+    /** How much of the binding stands out past the pages. */
+    private val spine: Double get() = if (wired) 0.0 else BookDepth.SPINE
 
     /** The boards' colour and the theme, before anything is drawn. */
     fun ink(board: Rgba, dark: Boolean) {
@@ -221,7 +229,7 @@ internal class BookArt {
         val rows = 256
         made.entries.firstOrNull { it.key.edge === edge && it.key.depth == depth && it.key.rows == rows }?.let { return made[it.key]!! }
         val n = PageEdge.OUTER
-        val warm = Tint(edge.paper)
+        val warm = Tint(edge.paper, edge.tint)
         // Worked out once for each depth: a turn asks for new ones as its leaves go from side to side.
         val deep = DoubleArray(depth) { stack * it / (depth - 1.0) }
         val sway = DoubleArray(depth) { 0.2 * sin(PI * it / (depth - 1.0)) }
@@ -253,13 +261,17 @@ internal class BookArt {
         (1.0 - 0.17 * q.pow(1.8)) * (1.0 - 0.26 * exp(-(q * stack / 0.42).pow(2.0)))
 
     /** The colour of a page's own leaves: cream in the light the page is in, or a dark page's own, lifted so its lines show. */
-    private class Tint(paper: Int) {
+    private class Tint(paper: Int, tint: EdgeTint) {
         private val base: DoubleArray
+
+        /** How much of what the page shows its leaves carry on. */
+        private val carried = if (tint.light == null) 1.0 else 0.12
 
         init {
             val p = doubleArrayOf((paper shr 16 and 0xFF) / 255.0, (paper shr 8 and 0xFF) / 255.0, (paper and 0xFF) / 255.0)
             val light = p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11
-            base = if (light < 0.4) DoubleArray(3) { p[it] + (1.0 - p[it]) * 0.24 }
+            base = if (tint.light != null) tint.light.let { c -> doubleArrayOf(c.r / 255.0, c.g / 255.0, c.b / 255.0) }.also { if (light < 0.4) for (k in 0..2) it[k] *= 0.62 }
+            else if (light < 0.4) DoubleArray(3) { p[it] + (1.0 - p[it]) * 0.24 }
             else DoubleArray(3) { CREAM[it] * min(1.0, p[it] / 0.98) }
         }
 
@@ -268,7 +280,8 @@ internal class BookArt {
             val at = (light * WARM_STEPS).toInt().coerceIn(0, WARM_STEPS)
             for (k in 0..2) {
                 val own = (page shr (16 - 8 * k) and 0xFF) / 255.0
-                val v = (base[k] * (1 - share) + own * share) * light * WARMER[k][at]
+                val of = share * carried
+                val v = (base[k] * (1 - of) + own * of) * light * WARMER[k][at]
                 out = (out shl 8) or (v * 255).toInt().coerceIn(0, 255)
             }
             return out
@@ -561,13 +574,13 @@ internal class BookArt {
         val free = 1.0 - b.settled
         val left = BookDepth.FALL * (b.rest + (b.openLeft - b.rest) * b.settled)
         val right = BookDepth.FALL * b.rest
-        val dip = BookDepth.dip(b.openLeft * b.settled, b.rest)
+        val dip = if (wired) 0.0 else BookDepth.dip(b.openLeft * b.settled, b.rest)
 
         // The leaves still to read, risen or not yet to where they are read.
         c.save()
         c.translate(0f, b.below.toFloat())
         // Widened by hand: under a canvas stretched one way a soft edge costs far more to draw.
-        boards(c, -BookDepth.SPINE * free - 0.8 * b.settled, (w + b.rest + BookDepth.SQUARE) * b.wider, h, left, right, true, 3.4 * free, 0.0, w * b.wider)
+        boards(c, -spine * free - 0.8 * b.settled, (w + b.rest + BookDepth.SQUARE) * b.wider, h, left, right, true, 3.4 * free, 0.0, w * b.wider)
         c.scale(b.wider.toFloat(), 1f)
         stack(c, rest, 1, w, h, b.rest, left, right, dip)
         if (still != null) {
@@ -620,12 +633,12 @@ internal class BookArt {
             val top = b.coverTop
             val foot = b.coverFoot
             if (cover != null) lay(c, cover, BookDepth.outside(b.angle), b) { s, t -> b.at(s * edge, b.deep, top + (foot - top) * t) }
-            if (b.cos > 0.03) {
+            if (b.cos > 0.03 && !wired) {
                 b.at(0.0, b.deep, top)
                 val x = b.x
                 val y = b.y
                 b.at(0.0, b.deep, foot)
-                binding(c, x, BookDepth.SPINE * b.cos, y, b.y)
+                binding(c, x, spine * b.cos, y, b.y)
             }
             return
         }
@@ -650,7 +663,7 @@ internal class BookArt {
         if (b.cos >= 0.0) return
         if (inner != null) {
             val light = BookDepth.inside(b.angle)
-            innerSink(c, b, block, BookDepth.dip(b.openLeft, b.rest), light)
+            innerSink(c, b, block, if (wired) 0.0 else BookDepth.dip(b.openLeft, b.rest), light)
             val reach = w + b.past(0.0)
             lay(c, inner, light, b) { s, t -> b.at((1.0 - s) * (reach + 0.6) - 0.6, 0.0, h * t) }
         }
@@ -679,7 +692,7 @@ internal class BookArt {
     private fun hinge(c: Canvas, b: BookBlock) {
         val shut = b.cos > 0.0
         b.at(0.0, b.deep, 0.0)
-        val x0 = b.x - BookDepth.SPINE * max(b.cos, 0.0)
+        val x0 = b.x - spine * max(b.cos, 0.0)
         b.at(0.0, b.deep, b.coverFoot)
         val y0 = b.y
         b.at(0.0, b.deep, b.coverTop)
@@ -700,7 +713,7 @@ internal class BookArt {
             for (i in 0..16) {
                 val t = i / 16.0
                 val e = if (shut) 1.0 - (1.0 - t).pow(3.0) else BookDepth.ease(t)
-                path.lineTo((x0 + (-BookDepth.SPINE * (1.0 - b.settled) + 0.4 - x0) * t).toFloat(), (foot + (low - foot) * e + f).toFloat())
+                path.lineTo((x0 + (-spine * (1.0 - b.settled) + 0.4 - x0) * t).toFloat(), (foot + (low - foot) * e + f).toFloat())
             }
             path.lineTo(end.toFloat(), (low + f + step).toFloat())
             path.lineTo(end.toFloat(), (low - BookDepth.SQUARE + 0.4 + step).toFloat())

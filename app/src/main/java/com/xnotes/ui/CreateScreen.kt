@@ -422,9 +422,9 @@ internal fun NameField(value: TextFieldValue, hint: String, error: String? = nul
 internal fun CoverColours(picked: Rgba?, label: String = stringResource(R.string.create_cover_colour), any: Boolean = false, enabled: Boolean = true, onPick: (Rgba) -> Unit) =
     ColourRow(label, COVER_COLORS, picked, any, enabled) { c -> c?.let(onPick) }
 
-/** A row of [colours] after its [label], [picked] ringed; none of them is the theme's own, and with [any] the last dot opens every other. */
+/** A row of [colours] after its [label], [picked] ringed; null among them is the theme's own, or with [bare] none at all, and with [any] the last dot opens every other. [names] are said for them instead of their hues. */
 @Composable
-internal fun ColourRow(label: String, colours: List<Rgba?>, picked: Rgba?, any: Boolean = false, enabled: Boolean = true, onPick: (Rgba?) -> Unit) {
+internal fun ColourRow(label: String, colours: List<Rgba?>, picked: Rgba?, any: Boolean = false, enabled: Boolean = true, bare: Boolean = false, names: List<String>? = null, dot: Dp = 28.dp, onPick: (Rgba?) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = lineMin()).padding(start = lineIn(), end = lineIn() - 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PanelText(label, Modifier.padding(end = 14.dp))
@@ -435,7 +435,10 @@ internal fun ColourRow(label: String, colours: List<Rgba?>, picked: Rgba?, any: 
                     .selectable(on, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.RadioButton, onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) { dot() }
-            colours.forEach { c -> place(if (c == null) stringResource(R.string.theme_colour) else colourWord(c), picked == c, { onPick(c) }) { ColourDot(folderTint(c), picked == c) } }
+            colours.forEachIndexed { i, c ->
+                val name = names?.get(i) ?: if (c != null) colourWord(c) else stringResource(if (bare) R.string.none else R.string.theme_colour)
+                place(name, picked == c, { onPick(c) }) { if (c == null && bare) NoDot(picked == null, dot) else ColourDot(folderTint(c), picked == c, dot) }
+            }
             if (any) {
                 val own = picked?.takeIf { it !in colours }
                 place(stringResource(R.string.another_colour), own != null, { picking = true }) {

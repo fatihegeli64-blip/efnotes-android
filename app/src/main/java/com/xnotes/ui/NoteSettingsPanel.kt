@@ -79,7 +79,7 @@ import kotlinx.coroutines.withContext
  * and under them the page, the zoom and the switches reached for while writing.
  */
 
-private enum class NotePage { HOME, ADD, PAPERS, STYLES, PATTERNS, MARGINS, VIEW, CUSTOMIZE, FILTERS }
+private enum class NotePage { HOME, ADD, PAPERS, STYLES, PATTERNS, MARGINS, VIEW, CUSTOMIZE, FILTERS, MAKE }
 
 /**
  * The gear and its panel; [onOpenChange] hears it open and shut, as the reading islands must to stay up meanwhile.
@@ -183,6 +183,7 @@ private fun NotePanel(
             NotePage.MARGINS -> MarginsPage(editor, margins) { page = NotePage.HOME }
             NotePage.VIEW -> ViewPage(editor, view, onBack = { page = NotePage.HOME }, onFilters = { page = NotePage.FILTERS })
             NotePage.FILTERS -> FiltersPage(editor, view) { page = NotePage.VIEW }
+            NotePage.MAKE -> MakePage(editor) { page = NotePage.HOME }
         }
     }
 }
@@ -214,7 +215,12 @@ private fun HomePage(editor: Editor, fullscreen: Boolean, onToggleFullscreen: ()
     }
     PanelGap()
     if (!editor.readOnly) {
-        PanelRows(listOf { DoorLine(stringResource(R.string.front_page), onClick = onFirstPage) })
+        PanelRows(
+            listOf(
+                { DoorLine(stringResource(R.string.front_page), onClick = onFirstPage) },
+                { DoorLine(stringResource(R.string.book_make)) { go(NotePage.MAKE) } },
+            ),
+        )
         PanelGap()
     }
     PanelRows(
