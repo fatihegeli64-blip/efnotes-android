@@ -236,6 +236,7 @@ final class Yazi extends Ortak {
             s.sh("input text Abcdef"); bekle(1500);
             String a = alanda();
             s.yaz(Surucu.j("tur", "tus", "yer", "metin", "yol", "kablolu", "once", o, "sonra", a, "tam", a.equals(o + "Abcdef")));
+            de("kablolu-klavyede-her-harf-" + i, a.equals(o + "Abcdef"), "once", o, "sonra", a);
             Surucu.Dugum d = alan(); if (d != null) { s.dokun(d.r.right - 30, d.r.bottom - 20); bekle(1200); }
             o = alanda();
             long ara = new long[]{160, 90, 40}[i];
