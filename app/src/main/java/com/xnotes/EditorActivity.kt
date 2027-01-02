@@ -120,9 +120,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Minimum time the Classic icon's launch loader stays up, so its animation is seen even when the session restores at once. */
-private const val MIN_LOADER_MS = 600L
-
 /** How long the maths waits for the font bytes it measures with before going without. */
 private const val MATH_FONT_WAIT_MS = 1500L
 
@@ -208,14 +205,10 @@ class EditorActivity : ComponentActivity() {
             LaunchedEffect(ed.fullscreen) { applyFullscreen(ed.fullscreen) }
             LaunchedEffect(ed.palette.desk, ed.palette.isDark) { tintSystemBars(ed.palette.desk.toComposeColor().toArgb(), light = !ed.palette.isDark) }
             var ready by remember { mutableStateOf(false) }
-            // The Classic icon launches on its glitch loader instead of holding the system splash.
-            val glitch = remember { com.xnotes.platform.AppIcons.shows(context, com.xnotes.platform.AppIcon.CLASSIC) }
-            if (glitch) SideEffect { launched = true }
             // The opening animation covers the load, so the system splash need not hold for it.
-            var splash by remember { mutableStateOf(splashPending && !glitch) }
+            var splash by remember { mutableStateOf(splashPending) }
             if (splash) SideEffect { launched = true }
             LaunchedEffect(Unit) {
-                val start = android.os.SystemClock.uptimeMillis()
                 ed.tabs.restore() // every tab back unloaded, under Home
                 ed.finishCutSaves() // a save the last run's end cut off half way is finished first
                 ed.adoptLaunchSession(ed.tabs::adoptSession) // unsaved edits left on screen wait in their tab
@@ -223,13 +216,11 @@ class EditorActivity : ComponentActivity() {
                 ed.forgetLanded()
                 ed.tabs.restored()
                 com.xnotes.platform.PdfExports.resume() // PDFs the last run left with pages behind, or half copied
-                val elapsed = android.os.SystemClock.uptimeMillis() - start
-                if (glitch && elapsed < MIN_LOADER_MS) delay(MIN_LOADER_MS - elapsed)
                 ready = true
                 ed.prewarmBackstage() // warm recents/explorer caches so the first backstage open is instant
                 com.xnotes.platform.sync.SyncEngine.appReturned() // Drive sync, when connected, checks at launch
             }
-            XnotesTheme(ed.palette, ed.cornerStyle) {
+            XnotesTheme(ed.palette, ed.cornerStyle, ed.uiFont) {
                 CompositionLocalProvider(com.xnotes.ui.LocalToolbarLook provides ed.toolbarLook, com.xnotes.ui.LocalInks provides ed.inks, com.xnotes.ui.glass.LocalGlassLook provides ed.glassLook) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (ready) {
@@ -241,15 +232,6 @@ class EditorActivity : ComponentActivity() {
                                 onImportConsumed = { pendingImport = null },
                             )
                             SideEffect { launched = true }
-                        }
-                        if (glitch) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = !ready,
-                                enter = androidx.compose.animation.EnterTransition.None,
-                                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(280)),
-                            ) {
-                                com.xnotes.ui.XnotesLoader()
-                            }
                         }
                         com.xnotes.ui.EyedropperOverlay()
                         if (splash) com.xnotes.ui.EfnotesSplash(ready) { splash = false; splashPending = false }

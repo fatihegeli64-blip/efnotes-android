@@ -52,6 +52,7 @@ import com.xnotes.platform.Fingerprint
 import com.xnotes.platform.FontCatalog
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.platform.sync.SyncEngine
+import com.xnotes.platform.AppIcons
 import com.xnotes.settings.CornerStyle
 import com.xnotes.settings.Desk
 import com.xnotes.settings.ExplorerLayout
@@ -112,6 +113,8 @@ internal fun SubPage(s: PrefsState, sub: PrefSub, onBack: () -> Unit) {
         PrefSub.NOTE_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = false, onBack)
         PrefSub.CANVAS_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = true, onBack)
         PrefSub.PAPER -> PaperPage(s.editor, onBack)
+        PrefSub.APP_ICON -> AppIconPage(onBack)
+        PrefSub.UI_FONT -> UiFontPage(s, onBack)
         PrefSub.LIBRARY_GROUND -> LibraryGroundPage(s, onBack)
         PrefSub.DESK_DECOR -> DeskDecorPage(s, onBack)
         PrefSub.BAR_SKIN -> BarSkinPage(s, onBack)
@@ -141,6 +144,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 deskDecor = d.deskDecor,
                 libraryGround = d.libraryGround,
                 cornerStyle = d.cornerStyle,
+                uiFont = d.uiFont,
                 liquidGlass = d.liquidGlass,
                 glassIntensity = d.glassIntensity,
             ),
@@ -260,6 +264,8 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
         .map { (id, name) -> id to stringResource(name) }
     val colour = stringResource(R.string.look_theme_colour)
     val desk = stringResource(R.string.look_desk)
+    val context = LocalContext.current
+    val icon = remember { AppIcons.current(context) }
     // Below Android 12 nothing can blur behind the chrome, so glass is not offered there.
     val glass = Build.VERSION.SDK_INT >= 31
     return listOf(
@@ -293,7 +299,13 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
             ),
             caption = desk,
         ),
-        PrefGroup(listOf(navItem(stringResource(R.string.pref_library_ground), stringResource(p.libraryGround.labelRes)) { s.open(PrefCategory.APPEARANCE, PrefSub.LIBRARY_GROUND) })),
+        PrefGroup(
+            listOf(
+                navItem(stringResource(R.string.pref_library_ground), stringResource(p.libraryGround.labelRes)) { s.open(PrefCategory.APPEARANCE, PrefSub.LIBRARY_GROUND) },
+                navItem(stringResource(R.string.pref_ui_font), stringResource(p.uiFont.labelRes)) { s.open(PrefCategory.APPEARANCE, PrefSub.UI_FONT) },
+                navItem(stringResource(R.string.pref_app_icon), stringResource(icon.label)) { s.open(PrefCategory.APPEARANCE, PrefSub.APP_ICON) },
+            ),
+        ),
         PrefGroup(
             buildList {
                 add(choiceItem(stringResource(R.string.look_mode), modes, p.uiAppearance, about = "OLED") { s.update(p.copy(uiAppearance = it)) })

@@ -63,6 +63,7 @@ import com.xnotes.core.tray.TrayItem
 import com.xnotes.core.tray.TrayTime
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.toComposeColor
 import kotlinx.coroutines.delay
 
@@ -180,7 +181,7 @@ private fun CellTime(text: String, run: Run, blinking: Boolean) {
         Run.DONE -> palette.accent
         else -> palette.textDim
     }.toComposeColor()
-    Text(text, style = DIGITS, color = color, maxLines = 1, softWrap = false, modifier = Modifier.alpha(blink(blinking)))
+    Text(text, style = DIGITS.copy(fontFamily = LocalUiFamily.current), color = color, maxLines = 1, softWrap = false, modifier = Modifier.alpha(blink(blinking)))
 }
 
 @Composable
@@ -296,11 +297,11 @@ private fun ClockCell(tray: Tray, open: Boolean, onOpen: () -> Unit, onDismiss: 
             )
         }
     }) {
-        Text(time, style = DIGITS, color = dim, maxLines = 1, softWrap = false)
+        Text(time, style = DIGITS.copy(fontFamily = LocalUiFamily.current), color = dim, maxLines = 1, softWrap = false)
         if (level != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 BatteryGlyph(level, dim)
-                Text(percentText(level), style = DIGITS, color = dim, maxLines = 1, softWrap = false)
+                Text(percentText(level), style = DIGITS.copy(fontFamily = LocalUiFamily.current), color = dim, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -395,7 +396,7 @@ private fun Caption(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Readout(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = READOUT, color = LocalPalette.current.text.toComposeColor(), textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
+    Text(text, style = READOUT.copy(fontFamily = LocalUiFamily.current), color = LocalPalette.current.text.toComposeColor(), textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
 }
 
 /** A tall button: the main action, filled as a selection is, or a plain one on the card colour. */
@@ -457,7 +458,7 @@ private fun TimerPopover(tray: Tray, onDismiss: () -> Unit) {
                         .clickable(role = Role.Button) { tray.setTimer(m * MINUTE_MS) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("$m", style = DIGITS, color = (if (on) palette.selectionForeground else palette.text).toComposeColor())
+                    Text("$m", style = DIGITS.copy(fontFamily = LocalUiFamily.current), color = (if (on) palette.selectionForeground else palette.text).toComposeColor())
                 }
             }
             Caption(stringResource(R.string.tray_min))

@@ -82,6 +82,7 @@ import com.xnotes.settings.Preferences
 import com.xnotes.settings.SwatchRole
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.plate
@@ -132,8 +133,8 @@ private val PREF_PARTS = listOf(
 internal enum class PrefSub {
     NOTE_TOOLBAR, CANVAS_TOOLBAR, PAPER, PRIVACY, LICENCES,
 
-    /** How things look: the library's ground, the bar, its pens, the colours a pen's menu opens on, and the set of one's own. */
-    LIBRARY_GROUND, DESK_DECOR, BAR_SKIN, PEN_LOOK, INK_SET, OWN_INKS,
+    /** How things look: the app's icon and its words, the library's ground, the bar, its pens, the colours a pen's menu opens on, and the set of one's own. */
+    APP_ICON, UI_FONT, LIBRARY_GROUND, DESK_DECOR, BAR_SKIN, PEN_LOOK, INK_SET, OWN_INKS,
 
     /** Google Drive's: what has still to move, what waits for an answer, its three lists, and what it did. */
     DRIVE_CHANGES, DRIVE_QUESTIONS, DRIVE_SYNCED, DRIVE_ONLY, DRIVE_IGNORED, DRIVE_LOG,
@@ -371,7 +372,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
                 value = query,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp),
+                textStyle = TextStyle(fontFamily = LocalUiFamily.current, color = palette.text.toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 modifier = Modifier.fillMaxWidth(),

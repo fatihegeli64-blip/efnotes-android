@@ -837,6 +837,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** How round the chrome is, [Preferences.cornerStyle]. */
     var cornerStyle by mutableStateOf(CornerStyle.ROUNDED)
         private set
+    /** What the app's own words are set in, [Preferences.uiFont]. */
+    var uiFont by mutableStateOf(com.xnotes.settings.UiFont.PLAIN)
+        private set
     /** How the toolbar is drawn, [Preferences.toolbarLook]. */
     var toolbarLook by mutableStateOf(ToolbarLook())
 
@@ -3597,6 +3600,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         com.xnotes.platform.AppNightMode.follow(appContext, p.uiAppearance)
         useSwatchesFor(dark = resolvedAppearance(p) != "light")
         cornerStyle = p.cornerStyle
+        uiFont = p.uiFont
         toolbarLook = p.toolbarLook
         inks = p.inks.colours
         glassLook = com.xnotes.ui.glass.GlassLook.of(p)
@@ -3774,6 +3778,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val p = settings.prefs
         com.xnotes.platform.sync.SyncEngine.configure(p.syncDownloads == "auto", p.syncInterval, p.syncWifiOnly)
         cornerStyle = p.cornerStyle
+        uiFont = p.uiFont
         toolbarLook = p.toolbarLook
         inks = p.inks.colours
         glassLook = com.xnotes.ui.glass.GlassLook.of(p)

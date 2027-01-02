@@ -75,6 +75,7 @@ import com.xnotes.core.util.DocumentKind
 import com.xnotes.ui.glass.LocalOnGlass
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.fillHi
 import com.xnotes.ui.theme.plate
@@ -309,7 +310,7 @@ internal fun DialogField(
                         else -> false
                     }
                 },
-            textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT, lineHeight = 22.sp),
+            textStyle = TextStyle(fontFamily = LocalUiFamily.current, color = palette.text.toComposeColor(), fontSize = ROW_TEXT, lineHeight = 22.sp),
             singleLine = lines == 1,
             minLines = lines,
             maxLines = if (lines == 1) 1 else 10,

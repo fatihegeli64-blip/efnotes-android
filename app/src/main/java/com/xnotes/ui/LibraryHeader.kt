@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.plate
@@ -183,7 +184,7 @@ internal fun LibrarySearch(query: String, onQuery: (String) -> Unit, onClose: ()
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT),
+                textStyle = TextStyle(fontFamily = LocalUiFamily.current, color = palette.text.toComposeColor(), fontSize = ROW_TEXT),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),

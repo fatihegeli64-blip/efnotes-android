@@ -67,6 +67,7 @@ import com.xnotes.core.search.SearchResults
 import com.xnotes.core.search.SearchSnippet
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.sheet
 import com.xnotes.ui.theme.textFaint
@@ -127,7 +128,7 @@ private fun QueryField(editor: Editor) {
                     editor.searchFor(it.text)
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT),
+                textStyle = TextStyle(fontFamily = LocalUiFamily.current, color = palette.text.toComposeColor(), fontSize = ROW_TEXT),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { editor.searchStep(forward = true) }),

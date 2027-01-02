@@ -129,6 +129,7 @@ import com.xnotes.core.template.Template
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.ColorMath
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.ground
 import com.xnotes.ui.theme.picture
@@ -375,7 +376,7 @@ internal fun NoCover(w: Dp, h: Dp) = Dashed(w, h) {
 internal fun NameField(value: TextFieldValue, hint: String, error: String? = null, label: String = stringResource(R.string.create_name), onChange: (TextFieldValue) -> Unit) {
     val palette = LocalPalette.current
     val focus = LocalFocusManager.current
-    val style = TextStyle(color = palette.text.toComposeColor(), fontSize = ROW_TEXT, textAlign = TextAlign.End)
+    val style = TextStyle(fontFamily = LocalUiFamily.current, color = palette.text.toComposeColor(), fontSize = ROW_TEXT, textAlign = TextAlign.End)
     // The tap itself moves the caret just after focusing, so for a moment a caret-only change keeps the whole name selected.
     var selectedOnce by remember { mutableStateOf(false) }
     var keepAllUntil by remember { mutableStateOf(0L) }
@@ -495,7 +496,7 @@ internal fun CountRow(label: String, value: Int, range: IntRange, read: (String)
                     if (!caretOnly) onChange(read(digits))
                 },
                 singleLine = true,
-                textStyle = TextStyle(color = (if (typed == null) palette.textDim else palette.text).toComposeColor(), fontSize = ROW_TEXT, textAlign = TextAlign.End),
+                textStyle = TextStyle(fontFamily = LocalUiFamily.current, color = (if (typed == null) palette.textDim else palette.text).toComposeColor(), fontSize = ROW_TEXT, textAlign = TextAlign.End),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),

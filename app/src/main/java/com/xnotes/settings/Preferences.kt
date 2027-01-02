@@ -21,6 +21,8 @@ data class Preferences(
     /** The surface seed; null takes the surfaces from the accent. */
     val materialSurface: Rgba? = DEFAULT_MATERIAL_SURFACE,
     val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
+    /** Efnotes: what the app's own words are set in. */
+    val uiFont: UiFont = UiFont.PLAIN,
     val toolbarLook: ToolbarLook = ToolbarLook(),
     /** Efnotes: the colours a pen's menu opens on. */
     val inks: Inks = Inks(),
@@ -208,6 +210,7 @@ data class Preferences(
             if (materialSurface == null) put("material_surface_auto", true)
             else if (custom || materialSurface != DEFAULT_MATERIAL_SURFACE) put("material_surface_seed", Rgba.toHex(materialSurface))
             if (cornerStyle != CornerStyle.ROUNDED) put("corner_style", cornerStyle.id)
+            if (uiFont != UiFont.PLAIN) put("ui_font", uiFont.id)
             if (toolbarLook.position != ToolbarPosition.TOP) put("toolbar_position", toolbarLook.position.id)
             if (toolbarLook.size != ToolbarSize.REGULAR) put("toolbar_size", toolbarLook.size.id)
             put("toolbar_floating", toolbarLook.floating)
@@ -320,6 +323,7 @@ data class Preferences(
                 materialContrast = o.optDouble("material_contrast", 0.0).takeIf { it in -1.0..1.0 } ?: 0.0,
                 materialSurface = surfaceSeed.takeUnless { singleTone || o.optBoolean("material_surface_auto", false) },
                 cornerStyle = CornerStyle.fromId(o.optString("corner_style")),
+                uiFont = UiFont.fromId(o.optString("ui_font")),
                 toolbarLook = ToolbarLook(
                     position = ToolbarPosition.fromId(o.optString("toolbar_position")),
                     size = ToolbarSize.fromId(o.optString("toolbar_size")),

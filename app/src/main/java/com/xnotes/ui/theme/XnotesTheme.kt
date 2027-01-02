@@ -3,6 +3,7 @@ package com.xnotes.ui.theme
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -10,8 +11,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.CornerStyle
+import com.xnotes.settings.UiFont
 
 /** Convert a core [Rgba] to a Compose [Color]. */
 fun Rgba.toComposeColor(): Color = Color(r, g, b, a)
@@ -19,14 +24,29 @@ fun Rgba.toComposeColor(): Color = Color(r, g, b, a)
 val LocalPalette = staticCompositionLocalOf { Palette.DEFAULT }
 
 @Composable
-fun XnotesTheme(palette: Palette, corners: CornerStyle = CornerStyle.ROUNDED, content: @Composable () -> Unit) {
+fun XnotesTheme(palette: Palette, corners: CornerStyle = CornerStyle.ROUNDED, font: UiFont = UiFont.PLAIN, content: @Composable () -> Unit) {
     val shapes = remember(corners) { uiShapes(corners) }
     // A list or a page pulled past its end stands still. The system would stretch it after the finger and let it
     // spring back, which looks like the app lagging behind.
     CompositionLocalProvider(LocalPalette provides palette, LocalOverscrollFactory provides null) {
-        MaterialTheme(colorScheme = palette.composeColorScheme(), shapes = shapes, content = content)
+        MaterialTheme(colorScheme = palette.composeColorScheme(), shapes = shapes) { UiWords(font, content) }
     }
 }
+
+/** [content] with its words in [font]. What opens over it takes them along, see [com.xnotes.ui.openedDensity]. */
+@Composable
+internal fun UiWords(font: UiFont, content: @Composable () -> Unit) {
+    val family = uiFamily(font, LocalContext.current.assets)
+    val density = LocalDensity.current
+    val was = LocalUiFont.current
+    CompositionLocalProvider(
+        LocalUiFont provides font,
+        LocalUiFamily provides family,
+        LocalDensity provides if (font.scale == was.scale) density else Density(density.density, density.fontScale / was.scale * font.scale),
+    ) { MaterialTheme(typography = if (family == null) PLAIN_TYPE else uiTypography(font, family), content = content) }
+}
+
+private val PLAIN_TYPE = Typography()
 
 internal fun Palette.composeColorScheme(): ColorScheme {
     val palette = this

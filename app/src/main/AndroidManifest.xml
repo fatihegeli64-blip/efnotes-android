@@ -102,10 +102,89 @@
 
         <!-- The other icons, off until one is picked. -->
         <activity-alias
+            android:name=".IconCream"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_cream"
+            android:targetActivity=".EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconRose"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rose"
+            android:targetActivity=".EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLavender"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_lavender"
+            android:targetActivity=".EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSea"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sea"
+            android:targetActivity=".EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconForest"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_forest"
+            android:targetActivity=".EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconNight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_night"
+            android:targetActivity=".EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconBlack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_black"
+            android:targetActivity=".EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Icons no longer offered: kept so a launcher entry using one stays, drawn as the icon AppIcons maps it to. -->
+        <activity-alias
             android:name=".IconCreamRose"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_cream_rose"
+            android:icon="@mipmap/ic_launcher_black"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -116,7 +195,7 @@
             android:name=".IconInkTile"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_ink_tile"
+            android:icon="@mipmap/ic_launcher_rose"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -127,7 +206,7 @@
             android:name=".IconGraphite"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_graphite"
+            android:icon="@mipmap/ic_launcher_black"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -138,7 +217,7 @@
             android:name=".IconSumi"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_sumi"
+            android:icon="@mipmap/ic_launcher_cream"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -149,7 +228,7 @@
             android:name=".IconPow"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_pow"
+            android:icon="@mipmap/ic_launcher_rose"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -160,7 +239,7 @@
             android:name=".IconMarbling"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_marbling"
+            android:icon="@mipmap/ic_launcher_sea"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -171,15 +250,13 @@
             android:name=".IconClassic"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_classic"
+            android:icon="@mipmap/ic_launcher_black"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-
-        <!-- Icons no longer offered: kept so a launcher entry using one stays, drawn as the icon AppIcons maps it to. -->
         <activity-alias
             android:name=".IconLime"
             android:enabled="false"
@@ -206,7 +283,7 @@
             android:name=".IconCreamTile"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_ink_tile"
+            android:icon="@mipmap/ic_launcher_rose"
             android:targetActivity=".EditorActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

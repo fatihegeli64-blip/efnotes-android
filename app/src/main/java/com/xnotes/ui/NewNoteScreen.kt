@@ -86,6 +86,7 @@ import com.xnotes.platform.FrontMaker
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.accentInk
 import com.xnotes.ui.theme.fill
 import com.xnotes.ui.theme.picture
@@ -334,7 +335,7 @@ internal fun NewNoteScreen(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = text, fontSize = ROW_TEXT, textAlign = TextAlign.Center),
+                textStyle = TextStyle(fontFamily = LocalUiFamily.current, color = text, fontSize = ROW_TEXT, textAlign = TextAlign.Center),
                 cursorBrush = SolidColor(accent),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),

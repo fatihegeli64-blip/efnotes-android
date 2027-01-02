@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.xnotes.ui.theme.LocalUiFont
 
 /**
  * Efnotes: how large what opens over a note or the library is drawn, of the size it is laid out at. Menus, the
@@ -18,7 +19,8 @@ internal const val OPENED_SCALE = 0.84f
 @Composable
 internal fun openedDensity(): Density {
     val set = LocalConfiguration.current
-    return remember(set.densityDpi, set.fontScale) { Density(set.densityDpi / 160f * OPENED_SCALE, set.fontScale) }
+    val words = set.fontScale * LocalUiFont.current.scale
+    return remember(set.densityDpi, words) { Density(set.densityDpi / 160f * OPENED_SCALE, words) }
 }
 
 /** Lays [content] out at [OPENED_SCALE], in the theme's own ink whatever the bar it opened from is made of. */

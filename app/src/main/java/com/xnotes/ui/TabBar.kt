@@ -66,6 +66,7 @@ import com.xnotes.core.tabs.TabStrip
 import com.xnotes.core.util.DocumentKind
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.nested
 import com.xnotes.ui.theme.toComposeColor
 
@@ -181,8 +182,9 @@ internal fun TabBar(editor: Editor, bar: TabBarState, onClose: (List<Long>) -> U
         val titles = strip.order.associateWith { tabs.titleOf(it) }
         val unsaved = strip.order.filter { tabs.needsSaving(it) }.toSet()
         val recording = strip.order.filter { tabs.recording(it) }.toSet()
-        val textW = remember(titles) {
-            titles.mapValues { (_, t) -> with(density) { kotlin.math.ceil(measurer.measure(t, TITLE).size.width.toDp().value) } }
+        val style = TITLE.copy(fontFamily = LocalUiFamily.current)
+        val textW = remember(titles, style) {
+            titles.mapValues { (_, t) -> with(density) { kotlin.math.ceil(measurer.measure(t, style).size.width.toDp().value) } }
         }
         fun natural(id: Long): Float {
             var w = 38f + (textW[id] ?: 0f) + TITLE_SLACK
@@ -445,7 +447,7 @@ private fun StripTab(
             if (showIcon) Icon(kindIcon(kind), contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
             Text(
                 title,
-                style = TITLE,
+                style = TITLE.copy(fontFamily = LocalUiFamily.current),
                 color = fg,
                 maxLines = 1,
                 softWrap = false,
@@ -661,7 +663,7 @@ internal fun TabDragLayer(editor: Editor, bar: TabBarState) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(kindIcon(tabs[id]?.kind ?: DocumentKind.NOTE), contentDescription = null, tint = palette.accent.toComposeColor(), modifier = Modifier.size(16.dp))
-                    Text(tabs.titleOf(id), style = TITLE, color = palette.text.toComposeColor(), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text(tabs.titleOf(id), style = TITLE.copy(fontFamily = LocalUiFamily.current), color = palette.text.toComposeColor(), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

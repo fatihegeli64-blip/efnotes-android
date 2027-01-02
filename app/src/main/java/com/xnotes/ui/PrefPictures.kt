@@ -28,6 +28,7 @@ import com.xnotes.core.tools.ToolbarItem
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.accentInk
 import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.mixTo
@@ -110,7 +111,7 @@ internal fun StylusPicture(modifier: Modifier = Modifier) {
     val edge = palette.rule.toComposeColor()
     val nib = if (palette.isDark) Color(0xFF9A96A2) else Color(0xFF2B2B2E)
     val numbers = rememberTextMeasurer()
-    val names = TextStyle(fontSize = with(LocalDensity.current) { 13.dp.toSp() }, fontWeight = FontWeight.SemiBold)
+    val names = TextStyle(fontFamily = LocalUiFamily.current, fontSize = with(LocalDensity.current) { 13.dp.toSp() }, fontWeight = FontWeight.SemiBold)
     Canvas(modifier.fillMaxWidth().aspectRatio(STYLUS.width / STYLUS.height)) {
         scale(size.width / STYLUS.width, size.width / STYLUS.width, Offset.Zero) {
             val barrel = Path().apply {

@@ -8,16 +8,16 @@ import androidx.annotation.StringRes
 import com.xnotes.R
 import java.util.concurrent.Executors
 
-/** A launcher icon xnotes ships, in the order the picker shows them: its activity alias and its adaptive icon. */
+/** A launcher icon the app ships, in the order they are shown to pick from: its activity alias and its adaptive icon. */
 enum class AppIcon(val alias: String, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
-    BUBBLEGUM("com.xnotes.MainActivity", R.mipmap.ic_launcher, R.string.icon_bubblegum),
-    CREAM_ROSE("com.xnotes.IconCreamRose", R.mipmap.ic_launcher_cream_rose, R.string.icon_cream_rose),
-    INK_TILE("com.xnotes.IconInkTile", R.mipmap.ic_launcher_ink_tile, R.string.icon_ink_tile),
-    GRAPHITE("com.xnotes.IconGraphite", R.mipmap.ic_launcher_graphite, R.string.icon_graphite),
-    SUMI("com.xnotes.IconSumi", R.mipmap.ic_launcher_sumi, R.string.icon_sumi),
-    POW("com.xnotes.IconPow", R.mipmap.ic_launcher_pow, R.string.icon_pow),
-    MARBLING("com.xnotes.IconMarbling", R.mipmap.ic_launcher_marbling, R.string.icon_marbling),
-    CLASSIC("com.xnotes.IconClassic", R.mipmap.ic_launcher_classic, R.string.icon_classic),
+    WHITE("com.xnotes.MainActivity", R.mipmap.ic_launcher, R.string.icon_white),
+    CREAM("com.xnotes.IconCream", R.mipmap.ic_launcher_cream, R.string.icon_cream),
+    ROSE("com.xnotes.IconRose", R.mipmap.ic_launcher_rose, R.string.icon_rose),
+    LAVENDER("com.xnotes.IconLavender", R.mipmap.ic_launcher_lavender, R.string.icon_lavender),
+    SEA("com.xnotes.IconSea", R.mipmap.ic_launcher_sea, R.string.icon_sea),
+    FOREST("com.xnotes.IconForest", R.mipmap.ic_launcher_forest, R.string.icon_forest),
+    NIGHT("com.xnotes.IconNight", R.mipmap.ic_launcher_night, R.string.icon_night),
+    BLACK("com.xnotes.IconBlack", R.mipmap.ic_launcher_black, R.string.icon_black),
 }
 
 /** Which launcher icon shows. Exactly one alias is enabled; the system keeps that across updates. */
@@ -26,23 +26,33 @@ object AppIcons {
     private val worker = Executors.newSingleThreadExecutor()
 
     // Aliases of icons no longer offered, kept so a launcher entry using one stays; each draws as the icon it maps to.
-    private val retired = mapOf(
-        "com.xnotes.IconLime" to AppIcon.BUBBLEGUM,
-        "com.xnotes.IconAqua" to AppIcon.BUBBLEGUM,
-        "com.xnotes.IconCreamTile" to AppIcon.INK_TILE,
+    internal val retired = mapOf(
+        "com.xnotes.IconCreamRose" to AppIcon.BLACK,
+        "com.xnotes.IconInkTile" to AppIcon.ROSE,
+        "com.xnotes.IconGraphite" to AppIcon.BLACK,
+        "com.xnotes.IconSumi" to AppIcon.CREAM,
+        "com.xnotes.IconPow" to AppIcon.ROSE,
+        "com.xnotes.IconMarbling" to AppIcon.SEA,
+        "com.xnotes.IconClassic" to AppIcon.BLACK,
+        "com.xnotes.IconLime" to AppIcon.WHITE,
+        "com.xnotes.IconAqua" to AppIcon.WHITE,
+        "com.xnotes.IconCreamTile" to AppIcon.ROSE,
     )
 
-    fun current(context: Context): AppIcon =
+    /** The one found or picked last; only this app changes it. */
+    @Volatile
+    private var known: AppIcon? = null
+
+    fun current(context: Context): AppIcon = known ?: (
         AppIcon.entries.firstOrNull { isOn(context, it.alias) }
             ?: retired.entries.firstOrNull { isOn(context, it.key) }?.value
-            ?: AppIcon.BUBBLEGUM
-
-    /** Whether [icon] is the one on the launcher. */
-    fun shows(context: Context, icon: AppIcon): Boolean = isOn(context, icon.alias)
+            ?: AppIcon.WHITE
+        ).also { known = it }
 
     /** Show [icon], off the main thread: its alias goes on before the others go off, so the launcher always has one. */
     fun apply(context: Context, icon: AppIcon) {
         val app = context.applicationContext
+        known = icon
         worker.execute {
             set(app, icon.alias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
             (AppIcon.entries.map { it.alias } + retired.keys).filter { it != icon.alias && isOn(app, it) }
@@ -53,7 +63,7 @@ object AppIcons {
     private fun isOn(context: Context, alias: String): Boolean =
         when (runCatching { context.packageManager.getComponentEnabledSetting(ComponentName(context, alias)) }.getOrNull()) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> alias == AppIcon.BUBBLEGUM.alias // the manifest enables it alone
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> alias == AppIcon.WHITE.alias // the manifest enables it alone
             else -> false
         }
 

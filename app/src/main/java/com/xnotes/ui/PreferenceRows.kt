@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
+import com.xnotes.ui.theme.LocalUiFamily
 import com.xnotes.ui.theme.accentInk
 import com.xnotes.ui.theme.textFaint
 import com.xnotes.ui.theme.toComposeColor
@@ -307,7 +308,7 @@ internal fun PrefTextInput(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = TextStyle(color = (if (focused) palette.text else palette.textDim).toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp, textAlign = TextAlign.End),
+                textStyle = TextStyle(fontFamily = LocalUiFamily.current, color = (if (focused) palette.text else palette.textDim).toComposeColor(), fontSize = ROW_TEXT, letterSpacing = 0.sp, textAlign = TextAlign.End),
                 cursorBrush = SolidColor(palette.accent.toComposeColor()),
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },

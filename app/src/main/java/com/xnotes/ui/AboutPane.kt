@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,13 +29,11 @@ import com.xnotes.ui.theme.toComposeColor
 internal fun AboutPage(s: PrefsState, onBack: (() -> Unit)?) {
     val palette = LocalPalette.current
     val context = LocalContext.current
-    var icon by remember { mutableStateOf(AppIcons.current(context)) }
-    var picking by remember { mutableStateOf(false) }
-    val openPicker = remember { { picking = true } }
+    val icon = remember { AppIcons.current(context) }
     val version = remember { appVersion(context) }
     PrefPage(stringResource(R.string.about), onBack) {
         Column(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIconImage(icon, 84.dp, "Efnotes", Modifier.holdForIconPicker(openPicker))
+            AppIconImage(icon, 84.dp, "Efnotes")
             PanelText("Efnotes", Modifier.padding(top = 18.dp), size = 28f, weight = FontWeight.Bold)
             // Tap to copy, so a version is easy to paste into a report.
             if (version.isNotEmpty()) PanelText(
@@ -50,7 +45,6 @@ internal fun AboutPage(s: PrefsState, onBack: (() -> Unit)?) {
         PrefGroups(aboutGroups(s))
         PrefFoot(stringResource(R.string.about_foot))
     }
-    if (picking) IconPicker(icon, onPick = { AppIcons.apply(context, it); icon = it }, onDismiss = { picking = false })
 }
 
 private fun copyVersion(context: Context, version: String) {

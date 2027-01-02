@@ -767,6 +767,14 @@ class SettingsTest {
         assertTrue(Preferences().toJson().getBoolean("toolbar_floating"))
     }
 
+    @Test
+    fun theAppsOwnFontIsKeptAndThePlainOneIsNotWritten() {
+        for (f in UiFont.entries) assertEquals(f, Preferences.fromJson(Preferences(uiFont = f).toJson()).uiFont)
+        assertFalse(Preferences().toJson().has("ui_font"))
+        assertEquals(UiFont.PLAIN, Preferences.fromJson(JSONObject().put("ui_font", "runes")).uiFont)
+        for (f in UiFont.entries) f.file?.let { assertTrue(it, java.io.File("src/main/assets/fonts/$it/regular.ttf").isFile) }
+    }
+
     @Test fun theLibrarysGroundComesBackAndIsOnlyWrittenWhenChosen() {
         for (g in LibraryGround.entries) assertEquals(g, Preferences.fromJson(Preferences(libraryGround = g).toJson()).libraryGround)
         assertFalse(Preferences().toJson().has("library_ground"))
