@@ -1,13 +1,8 @@
 {
  "apk_calismasi": "53248155366",
  "isler": [
-  {"ad": "cubuk", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum cubuk"},
-  {"ad": "pencere2", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum pencere2"},
-  {"ad": "tur-ayar", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ayarlar"},
-  {"ad": "tur-kutuphane", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kutuphane,pencereler,cop"},
-  {"ad": "sifre", "is": "tur", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum sifre,unuttum"},
-  {"ad": "raf", "is": "yeniraf", "sure": "5400", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "araclar", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "ek", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"}
+  {"ad": "metin-1", "is": "metinkayit", "sure": "1200", "ekran": "1200 1920 270", "ek": "-e x y", "apk2": "53196228014", "ikili": "eski yeni eski yeni"},
+  {"ad": "metin-2", "is": "metinkayit", "sure": "1200", "ekran": "1200 1920 270", "ek": "-e x y", "apk2": "53196228014", "ikili": "yeni eski yeni eski"},
+  {"ad": "metin-3", "is": "metinkayit", "sure": "1200", "ekran": "1200 1920 270", "ek": "-e x y", "apk2": "53196228014", "ikili": "eski yeni eski yeni"}
  ]
 }

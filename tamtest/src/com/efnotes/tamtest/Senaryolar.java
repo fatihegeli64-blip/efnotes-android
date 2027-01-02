@@ -38,6 +38,7 @@ final class Senaryolar {
             case "temel": { Temel t = new Temel(s); t.kisa = "var".equals(a.getString("kisa", "yok")); t.yalnizSticker = "sticker".equals(a.getString("yalniz", "")); t.yalnizAcma = "acma".equals(a.getString("yalniz", "")); t.yalnizIz = "iz".equals(a.getString("yalniz", "")); t.kos("var".equals(a.getString("hepsi", "yok"))); break; }
             case "foto": new Foto(s).kos(); break;
             case "yazi": new Yazi(s).kos(); break;
+            case "metinkayit": new Yazi(s).kayitHizi(); break;
             case "resimsayfa": new ResimSayfa(s).kos(); break;
             case "onmadde": new OnMadde(s).kos(a.getString("bolum", "hepsi")); break;
             case "cekme": if (a.getString("bolum", "").equals("hizli")) new Cekme(s).hizli(Integer.parseInt(a.getString("adim", "16"))); else new Cekme(s).kos(); break;

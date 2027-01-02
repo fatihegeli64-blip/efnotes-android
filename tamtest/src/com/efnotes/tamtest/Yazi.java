@@ -101,6 +101,34 @@ final class Yazi extends Ortak {
         return true;
     }
 
+    /** "Ekle"ye basıldıktan kaç ms sonra dosyaya yazıldığı, on iki kez: kayıt satırının kendi saatinden, dosya okunmadan. */
+    void kayitHizi() {
+        hazirla(K);
+        defterAc();
+        new Araclar(s).sec("Kalem");
+        List<Double> hepsi = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            if (!koy("Deneme" + i)) { s.not("konamadi", i); s.geri(); bekle(900); if (!defterde()) defterAc(); continue; }
+            double bas = System.currentTimeMillis();
+            bekle(6500);
+            double son = -1; String satir = "";
+            for (String l : s.sh("logcat -d -v epoch -t 400 -s xnotes.save:I").split("\n")) {
+                if (!l.contains(" save ") && !l.contains(": save")) continue;
+                double z;
+                try { z = Double.parseDouble(l.trim().split("\\s+")[0]) * 1000; } catch (NumberFormatException e) { continue; }
+                if (z > bas && son < 0) { son = z - bas; satir = l.trim(); }
+            }
+            s.yaz(Surucu.j("tur", "metinkayit", "i", i, "ms", Math.round(son), "satir", satir));
+            if (son >= 0) hepsi.add(son);
+            new Araclar(s).sec("Kalem"); bekle(500);
+        }
+        java.util.Collections.sort(hepsi);
+        s.not("ortanca", hepsi.isEmpty() ? -1 : Math.round(hepsi.get(hepsi.size() / 2)));
+        int n = kutular().size();
+        de("hepsi-dosyada", n == hepsi.size() && n > 0, "dosyada", n, "konan", hepsi.size());
+        de("ayakta", s.ayakta("metinkayit"));
+    }
+
     void kos() {
         hazirla(K, "Kucuk1");
         defterAc();
