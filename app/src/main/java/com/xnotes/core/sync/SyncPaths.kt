@@ -22,7 +22,7 @@ object SyncPaths {
     const val IGNORE_PATH = "$SIDECAR/$IGNORE_FILE"
 
     /** The small files kept in a sidecar that sync with the notes and merge entry by entry. */
-    val HELPER_FILES = setOf("colors.json", "color-names.json", "pins.json")
+    val HELPER_FILES = setOf("colors.json", "color-names.json", "pins.json", "folders.json")
 
     /** What a path is to sync. */
     enum class Kind {
@@ -32,7 +32,7 @@ object SyncPaths {
         /** A folder mirrored as one on Drive. */
         FOLDER,
 
-        /** A sidecar's colours, colour names or pins: merged entry by entry on a clash. */
+        /** A sidecar's colours, colour names, folders' dresses or pins: merged entry by entry on a clash. */
         HELPER,
 
         /** A template in the library: the newer copy wins on a clash. */

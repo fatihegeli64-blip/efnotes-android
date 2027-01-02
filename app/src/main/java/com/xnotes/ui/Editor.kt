@@ -90,8 +90,10 @@ import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.CoverChange
 import com.xnotes.core.model.Document
 import com.xnotes.core.model.DrawStyle
+import com.xnotes.core.model.FolderDress
 import com.xnotes.core.model.ImageData
 import com.xnotes.core.model.ImageItem
+import com.xnotes.core.model.ItemLook
 import com.xnotes.core.model.MarkupType
 import com.xnotes.core.model.NoteCover
 import com.xnotes.core.model.Orientation
@@ -286,11 +288,15 @@ data class BrowseEntry(
     val created: Long = 0,
     val parentDocId: String = "",
     val color: Rgba? = null,
+    /** How a folder is dressed besides its colour. */
+    val dress: FolderDress = FolderDress(),
     /** A note only on Google Drive, shown dimmed until it is downloaded; [documentUri] is then [CLOUD_URI] and its sync path. */
     val cloud: Boolean = false,
 ) {
     /** For a [cloud] note: its path under the synced folder. */
     val cloudPath: String get() = documentUri.removePrefix(CLOUD_URI)
+
+    val look: ItemLook get() = ItemLook(color, dress)
 
     companion object {
         const val CLOUD_URI = "xnotes-cloud:"
@@ -324,6 +330,9 @@ enum class PdfVersion { OURS, THEIRS }
 /** Per-folder colour sidecar: a hidden ".xnote" dir holding "colors.json" (item name -> hex). */
 private const val SIDECAR_DIR = ".xnote"
 private const val SIDECAR_FILE = "colors.json"
+
+/** Efnotes: beside it, how the folders are dressed (folder name -> [FolderDress] as text). */
+private const val DRESS_FILE = "folders.json"
 
 /** The most a settings backup's entry may hold: fonts are the largest thing in one. */
 private const val SETTINGS_ENTRY_MAX = 32L * 1024 * 1024
@@ -5701,7 +5710,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      */
     fun recentEntries(treeUri: String): List<RecentEntry> {
         val tree = android.net.Uri.parse(treeUri)
-        val colors = HashMap<String, Map<String, Rgba>>()
+        val looks = HashMap<String, Map<String, ItemLook>>()
         val folders = HashMap<String, String?>()
         val gone = ArrayList<String>()
         val out = recentDocs.filter { isUnderTree(it.uri, treeUri) }.mapNotNull { r ->
@@ -5711,7 +5720,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val name = queryDisplayName(uri) ?: r.name
             val parent = parentDocIdOf(uri.toString())
             val color = parent?.let { p ->
-                colors.getOrPut(p) { findChildDocId(tree, p, SIDECAR_DIR, dir = true)?.let { readSidecarColors(tree, it) }.orEmpty() }[name]
+                looks.getOrPut(p) { findChildDocId(tree, p, SIDECAR_DIR, dir = true)?.let { readSidecarLooks(tree, it) }.orEmpty() }[name]?.color
             }
             val where = parent?.let { p -> folders.getOrPut(p) { queryDisplayName(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, p)) } }
             val entry = BrowseEntry(
@@ -6292,7 +6301,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 java.io.FileInputStream(made).use { it.copyTo(out, copyBuffer) }
             } ?: return null
             // All that is remembered about the file goes to the new one, and then the old one goes.
-            runCatching { moveItemColor(root, parentId, name, newName) }
+            runCatching { moveItemLook(root, parentId, name, newName) }
             carryTileAcross(uri, name, oldModified, newUri, newName)
             if (state.document.path == uri) {
                 state.document.path = newUri
@@ -6615,14 +6624,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Copies [entries] into [targetParentDocId], colour codes included; returns how many were copied. IO. */
     fun copyEntriesInto(treeUri: String, entries: List<BrowseEntry>, targetParentDocId: String): Int {
-        val colors = HashMap<String, Rgba?>()
+        val looks = HashMap<String, ItemLook?>()
         var copied = 0
         for (e in entries) {
             val name = copyDocumentAs(treeUri, e.documentUri, targetParentDocId) ?: continue
             copied++
-            e.color?.let { colors[name] = it }
+            if (!e.look.plain) looks[name] = e.look
         }
-        setItemColors(treeUri, targetParentDocId, colors)
+        setItemLooks(treeUri, targetParentDocId, looks)
         return copied
     }
 
@@ -6635,20 +6644,20 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      * ended up in the target. IO.
      */
     fun moveEntriesInto(treeUri: String, entries: List<BrowseEntry>, targetParentDocId: String): List<MovedEntry> {
-        val carried = HashMap<String, Rgba?>()
-        val cleared = HashMap<String, HashMap<String, Rgba?>>()
+        val carried = HashMap<String, ItemLook?>()
+        val cleared = HashMap<String, HashMap<String, ItemLook?>>()
         val moved = ArrayList<MovedEntry>()
         for (e in entries) {
             if (e.parentDocId == targetParentDocId) { moved.add(MovedEntry(e, e.documentUri, e.name, targetParentDocId)); continue }
             if (e.isDir && com.xnotes.core.util.DocKeys.within(targetParentDocId, browseDocId(e.documentUri))) continue
             val (name, uri) = moveDocumentAs(treeUri, e.documentUri, e.name, e.isDir, e.parentDocId, targetParentDocId) ?: continue
             moved.add(MovedEntry(e, uri, name, targetParentDocId))
-            val c = e.color ?: continue
-            carried[name] = c
+            if (e.look.plain) continue
+            carried[name] = e.look
             cleared.getOrPut(e.parentDocId) { HashMap() }[e.name] = null
         }
-        for ((parent, changes) in cleared) setItemColors(treeUri, parent, changes)
-        setItemColors(treeUri, targetParentDocId, carried)
+        for ((parent, changes) in cleared) setItemLooks(treeUri, parent, changes)
+        setItemLooks(treeUri, targetParentDocId, carried)
         return moved
     }
 
@@ -7908,13 +7917,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 }
             }
         }
-        val colors = sidecarDocId?.let { readSidecarColors(tree, it) }.orEmpty()
+        val looks = sidecarDocId?.let { readSidecarLooks(tree, it) }.orEmpty()
+        com.xnotes.platform.FolderPictures.read(appContext, looks.values.map { it.dress })
         // SAF reports no creation time, so an item seen for the first time is stamped with the earlier of
         // now and its modified time: nothing was created after its last edit, and a fresh item gets now.
         val now = System.currentTimeMillis()
         createdStore.stampMissing(out.associate { documentKey(it.documentUri) to (com.xnotes.core.util.DocKeys.inferCreated(now, it.modified) ?: now) })
         val withCreated = out.map {
-            it.copy(created = createdStore.get(documentKey(it.documentUri)) ?: now, color = colors[it.name])
+            val look = looks[it.name]
+            it.copy(created = createdStore.get(documentKey(it.documentUri)) ?: now, color = look?.color, dress = look?.dress ?: it.dress)
         }
         val result = withCreated.sortedWith(explorerComparator(explorerView.sortKey, explorerView.descending) { it.created })
         browseCache["$treeUri|$parentDocId"] = result
@@ -7943,59 +7954,53 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }.getOrNull()
 
-    /** Reads the colour map (item name -> colour) from sidecar dir [sidecarDocId]. Forgiving. */
-    private fun readSidecarColors(tree: android.net.Uri, sidecarDocId: String): Map<String, Rgba> {
-        val fileId = findChildDocId(tree, sidecarDocId, SIDECAR_FILE, dir = false) ?: return emptyMap()
-        val fileUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId)
-        val text = runCatching {
-            appContext.contentResolver.openInputStream(fileUri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-        }.getOrNull() ?: return emptyMap()
-        return runCatching {
-            val obj = org.json.JSONObject(text).optJSONObject("colors") ?: return emptyMap()
-            val map = HashMap<String, Rgba>()
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                Rgba.fromHex(obj.optString(k))?.let { map[k] = it }
-            }
-            map
-        }.getOrDefault(emptyMap())
+    /** How the items sidecar dir [sidecarDocId] belongs to look, by name. Forgiving. */
+    private fun readSidecarLooks(tree: android.net.Uri, sidecarDocId: String): Map<String, ItemLook> {
+        val files = childRows(tree, sidecarDocId).filter { !it.third }
+        fun entries(file: String, field: String): Map<String, String> {
+            val fileId = files.firstOrNull { it.second == file }?.first ?: return emptyMap()
+            val fileUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId)
+            return runCatching {
+                val text = appContext.contentResolver.openInputStream(fileUri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                val obj = org.json.JSONObject(text ?: return emptyMap()).optJSONObject(field) ?: return emptyMap()
+                obj.keys().asSequence().associateWith { obj.optString(it) }
+            }.getOrDefault(emptyMap())
+        }
+        val colors = entries(SIDECAR_FILE, "colors").mapNotNull { (name, hex) -> Rgba.fromHex(hex)?.let { name to it } }.toMap()
+        val dresses = entries(DRESS_FILE, "looks").mapValues { FolderDress.read(it.value) }.filterValues { !it.plain }
+        return (colors.keys + dresses.keys).associateWith { ItemLook(colors[it], dresses[it] ?: FolderDress()) }
     }
 
-    /** Overwrites sidecar dir [sidecarDocId]'s colors.json with [map], creating the file if needed. */
-    private fun writeSidecarColors(tree: android.net.Uri, sidecarDocId: String, map: Map<String, Rgba>): Boolean {
-        var fileId = findChildDocId(tree, sidecarDocId, SIDECAR_FILE, dir = false)
-        if (fileId == null) {
-            val dirUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, sidecarDocId)
-            val created = android.provider.DocumentsContract.createDocument(
-                appContext.contentResolver, dirUri, "application/octet-stream", SIDECAR_FILE,
-            ) ?: return false
-            fileId = android.provider.DocumentsContract.getDocumentId(created)
+    /** Writes what [now] says differently from [was] into sidecar dir [sidecarDocId]: its colours, its folders' dresses, or both. */
+    private fun writeSidecarLooks(tree: android.net.Uri, sidecarDocId: String, was: Map<String, ItemLook>, now: Map<String, ItemLook>): Boolean {
+        fun write(file: String, field: String, of: (ItemLook) -> String?): Boolean {
+            fun map(looks: Map<String, ItemLook>) = looks.mapNotNull { (name, look) -> of(look)?.let { name to it } }.toMap()
+            val entries = map(now)
+            if (entries == map(was)) return true
+            return writeSidecarJson(tree, sidecarDocId, file, org.json.JSONObject().put("version", 1).put(field, org.json.JSONObject(entries)))
         }
-        val colors = org.json.JSONObject()
-        for ((k, v) in map) colors.put(k, Rgba.toHex(v))
-        val obj = org.json.JSONObject().put("version", 1).put("colors", colors)
-        val fileUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, fileId)
-        return runCatching {
-            appContext.contentResolver.openOutputStream(fileUri, "wt")?.use { it.write(obj.toString().toByteArray(Charsets.UTF_8)) }
-            true
-        }.getOrDefault(false)
+        val colors = write(SIDECAR_FILE, "colors") { look -> look.color?.let { Rgba.toHex(it) } }
+        return write(DRESS_FILE, "looks") { look -> look.dress.takeIf { !it.plain }?.write() } && colors
     }
 
     /** Sets (or clears, when [color] is null) the explorer colour for [itemName] in folder [parentDocId];
      *  persisted to that folder's hidden ".xnote/colors.json". IO, call off-thread. */
     fun setItemColor(treeUri: String, parentDocId: String, itemName: String, color: Rgba?): Boolean =
-        setItemColors(treeUri, parentDocId, mapOf(itemName to color))
+        editLooks(treeUri, parentDocId, create = color != null) { it[itemName] = (it[itemName] ?: ItemLook()).copy(color = color) }
 
-    /** Applies [changes] (item name to colour, null clears it) to [parentDocId]'s sidecar in one read and one write. IO. */
-    fun setItemColors(treeUri: String, parentDocId: String, changes: Map<String, Rgba?>): Boolean = runCatching {
-        if (changes.isEmpty()) return@runCatching true
+    /** Gives [changes]' items (by name; null for one that is gone) their looks in [parentDocId]'s sidecar, in one read and one write. IO. */
+    fun setItemLooks(treeUri: String, parentDocId: String, changes: Map<String, ItemLook?>): Boolean {
+        if (changes.isEmpty()) return true
+        return editLooks(treeUri, parentDocId, create = changes.values.any { it?.plain == false }) { looks ->
+            for ((name, look) in changes) if (look == null) looks.remove(name) else looks[name] = look
+        }
+    }
+
+    private fun editLooks(treeUri: String, parentDocId: String, create: Boolean, change: (MutableMap<String, ItemLook>) -> Unit): Boolean = runCatching {
         val tree = android.net.Uri.parse(treeUri)
-        val sidecarId = sidecarDir(tree, parentDocId, create = changes.values.any { it != null })
-            ?: return@runCatching true // nothing stored, nothing to clear
-        val map = readSidecarColors(tree, sidecarId).toMutableMap()
-        for ((name, c) in changes) if (c == null) map.remove(name) else map[name] = c
-        writeSidecarColors(tree, sidecarId, map)
+        val sidecarId = sidecarDir(tree, parentDocId, create) ?: return@runCatching true // nothing stored, nothing to clear
+        val was = readSidecarLooks(tree, sidecarId)
+        writeSidecarLooks(tree, sidecarId, was, was.toMutableMap().also(change))
     }.getOrDefault(false)
 
     /** Doc id of [parentDocId]'s hidden sidecar dir, made on demand when [create]; null when absent or on failure. */
@@ -8075,7 +8080,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (pins.isEmpty()) return emptyList()
         val tree = android.net.Uri.parse(root)
         val rootId = browseRootDocId(root)
-        val colours = HashMap<String, Map<String, Rgba>>()
+        val colours = HashMap<String, Map<String, ItemLook>>()
         val kept = ArrayList<String>()
         val out = ArrayList<BrowseEntry>()
         for (path in pins) {
@@ -8096,7 +8101,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     val name = c.getString(0) ?: return@use null
                     if (c.getString(1) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR || !com.xnotes.core.util.DocumentKind.isDocument(name)) return@use null
                     val parentId = id.substringBeforeLast('/')
-                    val colour = colours.getOrPut(parentId) { sidecarDir(tree, parentId, create = false)?.let { readSidecarColors(tree, it) }.orEmpty() }[name]
+                    val colour = colours.getOrPut(parentId) { sidecarDir(tree, parentId, create = false)?.let { readSidecarLooks(tree, it) }.orEmpty() }[name]?.color
                     val modified = if (!c.isNull(3)) c.getLong(3) else 0L
                     BrowseEntry(
                         name, uri.toString(), false, if (!c.isNull(2)) c.getLong(2) else 0L, modified,
@@ -8132,15 +8137,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }.getOrDefault(false)
     }
 
-    /** Carries a colour across a rename: moves key [oldName] -> [newName] in [parentDocId]'s sidecar. */
-    fun moveItemColor(treeUri: String, parentDocId: String, oldName: String, newName: String): Boolean = runCatching {
-        val tree = android.net.Uri.parse(treeUri)
-        val sidecarId = findChildDocId(tree, parentDocId, SIDECAR_DIR, dir = true) ?: return@runCatching true
-        val map = readSidecarColors(tree, sidecarId).toMutableMap()
-        val c = map.remove(oldName) ?: return@runCatching true
-        map[newName] = c
-        writeSidecarColors(tree, sidecarId, map)
-    }.getOrDefault(false)
+    /** Carries [oldName]'s look across a rename to [newName], in [parentDocId]'s sidecar. */
+    fun moveItemLook(treeUri: String, parentDocId: String, oldName: String, newName: String): Boolean =
+        editLooks(treeUri, parentDocId, create = false) { looks -> looks.remove(oldName)?.let { looks[newName] = it } }
 
     /** The page count and PDF flag [entry]'s tile shows, if they're known for the file as it is now. Instant. */
     fun cachedMeta(entry: BrowseEntry): com.xnotes.platform.DocMetaStore.Meta? =
@@ -8331,7 +8330,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val trash = runCatching { trashDir(treeUri, create = true) }.getOrNull() ?: return emptyList<TrashItem>() to entries
         val trashed = ArrayList<TrashItem>()
         val failed = ArrayList<BrowseEntry>()
-        val cleared = HashMap<String, HashMap<String, Rgba?>>()
+        val cleared = HashMap<String, HashMap<String, ItemLook?>>()
         for (e in entries) {
             val item = runCatching {
                 val now = System.currentTimeMillis()
@@ -8346,7 +8345,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                     .put("name", e.name)
                     .put("path", org.json.JSONArray(path))
                     .put("deleted", java.time.Instant.ofEpochMilli(now).toString())
-                    .apply { e.color?.let { put("colour", Rgba.toHex(it)) } }
+                    .apply {
+                        e.color?.let { put("colour", Rgba.toHex(it)) }
+                        if (!e.dress.plain) put("dress", e.dress.write())
+                    }
                 val moved = if (writeSidecarJson(tree, wrapperId, TRASH_INFO, info)) {
                     runCatching {
                         android.provider.DocumentsContract.moveDocument(
@@ -8370,10 +8372,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 failed.add(e)
             } else {
                 trashed.add(item)
-                if (e.color != null) cleared.getOrPut(e.parentDocId) { HashMap() }[e.name] = null
+                if (!e.look.plain) cleared.getOrPut(e.parentDocId) { HashMap() }[e.name] = null
             }
         }
-        for ((parent, changes) in cleared) setItemColors(treeUri, parent, changes)
+        for ((parent, changes) in cleared) setItemLooks(treeUri, parent, changes)
         refreshTrashCount(treeUri)
         return trashed to failed
     }
@@ -8406,6 +8408,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
                 size = stamp?.size?.coerceAtLeast(0) ?: 0, modified = stamp?.modified?.coerceAtLeast(0) ?: 0,
                 created = createdStore.get(documentKey(itemUri)) ?: 0, parentDocId = wrapperId,
                 color = info?.optString("colour")?.let { Rgba.fromHex(it) },
+                dress = FolderDress.read(info?.optString("dress")),
             )
             out.add(TrashItem(wrapperId, entry, path, deleted))
         }
@@ -8440,7 +8443,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, dest),
         ) ?: return@runCatching false
         onDocumentMoved(item.entry.documentUri, moved.toString(), name.takeIf { it != item.entry.name })
-        item.entry.color?.let { setItemColor(treeUri, dest, name, it) }
+        if (!item.entry.look.plain) setItemLooks(treeUri, dest, mapOf(name to item.entry.look))
         runCatching { android.provider.DocumentsContract.deleteDocument(resolver, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, item.wrapperDocId)) }
         refreshTrashCount(treeUri)
         true
@@ -12327,8 +12330,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val isDir = runCatching { appContext.contentResolver.getType(u) }.getOrNull() == android.provider.DocumentsContract.Document.MIME_TYPE_DIR
         val parent = parentDocIdOf(uri) ?: return null
         val tree = android.net.Uri.parse(root)
-        val color = findChildDocId(tree, parent, SIDECAR_DIR, dir = true)?.let { readSidecarColors(tree, it)[name] }
-        return BrowseEntry(name, uri, isDir, parentDocId = parent, color = color)
+        val look = findChildDocId(tree, parent, SIDECAR_DIR, dir = true)?.let { readSidecarLooks(tree, it)[name] } ?: ItemLook()
+        return BrowseEntry(name, uri, isDir, parentDocId = parent, color = look.color, dress = look.dress)
     }
 
     /** Puts [file], a version of [name] that sync did not keep, in Trash as though it had been in [folder]. IO. */

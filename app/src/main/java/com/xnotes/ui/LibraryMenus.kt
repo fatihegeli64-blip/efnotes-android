@@ -72,13 +72,13 @@ internal fun FolderPicture(c: Rgba?, width: Dp = 30.dp, modifier: Modifier = Mod
     Icon(XnotesIcons.folderFilled, null, tint = folderTint(c), modifier = modifier.size(width))
 }
 
-/** A folder's [FOLDER_COLORS] and the way to every other, as a row of dots [size] across, [chosen] ringed. */
+/** A folder's [colours] and the way to every other, as a row of dots [size] across, [chosen] ringed. */
 @Composable
-internal fun FolderColours(chosen: Rgba?, size: Dp, modifier: Modifier = Modifier, onPick: (Rgba?) -> Unit) {
+internal fun FolderColours(chosen: Rgba?, size: Dp, modifier: Modifier = Modifier, colours: List<Rgba?> = FOLDER_COLORS, onPick: (Rgba?) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         val target = Modifier.size(size + 4.dp)
-        FOLDER_COLORS.forEach { c ->
+        colours.forEach { c ->
             val on = c == chosen
             val name = if (c == null) stringResource(R.string.theme_colour) else colourWord(c)
             Box(
@@ -89,7 +89,7 @@ internal fun FolderColours(chosen: Rgba?, size: Dp, modifier: Modifier = Modifie
         Box(target, contentAlignment = Alignment.Center) {
             val name = stringResource(R.string.another_colour)
             Box(Modifier.semantics { contentDescription = name }.clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { picking = true }) {
-                RainbowDot(chosen?.takeIf { it !in FOLDER_COLORS }?.toComposeColor(), size)
+                RainbowDot(chosen?.takeIf { it !in colours }?.toComposeColor(), size)
             }
             if (picking) ColorPickerPopup(chosen, emptyList(), { picking = false }, onPick)
         }
@@ -164,6 +164,7 @@ internal fun EntryMenu(b: ExplorerBody, held: Held, onDismiss: () -> Unit) {
             IconTile(stringResource(R.string.share), XnotesIcons.share) { held.sharing = true }
         }
         Column {
+            if (e.isDir) CardRow(stringResource(R.string.edit_folder_more), XnotesIcons.palette, onClick = act { m.editFolder(e) })
             if (!e.isDir) {
                 CardRow(stringResource(R.string.preview), XnotesIcons.eye, onClick = act { m.preview(e) })
                 CardRow(stringResource(R.string.rename_more), XnotesIcons.edit, onClick = act { m.rename(e) })

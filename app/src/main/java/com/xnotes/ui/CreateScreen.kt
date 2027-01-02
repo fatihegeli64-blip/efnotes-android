@@ -417,12 +417,14 @@ internal fun NameField(value: TextFieldValue, hint: String, error: String? = nul
     }
 }
 
-/**
- * A card's row for the cover's colour: a dot for each, the [picked] one in a ring of itself. [any] adds the round of every
- * colour, which opens a picker.
- */
+/** The colours a cover may have, [picked] ringed; with [any] the last dot opens every other. */
 @Composable
-internal fun CoverColours(picked: Rgba?, label: String = stringResource(R.string.create_cover_colour), any: Boolean = false, enabled: Boolean = true, onPick: (Rgba) -> Unit) {
+internal fun CoverColours(picked: Rgba?, label: String = stringResource(R.string.create_cover_colour), any: Boolean = false, enabled: Boolean = true, onPick: (Rgba) -> Unit) =
+    ColourRow(label, COVER_COLORS, picked, any, enabled) { c -> c?.let(onPick) }
+
+/** A row of [colours] after its [label], [picked] ringed; none of them is the theme's own, and with [any] the last dot opens every other. */
+@Composable
+internal fun ColourRow(label: String, colours: List<Rgba?>, picked: Rgba?, any: Boolean = false, enabled: Boolean = true, onPick: (Rgba?) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = lineMin()).padding(start = lineIn(), end = lineIn() - 8.dp), verticalAlignment = Alignment.CenterVertically) {
         PanelText(label, Modifier.padding(end = 14.dp))
@@ -433,9 +435,9 @@ internal fun CoverColours(picked: Rgba?, label: String = stringResource(R.string
                     .selectable(on, remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.RadioButton, onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) { dot() }
-            COVER_COLORS.forEach { c -> place(colourWord(c), picked == c, { onPick(c) }) { ColourDot(c.toComposeColor(), picked == c) } }
+            colours.forEach { c -> place(if (c == null) stringResource(R.string.theme_colour) else colourWord(c), picked == c, { onPick(c) }) { ColourDot(folderTint(c), picked == c) } }
             if (any) {
-                val own = picked?.takeIf { it !in COVER_COLORS }
+                val own = picked?.takeIf { it !in colours }
                 place(stringResource(R.string.another_colour), own != null, { picking = true }) {
                     RainbowDot(own?.toComposeColor())
                     if (picking) CompositionLocalProvider(LocalEyedropper provides false) { ColorPickerPopup(picked, emptyList(), { picking = false }, onPick) }
@@ -533,7 +535,7 @@ internal fun SectionTools(name: String, tools: @Composable RowScope.() -> Unit) 
 
 // --- the page pictures ---
 
-private val TILE_CARD_EDGE = 8.dp
+internal val TILE_CARD_EDGE = 8.dp
 
 /** A page to pick by its picture. [many] when more than one may be on, which a mark at its corner says. */
 internal class PageTile(
@@ -585,7 +587,7 @@ internal fun tileRowOf(columns: Int, groups: List<TileGroup>): Int? {
 
 /** The corners of a card's piece: round where it is the card's [first] or [last]. */
 @Composable
-private fun tileShape(first: Boolean, last: Boolean): CornerBasedShape {
+internal fun tileShape(first: Boolean, last: Boolean): CornerBasedShape {
     val flat = CornerSize(0.dp)
     return MaterialTheme.shapes.medium.let { s ->
         s.copy(

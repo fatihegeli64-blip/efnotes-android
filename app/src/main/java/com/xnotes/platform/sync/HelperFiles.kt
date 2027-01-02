@@ -23,8 +23,8 @@ internal object HelperFiles {
                 val merged = HelperMerge.lists(base?.let(::pins), pins(mine), pins(theirs))
                 JSONObject().put("version", 1).put("pins", JSONArray(merged)).toString()
             }
-            "colors.json", "color-names.json" -> {
-                val field = if (name == "colors.json") "colors" else "names"
+            "colors.json", "color-names.json", "folders.json" -> {
+                val field = when (name) { "colors.json" -> "colors"; "folders.json" -> "looks"; else -> "names" }
                 val merged = HelperMerge.maps(base?.let { map(it, field) }, map(mine, field), map(theirs, field), mineNewer)
                 JSONObject().put("version", 1).put(field, JSONObject().apply { for ((k, v) in merged) put(k, v) }).toString()
             }

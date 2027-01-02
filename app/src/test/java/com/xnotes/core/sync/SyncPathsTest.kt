@@ -29,6 +29,7 @@ class SyncPathsTest {
         assertEquals(Kind.HELPER, SyncPaths.kind(".xnote/pins.json", false))
         assertEquals(Kind.HELPER, SyncPaths.kind(".xnote/color-names.json", false))
         assertEquals(Kind.HELPER, SyncPaths.kind("Maths/.xnote/colors.json", false))
+        assertEquals(Kind.HELPER, SyncPaths.kind("Maths/.xnote/folders.json", false))
         assertEquals(Kind.FOLDER, SyncPaths.kind(".xnote/templates", true))
         assertEquals(Kind.TEMPLATE, SyncPaths.kind(".xnote/templates/Dots.xtemplate", false))
     }

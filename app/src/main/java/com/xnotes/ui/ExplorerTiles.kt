@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.canvas.Fit
+import com.xnotes.core.model.ItemLook
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.sync.Mark
 import com.xnotes.core.sync.SyncPaths
@@ -171,6 +172,8 @@ internal class EntryActions(
     val convert: (BrowseEntry) -> Unit,
     val preview: (BrowseEntry) -> Unit,
     val editCover: (BrowseEntry) -> Unit,
+    /** Opens the window a folder's colour, pattern and ornament are set in. */
+    val editFolder: (BrowseEntry) -> Unit,
     /** Puts a file under the passcode, or takes it out from under it. */
     val lock: (BrowseEntry, on: Boolean) -> Unit,
     /** Starts picking several, this one first. */
@@ -989,7 +992,7 @@ private const val FOLDER_W = 184f
 private const val FOLDER_FRONT = 108f
 
 /** A folder in [base], the [covers] of what is in it leaning out between its back and its front; [veil] whitens one that is picked. */
-private fun DrawScope.folder(base: Color, covers: List<ImageBitmap>, veil: Boolean, ring: Color?) {
+private fun DrawScope.folder(base: Color, art: FolderArt, covers: List<ImageBitmap>, veil: Boolean, ring: Color?) {
     val unit = size.width / FOLDER_W
     val high = size.height / unit
     val front = Path().apply { addRoundRect(RoundRect(0f, FOLDER_FRONT, FOLDER_W, high, CornerRadius(14f))) }
@@ -997,7 +1000,11 @@ private fun DrawScope.folder(base: Color, covers: List<ImageBitmap>, veil: Boole
         drawPath(folderBack, lerp(base, Color.Black, 0.25f))
         PEEK_PLACES.getOrNull(covers.size - 1)?.forEachIndexed { i, (x, y, turn) -> leaning(covers[covers.size - 1 - i], x, y, turn) }
         drawPath(front, Brush.verticalGradient(listOf(lerp(base, Color.White, 0.28f), base), startY = FOLDER_FRONT, endY = high))
-        clipPath(front) { drawRoundRect(Color.White.copy(alpha = 0.45f), Offset(0f, FOLDER_FRONT + 0.5f), Size(FOLDER_W, high), CornerRadius(14f), Stroke(1f)) }
+        clipPath(front) {
+            drawMotif(art, base, Offset(0f, FOLDER_FRONT), Size(FOLDER_W, high - FOLDER_FRONT))
+            drawRoundRect(Color.White.copy(alpha = 0.45f), Offset(0f, FOLDER_FRONT + 0.5f), Size(FOLDER_W, high), CornerRadius(14f), Stroke(1f))
+            drawTrim(art, base, FOLDER_W, FOLDER_FRONT)
+        }
         if (veil || ring != null) {
             val whole = Path.combine(PathOperation.Union, folderBack, front)
             if (veil) drawPath(whole, Color.White.copy(alpha = 0.3f))
@@ -1037,11 +1044,28 @@ private fun rememberPeek(editor: Editor, e: BrowseEntry): List<ImageBitmap> {
     return covers
 }
 
-/** A folder in [base] with what leans out of it, whitened when [picked]. */
+/** The folder [e] in its colour and its dress with what leans out of it, whitened when [picked]; [look] shows it in another. */
 @Composable
-internal fun FolderPocket(editor: Editor, e: BrowseEntry, base: Color, picked: Boolean, modifier: Modifier, ring: Color? = null) {
+internal fun FolderPocket(editor: Editor, e: BrowseEntry, picked: Boolean, modifier: Modifier, ring: Color? = null, look: ItemLook = e.look, name: String = e.name) {
     val covers = rememberPeek(editor, e)
-    androidx.compose.foundation.Canvas(modifier) { folder(base, covers, picked, ring) }
+    val base = folderTint(look.color)
+    val art = rememberFolderArt(look.dress, name, base)
+    androidx.compose.foundation.Canvas(modifier) { folder(base, art, covers, picked, ring) }
+}
+
+/** How many a folder [look]s to hold, at the end of its front's foot. */
+@Composable
+internal fun BoxScope.FolderCount(n: Int, look: ItemLook) {
+    val base = folderTint(look.color)
+    val (ground, ink) = countInk(rememberFolderArt(look.dress, "", base), base)
+    PanelText(
+        "$n",
+        Modifier.align(Alignment.BottomEnd).then(
+            if (ground == null) Modifier.padding(end = 12.dp, bottom = 10.dp)
+            else Modifier.padding(end = 8.dp, bottom = 8.dp).background(ground, RoundedCornerShape(9.dp)).padding(horizontal = 8.dp, vertical = 1.dp),
+        ),
+        size = 15f, color = ink, weight = FontWeight.SemiBold,
+    )
 }
 
 /** A folder's face: its colour, what leans out of it, and how many it holds. */
@@ -1049,10 +1073,8 @@ internal fun FolderPocket(editor: Editor, e: BrowseEntry, base: Color, picked: B
 private fun FolderFace(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, over: @Composable BoxScope.() -> Unit) {
     val ring = if (b.host.isDropTarget(e)) LocalPalette.current.accent.toComposeColor() else null
     Box(modifier) {
-        FolderPocket(b.editor, e, folderTint(b.colorOf(e)), b.host.isSelected(e), Modifier.fillMaxSize(), ring)
-        if (!b.host.selecting()) b.counts[e.documentUri]?.let { n ->
-            PanelText("$n", Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp), size = 15f, color = Color.White, weight = FontWeight.SemiBold)
-        }
+        FolderPocket(b.editor, e, b.host.isSelected(e), Modifier.fillMaxSize(), ring)
+        if (!b.host.selecting()) b.counts[e.documentUri]?.let { n -> FolderCount(n, e.look) }
         SyncBadge(b, e, Modifier.align(Alignment.BottomStart).padding(10.dp))
         over()
     }

@@ -227,7 +227,7 @@ private fun TrashTile(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(BOOK_RATIO)) {
-            if (e.isDir) FolderPocket(editor, e, folderTint(e.color), picked, Modifier.fillMaxSize()) else {
+            if (e.isDir) FolderPocket(editor, e, picked, Modifier.fillMaxSize()) else {
                 val meta = editor.cachedMeta(e)
                 val kind = if (entryKind(e) == EntryKind.CANVAS) CoverKind.CANVAS else if (meta?.bare == true) CoverKind.BARE else CoverKind.BOOK
                 BookCover(rememberThumb(editor, e, whole = true), kind, palette.accent.toComposeColor(), picked, meta?.pages ?: editor.knownPages(e), Modifier.fillMaxSize()) {

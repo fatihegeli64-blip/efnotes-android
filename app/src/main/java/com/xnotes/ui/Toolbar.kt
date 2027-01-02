@@ -743,7 +743,7 @@ private val STICKER_CELL = (STICKER_PAGE - MENU_IN * 2 - STICKER_GAP * 3) / 4
 
 /** A page of the sticker menu with nothing on it: what it is for under its [icon], and [more] of how to fill it. */
 @Composable
-private fun NoStickers(icon: ImageVector, text: String, more: String? = null) = Column(
+internal fun NoStickers(icon: ImageVector, text: String, more: String? = null) = Column(
     Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 30.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
@@ -823,7 +823,7 @@ private fun PackTile(pack: Editor.StickerPack, onOpen: () -> Unit, onRemove: () 
 }
 
 @Composable
-private fun StickerThumb(file: java.io.File, size: androidx.compose.ui.unit.Dp) {
+internal fun StickerThumb(file: java.io.File, size: androidx.compose.ui.unit.Dp) {
     val px = with(LocalDensity.current) { size.roundToPx() }
     val thumb by produceState<ImageBitmap?>(null, file) {
         value = withContext(Dispatchers.IO) { ImageDecoder.decodeSampledFile(file.path, px, px)?.asImageBitmap() }

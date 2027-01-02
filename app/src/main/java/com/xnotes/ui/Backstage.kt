@@ -541,6 +541,7 @@ private fun ExplorerSection(
     var moving by remember(root) { mutableStateOf<List<BrowseEntry>?>(null) }
     var previewing by remember(root) { mutableStateOf<BrowseEntry?>(null) }
     var covering by remember(root) { mutableStateOf<BrowseEntry?>(null) }
+    var dressing by remember(root) { mutableStateOf<BrowseEntry?>(null) }
     var opError by remember(root) { mutableStateOf<String?>(null) }
     var query by remember(root) { mutableStateOf("") }
     // The search, until it is ended, and what of the library it shows.
@@ -1017,6 +1018,7 @@ private fun ExplorerSection(
                 preview = { preview(it) },
                 // The window for the cover shows the page that stands in for one.
                 editCover = { e -> if (editor.veils(e.documentUri)) unlocked(listOf(e)) { covering = e } else covering = e },
+                editFolder = { dressing = it },
                 lock = { e, on ->
                     if (on) editor.lock.withCode { editor.lock.setLocked(e.documentUri, true) }
                     else unlocked(listOf(e)) { editor.lock.setLocked(e.documentUri, false) }
@@ -1735,9 +1737,9 @@ private fun ExplorerSection(
                 renaming = null
                 if (ok) {
                     // Carry the colour code to the new name (sidecar is keyed by name), then re-list.
-                    if (entry.color != null) {
+                    if (!entry.look.plain) {
                         scope.launch {
-                            withContext(Dispatchers.IO) { editor.moveItemColor(root, entry.parentDocId, entry.name, newName) }
+                            withContext(Dispatchers.IO) { editor.moveItemLook(root, entry.parentDocId, entry.name, newName) }
                             refreshKey++
                         }
                     } else {
@@ -1787,6 +1789,22 @@ private fun ExplorerSection(
         )
     }
 
+    dressing?.let { e ->
+        FolderScreen(
+            editor, e, body.counts[e.documentUri],
+            onDone = { name, look ->
+                // As with a rename from the menu: the open note's binding is Compose state, so it runs here.
+                val renamed = name == e.name || editor.renameDocument(e.documentUri, name)
+                if (renamed) {
+                    withContext(Dispatchers.IO) { editor.setItemLooks(root, e.parentDocId, mapOf(e.name to null, name to look)) }
+                    refreshKey++
+                }
+                renamed
+            },
+            onClose = { dressing = null },
+        )
+    }
+
     pendingDelete?.let { targets ->
         SheetDialog(
             title = stringResource(R.string.delete_confirm_title),
@@ -1804,7 +1822,7 @@ private fun ExplorerSection(
                                 if (editor.deleteDocument(e.documentUri)) {
                                     // Drop its colour entry from the parent sidecar (a deleted folder's
                                     // own sidecar goes with it).
-                                    if (e.color != null) editor.setItemColor(root, e.parentDocId, e.name, null)
+                                    if (!e.look.plain) editor.setItemLooks(root, e.parentDocId, mapOf(e.name to null))
                                 } else {
                                     ok = false
                                 }
