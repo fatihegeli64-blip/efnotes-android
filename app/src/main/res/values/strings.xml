@@ -1984,4 +1984,24 @@
     <string name="photo_collage">Collage</string>
     <string name="photo_strip">Strip</string>
     <string name="photo_frame">Frame</string>
+    <string name="front_page">First page</string>
+    <string name="front_designs">Design</string>
+    <string name="front_lining">Inside cover</string>
+    <string name="front_name_hint">Your name</string>
+    <string name="front_year">Year</string>
+    <string name="front_wreath">Wreath</string>
+    <string name="front_classic">Classic</string>
+    <string name="front_photo">With photo</string>
+    <string name="front_night">Night</string>
+    <string name="front_bare">Plain</string>
+    <string name="front_label">Labelled</string>
+    <string name="front_word_wreath">This notebook belongs to</string>
+    <string name="front_word_classic">FROM THE LIBRARY OF</string>
+    <string name="front_word_classic_under">EX LIBRIS</string>
+    <string name="front_word_night">The nights of</string>
+    <string name="front_word_night_under">in this notebook</string>
+    <string name="front_word_label">Name</string>
+    <string name="err_first_page">The first page could not be made.</string>
+    <string name="remove_first_page">Remove first page</string>
+    <string name="remove_written_first_page">What is written or stuck on the first page and the inside cover goes with it.</string>
 </resources>

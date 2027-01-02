@@ -56,6 +56,23 @@ object CoverPainter {
         return out
     }
 
+    /** The paper a cover is lined with: [motif] in [color] on a pale ground of it, [width] by [height]. */
+    fun lining(motif: Motif, color: Int, width: Int, height: Int): Bitmap {
+        val out = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val k = min(width, height) / 200f
+        val pale = light(color) > PALE
+        Canvas(out).apply {
+            scale(k, k)
+            drawColor(liningGround(color))
+            shader(motif, color, k, if (pale) tone(color, -0.12f) else color, Color.rgb(0xF6, 0xE7, 0xB8))?.let { s -> drawPaint(Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = s }) }
+        }
+        out.setHasAlpha(false)
+        return out
+    }
+
+    /** What a [lining] of [color] has between its figures. */
+    fun liningGround(color: Int): Int = tone(color, if (light(color) > PALE) 0.62f else 0.74f)
+
     /** [c] lighter by [by], or darker when that is below nought. */
     private fun tone(c: Int, by: Float): Int {
         fun f(v: Int) = (if (by < 0) v * (1 + by) else v + (255 - v) * by).roundToInt().coerceIn(0, 255)
@@ -81,7 +98,7 @@ object CoverPainter {
 
     private class Tile(val w: Float, val h: Float, val wraps: Boolean, val draw: Canvas.(Paint, Int) -> Unit)
 
-    private fun Canvas.at(x: Float, y: Float, turn: Float = 0f, draw: Canvas.() -> Unit) {
+    internal fun Canvas.at(x: Float, y: Float, turn: Float = 0f, draw: Canvas.() -> Unit) {
         val n = save()
         translate(x, y)
         rotate(turn)
@@ -89,12 +106,12 @@ object CoverPainter {
         restoreToCount(n)
     }
 
-    private fun leaf(l: Float) = Path().apply {
+    internal fun leaf(l: Float) = Path().apply {
         cubicTo(l * 0.28f, -l * 0.34f, l * 0.28f, -l * 0.72f, 0f, -l)
         cubicTo(-l * 0.28f, -l * 0.72f, -l * 0.28f, -l * 0.34f, 0f, 0f)
     }
 
-    private fun Canvas.flower(x: Float, y: Float, r: Float, turn: Float, p: Paint, eye: Int) = at(x, y, turn) {
+    internal fun Canvas.flower(x: Float, y: Float, r: Float, turn: Float, p: Paint, eye: Int) = at(x, y, turn) {
         for (i in 0 until 5) at(0f, 0f, i * 72f) { drawOval(-r * 0.42f, -r * 1.22f, r * 0.42f, -r * 0.02f, p) }
         val petals = p.color
         p.color = eye
@@ -102,23 +119,22 @@ object CoverPainter {
         p.color = petals
     }
 
-    private fun Canvas.twig(x: Float, y: Float, turn: Float, p: Paint) = at(x, y, turn) {
-        val l = 34f
+    internal fun Canvas.twig(x: Float, y: Float, turn: Float, p: Paint, l: Float = 34f, pairs: Int = 4) = at(x, y, turn) {
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.3f
         p.strokeCap = Paint.Cap.ROUND
         drawPath(Path().apply { cubicTo(l * 0.06f, -l * 0.35f, -l * 0.05f, -l * 0.7f, 0f, -l) }, p)
         p.style = Paint.Style.FILL
-        for (i in 0 until 4) {
-            val up = -l * (0.16f + 0.78f * i / 4f)
-            val size = l * 0.26f * (1f - i / 4f * 0.45f)
+        for (i in 0 until pairs) {
+            val up = -l * (0.16f + 0.78f * i / pairs)
+            val size = l * 0.26f * (1f - i.toFloat() / pairs * 0.45f)
             at(0f, up, 52f) { drawPath(leaf(size), p) }
             at(0f, up - l * 0.05f, -52f) { drawPath(leaf(size), p) }
         }
         at(0f, -l * 0.96f) { drawPath(leaf(l * 0.2f), p) }
     }
 
-    private fun star(r: Float) = Path().apply {
+    internal fun star(r: Float) = Path().apply {
         val k = r / 10f
         moveTo(0f, -10f * k)
         cubicTo(1.2f * k, -3f * k, 3f * k, -1.2f * k, 10f * k, 0f)
@@ -167,15 +183,15 @@ object CoverPainter {
     }
 
     /** One tile of [motif] repeated over everything, [k] pixels to a unit. */
-    private fun shader(motif: Motif, base: Int, k: Float): Shader? {
+    private fun shader(motif: Motif, base: Int, k: Float, figures: Int = figure(motif, base), eyes: Int = eye(base)): Shader? {
         val t = tileOf(motif) ?: return null
         val (w, h) = (t.w * k).roundToInt().coerceAtLeast(4) to (t.h * k).roundToInt().coerceAtLeast(4)
         val one = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(one)
         c.scale(w / t.w, h / t.h)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = figure(motif, base) }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = figures }
         // What hangs over an edge goes on in the next tile.
-        for (x in if (t.wraps) -1..1 else 0..0) for (y in if (t.wraps) -1..1 else 0..0) c.at(x * t.w, y * t.h) { t.draw(this, p, eye(base)) }
+        for (x in if (t.wraps) -1..1 else 0..0) for (y in if (t.wraps) -1..1 else 0..0) c.at(x * t.w, y * t.h) { t.draw(this, p, eyes) }
         return BitmapShader(one, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
             setLocalMatrix(Matrix().apply { setScale(t.w / w, t.h / h) })
         }

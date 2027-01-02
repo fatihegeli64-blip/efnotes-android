@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import com.xnotes.canvas.PdfColorFilter
 import com.xnotes.canvas.ViewOverrides
 import com.xnotes.canvas.ViewSettings
 import com.xnotes.canvas.ViewingMode
+import com.xnotes.core.model.FrontPage
 import com.xnotes.core.model.Orientation
 import com.xnotes.core.model.PageEdge
 import com.xnotes.core.model.PageMargins
@@ -57,6 +59,7 @@ import com.xnotes.core.model.Rgba
 import com.xnotes.core.model.TemplateMemory
 import com.xnotes.core.model.TemplateSettings
 import com.xnotes.core.template.Template
+import com.xnotes.platform.FrontMaker
 import com.xnotes.settings.Preferences
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -66,6 +69,9 @@ import com.xnotes.ui.theme.toComposeColor
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /*
  * The note bar's gear and the panel it opens. The front page shows how the note stands, its paper, its
@@ -108,10 +114,27 @@ internal fun NoteSettingsButton(
         onOpenChange(open)
         onDispose { if (open) onOpenChange(false) }
     }
+    // Efnotes: the first page's window, with what the note has read before it comes.
+    val scope = rememberCoroutineScope()
+    var fronting by remember { mutableStateOf<FirstPage?>(null) }
     SettingsButton(stringResource(R.string.note_settings), open, { show(it) }, pinned, labelled) {
-        NotePanel(editor, fullscreen, onToggleFullscreen, onImportTemplate, onInsertPicturePages, onInsertPdf, onPage = { pinned = it == NotePage.MARGINS }) { show(false) }
+        NotePanel(
+            editor, fullscreen, onToggleFullscreen, onImportTemplate, onInsertPicturePages, onInsertPdf, onPage = { pinned = it == NotePage.MARGINS },
+            onFirstPage = { show(false); scope.launch { fronting = FirstPage(editor.openFirstPage(), editor.frontMm, editor.firstPageWritten) } },
+        ) { show(false) }
+    }
+    fronting?.let { first ->
+        val failed = stringResource(R.string.err_first_page)
+        FrontScreen(editor, editor.title, first.pageMm, first.now, first.written, onDone = { front ->
+            val dress = front?.let { withContext(Dispatchers.Default) { runCatching { FrontMaker.make(context.applicationContext, it, first.pageMm) }.getOrNull() } }
+            if (front != null && dress == null) editor.message = failed else editor.changeFirstPage(dress)
+            front == null || dress != null
+        }) { fronting = null }
     }
 }
+
+/** What the open note's first page is as its window opens. */
+private class FirstPage(val now: FrontPage?, val pageMm: Pair<Double, Double>, val written: Boolean)
 
 @Composable
 private fun NotePanel(
@@ -122,6 +145,7 @@ private fun NotePanel(
     onInsertPicturePages: (after: Int) -> Unit,
     onInsertPdf: (after: Int) -> Unit,
     onPage: (NotePage) -> Unit,
+    onFirstPage: () -> Unit,
     close: () -> Unit,
 ) {
     var page by remember { mutableStateOf(NotePage.HOME) }
@@ -137,7 +161,7 @@ private fun NotePanel(
     }
     PanelPages(page, { when (it) { NotePage.HOME -> 0; NotePage.PAPERS, NotePage.PATTERNS, NotePage.CUSTOMIZE, NotePage.FILTERS -> 2; else -> 1 } }) { p ->
         when (p) {
-            NotePage.HOME -> HomePage(editor, fullscreen, onToggleFullscreen, { go(it) }, close)
+            NotePage.HOME -> HomePage(editor, fullscreen, onToggleFullscreen, { go(it) }, onFirstPage, close)
             // The panel shuts, so the new page is in view.
             NotePage.ADD -> {
                 PanelTitle(stringResource(R.string.add_page), onBack = { page = NotePage.HOME })
@@ -166,7 +190,7 @@ private fun NotePanel(
 // Front page
 
 @Composable
-private fun HomePage(editor: Editor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, go: (NotePage) -> Unit, close: () -> Unit) {
+private fun HomePage(editor: Editor, fullscreen: Boolean, onToggleFullscreen: () -> Unit, go: (NotePage) -> Unit, onFirstPage: () -> Unit, close: () -> Unit) {
     PanelFrontTitle(editor.title)
     // Paper, margins and new pages change the note, which a read-only one leaves as it is.
     val doors = buildList<@Composable (Modifier) -> Unit> {
@@ -189,6 +213,10 @@ private fun HomePage(editor: Editor, fullscreen: Boolean, onToggleFullscreen: ()
         SwitchLine(stringResource(R.string.zoom_hold), editor.zoomLocked) { editor.toggleZoomLock() }
     }
     PanelGap()
+    if (!editor.readOnly) {
+        PanelRows(listOf { DoorLine(stringResource(R.string.front_page), onClick = onFirstPage) })
+        PanelGap()
+    }
     PanelRows(
         buildList {
             add { FullscreenLine(fullscreen, onToggleFullscreen) }

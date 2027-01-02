@@ -32,6 +32,8 @@ data class Preferences(
     val deskStyle: Desk = Desk.PLAIN,
     /** Efnotes: what the library stands before. */
     val libraryGround: LibraryGround = LibraryGround.PLAIN,
+    /** Efnotes: whose notes these are, as their first pages say it. */
+    val ownerName: String = "",
     val hideWindowDecoration: Boolean = false,
     val pageColor: Rgba? = null, // null ⇒ follow theme paper
     val pageTemplatePdf: String? = null,
@@ -214,6 +216,7 @@ data class Preferences(
             put("liquid_glass", liquidGlass)
             put("desk_style", deskStyle.id)
             if (libraryGround != LibraryGround.PLAIN) put("library_ground", libraryGround.id)
+            if (ownerName.isNotEmpty()) put("owner_name", ownerName)
             if (glassIntensity != GLASS_DEFAULT) put("glass_intensity", glassIntensity)
             startFullscreen?.let { put("start_fullscreen", it) }
             if (openInTabs) put("open_in_tabs", true)
@@ -326,6 +329,7 @@ data class Preferences(
                 liquidGlass = o.optBoolean("liquid_glass", true),
                 deskStyle = Desk.fromId(o.optString("desk_style")),
                 libraryGround = LibraryGround.fromId(o.optString("library_ground")),
+                ownerName = o.optString("owner_name"),
                 glassIntensity = o.optInt("glass_intensity", GLASS_DEFAULT).coerceIn(0, 100),
                 hideWindowDecoration = o.optBoolean("hide_window_decoration", false),
                 pageColor = if (o.isNull("page_color")) null else Rgba.fromHex(o.optString("page_color")),

@@ -37,7 +37,7 @@ object CoverMaker {
 
     private val EXAMPLES = listOf("almond-blossom", "floe", "bubble-net", "kanagawa")
 
-    private fun folder(context: Context) = File(context.cacheDir, "covers").apply { mkdirs() }
+    internal fun folder(context: Context) = File(context.cacheDir, "covers").apply { mkdirs() }
 
     /** The photos a cover shows until there are any of one's own: the app's pictures. IO. */
     fun examples(): List<File> = EXAMPLES.mapNotNull { TemplateLibrary.bundledPicture("xtemplate.examples.cover-$it", "images/$it.webp") }
@@ -57,7 +57,7 @@ object CoverMaker {
         }
     }
 
-    private fun shrink(from: File, to: File, side: Int = PHOTO_SIDE): File? {
+    internal fun shrink(from: File, to: File, side: Int = PHOTO_SIDE): File? {
         var photo = ImageDecoder.decodeSampledFile(from.path, side, side) ?: return null
         val turn = ImageDecoder.exifTurn(from.path)
         if (turn != 0) photo = Bitmap.createBitmap(photo, 0, 0, photo.width, photo.height, Matrix().apply { postRotate(turn.toFloat()) }, true)

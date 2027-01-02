@@ -1940,4 +1940,24 @@
     <string name="photo_collage">Kolaj</string>
     <string name="photo_strip">Şerit</string>
     <string name="photo_frame">Çerçeve</string>
+    <string name="front_page">İlk Sayfa</string>
+    <string name="front_designs">Tasarım</string>
+    <string name="front_lining">İç Kapak</string>
+    <string name="front_name_hint">Adın Soyadın</string>
+    <string name="front_year">Yıl</string>
+    <string name="front_wreath">Çelenk</string>
+    <string name="front_classic">Klasik</string>
+    <string name="front_photo">Fotoğraflı</string>
+    <string name="front_night">Gece</string>
+    <string name="front_bare">Sade</string>
+    <string name="front_label">Etiketli</string>
+    <string name="front_word_wreath">Bu defter</string>
+    <string name="front_word_classic">BU KİTAP</string>
+    <string name="front_word_classic_under">KİTAPLIĞINDANDIR</string>
+    <string name="front_word_night">Bu defter</string>
+    <string name="front_word_night_under">gecelerine ait</string>
+    <string name="front_word_label">Ad</string>
+    <string name="err_first_page">İlk sayfa hazırlanamadı.</string>
+    <string name="remove_first_page">İlk Sayfayı Kaldır</string>
+    <string name="remove_written_first_page">İlk sayfanın ve iç kapağın üstündeki yazılar ve resimler de silinir.</string>
 </resources>

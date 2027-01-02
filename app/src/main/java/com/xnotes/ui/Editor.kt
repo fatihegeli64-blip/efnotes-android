@@ -5904,8 +5904,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         }
     }
 
-    /** What the New note screen chose: the page size in mm, every page's style, the cover's when there is one, and how many [pages] follow it. */
-    class NewNoteSetup(val widthMm: Double, val heightMm: Double, val style: PageStyle, val cover: PageStyle?, val pages: Int = Document.DEFAULT_NEW_PAGES)
+    /** What the New note screen chose: the page size in mm, every page's style, the cover's when there is one, the first page's with its [front], and how many [pages] follow them. */
+    class NewNoteSetup(
+        val widthMm: Double, val heightMm: Double, val style: PageStyle, val cover: PageStyle?, val pages: Int = Document.DEFAULT_NEW_PAGES,
+        val front: com.xnotes.core.model.FrontPages.Dress? = null,
+    )
 
     /** Creates a `.xnote` under [parentDocId] as [setup] describes, a cover first when it has one; returns its URI, or null. IO. */
     fun createNoteFile(treeUri: String, parentDocId: String, rawName: String, setup: NewNoteSetup): String? {
@@ -5922,6 +5925,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             val cover = Page(w, h, style = style, margins = PageMargins(0.0, 0.0, 0.0, 0.0)).also { it.cover = true }
             TemplateLibrary.embed(doc, style.template, imageDir)
             doc.pages.add(0, cover)
+        }
+        setup.front?.let { front ->
+            for (style in listOf(front.lining, front.page)) TemplateLibrary.embed(doc, style.template, imageDir)
+            com.xnotes.core.model.FrontPages.command(doc, front) { frontId(doc, it) }?.redo()
         }
         return createNoteFile(treeUri, parentDocId, name) { codec.write(doc, it) }
     }
@@ -9090,7 +9097,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     // --- pages ---
 
     /** The page typed text starts on: past the cover, when the note has one. */
-    private fun flowStart(doc: Document): Int = if (doc.pages.size > 1 && doc.pages[0].cover) 1 else 0
+    private fun flowStart(doc: Document): Int = com.xnotes.core.model.FrontPages.before(doc) { frontId(doc, it) }
+
+    /** The id of [doc]'s template [key], by which its first page and its cover's lining are told. */
+    private fun frontId(doc: Document, key: String): String? = TemplateLibrary.template(doc, key)?.id
 
     /**
      * Insert a blank page at [index] (clamped into range), at the note's new page size or else the
@@ -9150,6 +9160,32 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Take the cover away, as deleting its page would. */
     fun removeCover() = changeCover(CoverChange.None)
+
+    /** Efnotes: what the open note's first page was made of; null when it has none. */
+    internal suspend fun openFirstPage(): com.xnotes.core.model.FrontPage? = state.document.let { doc -> withContext(Dispatchers.IO) { com.xnotes.platform.FrontMaker.read(appContext, doc) } }
+
+    /** Whether anything is written or stuck on the first page or on the lining beside it, which goes with them when they are taken away. */
+    internal val firstPageWritten: Boolean
+        get() = com.xnotes.core.model.FrontPages.of(state.document) { frontId(state.document, it) }.let { f -> listOfNotNull(f.lining, f.page).any { it.items.isNotEmpty() } }
+
+    /** Efnotes: put [dress] on the open note's first page and its cover's lining, adding them when it has none, or take both away with null. One undo step. */
+    fun changeFirstPage(dress: com.xnotes.core.model.FrontPages.Dress?) {
+        val doc = state.document
+        val id = { key: String -> frontId(doc, key) }
+        if (dress != null) for (style in listOf(dress.lining, dress.page)) TemplateLibrary.embed(doc, style.template, imageDir)
+        val was = com.xnotes.core.model.FrontPages.of(doc, id)
+        val command = (if (dress == null) com.xnotes.core.model.FrontPages.removal(doc, id) else com.xnotes.core.model.FrontPages.command(doc, dress, id)) ?: return
+        controller.clearSelection()
+        command.redo()
+        history.push(command)
+        for (page in listOfNotNull(was.lining, was.page)) {
+            state.invalidatePage(page)
+            state.invalidateBackground(page)
+        }
+        clearPageSelection()
+        afterPageEdit()
+        if (dress != null) com.xnotes.core.model.FrontPages.of(doc, id).page?.let { p -> goToPage(doc.pages.indexOfFirst { it === p }) }
+    }
 
     /** What stands on the open note's front, for its cover window. */
     internal suspend fun openFront(): NoteFront {
@@ -11352,6 +11388,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     val currentPageMm: Pair<Double, Double>
         get() {
             val p = state.document.pages.getOrNull(state.currentPageIndex()) ?: return 210.0 to 297.0
+            val k = 25.4 / state.document.dpi
+            return p.width * k to p.height * k
+        }
+
+    /** The size in mm of the page a first page would stand before, which it takes. */
+    internal val frontMm: Pair<Double, Double>
+        get() {
+            val p = state.document.pages.let { it.getOrNull(if (hasCover) 1 else 0) ?: it.firstOrNull() } ?: return 210.0 to 297.0
             val k = 25.4 / state.document.dpi
             return p.width * k to p.height * k
         }

@@ -69,6 +69,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.xnotes.R
 import com.xnotes.core.model.Document
+import com.xnotes.core.model.FrontPage
+import com.xnotes.core.model.FrontPages
 import com.xnotes.core.model.Orientation
 import com.xnotes.core.model.PageSize
 import com.xnotes.core.model.PageStyle
@@ -80,6 +82,7 @@ import com.xnotes.core.template.ParamType
 import com.xnotes.core.template.Template
 import com.xnotes.core.template.TemplateKind
 import com.xnotes.platform.CoverMaker
+import com.xnotes.platform.FrontMaker
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
@@ -189,6 +192,7 @@ internal fun NewNoteScreen(
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         val coverFailed = stringResource(R.string.err_change_cover)
+        val frontFailed = stringResource(R.string.err_first_page)
 
         // A cover may be made here instead of a ready-made one, the notebook's name on it.
         val kit = rememberCoverKit(null)
@@ -250,15 +254,24 @@ internal fun NewNoteScreen(
             else -> stringResource(R.string.no_cover)
         }
 
+        // Efnotes: the page behind the cover saying whose notebook it is, with the cover's lining; null for none.
+        var front by remember { mutableStateOf<FrontPage?>(null) }
+        var fronting by remember { mutableStateOf(false) }
+
         fun create() {
             if (!canCreate) return
-            fun create(cover: PageStyle?) = onCreate(name.text, Editor.NewNoteSetup(pageMm.first, pageMm.second, style, cover, pageCount))
-            if (made == null) return create(coverStyle.takeIf { hasCover })
+            fun create(cover: PageStyle?, first: FrontPages.Dress?) = onCreate(name.text, Editor.NewNoteSetup(pageMm.first, pageMm.second, style, cover, pageCount, first))
+            val ready = coverStyle.takeIf { hasCover }
+            val first = front?.copy(title = name.text)
+            if (made == null && first == null) return create(ready, null)
             making = true
             scope.launch {
-                val key = withContext(Dispatchers.Default) { runCatching { CoverMaker.make(context.applicationContext, made.copy(title = made.title.trim()), pageMm) }.getOrNull() }
+                val app = context.applicationContext
+                val all = withContext(Dispatchers.Default) {
+                    runCatching { (if (made == null) ready else PageStyle(template = CoverMaker.make(app, made.copy(title = made.title.trim()), pageMm))) to first?.let { FrontMaker.make(app, it, pageMm) } }.getOrNull()
+                }
                 making = false
-                if (key != null) create(PageStyle(template = key)) else editor.message = coverFailed
+                if (all != null) create(all.first, all.second) else editor.message = if (made != null) coverFailed else frontFailed
             }
         }
 
@@ -579,6 +592,7 @@ internal fun NewNoteScreen(
                         ) { setOrientation(if (it == 0) Orientation.PORTRAIT else Orientation.LANDSCAPE) }
                     }
                     add { CountRow(stringResource(R.string.create_page_count), pageCount, 1..Document.MAX_NEW_PAGES, Document::newPages) { pageCount = it } }
+                    add { DoorLine(stringResource(R.string.front_page), front?.let { frontName(it.design) } ?: stringResource(R.string.none)) { fronting = true } }
                     if (canCustomize) add { DoorLine(stringResource(if (face == Face.PAGES) R.string.create_page_look else R.string.create_cover_look)) { customOpen = true } }
                 })
             },
@@ -601,5 +615,6 @@ internal fun NewNoteScreen(
                 )
             }
         }
+        if (fronting) FrontScreen(editor, name.text, pageMm, front, written = false, onDone = { front = it; true }) { fronting = false }
     }
 }
