@@ -113,6 +113,7 @@ internal fun SubPage(s: PrefsState, sub: PrefSub, onBack: () -> Unit) {
         PrefSub.CANVAS_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = true, onBack)
         PrefSub.PAPER -> PaperPage(s.editor, onBack)
         PrefSub.LIBRARY_GROUND -> LibraryGroundPage(s, onBack)
+        PrefSub.DESK_DECOR -> DeskDecorPage(s, onBack)
         PrefSub.BAR_SKIN -> BarSkinPage(s, onBack)
         PrefSub.PEN_LOOK -> PenLookPage(s, onBack)
         PrefSub.INK_SET -> InkSetPage(s, onBack)
@@ -137,6 +138,7 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 materialContrast = d.materialContrast,
                 materialSurface = d.materialSurface,
                 deskStyle = d.deskStyle,
+                deskDecor = d.deskDecor,
                 libraryGround = d.libraryGround,
                 cornerStyle = d.cornerStyle,
                 liquidGlass = d.liquidGlass,
@@ -241,6 +243,7 @@ private fun deskName(desk: Desk): Int = when (desk) {
     Desk.OAK -> R.string.look_desk_oak
     Desk.WALNUT -> R.string.look_desk_walnut
     Desk.LEATHER -> R.string.look_desk_leather
+    Desk.SAND -> R.string.look_desk_sand
     Desk.NIGHT -> R.string.look_desk_night
 }
 
@@ -278,14 +281,15 @@ private fun appearanceGroups(s: PrefsState): List<PrefGroup> {
             listOf(
                 PrefItem(desk, words = desks.joinToString(" ") { it.second }) {
                     Box(Modifier.padding(start = 6.dp, end = 6.dp, top = 14.dp, bottom = 14.dp).selectableGroup()) {
-                        Later(2, deskTileHeight() * 2 + DESK_LINES) {
-                            TileGrid(desks.size, 4, gap = 8.dp, rowGap = DESK_LINES) { i, m ->
+                        Later(2, deskTileHeight() * 3 + DESK_LINES * 2) {
+                            TileGrid(desks.size, 3, gap = 8.dp, rowGap = DESK_LINES) { i, m ->
                                 val (id, name) = desks[i]
                                 DeskTile(id, name, p.deskStyle == id, m) { s.update(p.copy(deskStyle = id)) }
                             }
                         }
                     }
                 },
+                navItem(stringResource(R.string.pref_desk_decor), stringResource(p.deskDecor.labelRes)) { s.open(PrefCategory.APPEARANCE, PrefSub.DESK_DECOR) },
             ),
             caption = desk,
         ),

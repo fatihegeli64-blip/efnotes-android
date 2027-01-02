@@ -3,6 +3,7 @@ package com.xnotes.ui.theme
 import com.xnotes.core.model.AudioLook
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.Desk
+import com.xnotes.settings.DeskDecor
 import com.xnotes.settings.Preferences
 import kotlin.math.abs
 
@@ -23,6 +24,8 @@ data class Palette(
     val materialColors: MaterialColors,
     /** Efnotes: the desk drawn behind the pages. */
     val deskStyle: Desk = Desk.PLAIN,
+    /** Efnotes: what lies on it beside the book. */
+    val deskDecor: DeskDecor = DeskDecor.NONE,
 ) {
     fun accentAlpha(alpha: Int): Rgba = accent.withAlpha(alpha)
 
@@ -269,6 +272,9 @@ fun Palette.deskGround(desk: Desk = deskStyle): Rgba = when (desk) {
 
 /** Efnotes: how much of its own light the picture of [desk] is seen in, less in a dark theme. */
 fun Palette.deskLight(desk: Desk = deskStyle): Double = if (isDark) desk.dusk else 1.0
+
+/** Efnotes: how much of its own light what lies on the desk is seen in: dimmed in a dark theme, yet still to be made out. */
+val Palette.decorLight: Double get() = if (isDark) 0.52 else 1.0
 
 /** Efnotes: the washes [desk] is painted with; under a picture, the one colour it is taken for until it is there. */
 fun Palette.deskLayers(desk: Desk = deskStyle): List<DeskLayer> {

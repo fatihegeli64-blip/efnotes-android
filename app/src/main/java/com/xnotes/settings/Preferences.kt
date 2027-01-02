@@ -30,6 +30,8 @@ data class Preferences(
     val glassIntensity: Int = GLASS_DEFAULT,
     /** Efnotes: what a book lies on while it is written in. */
     val deskStyle: Desk = Desk.PLAIN,
+    /** What lies on that desk beside the book. */
+    val deskDecor: DeskDecor = DeskDecor.NONE,
     /** Efnotes: what the library stands before. */
     val libraryGround: LibraryGround = LibraryGround.PLAIN,
     /** Efnotes: whose notes these are, as their first pages say it. */
@@ -215,6 +217,7 @@ data class Preferences(
             inks.write(this)
             put("liquid_glass", liquidGlass)
             put("desk_style", deskStyle.id)
+            if (deskDecor != DeskDecor.NONE) put("desk_decor", deskDecor.id)
             if (libraryGround != LibraryGround.PLAIN) put("library_ground", libraryGround.id)
             if (ownerName.isNotEmpty()) put("owner_name", ownerName)
             if (glassIntensity != GLASS_DEFAULT) put("glass_intensity", glassIntensity)
@@ -328,6 +331,7 @@ data class Preferences(
                 inks = Inks.read(o),
                 liquidGlass = o.optBoolean("liquid_glass", true),
                 deskStyle = Desk.fromId(o.optString("desk_style")),
+                deskDecor = DeskDecor.fromId(o.optString("desk_decor")),
                 libraryGround = LibraryGround.fromId(o.optString("library_ground")),
                 ownerName = o.optString("owner_name"),
                 glassIntensity = o.optInt("glass_intensity", GLASS_DEFAULT).coerceIn(0, 100),

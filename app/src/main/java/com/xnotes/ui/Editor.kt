@@ -204,6 +204,7 @@ import com.xnotes.platform.PdfOpenError
 import com.xnotes.platform.PdfOutlineEntry
 import com.xnotes.platform.TemplateLibrary
 import com.xnotes.platform.picture
+import com.xnotes.platform.pieces
 import com.xnotes.platform.sync.SyncEngine
 import com.xnotes.settings.CornerStyle
 import com.xnotes.settings.ExplorerLayout
@@ -3560,7 +3561,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             MaterialColourMode.SYSTEM -> dynamicMaterialColors(appContext, dark = dark)
                 ?: MaterialColors.seeded(Preferences.DEFAULT_MATERIAL_ACCENT, dark, surfaceSeed = Preferences.DEFAULT_MATERIAL_SURFACE)
         }
-        return Palette.material(appearance, m).copy(deskStyle = p.deskStyle)
+        return Palette.material(appearance, m).copy(deskStyle = p.deskStyle, deskDecor = p.deskDecor)
     }
 
     /** The OS dark/light state flipped (uiMode arrives via onConfigurationChanged, no activity
@@ -4743,6 +4744,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         openingNote = name?.let { OpeningNote(uri, it) }
         // The desk is read along with the note, so the book is not seen first on a bare one.
         preferences.deskStyle.picture?.let { com.xnotes.platform.DeskPictures.fetch(appContext, it) {} }
+        for (piece in preferences.deskDecor.pieces) com.xnotes.platform.DeskPictures.fetch(appContext, piece.picture) {}
         readBarPicture(appContext, toolbarLook)
         val t0 = System.nanoTime()
         var readMs = -1L

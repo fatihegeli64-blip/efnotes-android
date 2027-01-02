@@ -1614,8 +1614,17 @@
     <string name="look_desk_oak">Meşe</string>
     <string name="look_desk_walnut">Ceviz</string>
     <string name="look_desk_leather">Deri</string>
+    <string name="look_desk_sand">Kum</string>
     <string name="look_desk_night">Gece</string>
     <string name="pref_bar_skin">Çubuk Görünümü</string>
+    <string name="pref_desk_decor">Masa Süsleri</string>
+    <string name="decor_leaves">Yaprak Gölgesi</string>
+    <string name="decor_coffee">Kahve Molası</string>
+    <string name="decor_lavender">Lavanta</string>
+    <string name="decor_autumn">Sonbahar</string>
+    <string name="decor_sea">Deniz Kıyısı</string>
+    <string name="decor_winter">Kış</string>
+    <string name="decor_remove">Süsleri Kaldır</string>
     <string name="pref_library_ground">Kütüphane Zemini</string>
     <string name="look_plain">Sade</string>
     <string name="ground_paper">Kâğıt</string>

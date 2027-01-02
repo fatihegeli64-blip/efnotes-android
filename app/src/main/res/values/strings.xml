@@ -1658,8 +1658,17 @@
     <string name="look_desk_oak">Oak</string>
     <string name="look_desk_walnut">Walnut</string>
     <string name="look_desk_leather">Leather</string>
+    <string name="look_desk_sand">Sand</string>
     <string name="look_desk_night">Night</string>
     <string name="pref_bar_skin">Toolbar Look</string>
+    <string name="pref_desk_decor">Desk Decorations</string>
+    <string name="decor_leaves">Leaf Shadow</string>
+    <string name="decor_coffee">Coffee Break</string>
+    <string name="decor_lavender">Lavender</string>
+    <string name="decor_autumn">Autumn</string>
+    <string name="decor_sea">Seaside</string>
+    <string name="decor_winter">Winter</string>
+    <string name="decor_remove">Remove Decorations</string>
     <string name="pref_library_ground">Library Background</string>
     <string name="look_plain">Plain</string>
     <string name="ground_paper">Paper</string>

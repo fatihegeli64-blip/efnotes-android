@@ -7,8 +7,10 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import androidx.annotation.DrawableRes
 import com.xnotes.R
 import com.xnotes.settings.Desk
+import com.xnotes.settings.DeskDecor
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -23,6 +25,7 @@ val Desk.picture: Int?
         Desk.OAK -> R.drawable.desk_oak
         Desk.WALNUT -> R.drawable.desk_walnut
         Desk.LEATHER -> R.drawable.desk_leather
+        Desk.SAND -> R.drawable.desk_sand
     }
 
 /** A corner of [picture], as small as a settings tile shows it. */
@@ -35,6 +38,47 @@ val Desk.smallPicture: Int?
         Desk.OAK -> R.drawable.desk_oak_small
         Desk.WALNUT -> R.drawable.desk_walnut_small
         Desk.LEATHER -> R.drawable.desk_leather_small
+        Desk.SAND -> R.drawable.desk_sand_small
+    }
+
+/**
+ * One lot of what lies on a desk: its [picture], [wide] by [high] dp where the view is [DECOR_VIEW] dp across at its
+ * narrowest, [aside] and [off] dp away from the corner it keeps to: the top right, or at the [foot] the bottom left.
+ */
+class DecorPiece(@DrawableRes val picture: Int, val wide: Float, val high: Float, val aside: Float, val off: Float, val foot: Boolean)
+
+/** The narrow side, in dp, of the view the pieces were drawn for. */
+const val DECOR_VIEW = 711f
+
+/** What these ornaments are made of. */
+val DeskDecor.pieces: List<DecorPiece>
+    get() = when (this) {
+        DeskDecor.NONE -> emptyList()
+        DeskDecor.LEAVES -> LEAVES
+        DeskDecor.COFFEE -> COFFEE
+        DeskDecor.LAVENDER -> LAVENDER
+        DeskDecor.AUTUMN -> AUTUMN
+        DeskDecor.SEA -> SEA
+        DeskDecor.WINTER -> WINTER
+    }
+
+private val LEAVES = listOf(DecorPiece(R.drawable.decor_leaves_top, 481f, 336f, 0f, 3f, false), DecorPiece(R.drawable.decor_leaves_foot, 335f, 378f, 0f, 0f, true))
+private val COFFEE = listOf(DecorPiece(R.drawable.decor_coffee_top, 270f, 271f, 3f, 90f, false), DecorPiece(R.drawable.decor_coffee_foot, 177f, 139f, 99f, 16f, true))
+private val LAVENDER = listOf(DecorPiece(R.drawable.decor_lavender_top, 290f, 249f, 4f, 125f, false), DecorPiece(R.drawable.decor_lavender_foot, 312f, 183f, 30f, 0f, true))
+private val AUTUMN = listOf(DecorPiece(R.drawable.decor_autumn_top, 365f, 237f, 0f, 116f, false), DecorPiece(R.drawable.decor_autumn_foot, 382f, 165f, 50f, 18f, true))
+private val SEA = listOf(DecorPiece(R.drawable.decor_sea_top, 305f, 216f, 2f, 132f, false), DecorPiece(R.drawable.decor_sea_foot, 275f, 140f, 86f, 25f, true))
+private val WINTER = listOf(DecorPiece(R.drawable.decor_winter_top, 294f, 227f, 0f, 86f, false), DecorPiece(R.drawable.decor_winter_foot, 331f, 217f, 0f, 0f, true))
+
+/** All of these ornaments in one small picture, as the settings show them. */
+val DeskDecor.smallPicture: Int?
+    @DrawableRes get() = when (this) {
+        DeskDecor.NONE -> null
+        DeskDecor.LEAVES -> R.drawable.decor_leaves_small
+        DeskDecor.COFFEE -> R.drawable.decor_coffee_small
+        DeskDecor.LAVENDER -> R.drawable.decor_lavender_small
+        DeskDecor.AUTUMN -> R.drawable.decor_autumn_small
+        DeskDecor.SEA -> R.drawable.decor_sea_small
+        DeskDecor.WINTER -> R.drawable.decor_winter_small
     }
 
 /**
@@ -48,6 +92,9 @@ object DeskPictures {
 
     /** Wider than this, a picture is a whole desk and not a tile's. */
     private const val WHOLE = 1000
+
+    /** The ornaments at full size: a lot at the top and one at the foot for each. */
+    private val ORNAMENTS = DeskDecor.entries.flatMap { it.pieces }.mapTo(HashSet()) { it.picture }
 
     private val main = Handler(Looper.getMainLooper())
     private val reader = Executors.newSingleThreadExecutor { work ->
@@ -105,5 +152,6 @@ object DeskPictures {
         // A dropped one may still be on screen for a frame, so it is left to the collector.
         val whole = held.filterValues { it.width > WHOLE }.keys.toList()
         whole.dropLast(KEPT).forEach { held.remove(it) }
+        held.keys.filter { it in ORNAMENTS }.dropLast(2 * KEPT).forEach { held.remove(it) }
     }
 }

@@ -2,8 +2,10 @@ package com.xnotes.ui.theme
 
 import com.xnotes.core.model.Rgba
 import com.xnotes.settings.Desk
+import com.xnotes.settings.DeskDecor
 import com.xnotes.settings.Preferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,6 +18,19 @@ class DeskTest {
     @Test
     fun `every desk is saved and read back`() {
         for (desk in Desk.entries) assertEquals(desk, Preferences.fromJson(Preferences(deskStyle = desk).toJson()).deskStyle)
+    }
+
+    @Test
+    fun `what lies on the desk is saved and read back, and nothing lies there by default`() {
+        for (decor in DeskDecor.entries) assertEquals(decor, Preferences.fromJson(Preferences(deskDecor = decor).toJson()).deskDecor)
+        assertFalse(Preferences().toJson().has("desk_decor"))
+        assertEquals(DeskDecor.NONE, Preferences.fromJson(Preferences().toJson().put("desk_decor", "nothing")).deskDecor)
+    }
+
+    @Test
+    fun `each lot of ornaments has a desk of its own`() {
+        val decors = DeskDecor.entries - DeskDecor.NONE
+        assertEquals(decors.size, decors.map { it.home }.toSet().size)
     }
 
     @Test

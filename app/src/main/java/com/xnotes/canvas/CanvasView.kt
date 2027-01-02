@@ -21,12 +21,16 @@ import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.TapeItem
 import com.xnotes.core.pal.BlendMode
 import com.xnotes.platform.AndroidRenderer
+import com.xnotes.platform.DECOR_VIEW
 import com.xnotes.platform.DeskPictures
 import com.xnotes.platform.MathRendering
 import com.xnotes.platform.picture
+import com.xnotes.platform.pieces
 import com.xnotes.settings.Desk
+import com.xnotes.settings.DeskDecor
 import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.DeskLayer
+import com.xnotes.ui.theme.decorLight
 import com.xnotes.ui.theme.deskGround
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.deskLight
@@ -533,6 +537,39 @@ class CanvasView @JvmOverloads constructor(
         for (p in deskPaints) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
     }
 
+    private var decorAsked: DeskDecor? = null
+    private val decorPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var decorLightUsed = 1.0
+    private val decorTo = android.graphics.RectF()
+
+    /** What lies on the desk beside the book, each lot in its corner of the view whatever the book does. */
+    private fun drawDecor(canvas: Canvas, st: CanvasState) {
+        val decor = st.palette.deskDecor
+        if (decor == DeskDecor.NONE || !canvas.isHardwareAccelerated) return
+        val pieces = decor.pieces
+        if (pieces.any { DeskPictures.ready(it.picture) == null }) {
+            if (decorAsked != decor) {
+                decorAsked = decor
+                for (p in pieces) DeskPictures.fetch(context, p.picture) { if (it != null) invalidate() }
+            }
+            return
+        }
+        decorAsked = null
+        val light = st.palette.decorLight
+        if (light != decorLightUsed) {
+            decorLightUsed = light
+            val k = (light * 255).roundToInt()
+            decorPaint.colorFilter = if (light >= 1.0) null else android.graphics.LightingColorFilter(android.graphics.Color.rgb(k, k, k), 0)
+        }
+        val unit = minOf(width, height) / DECOR_VIEW
+        for (p in pieces) {
+            val x = if (p.foot) p.aside * unit else width - (p.aside + p.wide) * unit
+            val y = if (p.foot) height - (p.off + p.high) * unit else p.off * unit
+            decorTo.set(x, y, x + p.wide * unit, y + p.high * unit)
+            canvas.drawBitmap(DeskPictures.ready(p.picture) ?: continue, null, decorTo, decorPaint)
+        }
+    }
+
     /** Covers the view with [picture] from its top left corner, where its light comes from, dimmed to [light]. */
     private fun drawDeskPicture(canvas: Canvas, picture: android.graphics.Bitmap, light: Double) {
         if (light != deskLightUsed) {
@@ -564,6 +601,7 @@ class CanvasView @JvmOverloads constructor(
     private fun drawFrame(canvas: Canvas) {
         val st = state ?: return
         drawDesk(canvas, st)
+        drawDecor(canvas, st)
         // Room made and its page's caches rebuilt to hold it: the page draws as any other again.
         st.roomView?.let { v -> if (!v.live && st.roomSettled(v.page)) st.roomView = null }
         val room = st.roomView

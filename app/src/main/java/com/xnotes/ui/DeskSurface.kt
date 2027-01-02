@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +69,7 @@ import com.xnotes.platform.picture
 import com.xnotes.platform.smallPicture
 import com.xnotes.settings.BarSkin
 import com.xnotes.settings.Desk
+import com.xnotes.settings.DeskDecor
 import com.xnotes.settings.PenLook
 import com.xnotes.settings.Preferences
 import com.xnotes.settings.ToolbarLook
@@ -75,6 +77,7 @@ import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Palette
 import com.xnotes.ui.theme.bookCover
+import com.xnotes.ui.theme.decorLight
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.deskLight
 import com.xnotes.ui.theme.deskPart
@@ -97,6 +100,37 @@ internal fun readDeskPictures(context: Context, desk: Desk, look: ToolbarLook) {
     for (id in small + R.drawable.desk_book_small + R.drawable.desk_book + listOfNotNull(desk.picture)) DeskPictures.fetch(context, id) {}
 }
 
+internal val DeskDecor.labelRes: Int
+    get() = when (this) {
+        DeskDecor.NONE -> R.string.none
+        DeskDecor.LEAVES -> R.string.decor_leaves
+        DeskDecor.COFFEE -> R.string.decor_coffee
+        DeskDecor.LAVENDER -> R.string.decor_lavender
+        DeskDecor.AUTUMN -> R.string.decor_autumn
+        DeskDecor.SEA -> R.string.decor_sea
+        DeskDecor.WINTER -> R.string.decor_winter
+    }
+
+/** The settings' page of what lies on the desk. Each comes with the desk it is shown on, which may be changed after. */
+@Composable
+internal fun DeskDecorPage(s: PrefsState, onBack: () -> Unit) {
+    val p = s.prefs
+    PrefPage(stringResource(R.string.pref_desk_decor), onBack) {
+        Box(Modifier.selectableGroup()) {
+            val decors = DeskDecor.entries.drop(1)
+            TileGrid(decors.size, 2, gap = 8.dp, rowGap = 12.dp) { i, m ->
+                val d = decors[i]
+                val on = p.deskDecor == d
+                DeskTile(if (on) p.deskStyle else d.home, stringResource(d.labelRes), on, m, d, 94.dp) { if (!on) s.update(p.copy(deskDecor = d, deskStyle = d.home)) }
+            }
+        }
+        if (p.deskDecor != DeskDecor.NONE) {
+            Spacer(Modifier.height(14.dp))
+            PrefGroups(listOf(PrefGroup(listOf(actionItem(stringResource(R.string.decor_remove)) { s.update(p.copy(deskDecor = DeskDecor.NONE)) }))))
+        }
+    }
+}
+
 /** The pictures [ids], each null until it has been read away from the main thread. */
 @Composable
 internal fun picturesOf(ids: List<Int>): List<ImageBitmap?> {
@@ -114,6 +148,16 @@ private fun DrawScope.drawSurface(palette: Palette, desk: Desk, picture: ImageBi
     val light = palette.deskLight(desk).toFloat()
     drawImage(
         picture, srcSize = IntSize(w, h), dstSize = to,
+        colorFilter = if (light < 1f) ColorFilter.lighting(Color(light, light, light), Color.Black) else null,
+    )
+}
+
+/** What lies on a desk, its small [picture] over this whole area and its light [light]. */
+private fun DrawScope.drawDecor(picture: ImageBitmap, light: Float) {
+    val scale = max(size.width / picture.width, size.height / picture.height)
+    val to = IntSize((picture.width * scale).roundToInt(), (picture.height * scale).roundToInt())
+    drawImage(
+        picture, dstOffset = IntOffset(((size.width - to.width) / 2).roundToInt(), ((size.height - to.height) / 2).roundToInt()), dstSize = to,
         colorFilter = if (light < 1f) ColorFilter.lighting(Color(light, light, light), Color.Black) else null,
     )
 }
@@ -159,10 +203,16 @@ private fun DeskSurface(desk: Desk, modifier: Modifier = Modifier) {
 internal fun LookPreview(p: Preferences) {
     val palette = LocalPalette.current
     val (pages) = picturesOf(LOOK_BOOK)
+    val (decor) = picturesOf(remember(p.deskDecor) { listOfNotNull(p.deskDecor.smallPicture) }).ifEmpty { listOf(null) }
     // A picture of the screen: nothing in it can be pressed, so nothing in it is read out.
     Box(Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.large).clearAndSetSemantics {}) {
         DeskSurface(p.deskStyle, Modifier.matchParentSize())
-        Box(Modifier.matchParentSize().drawBehind { drawOpenBook(palette, pages, 176.dp.toPx(), 68.dp.toPx(), rings = 14) })
+        Box(
+            Modifier.matchParentSize().drawBehind {
+                if (decor != null) drawDecor(decor, palette.decorLight.toFloat())
+                drawOpenBook(palette, pages, 176.dp.toPx(), 68.dp.toPx(), rings = 14)
+            },
+        )
         Later(1, 60.dp) { LookBar(p, modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).padding(horizontal = 16.dp)) }
     }
 }
@@ -295,12 +345,13 @@ private val TILE_HIGH = 56.dp
 private val TILE_LINE = 17.sp
 private val TILE_SHAPE = RoundedCornerShape(12.dp)
 
-/** One surface to choose: a corner of it with a book on, over its [name]. */
+/** One surface to choose: a corner of it with a book on, and [decor] beside that, over its [name]. */
 @Composable
-internal fun DeskTile(desk: Desk, name: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun DeskTile(desk: Desk, name: String, on: Boolean, modifier: Modifier = Modifier, decor: DeskDecor = DeskDecor.NONE, high: Dp = TILE_HIGH, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val touches = remember { MutableInteractionSource() }
     val pictures = picturesOf(remember(desk) { listOfNotNull(R.drawable.desk_book_small, desk.smallPicture) })
+    val (ornaments) = picturesOf(remember(decor) { listOfNotNull(decor.smallPicture) }).ifEmpty { listOf(null) }
     val edge = (if (palette.isDark) Color.White else Color.Black).copy(alpha = 0.1f)
     Column(
         modifier.selectable(on, touches, indication = null, role = Role.RadioButton, onClick = onClick),
@@ -310,10 +361,13 @@ internal fun DeskTile(desk: Desk, name: String, on: Boolean, modifier: Modifier 
         // The ring stands off the picture, so it reads on a dark desk and a light one.
         Box(Modifier.fillMaxWidth().ringed(on, gap = 4.dp, corner = 15.dp)) {
             Box(
-                Modifier.fillMaxWidth().height(TILE_HIGH).border(1.dp, edge, TILE_SHAPE).clip(TILE_SHAPE).indication(touches, ripple())
+                Modifier.fillMaxWidth().height(high).border(1.dp, edge, TILE_SHAPE).clip(TILE_SHAPE).indication(touches, ripple())
                     .drawBehind {
                         drawSurface(palette, desk, pictures.getOrNull(1))
-                        drawOpenBook(palette, pictures[0], minOf(82.dp.toPx(), size.width * 0.76f), 15.dp.toPx(), rings = 6)
+                        if (ornaments != null) drawDecor(ornaments, palette.decorLight.toFloat())
+                        // Among ornaments the book is smaller, so that they are seen round it.
+                        val book = minOf(82.dp.toPx(), size.width * (if (ornaments != null) 0.5f else 0.76f))
+                        drawOpenBook(palette, pictures[0], book, if (ornaments != null) (size.height - book * BOOK_HIGH) / 2f else 15.dp.toPx(), rings = 6)
                     },
             )
         }
