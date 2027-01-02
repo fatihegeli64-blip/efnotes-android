@@ -5,7 +5,6 @@ import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
 import com.xnotes.core.model.AudioData
 import com.xnotes.core.model.AudioItem
-import com.xnotes.core.model.BookMake
 import com.xnotes.core.model.Bookmark
 import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.ConnectorEnd
@@ -381,7 +380,6 @@ class DocumentCodec(
         doc.created?.let { j.name("created").value(java.time.Instant.ofEpochMilli(it).toString()) }
         j.name("dpi").value(doc.dpi)
         j.name("has_pdf").value(doc.pdfFile != null)
-        if (doc.make != BookMake.PLAIN) j.name("book").value(doc.make.write())
         j.name("bookmarks").beginArray()
         for (b in doc.bookmarks) {
             j.beginObject()
@@ -945,7 +943,6 @@ class DocumentCodec(
         doc.style = m.style
         doc.margins = m.margins
         doc.newPageSize = m.newPageSize
-        doc.make = m.make
 
         if (m.hasPdf) {
             doc.pdfFile = pdfFile
@@ -1022,7 +1019,6 @@ class DocumentCodec(
         var style = PageStyle()
         var margins = PageMargins()
         var newPageSize: PageSizeChoice? = null
-        var make = BookMake.PLAIN
         val bookmarks = ArrayList<Bookmark>()
         val pages = ArrayList<Page>()
         val pageImages = ArrayList<Triple<Page, List<Pending>, GlueRead>>()
@@ -1089,7 +1085,6 @@ class DocumentCodec(
         var pages = 0
         var writer = 0
         var mark: String? = null
-        var make = BookMake.PLAIN
         var cover = false
         var pdfFirst = false
         p.beginObject()
@@ -1099,7 +1094,6 @@ class DocumentCodec(
                 "writer" -> writer = intOr(p, 0)
                 "created" -> created = stringOrNull(p)?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
                 "has_pdf" -> hasPdf = boolOr(p, false)
-                "book" -> make = BookMake.read(stringOrNull(p))
                 "bookmarks" -> ArrayList<Bookmark>().also { parseBookmarks(p, it) }.let { mark = it.firstOrNull { b -> !b.isHeading }?.label }
                 "pages" -> {
                     if (p.peek() != JsonPull.Token.BEGIN_ARRAY) { p.skipValue(); continue }
@@ -1122,7 +1116,7 @@ class DocumentCodec(
                 else -> p.skipValue()
             }
         }
-        return if (isNote) NotePeek(pages, hasPdf, created, writer, cover, pdfFirst, mark, make) else null
+        return if (isNote) NotePeek(pages, hasPdf, created, writer, cover, pdfFirst, mark) else null
     }
 
     private fun parseManifest(p: JsonPull): ParsedManifest {
@@ -1138,7 +1132,6 @@ class DocumentCodec(
                 "created" -> m.created = stringOrNull(p)?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
                 "dpi" -> m.dpi = intOr(p, PageSize.DEFAULT_DPI)
                 "has_pdf" -> m.hasPdf = boolOr(p, false)
-                "book" -> m.make = BookMake.read(stringOrNull(p))
                 "style" -> m.style = parseStyle(p)
                 "margins" -> m.margins = parseMargins(p)
                 "new_page_size" -> m.newPageSize = parseNewPageSize(p)
@@ -2141,8 +2134,6 @@ class NotePeek(
     val pdfFirst: Boolean = false,
     /** What its first bookmark is called. */
     val firstMark: String? = null,
-    /** Its ribbon, band, edges and binding. */
-    val make: BookMake = BookMake.PLAIN,
 ) {
     /** Efnotes: a notebook that opens on its own paper, with nothing standing for a cover. */
     val bare: Boolean get() = !cover && !pdfFirst

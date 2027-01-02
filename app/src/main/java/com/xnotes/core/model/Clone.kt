@@ -83,7 +83,6 @@ fun Document.deepCopy(measurer: TextMeasurer): Document = Document(
     templates = templates,
     templatePackages = templatePackages,
     newPageSize = newPageSize,
-    make = make,
 )
 
 /**
@@ -117,5 +116,4 @@ fun Document.snapshot(): Document = Document(
     templates = templates,
     templatePackages = templatePackages,
     newPageSize = newPageSize,
-    make = make,
 ).also { it.takenAt = System.currentTimeMillis() }

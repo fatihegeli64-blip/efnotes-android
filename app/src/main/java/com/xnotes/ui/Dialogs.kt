@@ -470,7 +470,7 @@ internal fun OpeningDialog(editor: Editor, onCancel: () -> Unit) {
     val note = editor.openingNote
     val title = note?.let { stringResource(R.string.opening_named, DocumentKind.stripSuffix(it.name)) } ?: stringResource(R.string.opening_note)
     // The book waits for its picture, so a bound one never shows first as a bare one.
-    val book by produceState<Editor.ShelfBook?>(null, note) { value = note?.let { editor.shelfPicture(it) } ?: Editor.ShelfBook(null, true, 0, com.xnotes.core.model.BookMake.PLAIN) }
+    val book by produceState<Editor.ShelfBook?>(null, note) { value = note?.let { editor.shelfPicture(it) } ?: Editor.ShelfBook(null, true, 0) }
     val since = remember { android.os.SystemClock.uptimeMillis() }
     val moves by produceState(false) { kotlinx.coroutines.delay(OpeningPace.MOVES_AFTER_MS); value = true }
     // It comes up under the finger that tapped the book: a second tap of it is not the way out.
@@ -482,7 +482,7 @@ internal fun OpeningDialog(editor: Editor, onCancel: () -> Unit) {
         else Box(bar.clip(androidx.compose.foundation.shape.CircleShape).background(track))
     }) {
         Box(Modifier.padding(top = 4.dp).size(BOOK_WIDTH, BOOK_WIDTH / BOOK_RATIO)) {
-            book?.let { BookCover(it.picture, if (it.bare) CoverKind.BARE else CoverKind.BOOK, accent, false, it.pages, Modifier.matchParentSize(), it.make) }
+            book?.let { BookCover(it.picture, if (it.bare) CoverKind.BARE else CoverKind.BOOK, accent, false, it.pages, Modifier.matchParentSize()) }
         }
     }
 }

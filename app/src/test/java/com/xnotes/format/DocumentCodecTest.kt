@@ -13,9 +13,6 @@ import com.xnotes.core.model.Bookmark
 import com.xnotes.core.model.ConnectorEnd
 import com.xnotes.core.model.ConnectorItem
 import com.xnotes.core.model.Document
-import com.xnotes.core.model.snapshot
-import com.xnotes.core.model.EdgeTint
-import com.xnotes.core.model.BookMake
 import com.xnotes.core.model.Glue
 import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.Orientation
@@ -1063,28 +1060,6 @@ class DocumentCodecTest {
         assertEquals(doc.newPageSize, roundTrip(doc).newPageSize)
         doc.newPageSize = PageSizeChoice(PageSize.CUSTOM, customWidthMm = 90.5, customHeightMm = 160.0)
         assertEquals(doc.newPageSize, roundTrip(doc).newPageSize)
-    }
-
-    @Test fun aNotebooksMakeIsSavedAndReadWithoutOpeningIt() {
-        val doc = Document.blankPixels(3, 400.0, 600.0)
-        val plain = ByteArrayOutputStream().also { codec.write(doc, it) }.toByteArray()
-        assertEquals(BookMake.PLAIN, codec.peek(ByteArrayInputStream(plain))!!.make)
-        val make = BookMake(ribbon = Rgba(205, 54, 109), band = Rgba(43, 43, 46), edge = EdgeTint.GOLD, spiral = true)
-        doc.make = make
-        assertEquals(make, roundTrip(doc).make)
-        assertEquals(make, doc.snapshot().make)
-        val made = ByteArrayOutputStream().also { codec.write(doc, it) }.toByteArray()
-        val peek = codec.peek(ByteArrayInputStream(made))!!
-        assertEquals(make, peek.make)
-        assertEquals(3, peek.pages)
-    }
-
-    @Test fun aMakeFromALaterVersionKeepsWhatIsKnown() {
-        val gold = BookMake(ribbon = Rgba(1, 2, 3), edge = EdgeTint.GOLD)
-        assertEquals(gold, BookMake.read(gold.write() + ",corners:brass"))
-        assertEquals(BookMake(spiral = true), BookMake.read("ribbon:tartan,edge:marbled,spiral"))
-        assertEquals(BookMake.PLAIN, BookMake.read(null))
-        assertEquals("", BookMake.PLAIN.write())
     }
 
     @Test fun aNewPageSizeFromElsewhereReadsForgivingly() {

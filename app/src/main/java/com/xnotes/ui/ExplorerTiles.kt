@@ -238,9 +238,6 @@ internal class ExplorerBody(
     /** Efnotes: how many pages thick [e] stands: as last read when the file has changed since, so its cover never shifts while it is read again. */
     fun leaves(e: BrowseEntry): Int = pages(e).takeIf { it > 0 } ?: editor.knownPages(e)
 
-    /** Efnotes: what [e] is made up with besides its cover. */
-    fun make(e: BrowseEntry): com.xnotes.core.model.BookMake = (meta(e)?.make) ?: editor.knownMake(e)
-
     /** Efnotes: what stands in the library for [e]: a canvas's sheet, a notebook without a cover, or a cover. */
     fun coverKind(e: BrowseEntry): CoverKind = when {
         kind(e) == EntryKind.CANVAS -> CoverKind.CANVAS
@@ -871,7 +868,7 @@ internal fun PinnedCard(b: ExplorerBody, e: BrowseEntry, whole: Boolean) {
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         if (whole) {
-            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.size(width, width / BOOK_RATIO), b.make(e)) {
+            BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), palette.accent.toComposeColor(), selected, b.leaves(e), Modifier.size(width, width / BOOK_RATIO)) {
                 if (selecting) CheckRing(selected, Modifier.align(Alignment.BottomEnd).padding(6.dp)) else ThumbBadges(b, e, 6.dp, named = false)
             }
         } else {
@@ -962,7 +959,7 @@ private fun Modifier.onShelf(b: ExplorerBody, e: BrowseEntry, press: MutableInte
 /** [e]'s cover as the shelf shows it, with nothing on it: what stands for a file in a window about it. */
 @Composable
 internal fun FileCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier) =
-    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), LocalPalette.current.accent.toComposeColor(), false, b.leaves(e), modifier, b.make(e))
+    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), LocalPalette.current.accent.toComposeColor(), false, b.leaves(e), modifier)
 
 /**
  * Efnotes: an entry as it stands in the library, the same on its shelf and in the hand: a book's cover or a
@@ -976,7 +973,7 @@ internal fun EntryCover(b: ExplorerBody, e: BrowseEntry, modifier: Modifier, mar
     val selecting = b.host.selecting()
     val selected = b.host.isSelected(e)
     val accent = palette.accent.toComposeColor()
-    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), accent, selected, b.leaves(e), modifier, b.make(e)) {
+    BookCover(rememberThumb(b.editor, e, whole = true), b.coverKind(e), accent, selected, b.leaves(e), modifier) {
         if (marks && !selecting) Box(Modifier.fillMaxSize().padding(8.dp)) { CoverMarks(b, e) }
         over()
     }
