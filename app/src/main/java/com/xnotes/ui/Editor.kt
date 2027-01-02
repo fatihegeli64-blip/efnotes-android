@@ -446,7 +446,7 @@ private val sharedRecents = androidx.compose.runtime.mutableStateOf<List<com.xno
 enum class Pane { PRIMARY, SECONDARY }
 
 @Stable
-class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, SelectionMenuHost, LongPressMenuHost, TextEditHost, SwatchStore, ColorDropHost, AudioHost, CropHost, ZoomPillHost {
+class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, SelectionMenuHost, FrameHost, LongPressMenuHost, TextEditHost, SwatchStore, ColorDropHost, AudioHost, CropHost, ZoomPillHost {
 
     private val appContext = context.applicationContext
 
@@ -2617,6 +2617,49 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             refreshContent()
             view.requestRender()
         }
+    }
+
+    // --- frames: a lone photo in a frame, which can be had without it again ---
+
+    override var framing by mutableStateOf<com.xnotes.platform.FrameMaker.Job?>(null)
+        private set
+
+    override fun canFrameSelection(): Boolean = canCropSelection()
+
+    override fun startFraming() {
+        val item = controller.selectedItems().singleOrNull() as? ImageItem ?: return
+        autosaveScope.launch {
+            val job = withContext(Dispatchers.IO) { com.xnotes.platform.FrameMaker.open(item, imageDir) }
+            if (job == null) message = appContext.getString(R.string.err_frame) else framing = job
+        }
+    }
+
+    override suspend fun finishFraming(frame: com.xnotes.core.model.PhotoFrame?, words: String): Boolean {
+        val job = framing ?: return true
+        val item = job.item
+        val page = itemPageLocator()(item)
+        val index = state.document.pages.indexOfFirst { it === page }
+        val look = if (index < 0) null else withContext(Dispatchers.IO) { com.xnotes.platform.FrameMaker.frame(job, frame, words, imageDir, state.footprint(state.document.pages[index])) }
+        if (look == null || item.image !== job.before || itemPageLocator()(item) !== page) {
+            message = appContext.getString(R.string.err_frame)
+            return false
+        }
+        // What is picked lies over the page's ink; it has to be back in it to be drawn anew.
+        controller.clearSelection()
+        val cmd = com.xnotes.core.history.Reframe(item, com.xnotes.core.model.PictureLook.of(item), look)
+        val was = touchedRegions(cmd)
+        cmd.redo()
+        history.push(cmd)
+        state.document.dirty = true
+        spanning(was, touchedRegions(cmd))?.let { state.repairInkRegions(it) } ?: state.refreshAllInk()
+        refreshContent()
+        controller.selectPlaced(index, listOf(item))
+        view.requestRender()
+        return true
+    }
+
+    override fun closeFraming() {
+        framing = null
     }
 
     override fun copySelectionAsImage() = copyAsImage(selectionShot(), "xnotes selection")

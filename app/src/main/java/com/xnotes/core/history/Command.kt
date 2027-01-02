@@ -14,6 +14,7 @@ import com.xnotes.core.model.Page
 import com.xnotes.core.model.PageDress
 import com.xnotes.core.model.PageMarks
 import com.xnotes.core.model.PageShape
+import com.xnotes.core.model.PictureLook
 import com.xnotes.core.model.Resizable
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.model.ShapeItem
@@ -478,6 +479,15 @@ class ReplaceImage(
         item.rect = before.second
         item.part = partBefore
     }
+
+    override fun touched(locate: (CanvasItem) -> Page?) = pagedItems(listOf(item), locate)
+}
+
+/** Efnotes: a picture put in a frame, in another one or out of it: all that makes its look, before and after. */
+class Reframe(private val item: ImageItem, private val before: PictureLook, private val after: PictureLook) : Command {
+    override fun redo() = after.putOn(item)
+
+    override fun undo() = before.putOn(item)
 
     override fun touched(locate: (CanvasItem) -> Page?) = pagedItems(listOf(item), locate)
 }

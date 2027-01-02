@@ -1940,6 +1940,17 @@
     <string name="photo_collage">Kolaj</string>
     <string name="photo_strip">Şerit</string>
     <string name="photo_frame">Çerçeve</string>
+    <string name="frame">Çerçeve</string>
+    <string name="frame_none">Çerçevesiz</string>
+    <string name="frame_white">Beyaz Kenar</string>
+    <string name="frame_polaroid">Polaroid</string>
+    <string name="frame_stamp">Pul</string>
+    <string name="frame_round">Yuvarlak</string>
+    <string name="frame_corners">Albüm Köşesi</string>
+    <string name="frame_film">Film</string>
+    <string name="frame_old">Eski Fotoğraf</string>
+    <string name="frame_words">Yazı</string>
+    <string name="err_frame">Çerçeve takılamadı.</string>
     <string name="front_page">İlk Sayfa</string>
     <string name="front_designs">Tasarım</string>
     <string name="front_lining">İç Kapak</string>

@@ -1984,6 +1984,17 @@
     <string name="photo_collage">Collage</string>
     <string name="photo_strip">Strip</string>
     <string name="photo_frame">Frame</string>
+    <string name="frame">Frame</string>
+    <string name="frame_none">No frame</string>
+    <string name="frame_white">White edge</string>
+    <string name="frame_polaroid">Polaroid</string>
+    <string name="frame_stamp">Stamp</string>
+    <string name="frame_round">Round</string>
+    <string name="frame_corners">Album corners</string>
+    <string name="frame_film">Film</string>
+    <string name="frame_old">Old photo</string>
+    <string name="frame_words">A few words</string>
+    <string name="err_frame">The frame could not be put on.</string>
     <string name="front_page">First page</string>
     <string name="front_designs">Design</string>
     <string name="front_lining">Inside cover</string>

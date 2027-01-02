@@ -204,6 +204,7 @@ fun SelectionMenu(
 
     val audio = host.selectedAudio()
     val crops = host.canCropSelection()
+    val frames = (host as? FrameHost)?.takeIf { it.canFrameSelection() }
     val textBox = host.selectedTextBox()
     // What the circle at the bar's start shows; null when nothing selected carries ink or a fill, as an image or a text box.
     var shown by remember(rect) { mutableStateOf(host.selectionStyles().firstOrNull()?.color ?: host.selectionFills().firstOrNull()?.copy(a = 255)) }
@@ -214,7 +215,7 @@ fun SelectionMenu(
     BarBeside(barAbove) {
         BoxWithConstraints {
         // Six buttons always and the selection's own before them, closer together in a narrow pane so none is left out.
-        val buttons = 6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0) + (if (shown != null) 1 else 0)
+        val buttons = 6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (frames != null) 1 else 0) + (if (textBox != null) 2 else 0) + (if (shown != null) 1 else 0)
         val each = if (constraints.hasBoundedWidth) ((maxWidth - 34.dp) / buttons).coerceIn(34.dp, 48.dp) else 48.dp
         CompositionLocalProvider(LocalBarButton provides each) {
         Row(
@@ -239,6 +240,7 @@ fun SelectionMenu(
                 ActionIcon(if (playing) XnotesIcons.pause else XnotesIcons.play, stringResource(if (playing) R.string.audio_pause else R.string.audio_play)) { host.playSelectedAudio() }
             }
             if (crops) ActionIcon(XnotesIcons.crop, stringResource(R.string.crop)) { host.startCrop() }
+            if (frames != null) ActionIcon(XnotesIcons.photoFrame, stringResource(R.string.frame)) { frames.startFraming() }
             if (textBox != null) {
                 ActionIcon(XnotesIcons.edit, stringResource(R.string.edit_text)) { host.editSelectedTextBox() }
                 Box {

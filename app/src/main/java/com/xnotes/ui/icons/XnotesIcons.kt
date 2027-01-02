@@ -151,6 +151,9 @@ object XnotesIcons {
     /** Efnotes: [image] on an upright sheet: a picture that is the page. */
     val picturePage = icon(roundRect(4.5, 2.0, 15.0, 20.0, 2.0), circle(9.5, 8.0, 1.5), "M19.5 16l-4.5-5L6 21.5")
 
+    /** Efnotes: a photo in its frame, the room under it for a word. */
+    val photoFrame = icon(roundRect(4.0, 2.5, 16.0, 19.0, 2.0), rect(7.5, 6.0, 9.0, 8.5))
+
     // The Insert button (Feather "paperclip"), and its menu's sticker, microphone and music rows (Lucide).
     val paperclip = icon("M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48")
     val sticker = icon(

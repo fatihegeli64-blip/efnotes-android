@@ -85,7 +85,7 @@ import com.xnotes.ui.theme.Palette
 /** How near ink a finger tap during playback may land to play from it, in dp. */
 private const val INK_TAP_DP = 8.0
 
-class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongPressMenuHost, TextEditHost, ColorDropHost, AudioHost, CropHost, ZoomPillHost {
+class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, FrameHost, LongPressMenuHost, TextEditHost, ColorDropHost, AudioHost, CropHost, ZoomPillHost {
 
     private val appContext = context.applicationContext
 
@@ -697,6 +697,44 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
                 publishOverlay()
             }
         }
+    }
+
+    // --- frames: a lone photo in a frame, which can be had without it again ---
+
+    override var framing by mutableStateOf<com.xnotes.platform.FrameMaker.Job?>(null)
+        private set
+
+    override fun canFrameSelection(): Boolean = canCropSelection()
+
+    override fun startFraming() {
+        val item = selection.items.singleOrNull() as? ImageItem ?: return
+        val dir = imageDir ?: return
+        decodeExecutor.execute {
+            val job = com.xnotes.platform.FrameMaker.open(item, dir)
+            mainHandler.post { if (job == null) onMessage?.invoke(appContext.getString(R.string.err_frame), null) else framing = job }
+        }
+    }
+
+    override suspend fun finishFraming(frame: com.xnotes.core.model.PhotoFrame?, words: String): Boolean {
+        val job = framing ?: return true
+        val dir = imageDir ?: return true
+        val item = job.item
+        val look = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.xnotes.platform.FrameMaker.frame(job, frame, words, dir, null) }
+        if (look == null || item.image !== job.before) {
+            onMessage?.invoke(appContext.getString(R.string.err_frame), null)
+            return false
+        }
+        val cmd = com.xnotes.core.infinite.OnCanvas(document, com.xnotes.core.history.Reframe(item, com.xnotes.core.model.PictureLook.of(item), look), listOf(item))
+        cmd.redo()
+        history.push(cmd)
+        markDirty()
+        refresh()
+        publishOverlay()
+        return true
+    }
+
+    override fun closeFraming() {
+        framing = null
     }
 
     override fun copySelectionAsImage() {
