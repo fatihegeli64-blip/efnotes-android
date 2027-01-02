@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,19 +26,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
 import com.xnotes.core.model.BoxDefaults
 import com.xnotes.core.model.Rgba
+import com.xnotes.core.model.TextItem
 import com.xnotes.core.pal.FontFace
+import com.xnotes.ui.glass.LocalPopover
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.textFaint
@@ -72,15 +80,28 @@ internal fun textInks(inks: List<Rgba>): List<Rgba> = inks.dropLast(1) + Rgba(25
 
 private const val STYLES_ACROSS = 5
 
+/** Words already on page [page], [item], the Metin menu was opened to correct, and what it makes of them in [draft]. */
+internal class WordsOn(val page: Int, val item: TextItem, val was: TextDraft) {
+    var draft by mutableStateOf(was)
+}
+
 /** The Metin button's popup: the menu that writes, and by its chip the page text's own settings in its place. */
 @Composable
 internal fun TextToolPopup(editor: Editor, onDismiss: () -> Unit) {
     var settings by remember { mutableStateOf(false) }
     if (settings) return TextToolConfigPopup(editor, onDismiss)
+    val on = editor.wordsOn
+    val paged = remember { editor.hasPageText }
+    if (on != null) return TextAddMenu(
+        on.draft, editor.recentColors, stringResource(R.string.done),
+        typing = true, onDraft = { on.draft = it }, onDone = onDismiss, onDismiss = onDismiss,
+    )
     TextAddMenu(
-        editor.textDraft, editor.recentColors,
-        onDraft = { editor.textDraft = it }, onSettings = { settings = true },
-        onAdd = {
+        editor.textDraft, editor.recentColors, stringResource(R.string.text_add),
+        onDraft = { editor.textDraft = it },
+        // Only a note with text of its own on its pages has a use for them.
+        onSettings = if (paged) ({ settings = true }) else null,
+        onDone = {
             onDismiss()
             editor.addDraftedText()
         },
@@ -88,14 +109,31 @@ internal fun TextToolPopup(editor: Editor, onDismiss: () -> Unit) {
     )
 }
 
-/** Metin, as in the first Efnotes: write, choose the hand and the ink, and put it on the page. */
+/**
+ * The Metin menu that corrects words, over the page: only while the bar has no Metin button for it to come
+ * out of, being folded away, scrolled off or arranged without one.
+ */
 @Composable
-internal fun TextAddMenu(draft: TextDraft, recents: List<Rgba>, onDraft: (TextDraft) -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
+internal fun WordsHost(editor: Editor, modifier: Modifier) {
+    if (editor.wordsOn == null || editor.wordsDoors.isNotEmpty()) return
+    // Of some size: a menu finds no place beside what has none.
+    Box(modifier.size(1.dp)) { CompositionLocalProvider(LocalPopover provides true) { TextToolPopup(editor, editor::endWords) } }
+}
+
+/**
+ * Metin, as in the first Efnotes: write, choose the hand and the ink, and put it on the page with the button
+ * named [done]. With [typing] the keys are up from the start.
+ */
+@Composable
+internal fun TextAddMenu(
+    draft: TextDraft, recents: List<Rgba>, done: String, typing: Boolean = false, onDraft: (TextDraft) -> Unit,
+    onSettings: (() -> Unit)? = null, onDone: () -> Unit, onDismiss: () -> Unit,
+) {
     ToolMenu(
         stringResource(R.string.tool_text), onDismiss, width = 360.dp,
-        action = { Capsule(stringResource(R.string.text_add), kind = CapsuleKind.AHEAD, enabled = draft.text.isNotBlank(), height = 38.dp, onClick = onAdd) },
+        action = { Capsule(done, kind = CapsuleKind.AHEAD, enabled = draft.text.isNotBlank(), height = 38.dp, onClick = onDone) },
     ) {
-        TextAddField(draft) { onDraft(draft.copy(text = it)) }
+        TextAddField(draft, typing) { onDraft(draft.copy(text = it)) }
         PanelCaption(stringResource(R.string.font)) { CaptionValue(TEXT_STYLES.firstOrNull { it.first == draft.face }?.let { stringResource(it.second) } ?: fontLabel(draft.face)) }
         PanelCard(padding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -111,27 +149,34 @@ internal fun TextAddMenu(draft: TextDraft, recents: List<Rgba>, onDraft: (TextDr
         }
         PanelCaption(stringResource(R.string.colour))
         PanelCard(padding = NO_ROOM) { EfnotesInkGrid(draft.color, recents, textInks(LocalInks.current)) { onDraft(draft.copy(color = it)) } }
-        PanelCard(padding = NO_ROOM) { DoorLine(stringResource(R.string.text_settings), onClick = onSettings) }
+        if (onSettings != null) PanelCard(padding = NO_ROOM) { DoorLine(stringResource(R.string.text_settings), onClick = onSettings) }
     }
 }
 
 /** The words as they will look: in their own hand and ink, as large as they come on the page. */
 @Composable
-private fun TextAddField(draft: TextDraft, onText: (String) -> Unit) {
+private fun TextAddField(draft: TextDraft, typing: Boolean, onText: (String) -> Unit) {
     val palette = LocalPalette.current
     val shape = MaterialTheme.shapes.medium
     val points = TextDraft.SIZE.sp
     val family = draft.face.toComposeFamily()
     // Ink as light as the card would vanish while it is written, so the card goes dark under it.
     val pale = draft.color.r + draft.color.g + draft.color.b > 690
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(typing) { if (typing) runCatching { focus.requestFocus() } }
+    // The caret starts after what is there already.
+    var field by remember { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
     BasicTextField(
-        value = draft.text,
-        onValueChange = onText,
+        value = if (field.text == draft.text) field else field.copy(draft.text),
+        onValueChange = {
+            field = it
+            if (it.text != draft.text) onText(it.text)
+        },
         textStyle = TextStyle(color = draft.color.toComposeColor(), fontSize = points, lineHeight = points * 1.3f, fontFamily = family),
         minLines = 2,
         maxLines = 4,
         cursorBrush = SolidColor(palette.accent.toComposeColor()),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
         decorationBox = { inner ->
             Box(
                 Modifier

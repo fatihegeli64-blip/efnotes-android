@@ -2231,6 +2231,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         controller.onMarkupTap = { at, withLink -> tapMarkup(at, withLink) }
         controller.onTap = { at -> tapClosesNotePeek(at) }
         controller.onBareTap = { onCanvasTap?.invoke() }
+        controller.onWordsEdit = ::editWords
         controller.onBookmarkCorner = { toggleBookmark(it) }
         controller.onUserDraggedView = { onCanvasDrag?.invoke() }
         controller.onRulerMoved = { rulerPose = it }
@@ -3384,6 +3385,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Efnotes: what the text menu holds: words not put on a page yet stay in it, and the look stays for the next. */
     internal var textDraft by mutableStateOf(TextDraft.of(settings.textAdd))
 
+    /** Efnotes: the words on the page the text menu was opened to correct, null when it writes new ones. */
+    internal var wordsOn by mutableStateOf<WordsOn?>(null)
+        private set
+
+    /** Efnotes: the Metin buttons there are on the bar: the menu opens out of the last, and over the page without one. */
+    internal val wordsDoors = androidx.compose.runtime.mutableStateListOf<Any>()
+
     /**
      * Efnotes: the text menu's words on the page, in the middle of what is seen of it, picked as a new
      * sticker is: to be moved, sized and turned. The tool goes back to the one before the menu's.
@@ -3401,6 +3409,26 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val seen = state.visibleContentRect()
         val index = (state.pageIndexAtContent(seen.center) ?: state.currentPageIndex()).coerceIn(0, state.document.pages.lastIndex)
         controller.placeWords(index, words, d.look)
+    }
+
+    /** Efnotes: whether the note has text running over its pages, as opened ones can, which no menu of ours writes. */
+    internal val hasPageText: Boolean
+        get() = state.document.flow.paragraphs.any { it.length > 0 || it.table != null || it.rule || it.codeLang != null || it.list != com.xnotes.core.text.ListKind.NONE }
+
+    /** Efnotes: [item]'s words in the text menu, to be corrected there. */
+    private fun editWords(item: TextItem, page: Int): Boolean {
+        if (readOnly || !com.xnotes.core.text.BoxWords.fit(item.flow)) return false
+        wordsOn = WordsOn(page, item, TextDraft(com.xnotes.core.text.BoxWords.of(item), com.xnotes.core.text.BoxWords.face(item), com.xnotes.core.text.BoxWords.color(item)))
+        return true
+    }
+
+    /** Efnotes: the text menu is shut, however it was. Words it was correcting are on the page as it left them; left empty, as they were. */
+    internal fun endWords() {
+        val on = wordsOn ?: return
+        wordsOn = null
+        val d = on.draft
+        if (d != on.was && d.text.isNotBlank()) controller.reword(on.item, on.page, d.text.trimEnd(), d.face, d.color)
+        controller.wordsPutAway()
     }
 
     fun pasteImage() = pasteClipboardImage(null)
@@ -8753,6 +8781,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun replaceDocument(doc: Document) {
+        endWords()
         closeLockEditing()
         yieldPane()
         if (canvasOpen) { canvasOpen = false; canvasAutosaveUri = null }
@@ -12120,6 +12149,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     }
 
     private fun parkNote(): ParkedNote {
+        endWords()
         closeLockEditing()
         AudioPlayback.closeFor(this)
         commitText()

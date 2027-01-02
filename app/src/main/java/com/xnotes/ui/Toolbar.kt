@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +54,10 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -272,7 +276,10 @@ private fun ToolButton(
     if (icon == null) return
     val armed = editor.tool == tool
     val configurable = tool.isStroke || tool == Tool.SHAPE || tool == Tool.ERASER || tool == Tool.SELECT || tool == Tool.TEXT || tool == Tool.TEXT_BOX || tool == Tool.MARKUP || tool == Tool.TAPE || tool == Tool.INSERT_SPACE
-    Box {
+    // Efnotes: words touched on the page to be corrected open the Metin menu too, out of its button all the same.
+    var shown by remember { mutableStateOf(false) }
+    val door = tool == Tool.TEXT && wordsDoor(editor, shown)
+    Box(if (tool == Tool.TEXT) Modifier.onGloballyPositioned { shown = it.mostlyShown() } else Modifier) {
         ToolbarIcon(
             icon,
             stringResource(tool.labelRes),
@@ -285,16 +292,16 @@ private fun ToolButton(
                 setConfigForTool(tool)
             } else {
                 editor.selectTool(tool)
-                // Efnotes: Metin opens what it writes with straight away; put aside, a tap writes on the page itself.
+                // Efnotes: Metin opens what it writes with straight away.
                 setConfigForTool(tool.takeIf { it == Tool.TEXT })
             }
         }
-        if (configForTool == tool) CompositionLocalProvider(LocalPopover provides true) {
+        if (configForTool == tool || door && editor.wordsOn != null) CompositionLocalProvider(LocalPopover provides true) {
             when {
                 tool == Tool.SHAPE -> ShapeConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.ERASER -> EraserConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.SELECT -> SelectConfigPopup(editor) { setConfigForTool(null) }
-                tool == Tool.TEXT -> TextToolPopup(editor) { setConfigForTool(null) }
+                tool == Tool.TEXT -> TextToolPopup(editor) { setConfigForTool(null); editor.endWords() }
                 tool == Tool.TEXT_BOX -> TextBoxConfigPopup(editor) { setConfigForTool(null) }
                 tool == Tool.MARKUP -> MarkupToolPopup(editor) { setConfigForTool(null) }
                 tool == Tool.TAPE -> TapeConfigPopup(editor) { setConfigForTool(null) }
@@ -303,6 +310,20 @@ private fun ToolButton(
             }
         }
     }
+}
+
+/** Whether it stands on the screen for the most part, and is not scrolled off the bar. */
+private fun LayoutCoordinates.mostlyShown(): Boolean = isAttached && boundsInWindow().let { it.width * 2 > size.width && it.height * 2 > size.height }
+
+/** Whether the Metin button this is called in, [shown] or scrolled away, is the one the menu comes out of. */
+@Composable
+private fun wordsDoor(editor: Editor, shown: Boolean): Boolean {
+    val me = remember { Any() }
+    DisposableEffect(editor, shown) {
+        if (shown) editor.wordsDoors += me
+        onDispose { editor.wordsDoors -= me }
+    }
+    return editor.wordsDoors.lastOrNull() === me
 }
 
 /** The single keys that arm a tool in a note (see [Editor.handleKeyDown]). */

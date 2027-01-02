@@ -217,6 +217,9 @@ class InteractionController(
     /** A pan tap or a markup tool tap at viewport point [at], told before anything acts on it; true when it put something away. */
     var onTap: ((at: Pt) -> Boolean)? = null
 
+    /** Efnotes: a text box's words are to be corrected in the Metin menu; false when it cannot hold them and the caret has to. */
+    var onWordsEdit: ((item: TextItem, page: Int) -> Boolean)? = null
+
     /** A finger tap on page [page]'s top-right corner, which bookmarks it or takes its bookmarks off. */
     var onBookmarkCorner: ((page: Int) -> Unit)? = null
 
@@ -379,6 +382,7 @@ class InteractionController(
     private var downStoppedFling = false // this touch landed on a moving glide, so its lift isn't a dismiss tap
     private var viewDragged = false // this touch has panned or pinched the view past tap range
     private var panMayCommitText = false // pan begun off an open text box: a tap commits it, a drag scrolls
+    private var panOfText = false // pan begun by the Text tool on empty page: a tap does nothing, a drag scrolls
     private var downView: CanvasState.ViewSnapshot? = null // the view as this touch went down, put back if Android takes the touch back
     private var touchTakenBack = false // Android took back a finger of this touch, so the rest of it is ignored
     // Framework singletons, created lazily on first use (always a gesture on the main thread) so
@@ -965,6 +969,7 @@ class InteractionController(
         if (!state.verticalScroll) clearFlipPull()
         stopOverscrollSettle() // ...and lets a re-grab take over the elastic mid-spring
         panMayCommitText = false // a fresh gesture; the editing branch below re-arms it if it applies
+        panOfText = false
         viewDragged = false
         pressedSelection = if (selection.isEmpty()) emptyList() else selection.toList()
         pressedObb = selObb
@@ -1300,6 +1305,13 @@ class InteractionController(
                     panMayCommitText = false
                     when {
                         tap -> commitTextEdit(select = true)
+                        state.overscrollY > 0.0 -> releaseOverscroll()
+                        !state.verticalScroll -> endPanPaginated()
+                        else -> startPanFling()
+                    }
+                } else if (panOfText) {
+                    panOfText = false
+                    when {
                         state.overscrollY > 0.0 -> releaseOverscroll()
                         !state.verticalScroll -> endPanPaginated()
                         else -> startPanFling()
@@ -2617,6 +2629,11 @@ class InteractionController(
         textTapEdits = false
         val lone = selection.singleOrNull()
         if (opens && lone != null && lone.item is TextItem) {
+            // Efnotes: the Metin tool corrects what its menu wrote in the menu.
+            if (tool == Tool.TEXT && onWordsEdit?.invoke(lone.item, lone.pageIndex) == true) {
+                requestRender()
+                return
+            }
             // Opened with the page's own text tool armed, the box is written with its own.
             if (tool == Tool.TEXT) setTool(Tool.TEXT_BOX)
             startEditing(lone.item, lone.pageIndex, isNew = false, at = textTapAt)
@@ -3388,14 +3405,20 @@ class InteractionController(
     // --- TEXT ---
 
     /**
-     * A press with the Text tool (and no edit already open). Tapping an existing legacy
-     * box is the text box tool's business; here everything routes to the inline-flow
-     * caret (tap = place caret / toggle checkbox / fill empty lines, drag = select).
+     * A press with the Text tool (and no edit already open). On the page's own text, where a note has any,
+     * it routes to the inline-flow caret (tap = place caret / toggle checkbox / fill empty lines, drag = select).
+     *
+     * Efnotes: words already put on the page are picked up by this tool too, unless the page's own text is
+     * being written. New ones come from the Metin menu alone, so on empty page there is nothing for a tap to do.
      */
     private fun beginTextGesture(content: Pt, viewport: Pt) {
-        // Efnotes: words already put on the page are picked up by this tool too, unless the page's own text is being written.
         if (flowText?.active != true && beginOnBox(content)) return
         clearSelection()
+        if (flowText?.takes(content) != true) {
+            panOfText = true
+            beginPan(viewport.x, viewport.y)
+            return
+        }
         mode = PointerMode.FLOW_TEXT
         flowText?.pressAt(content, viewport)
         requestRender()
@@ -3599,16 +3622,48 @@ class InteractionController(
         requestRender()
     }
 
+    /**
+     * Efnotes: [words] in [item] on page [pageIndex], in [face] and [color], as the Metin menu leaves them: one
+     * step of undo. Grown, the box stays on its page as far as it was on it before. False when nothing is different.
+     */
+    fun reword(item: TextItem, pageIndex: Int, words: String, face: FontFace, color: Rgba): Boolean {
+        val page = state.document.pages.getOrNull(pageIndex) ?: return false
+        if (page.items.none { it === item }) return false
+        val was = item.paintBounds()
+        val stood = item.bounds()
+        val edit = com.xnotes.core.text.BoxWords.rewrite(item, words, face, color) ?: return false
+        item.retype()
+        val before = item.snapshotGeometry()
+        val widest = (page.width * WORDS_MOST_WIDE - 2 * TextItem.PAD_X).coerceAtLeast(MIN_BOX_TEXT_WIDTH)
+        if (item.autoWidth && item.content.w > widest && item.bounds().w > stood.w) item.wrap(widest, false)
+        val now = item.bounds()
+        val over = if (stood.right <= page.width) (now.right - page.width).coerceIn(0.0, now.left.coerceAtLeast(0.0)) else 0.0
+        val under = if (stood.bottom <= page.height) (now.bottom - page.height).coerceIn(0.0, now.top.coerceAtLeast(0.0)) else 0.0
+        if (over > 0.0 || under > 0.0) item.translate(-over, -under)
+        val after = item.snapshotGeometry()
+        val moved = if (after == before) null else TransformItems(listOf(item), listOf(before), listOf(after))
+        val steps = listOfNotNull(com.xnotes.core.history.BoxEdit(item, edit), moved, followed(page, item, was))
+        recordBoxChange(item, pageIndex, was, steps.singleOrNull() ?: CompositeCommand(steps))
+        return true
+    }
+
+    /** Efnotes: the Metin menu is shut: what is selected has its own menu again. */
+    fun wordsPutAway() = refreshSelectionMenu()
+
     /** A box that grew or shrank as it was typed in takes the connectors glued to it along. */
     private fun followTyped(page: Page, item: TextItem, was: Rect?) {
-        if (was == null || was == item.paintBounds()) return
+        history.push(followed(page, item, was ?: return) ?: return)
+    }
+
+    private fun followed(page: Page, item: TextItem, was: Rect): Command? {
+        if (was == item.paintBounds()) return null
         val present = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<CanvasItem, Boolean>()).apply { addAll(page.items) }
         val follow = GlueFollow.of(listOf(item), page.items, { it in present }, rigid = false, pin = false)
-        if (follow.isEmpty) return
+        if (follow.isEmpty) return null
         val before = follow.items.map { it.paintBounds() }
         follow.follow(Affine.IDENTITY)
-        history.push(TransformItems(follow.items, follow.startSnapshots, follow.items.map { it.snapshotGeometry() }))
         for ((i, c) in follow.items.withIndex()) repairRegion(page, before[i].union(c.paintBounds()))
+        return TransformItems(follow.items, follow.startSnapshots, follow.items.map { it.snapshotGeometry() })
     }
 
     /** Typing was cut short by undo taking the box itself away: let go of it without a trace. */
@@ -3630,11 +3685,12 @@ class InteractionController(
         requestRender()
     }
 
-    /** Open the lone selected text box for typing, arming the Text box tool: the selection menu's pencil. */
+    /** Open the lone selected text box for typing: the selection menu's pencil. In the Metin menu, or with the Text box tool's caret. */
     fun editSelectedText() {
         val sel = selection.singleOrNull() ?: return
         val item = sel.item as? TextItem ?: return
         if (item.locked) return
+        if (tool != Tool.TEXT_BOX && onWordsEdit?.invoke(item, sel.pageIndex) == true) return
         setTool(Tool.TEXT_BOX)
         startEditing(item, sel.pageIndex, isNew = false, at = null)
     }
@@ -5453,6 +5509,7 @@ class InteractionController(
         snappedSelectionPendingMenu = false
         strokeDismissedSelection = false
         panMayCommitText = false
+        panOfText = false
         stopFling()
         clearFlipPull()
         clearOverscroll()

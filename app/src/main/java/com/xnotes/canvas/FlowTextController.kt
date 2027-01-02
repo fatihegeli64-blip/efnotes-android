@@ -238,6 +238,16 @@ class FlowTextController(
 
     // --- gestures (routed by the InteractionController while the TEXT tool is armed) ---
 
+    /**
+     * Efnotes: whether a press at [content] is the page text's own: it is being written, or stands right there.
+     * Anywhere else there is nothing for the caret.
+     */
+    fun takes(content: Pt): Boolean {
+        if (active || gated()) return true
+        val (pi, local) = surface.localAt(content) ?: return false
+        return surface.frame?.standsAt(pi, local, TEXT_REACH_DP * state.devicePxPerDp / state.zoom) == true
+    }
+
     fun pressAt(content: Pt, viewport: Pt) {
         pressViewport = viewport
         pressContent = content
@@ -763,5 +773,7 @@ class FlowTextController(
 
         /** A long press this close to a table rule holds the table, even over text. */
         const val TABLE_RULE_SLOP_DP = 6.0
+        /** How far off its letters a finger still means the page's text. */
+        private const val TEXT_REACH_DP = 10.0
     }
 }

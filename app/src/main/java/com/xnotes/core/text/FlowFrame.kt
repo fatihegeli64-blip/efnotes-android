@@ -444,6 +444,18 @@ class FlowFrame(
         return FlowHit.Caret(FlowPos(line.paraIndex, line.offsetAt(local.x)))
     }
 
+    /** Efnotes: whether something of the text is drawn at [local] on [pageIndex], within [slop]: letters, a list's mark, code, a rule or a table. */
+    fun standsAt(pageIndex: Int, local: Pt, slop: Double): Boolean {
+        val page = pages.getOrNull(pageIndex) ?: return false
+        if (page.tables.any { local.x >= it.left - slop && local.x <= it.right + slop && local.y >= it.top - slop && local.y <= it.bottom + slop }) return true
+        return page.lines.any { line ->
+            line.marker?.rect?.outset(slop)?.contains(local) == true || local.y >= line.top && local.y < line.bottom && when {
+                line.rule || line.codeLine -> local.x >= line.codeLeft - slop && local.x <= line.codeRight + slop
+                else -> line.endChar > line.startChar && local.x >= line.xs.first() - slop && local.x <= line.xs.last() + slop
+            }
+        }
+    }
+
     /** The caret nearest [local] inside the cell of [frag] under it (x picks the column). */
     private fun cellCaretAt(page: PageFlow, frag: TableFrag, local: Pt): FlowPos {
         val rowFrag = frag.rows.firstOrNull { local.y < it.bottom } ?: frag.rows.last()
