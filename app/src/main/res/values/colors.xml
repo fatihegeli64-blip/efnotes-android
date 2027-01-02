@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_bg">#0A0A0A</color>
-    <!-- The launcher icons' plain tiles; the others are gradients. -->
+    <!-- The launcher icon's tile. -->
     <color name="ic_launcher_background">#FFFCFCFE</color>
-    <color name="ic_launcher_background_cream">#FFF6ECD9</color>
-    <color name="ic_launcher_background_black">#FF111114</color>
     <!-- The launch screen behind the icon: the default theme's light background; values-night has the dark one. -->
     <color name="launch_stage">#FFECEEF5</color>
 </resources>

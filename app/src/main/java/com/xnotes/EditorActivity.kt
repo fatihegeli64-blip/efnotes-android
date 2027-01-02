@@ -99,7 +99,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.xnotes.R
 import com.xnotes.canvas.StylusButtonLatch
-import com.xnotes.platform.AppIcons
 import com.xnotes.ui.DialogButton
 import com.xnotes.ui.Editor
 import com.xnotes.ui.Toolbar
@@ -123,10 +122,6 @@ import kotlinx.coroutines.launch
 
 /** How long the maths waits for the font bytes it measures with before going without. */
 private const val MATH_FONT_WAIT_MS = 1500L
-
-/** How long after the app left the screen its old icon goes off, and how long that waits at a time for work still running. */
-private const val ICON_LEFT_MS = 1000L
-private const val ICON_BUSY_MS = 20_000L
 
 /** Whether the display has a camera cutout (notch/hole-punch). False below API 29, which has no
  *  cutout API; such devices fall back to fullscreen by default. Also false for a context with no
@@ -319,11 +314,6 @@ class EditorActivity : ComponentActivity() {
         if (hasFocus && editor?.fullscreen == true) applyFullscreen(true) // re-hide transient bars after they swipe in
     }
 
-    override fun onResume() {
-        super.onResume()
-        awaitsAnother = false // here and not in onStart: a picker shown as a sheet only pauses this activity
-    }
-
     override fun onPause() {
         super.onPause()
         editor?.persist()
@@ -337,8 +327,6 @@ class EditorActivity : ComponentActivity() {
     // Playback never goes on with xnotes off screen; a split window that only lost focus is still on it.
     override fun onStart() {
         super.onStart()
-        offScreen = false
-        handler.removeCallbacks(iconLeft)
         editor?.returnedToApp()
     }
 
@@ -347,25 +335,6 @@ class EditorActivity : ComponentActivity() {
         com.xnotes.ui.AudioPlayback.pause()
         // The last moment Android lets a foreground service start, which a PDF's export runs under.
         editor?.leftApp()
-        offScreen = true
-        if (!awaitsAnother && !isChangingConfigurations) handler.postDelayed(iconLeft, ICON_LEFT_MS)
-    }
-
-    // Another app opened from here, a picker or a share, brings the user back to this task.
-    private var awaitsAnother = false
-    private var offScreen = false
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val iconLeft = object : Runnable {
-        override fun run() {
-            if (!offScreen) return
-            AppIcons.left(applicationContext) { handler.postDelayed(this, ICON_BUSY_MS) }
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
-        awaitsAnother = true
-        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
     }
 
     @Suppress("DEPRECATION") // RUNNING_* still arrive below Android 14

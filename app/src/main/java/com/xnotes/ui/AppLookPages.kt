@@ -23,9 +23,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,22 +40,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.core.graphics.createBitmap
 import com.xnotes.R
-import com.xnotes.platform.AppIcon
-import com.xnotes.platform.AppIcons
 import com.xnotes.settings.LibraryGround
 import com.xnotes.settings.UiFont
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.UiWords
-import com.xnotes.ui.theme.toComposeColor
 
 /*
- * Efnotes: what the app itself wears: the icon it has among the tablet's others, and what its words are set in.
+ * Efnotes: what the app itself wears: its icon, and what its words are set in.
  */
 
 internal val UiFont.labelRes: Int
@@ -74,12 +68,12 @@ private const val ICON_ROUND = 0.27f
 /** What of an adaptive icon's layers shows lies within a sixth of them on every side. */
 private const val ICON_HIDDEN = 0.25f
 
-/** [icon] with the corners the settings draw every icon with, whatever shape the launcher cuts its own to. */
+/** The app's icon with the settings' own corners, whatever shape the launcher cuts it to. */
 @Composable
-internal fun AppIconImage(icon: AppIcon, size: Dp, contentDescription: String?, modifier: Modifier = Modifier) {
+internal fun AppIconImage(size: Dp, contentDescription: String?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val picture = remember(icon, px) { runCatching { context.getDrawable(icon.icon)?.layers(px)?.asImageBitmap() }.getOrNull() }
+    val picture = remember(px) { runCatching { context.getDrawable(R.mipmap.ic_launcher)?.layers(px)?.asImageBitmap() }.getOrNull() }
     val shape = RoundedCornerShape(ICON_ROUND * size)
     val edge = (if (LocalPalette.current.isDark) Color.White else Color.Black).copy(alpha = 0.09f)
     Box(modifier.size(size).paintedShade(3.dp, shape).clip(shape).border(1.dp, edge, shape)) { if (picture != null) Image(picture, contentDescription, Modifier.size(size)) }
@@ -92,29 +86,6 @@ private fun Drawable.layers(px: Int) = createBitmap(px, px).also { to ->
     for (part in parts) {
         if (this is AdaptiveIconDrawable) part.setBounds(-out, -out, px + out, px + out) else part.setBounds(0, 0, px, px)
         part.draw(canvas)
-    }
-}
-
-/** The settings' page of the app's icons; a tap has the launcher show that one. */
-@Composable
-internal fun AppIconPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var shown by remember { mutableStateOf(AppIcons.current(context)) }
-    PrefPage(stringResource(R.string.pref_app_icon), onBack) {
-        Box(Modifier.padding(top = 4.dp).selectableGroup()) {
-            TileGrid(AppIcon.entries.size, 4, gap = 2.dp, rowGap = 14.dp) { i, m ->
-                val icon = AppIcon.entries[i]
-                val on = icon == shown
-                Column(
-                    m.selectable(on, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { AppIcons.apply(context, icon); shown = icon },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Box(Modifier.ringed(on, gap = 5.dp, corner = 20.dp)) { AppIconImage(icon, 56.dp, null) }
-                    PictureName(stringResource(icon.label), on, size = 13f, top = 0.dp)
-                }
-            }
-        }
     }
 }
 

@@ -832,14 +832,6 @@
     <string name="star_on_github">Star it on GitHub</string>
     <string name="version_n">Version %1$s</string>
     <string name="version_copied">Version copied</string>
-    <string name="icon_white">White</string>
-    <string name="icon_cream">Cream</string>
-    <string name="icon_rose">Rose</string>
-    <string name="icon_lavender">Lavender</string>
-    <string name="icon_sea">Sea</string>
-    <string name="icon_forest">Forest</string>
-    <string name="icon_night">Night</string>
-    <string name="icon_black">Black</string>
 
     <!-- Text formatting -->
     <string name="checkbox_item">Checkbox item</string>
@@ -1670,7 +1662,6 @@
     <string name="decor_winter">Winter</string>
     <string name="decor_remove">Remove Decorations</string>
     <string name="pref_library_ground">Library Background</string>
-    <string name="pref_app_icon">App Icon</string>
     <string name="pref_ui_font">Font</string>
     <string name="ui_font_plain">Plain</string>
     <string name="ui_font_round">Round</string>

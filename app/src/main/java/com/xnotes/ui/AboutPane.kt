@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
-import com.xnotes.platform.AppIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
 
@@ -29,11 +28,10 @@ import com.xnotes.ui.theme.toComposeColor
 internal fun AboutPage(s: PrefsState, onBack: (() -> Unit)?) {
     val palette = LocalPalette.current
     val context = LocalContext.current
-    val icon = remember { AppIcons.current(context) }
     val version = remember { appVersion(context) }
     PrefPage(stringResource(R.string.about), onBack) {
         Column(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIconImage(icon, 84.dp, "Efnotes")
+            AppIconImage(84.dp, "Efnotes")
             PanelText("Efnotes", Modifier.padding(top = 18.dp), size = 28f, weight = FontWeight.Bold)
             // Tap to copy, so a version is easy to paste into a report.
             if (version.isNotEmpty()) PanelText(

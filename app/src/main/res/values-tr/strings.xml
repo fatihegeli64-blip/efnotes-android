@@ -762,14 +762,6 @@
     <string name="star_on_github">GitHub\'da Yıldız Ver</string>
     <string name="version_n">Sürüm %1$s</string>
     <string name="version_copied">Sürüm kopyalandı</string>
-    <string name="icon_white">Beyaz</string>
-    <string name="icon_cream">Krem</string>
-    <string name="icon_rose">Gül</string>
-    <string name="icon_lavender">Lavanta</string>
-    <string name="icon_sea">Deniz</string>
-    <string name="icon_forest">Orman</string>
-    <string name="icon_night">Gece</string>
-    <string name="icon_black">Siyah</string>
     <string name="checkbox_item">Onay Kutusu</string>
     <string name="bold">Kalın</string>
     <string name="italic">İtalik</string>
@@ -1626,7 +1618,6 @@
     <string name="decor_winter">Kış</string>
     <string name="decor_remove">Süsleri Kaldır</string>
     <string name="pref_library_ground">Kütüphane Zemini</string>
-    <string name="pref_app_icon">Uygulama Simgesi</string>
     <string name="pref_ui_font">Yazı Tipi</string>
     <string name="ui_font_plain">Düz</string>
     <string name="ui_font_round">Yuvarlak</string>

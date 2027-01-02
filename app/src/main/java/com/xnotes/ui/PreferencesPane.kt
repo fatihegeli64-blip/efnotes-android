@@ -134,7 +134,7 @@ internal enum class PrefSub {
     NOTE_TOOLBAR, CANVAS_TOOLBAR, PAPER, PRIVACY, LICENCES,
 
     /** How things look: the app's icon and its words, the library's ground, the bar, its pens, the colours a pen's menu opens on, and the set of one's own. */
-    APP_ICON, UI_FONT, LIBRARY_GROUND, DESK_DECOR, BAR_SKIN, PEN_LOOK, INK_SET, OWN_INKS,
+    UI_FONT, LIBRARY_GROUND, DESK_DECOR, BAR_SKIN, PEN_LOOK, INK_SET, OWN_INKS,
 
     /** Google Drive's: what has still to move, what waits for an answer, its three lists, and what it did. */
     DRIVE_CHANGES, DRIVE_QUESTIONS, DRIVE_SYNCED, DRIVE_ONLY, DRIVE_IGNORED, DRIVE_LOG,
