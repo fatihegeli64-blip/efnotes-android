@@ -32,6 +32,7 @@ final class Kisisel extends Ortak {
         v.kur(); v.gul();
         bolum(b, "gorunum", this::gorunum);
         bolum(b, "cubuk", this::cubuk);
+        if (b.equals("simge")) bolum(b, "simge", this::simgeKalkti);
         bolum(b, "yuz", this::yuz);
         bolum(b, "zemin", this::zemin);
         bolum(b, "kapak", this::kapaklar);
@@ -188,39 +189,43 @@ final class Kisisel extends Ortak {
         v.ayar("toolbar_skin", "plain", "pen_look", "classic", "ink_set", "classic", "toolbar_position", "top");
     }
 
-    // ---- 8 · simge ve yazı tipi ----
+    // ---- 8 · yazı tipi; simge seçimi kalktı ----
 
-    /** Açık duran simgeler: seçimden sonra iki, uygulamadan çıkınca tek olmalı. */
+    /** Ana ekranda duran Efnotes girişleri: her zaman tek olmalı. */
     private TreeSet<String> simgeler() {
         TreeSet<String> l = new TreeSet<>();
         for (String x : s.sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER").split("\n")) { x = x.trim(); if (x.startsWith(Surucu.PKT + "/")) l.add(x.substring(x.lastIndexOf('.') + 1)); }
         return l;
     }
 
+    private void cekmece(String ad) {
+        s.tus(KeyEvent.KEYCODE_HOME); bekle(3000);
+        s.kaydir(w * .5f, h * .9f, w * .5f, h * .2f, 300); bekle(2500); v.cek(ad);
+    }
+
+    /** Kurulu olan, simge seçtiren eski sürümdür; yenisi /data/local/tmp/apk2.apk'de. Başka simge seçiliyken güncellenince uygulama ana ekrandan kaybolmamalı. */
+    private void simgeKalkti() {
+        if (!ayarSayfasi("Görünüm", "Uygulama Simgesi")) return;
+        sagdaBas("Gece", true); bekle(2500);
+        s.tus(KeyEvent.KEYCODE_HOME); bekle(6000);
+        TreeSet<String> l = simgeler(); de("eskide-gece-secili", l.size() == 1 && l.contains("IconNight"), "simgeler", String.join(" ", l));
+        cekmece("simge-once");
+        String sonuc = s.sh("pm install -r -g /data/local/tmp/apk2.apk").trim();
+        if (!de("ustune-kurulur", sonuc.contains("Success"), "sonuc", sonuc)) return;
+        bekle(4000);
+        l = simgeler(); de("guncellenince-tek-simge", l.size() == 1, "simgeler", String.join(" ", l));
+        cekmece("simge-sonra");
+        Surucu.Dugum d = s.bekle("Efnotes", 4000);
+        if (d != null) s.dokun(d.x(), d.y());
+        de("simgeden-acilir", d != null && kitaplikBekle(25000)); bekle(2500); v.cek("simge-acildi");
+        s.baslat(false); kitaplikBekle(25000);
+        ac("Astronomi"); bekle(2500); de("defter-acilir", defterBekle(20000)); kapat();
+        if (ayarSayfasi("Görünüm", null)) { Surucu.Dugum y = sagda("Yazı Tipi", true); v.cek("gorunum-simgesiz"); s.dok("gorunum-simgesiz"); de("ayarda-simge-yok", y != null && !s.var("Uygulama Simgesi")); }
+        if (ayarSayfasi("Hakkında", null)) v.cek("hakkinda");
+        kitapligaDon();
+    }
+
     private void yuz() {
-        if (ayarSayfasi("Görünüm", "Uygulama Simgesi")) {
-            v.cek("simgeler"); s.dok("simgeler");
-            String once = s.surec();
-            for (String x : new String[]{"Krem", "Gül", "Lavanta", "Deniz", "Orman", "Siyah", "Gece"}) {
-                sagdaBas(x, true); bekle(2500);
-                de("simge-uygulama-acik-" + x, s.var("Uygulama Simgesi"), "simgeler", String.join(" ", simgeler()));
-            }
-            v.cek("simge-gece");
-            // Uygulamadan açılan seçici geri döndüğünde uygulama yerinde olmalı.
-            kitapligaDon(); ac("Astronomi"); bekle(2500); new Araclar(s).sec("Kaydır"); s.cubukta("Fotoğraf"); s.dokunAd("Fotoğraf", 2500); bekle(5000);
-            v.cek("simge-secici"); s.tus(KeyEvent.KEYCODE_BACK); bekle(3000);
-            de("simge-seciciden-donus", s.cubukta("Kement") != null, "simgeler", String.join(" ", simgeler())); v.cek("simge-seciciden-donus"); kapat();
-            de("simge-degisince-kapanmaz", once.equals(s.surec()), "once", once, "sonra", s.surec());
-            s.tus(KeyEvent.KEYCODE_HOME); bekle(6000);
-            TreeSet<String> l = simgeler(); de("simge-cikinca-tek", l.size() == 1 && l.contains("IconNight"), "simgeler", String.join(" ", l));
-            s.kaydir(w * .5f, h * .9f, w * .5f, h * .2f, 300); bekle(2500); v.cek("simge-cekmecede");
-            s.tus(KeyEvent.KEYCODE_HOME); bekle(900);
-            s.baslat(true); de("simge-gece-acilir", kitaplikBekle(15000));
-            ayarSayfasi("Görünüm", "Uygulama Simgesi"); sagdaBas("Beyaz", true); bekle(2500);
-            s.tus(KeyEvent.KEYCODE_HOME); bekle(6000);
-            l = simgeler(); de("simge-beyaza-doner", l.size() == 1 && l.contains("MainActivity"), "simgeler", String.join(" ", l));
-            s.baslat(true); kitaplikBekle(15000);
-        }
         v.ayar("toolbar_names", true);
         for (String[] f : new String[][]{{"Yuvarlak", "round"}, {"Kitap", "book"}, {"El Yazısı", "hand"}, {"Düz", ""}}) {
             if (!ayarSayfasi("Görünüm", "Yazı Tipi")) continue;
