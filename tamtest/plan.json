@@ -1,14 +1,8 @@
 {
  "apk_calismasi": "53241967475",
  "isler": [
-  {"ad": "cubuk", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum cubuk"},
-  {"ad": "cubuk-ek", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum cubukek"},
-  {"ad": "pencere2", "is": "vitrin", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e bolum pencere2"},
-  {"ad": "tur-ayar", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum ayarlar"},
-  {"ad": "tur-kutuphane", "is": "tur", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e bolum kutuphane,pencereler,cop"},
-  {"ad": "araclar", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "ek", "is": "ek", "sure": "4500", "ekran": "1200 1920 270", "ek": "-e x y"},
-  {"ad": "gecis-yutma", "is": "gecis", "sure": "3600", "ekran": "1200 1920 270", "ek": "-e bolum yutma,kapali"},
-  {"ad": "temel", "is": "temel", "sure": "2400", "ekran": "1200 1920 270", "ek": "-e kisa var", "apk2": "53196228014", "ikili": "eski yeni eski yeni"}
+  {"ad": "araclar-1", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "araclar-2", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"},
+  {"ad": "araclar-3", "is": "araclar", "sure": "3000", "ekran": "1200 1920 270", "ek": "-e x y"}
  ]
 }
