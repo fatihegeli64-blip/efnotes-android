@@ -99,6 +99,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.xnotes.R
 import com.xnotes.canvas.StylusButtonLatch
+import com.xnotes.platform.AppIcons
 import com.xnotes.ui.DialogButton
 import com.xnotes.ui.Editor
 import com.xnotes.ui.Toolbar
@@ -288,6 +289,7 @@ class EditorActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         importUri(intent)?.let { pendingImport = it }
+        AppIcons.settle(this, intent)
     }
 
     // The PDF or markdown uri carried by an inbound VIEW ("Open with") or SEND ("Share") intent, else null.

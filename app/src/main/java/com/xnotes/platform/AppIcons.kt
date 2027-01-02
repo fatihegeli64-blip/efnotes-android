@@ -2,6 +2,7 @@ package com.xnotes.platform
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -49,16 +50,31 @@ object AppIcons {
             ?: AppIcon.WHITE
         ).also { known = it }
 
-    /** Show [icon], off the main thread: its alias goes on before the others go off, so the launcher always has one. */
+    /**
+     * Show [icon], off the main thread: its alias goes on first, so the launcher always has one. Android closes a task
+     * whose own alias goes off, so the app is called through the new one, and [settle] turns the others off once it was.
+     */
     fun apply(context: Context, icon: AppIcon) {
         val app = context.applicationContext
         known = icon
         worker.execute {
             set(app, icon.alias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
-            (AppIcon.entries.map { it.alias } + retired.keys).filter { it != icon.alias && isOn(app, it) }
-                .forEach { set(app, it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
+            val call = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setComponent(ComponentName(app, icon.alias)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { app.startActivity(call) }.isFailure) keepOnly(app, icon)
         }
     }
+
+    /** The app was called with [intent]: when that came through the picked icon's alias, the other icons go off. */
+    fun settle(context: Context, intent: Intent) {
+        val icon = known?.takeIf { it.alias == intent.component?.className } ?: return // a later pick is still on its way
+        val app = context.applicationContext
+        worker.execute { if (known == icon) keepOnly(app, icon) }
+    }
+
+    private fun keepOnly(app: Context, icon: AppIcon) =
+        (AppIcon.entries.map { it.alias } + retired.keys).filter { it != icon.alias && isOn(app, it) }
+            .forEach { set(app, it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
 
     private fun isOn(context: Context, alias: String): Boolean =
         when (runCatching { context.packageManager.getComponentEnabledSetting(ComponentName(context, alias)) }.getOrNull()) {
