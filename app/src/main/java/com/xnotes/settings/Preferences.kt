@@ -22,6 +22,8 @@ data class Preferences(
     val materialSurface: Rgba? = DEFAULT_MATERIAL_SURFACE,
     val cornerStyle: CornerStyle = CornerStyle.ROUNDED,
     val toolbarLook: ToolbarLook = ToolbarLook(),
+    /** Efnotes: the colours a pen's menu opens on. */
+    val inks: Inks = Inks(),
     /** Whether the chrome is drawn as liquid glass; off unless turned on. */
     val liquidGlass: Boolean = true,
     /** How tinted the glass is, from 0 (more clear) through [GLASS_DEFAULT] to 100 (more tinted). */
@@ -204,6 +206,9 @@ data class Preferences(
             if (toolbarLook.size != ToolbarSize.REGULAR) put("toolbar_size", toolbarLook.size.id)
             put("toolbar_floating", toolbarLook.floating)
             if (toolbarLook.names) put("toolbar_names", true)
+            if (toolbarLook.skin != BarSkin.PLAIN) put("toolbar_skin", toolbarLook.skin.id)
+            if (toolbarLook.pens != PenLook.CLASSIC) put("pen_look", toolbarLook.pens.id)
+            inks.write(this)
             put("liquid_glass", liquidGlass)
             put("desk_style", deskStyle.id)
             if (glassIntensity != GLASS_DEFAULT) put("glass_intensity", glassIntensity)
@@ -311,7 +316,10 @@ data class Preferences(
                     size = ToolbarSize.fromId(o.optString("toolbar_size")),
                     floating = o.optBoolean("toolbar_floating", true),
                     names = o.optBoolean("toolbar_names", false),
+                    skin = BarSkin.fromId(o.optString("toolbar_skin")),
+                    pens = PenLook.fromId(o.optString("pen_look")),
                 ),
+                inks = Inks.read(o),
                 liquidGlass = o.optBoolean("liquid_glass", true),
                 deskStyle = Desk.fromId(o.optString("desk_style")),
                 glassIntensity = o.optInt("glass_intensity", GLASS_DEFAULT).coerceIn(0, 100),

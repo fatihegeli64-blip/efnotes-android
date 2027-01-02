@@ -230,7 +230,7 @@ class EditorActivity : ComponentActivity() {
                 com.xnotes.platform.sync.SyncEngine.appReturned() // Drive sync, when connected, checks at launch
             }
             XnotesTheme(ed.palette, ed.cornerStyle) {
-                CompositionLocalProvider(com.xnotes.ui.LocalToolbarLook provides ed.toolbarLook, com.xnotes.ui.glass.LocalGlassLook provides ed.glassLook) {
+                CompositionLocalProvider(com.xnotes.ui.LocalToolbarLook provides ed.toolbarLook, com.xnotes.ui.LocalInks provides ed.inks, com.xnotes.ui.glass.LocalGlassLook provides ed.glassLook) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (ready) {
                             EditorScreen(

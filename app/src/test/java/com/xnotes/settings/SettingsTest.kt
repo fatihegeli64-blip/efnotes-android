@@ -767,6 +767,43 @@ class SettingsTest {
         assertTrue(Preferences().toJson().getBoolean("toolbar_floating"))
     }
 
+    @Test fun theBarsLookRoundTripsAndDefaults() {
+        for (skin in BarSkin.entries) for (pens in PenLook.entries) {
+            val p = Preferences(toolbarLook = ToolbarLook(skin = skin, pens = pens))
+            assertEquals(p, Preferences.fromJson(p.toJson()))
+        }
+        assertEquals(ToolbarLook(), Preferences.fromJson(JSONObject().put("toolbar_skin", "glitter").put("pen_look", "neon")).toolbarLook)
+        assertFalse(Preferences().toJson().has("toolbar_skin"))
+        assertFalse(Preferences().toJson().has("pen_look"))
+    }
+
+    @Test fun theInkSetRoundTripsAndDefaults() {
+        for (set in InkSet.entries.filter { it != InkSet.OWN }) {
+            val p = Preferences(inks = Inks(set))
+            assertEquals(p, Preferences.fromJson(p.toJson()))
+            assertEquals(set.name, InkSet.SIZE, set.colours.distinct().size)
+            assertTrue(set.colours.all { it.a == 255 })
+        }
+        assertFalse(Preferences().toJson().has("ink_set"))
+        assertFalse(Preferences().toJson().has("own_inks"))
+    }
+
+    @Test fun anInkSetOfOnesOwnStartsFromTheOneInUse() {
+        val red = Rgba(200, 10, 20)
+        val own = Inks(InkSet.SEA).withOwn(3, red)
+        assertEquals(InkSet.OWN, own.set)
+        assertEquals(InkSet.SEA.colours.toMutableList().also { it[3] = red }, own.colours)
+        val p = Preferences(inks = own)
+        assertEquals(p, Preferences.fromJson(p.toJson()))
+        // Another set in use leaves it as it was, and a change goes on from it.
+        val set = own.copy(set = InkSet.ROSE)
+        assertEquals(InkSet.ROSE.colours, set.colours)
+        assertEquals(red, set.withOwn(0, Rgba(1, 2, 3)).colours[3])
+        // One that does not read is not in use.
+        val broken = p.toJson().also { it.put("own_inks", org.json.JSONArray(listOf("#ff0000"))) }
+        assertEquals(Inks(), Preferences.fromJson(broken).inks)
+    }
+
     @Test fun liquidGlassIsOnByDefaultAndRoundTrips() {
         assertTrue(Preferences().liquidGlass)
         assertTrue(Preferences.fromJson(JSONObject()).liquidGlass)

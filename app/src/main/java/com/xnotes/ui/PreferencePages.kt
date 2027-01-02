@@ -112,6 +112,10 @@ internal fun SubPage(s: PrefsState, sub: PrefSub, onBack: () -> Unit) {
         PrefSub.NOTE_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = false, onBack)
         PrefSub.CANVAS_TOOLBAR -> ToolbarArrangePage(s.editor, canvas = true, onBack)
         PrefSub.PAPER -> PaperPage(s.editor, onBack)
+        PrefSub.BAR_SKIN -> BarSkinPage(s, onBack)
+        PrefSub.PEN_LOOK -> PenLookPage(s, onBack)
+        PrefSub.INK_SET -> InkSetPage(s, onBack)
+        PrefSub.OWN_INKS -> OwnInksPage(s) { s.open(PrefCategory.PEN, PrefSub.INK_SET) }
         PrefSub.PRIVACY -> PrivacyPage(onBack)
         PrefSub.LICENCES -> LicencesPage(onBack)
         else -> DriveSubPage(s, sub, onBack)
@@ -137,9 +141,12 @@ private fun resetPage(s: PrefsState, c: PrefCategory) {
                 glassIntensity = d.glassIntensity,
             ),
         )
-        PrefCategory.TOOLBAR -> s.updateHome(p.copy(toolbarLook = d.toolbarLook))
-        PrefCategory.PEN -> s.update(
+        // The pens in the bar are the pen page's.
+        PrefCategory.TOOLBAR -> s.updateHome(p.copy(toolbarLook = d.toolbarLook.copy(pens = p.toolbarLook.pens)))
+        PrefCategory.PEN -> s.updateAll(
             p.copy(
+                toolbarLook = p.toolbarLook.copy(pens = d.toolbarLook.pens),
+                inks = p.inks.copy(set = d.inks.set),
                 penButtonTool = d.penButtonTool,
                 penButton2Tool = d.penButton2Tool,
                 stylusButtonTap = d.stylusButtonTap,
@@ -338,6 +345,7 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
                 segmentItem(stringResource(R.string.pref_toolbar_style), styles, look.floating) { setLook(look.copy(floating = it)) },
                 choiceItem(stringResource(R.string.pref_toolbar_size), sizes, look.size) { setLook(look.copy(size = it)) },
                 switchItem(stringResource(R.string.pref_toolbar_names), look.names) { setLook(look.copy(names = it)) },
+                navItem(stringResource(R.string.pref_bar_skin), stringResource(look.skin.labelRes)) { s.open(PrefCategory.TOOLBAR, PrefSub.BAR_SKIN) },
             ),
         ),
         PrefGroup(
@@ -389,6 +397,14 @@ private fun penGroups(s: PrefsState): List<PrefGroup> {
     val first = stringResource(R.string.pref_side_button_1)
     val second = stringResource(R.string.pref_side_button_2)
     return buildList {
+        add(
+            PrefGroup(
+                listOf(
+                    navItem(stringResource(R.string.pref_pen_look), stringResource(p.toolbarLook.pens.labelRes)) { s.open(PrefCategory.PEN, PrefSub.PEN_LOOK) },
+                    navItem(stringResource(R.string.pref_ink_set), stringResource(p.inks.set.labelRes)) { s.open(PrefCategory.PEN, PrefSub.INK_SET) },
+                ),
+            ),
+        )
         add(PrefGroup(listOf(PrefItem("", searchable = false) { StylusPicture() }), bare = true))
         // Each side button arms a tool while held, and runs an action on a click of it.
         add(

@@ -132,6 +132,9 @@ private val PREF_PARTS = listOf(
 internal enum class PrefSub {
     NOTE_TOOLBAR, CANVAS_TOOLBAR, PAPER, PRIVACY, LICENCES,
 
+    /** How things look: the bar, its pens, the colours a pen's menu opens on, and the set of one's own. */
+    BAR_SKIN, PEN_LOOK, INK_SET, OWN_INKS,
+
     /** Google Drive's: what has still to move, what waits for an answer, its three lists, and what it did. */
     DRIVE_CHANGES, DRIVE_QUESTIONS, DRIVE_SYNCED, DRIVE_ONLY, DRIVE_IGNORED, DRIVE_LOG,
 }
@@ -242,7 +245,7 @@ internal fun PreferencesPane(
     LaunchedEffect(editor.prefsVersion) { s.prefs = editor.preferences }
     // The desks' pictures are read while the list is looked at, so the page of them opens whole.
     val context = LocalContext.current
-    LaunchedEffect(Unit) { readDeskPictures(context, editor.preferences.deskStyle) }
+    LaunchedEffect(Unit) { readDeskPictures(context, editor.preferences.deskStyle, editor.preferences.toolbarLook) }
     // The list is found again where it was left.
     val listAt = rememberScrollState()
 

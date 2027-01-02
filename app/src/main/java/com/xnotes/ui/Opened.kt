@@ -21,6 +21,6 @@ internal fun openedDensity(): Density {
     return remember(set.densityDpi, set.fontScale) { Density(set.densityDpi / 160f * OPENED_SCALE, set.fontScale) }
 }
 
-/** Lays [content] out at [OPENED_SCALE]. */
+/** Lays [content] out at [OPENED_SCALE], in the theme's own ink whatever the bar it opened from is made of. */
 @Composable
-internal fun Opened(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDensity provides openedDensity(), content = content)
+internal fun Opened(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDensity provides openedDensity(), LocalBarInk provides null, content = content)

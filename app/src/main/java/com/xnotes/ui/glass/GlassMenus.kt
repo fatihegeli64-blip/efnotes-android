@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.ui.Eyedropper
 import com.xnotes.ui.arrives
+import com.xnotes.ui.LocalBarInk
 import com.xnotes.ui.openedDensity
 import com.xnotes.ui.theme.Coming
 import com.xnotes.ui.theme.LocalPalette
@@ -292,7 +293,7 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
     }.glass(shape, sheet = true).clip(shape)
     else Modifier.arrives(entry.coming, shape, 16.dp, small, beneath = Modifier.drawBehind { entry.arrow?.let { menuArrow(it, entry.container) } }) { entry.root }.background(entry.container)
     CompositionLocalProvider(locals) {
-        CompositionLocalProvider(LocalOnGlass provides glassy, LocalDensity provides inner) {
+        CompositionLocalProvider(LocalOnGlass provides glassy, LocalBarInk provides null, LocalDensity provides inner) {
             Box(
                 Modifier
                     .placeBy(

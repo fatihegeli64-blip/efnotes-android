@@ -8,6 +8,9 @@ data class ToolbarLook(
     val floating: Boolean = true,
     /** Whether each button has its name written under its icon; held down, a button says its name either way. */
     val names: Boolean = false,
+    /** What the bar is made of, and what its pens look like. */
+    val skin: BarSkin = BarSkin.PLAIN,
+    val pens: PenLook = PenLook.CLASSIC,
 )
 
 /** Which edge of its pane the toolbar runs along. */

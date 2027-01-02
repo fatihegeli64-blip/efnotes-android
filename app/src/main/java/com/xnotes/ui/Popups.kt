@@ -574,7 +574,7 @@ internal fun DropdownMenu(
         shadowElevation = 16.dp,
     ) {
         // A menu or tip opened from inside this one hangs off its own row, not beside the rail.
-        CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false, LocalDensity provides openedDensity()) { content() }
+        CompositionLocalProvider(LocalMenuOffset provides DpOffset.Zero, LocalTipSide provides TipSide.BELOW, LocalOnDesk provides false, LocalBarInk provides null, LocalDensity provides openedDensity()) { content() }
     }
 }
 

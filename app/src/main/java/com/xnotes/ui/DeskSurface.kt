@@ -66,13 +66,14 @@ import com.xnotes.core.tools.Tool
 import com.xnotes.platform.DeskPictures
 import com.xnotes.platform.picture
 import com.xnotes.platform.smallPicture
+import com.xnotes.settings.BarSkin
 import com.xnotes.settings.Desk
+import com.xnotes.settings.PenLook
 import com.xnotes.settings.Preferences
+import com.xnotes.settings.ToolbarLook
 import com.xnotes.ui.icons.XnotesIcons
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.Palette
-import com.xnotes.ui.theme.accentWash
-import com.xnotes.ui.theme.barChosen
 import com.xnotes.ui.theme.bookCover
 import com.xnotes.ui.theme.deskLayers
 import com.xnotes.ui.theme.deskLight
@@ -90,8 +91,9 @@ import kotlinx.coroutines.flow.map
  */
 
 /** Has the pictures of the appearance page read ahead of it: the tiles', the pens', and the desk [desk] whole. */
-internal fun readDeskPictures(context: Context, desk: Desk) {
-    val small = Desk.entries.mapNotNull { it.smallPicture } + LOOK_PENS.mapNotNull { PEN_IMAGES[it]?.res }
+internal fun readDeskPictures(context: Context, desk: Desk, look: ToolbarLook) {
+    readBarPicture(context, look)
+    val small = Desk.entries.mapNotNull { it.smallPicture } + penPictures(look.pens)
     for (id in small + R.drawable.desk_book_small + R.drawable.desk_book + listOfNotNull(desk.picture)) DeskPictures.fetch(context, id) {}
 }
 
@@ -161,7 +163,7 @@ internal fun LookPreview(p: Preferences) {
     Box(Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.large).clearAndSetSemantics {}) {
         DeskSurface(p.deskStyle, Modifier.matchParentSize())
         Box(Modifier.matchParentSize().drawBehind { drawOpenBook(palette, pages, 176.dp.toPx(), 68.dp.toPx(), rings = 14) })
-        Later(1, 60.dp) { LookBar(p, Modifier.align(Alignment.TopCenter).padding(top = 10.dp)) }
+        Later(1, 60.dp) { LookBar(p, modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).padding(horizontal = 16.dp)) }
     }
 }
 
@@ -183,26 +185,29 @@ internal fun Later(frames: Int, height: Dp, content: @Composable BoxScope.() -> 
 
 /** The pens as they stand in the bar, left to right. */
 private val LOOK_PENS = listOf(Tool.PEN, Tool.PENCIL, Tool.DASHED, Tool.CALLIGRAPHY, Tool.SPEED, Tool.TAPER, Tool.HIGHLIGHTER, Tool.ERASER)
-private val LOOK_PEN_PICTURES = LOOK_PENS.mapNotNull { PEN_IMAGES[it]?.res }
+private fun penPictures(look: PenLook) = LOOK_PENS.mapNotNull { penImage(it, look)?.res }
 
 /** How long the pens in [LookBar] are, most of it above the bar's edge, and how far they stand apart. */
 private val PEN_LONG = 66.dp
 private val PEN_GAP = 4.dp
 
-/** The writing screen's bar in small, cut where it runs out of room as the real one is. */
+/** The writing screen's bar in small, as [look] has it, cut where it runs out of room as the real one is. */
 @Composable
-private fun LookBar(p: Preferences, modifier: Modifier) {
+internal fun LookBar(p: Preferences, look: ToolbarLook = p.toolbarLook, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
+    val plain = look.skin == BarSkin.PLAIN
+    val ink = remember(palette, look.skin) { palette.barInk(look.skin) }
     val shape = RoundedCornerShape((13.dp * p.cornerStyle.scale).coerceAtMost(20.dp))
     val fill = palette.menuBg.toComposeColor()
-    val pens = picturesOf(LOOK_PEN_PICTURES)
+    val pens = picturesOf(remember(look.pens) { penPictures(look.pens) })
     val widths = remember { LOOK_PENS.mapNotNull { PEN_IMAGES[it] }.map { PEN_LONG * (it.w.toFloat() / it.h) } }
-    val names = p.toolbarLook.names
+    val names = look.names
     @Composable
-    fun button(icon: ImageVector, name: Int, on: Boolean = false) = LookButton(icon, if (names) stringResource(name) else null, on)
+    fun button(icon: ImageVector, name: Int, on: Boolean = false) = LookButton(icon, if (names) stringResource(name) else null, ink, on)
     @Composable
-    fun line() = Box(Modifier.padding(horizontal = 3.dp).size(1.dp, 17.dp).background(palette.border.toComposeColor()))
-    Box(modifier.padding(horizontal = 16.dp).widthIn(max = 460.dp).height(40.dp).paintedShade(5.dp, shape).clip(shape).background(if (p.liquidGlass) fill.copy(alpha = 0.9f) else fill)) {
+    fun line() = Box(Modifier.padding(horizontal = 3.dp).size(1.dp, 17.dp).background(ink.rule))
+    val ground = if (plain) Modifier.background(if (p.liquidGlass) fill.copy(alpha = 0.9f) else fill) else Modifier.barGround(look.skin, shape, vertical = false)
+    Box(modifier.widthIn(max = 460.dp).height(40.dp).paintedShade(5.dp, shape).clip(shape).then(ground)) {
         Row(
             Modifier.wrapContentWidth(Alignment.Start, unbounded = true).fillMaxHeight().padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -237,15 +242,42 @@ private fun LookBar(p: Preferences, modifier: Modifier) {
     }
 }
 
+/** How high a [PenStrip] is, how long its pens are, and how far their tips stay off its edge: the first pen is the one in hand. */
+private val STRIP_HIGH = 54.dp
+private val STRIP_PEN = 92.dp
+private val STRIP_BACK = 12.dp
+private val STRIP_BACK_HELD = 5.dp
+
+/** The pens as [look] has them, hanging side by side in a bar. */
+@Composable
+internal fun PenStrip(look: PenLook, modifier: Modifier = Modifier) {
+    val pens = picturesOf(remember(look) { penPictures(look) })
+    val shape = RoundedCornerShape(18.dp)
+    val palette = LocalPalette.current
+    Box(
+        modifier.fillMaxWidth().height(STRIP_HIGH).paintedShade(4.dp, shape).clip(shape).background(palette.menuBg.toComposeColor()).drawBehind {
+            val long = STRIP_PEN.toPx()
+            val across = size.width - 24.dp.toPx()
+            for ((i, pen) in pens.withIndex()) if (pen != null) {
+                val wide = long * pen.width / pen.height
+                val middle = 12.dp.toPx() + across * (i + 0.5f) / pens.size
+                val low = size.height - (if (i == 0) STRIP_BACK_HELD else STRIP_BACK).toPx()
+                rotate(180f, Offset(middle, low - long / 2f)) {
+                    drawImage(pen, dstOffset = IntOffset((middle - wide / 2f).roundToInt(), (low - long).roundToInt()), dstSize = IntSize(wide.roundToInt(), long.roundToInt()))
+                }
+            }
+        },
+    )
+}
+
 /** A button of [LookBar], its [name] under its icon where the bar writes them; the tool in hand is [on]. */
 @Composable
-private fun LookButton(icon: ImageVector, name: String?, on: Boolean = false) {
-    val palette = LocalPalette.current
-    val ink = (if (on) palette.barChosen else palette.text).toComposeColor()
+private fun LookButton(icon: ImageVector, name: String?, bar: BarInk, on: Boolean = false) {
+    val ink = if (on) bar.chosen else bar.text
     // Part of a picture, so its letters do not grow with the system's.
     val letters = with(LocalDensity.current) { 6.5.dp.toSp() }
     Column(
-        Modifier.then(if (on) Modifier.background(palette.accentWash.toComposeColor(), RoundedCornerShape(6.dp)) else Modifier)
+        Modifier.then(if (on) Modifier.background(bar.tile, RoundedCornerShape(6.dp)) else Modifier)
             .padding(horizontal = if (name != null) 5.dp else 7.dp, vertical = if (name != null) 4.dp else 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),

@@ -174,7 +174,7 @@ internal fun PlateDialog(
         SmallWindowMotion()
         val shape = MaterialTheme.shapes.extraLarge
         OnOwnSheet {
-            CompositionLocalProvider(LocalOnGreySheet provides true, LocalRoomy provides true, LocalDensity provides openedDensity()) {
+            CompositionLocalProvider(LocalOnGreySheet provides true, LocalRoomy provides true, LocalBarInk provides null, LocalDensity provides openedDensity()) {
                 Column(Modifier.padding(24.dp).width(width).floats(shape).clip(shape).background(panelColors().sheet)) {
                     WindowBar(title, start = { WindowClose(onDismiss) }) { Capsule(ahead, kind = CapsuleKind.AHEAD, enabled = aheadEnabled, pad = 16.dp, onClick = onAhead) }
                     Column(

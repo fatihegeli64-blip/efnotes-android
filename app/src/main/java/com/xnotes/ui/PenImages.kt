@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.xnotes.R
 import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.Tool
+import com.xnotes.settings.InkSet
+import com.xnotes.settings.PenLook
 import com.xnotes.ui.theme.toComposeColor
 
 /**
@@ -45,6 +48,70 @@ internal val PEN_IMAGES: Map<Tool, PenImage> = mapOf(
     Tool.ERASER to PenImage(R.drawable.pen_eraser, 66, 240),
 )
 
+/** The same pens in their other colours; each picture stands just as its own in [PEN_IMAGES] does. */
+private val PEN_LOOKS: Map<PenLook, Map<Tool, Int>> = mapOf(
+    PenLook.PASTEL to mapOf(
+        Tool.PEN to R.drawable.pen_pastel_ballpoint,
+        Tool.CALLIGRAPHY to R.drawable.pen_pastel_fountain,
+        Tool.PENCIL to R.drawable.pen_pastel_pencil,
+        Tool.DASHED to R.drawable.pen_pastel_dashed,
+        Tool.SPEED to R.drawable.pen_pastel_fine,
+        Tool.TAPER to R.drawable.pen_pastel_marker,
+        Tool.HIGHLIGHTER to R.drawable.pen_pastel_highlighter,
+        Tool.ERASER to R.drawable.pen_pastel_eraser,
+    ),
+    PenLook.ROSE to mapOf(
+        Tool.PEN to R.drawable.pen_rose_ballpoint,
+        Tool.CALLIGRAPHY to R.drawable.pen_rose_fountain,
+        Tool.PENCIL to R.drawable.pen_rose_pencil,
+        Tool.DASHED to R.drawable.pen_rose_dashed,
+        Tool.SPEED to R.drawable.pen_rose_fine,
+        Tool.TAPER to R.drawable.pen_rose_marker,
+        Tool.HIGHLIGHTER to R.drawable.pen_rose_highlighter,
+        Tool.ERASER to R.drawable.pen_rose_eraser,
+    ),
+    PenLook.SEA to mapOf(
+        Tool.PEN to R.drawable.pen_sea_ballpoint,
+        Tool.CALLIGRAPHY to R.drawable.pen_sea_fountain,
+        Tool.PENCIL to R.drawable.pen_sea_pencil,
+        Tool.DASHED to R.drawable.pen_sea_dashed,
+        Tool.SPEED to R.drawable.pen_sea_fine,
+        Tool.TAPER to R.drawable.pen_sea_marker,
+        Tool.HIGHLIGHTER to R.drawable.pen_sea_highlighter,
+        Tool.ERASER to R.drawable.pen_sea_eraser,
+    ),
+    PenLook.WOOD to mapOf(
+        Tool.PEN to R.drawable.pen_wood_ballpoint,
+        Tool.CALLIGRAPHY to R.drawable.pen_wood_fountain,
+        Tool.PENCIL to R.drawable.pen_wood_pencil,
+        Tool.DASHED to R.drawable.pen_wood_dashed,
+        Tool.SPEED to R.drawable.pen_wood_fine,
+        Tool.TAPER to R.drawable.pen_wood_marker,
+        Tool.HIGHLIGHTER to R.drawable.pen_wood_highlighter,
+        Tool.ERASER to R.drawable.pen_wood_eraser,
+    ),
+    PenLook.BLACK to mapOf(
+        Tool.PEN to R.drawable.pen_black_ballpoint,
+        Tool.CALLIGRAPHY to R.drawable.pen_black_fountain,
+        Tool.PENCIL to R.drawable.pen_black_pencil,
+        Tool.DASHED to R.drawable.pen_black_dashed,
+        Tool.SPEED to R.drawable.pen_black_fine,
+        Tool.TAPER to R.drawable.pen_black_marker,
+        Tool.HIGHLIGHTER to R.drawable.pen_black_highlighter,
+        Tool.ERASER to R.drawable.pen_black_eraser,
+    ),
+)
+
+/** What [tool] looks like in a bar whose pens have [look]; null for a tool that is an icon. */
+internal fun penImage(tool: Tool, look: PenLook): PenImage? {
+    val image = PEN_IMAGES[tool] ?: return null
+    return PEN_LOOKS[look]?.get(tool)?.let { image.copy(res = it) } ?: image
+}
+
+/** The same in the bar as it is set up. */
+@Composable
+internal fun penImage(tool: Tool): PenImage? = penImage(tool, LocalToolbarLook.current.pens)
+
 /** Efnotes' names for the pens, shown as the pen menu's title. */
 internal val PEN_NAMES: Map<Tool, Int> = mapOf(
     Tool.PEN to R.string.pen_name_ballpoint,
@@ -55,11 +122,11 @@ internal val PEN_NAMES: Map<Tool, Int> = mapOf(
     Tool.TAPER to R.string.pen_name_marker,
 )
 
-/** Efnotes' pen colours, in its palette's order: the grid a pen's menu opens on. */
-internal val EFNOTES_INKS: List<Rgba> = listOf(
-    0x2B2B2E, 0x2742C4, 0xD9452F, 0x7A4A33, 0x7B3FE4, 0x3B8FD9,
-    0x2E9E5B, 0xF2C522, 0xF28A2E, 0xE8436A, 0x6B7A8C,
-).map { Rgba((it shr 16) and 255, (it shr 8) and 255, it and 255, 255) }
+/** Efnotes' own pen colours, in its palette's order. */
+internal val EFNOTES_INKS: List<Rgba> = InkSet.CLASSIC.colours
+
+/** The colours a pen's menu opens on, as Preferences have them; provided once above both panes. */
+internal val LocalInks = compositionLocalOf { EFNOTES_INKS }
 
 /**
  * Efnotes: a pen's colours as round swatches, [across] to a row, the last one a rainbow that opens the
@@ -70,7 +137,7 @@ internal val EFNOTES_INKS: List<Rgba> = listOf(
 internal fun EfnotesInkGrid(
     selected: Rgba?,
     recents: List<Rgba>,
-    inks: List<Rgba> = EFNOTES_INKS,
+    inks: List<Rgba> = LocalInks.current,
     onKeep: (Rgba) -> Unit = {},
     across: Int = 6,
     onPick: (Rgba) -> Unit,

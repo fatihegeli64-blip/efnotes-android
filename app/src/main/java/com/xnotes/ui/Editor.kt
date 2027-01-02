@@ -829,6 +829,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         private set
     /** How the toolbar is drawn, [Preferences.toolbarLook]. */
     var toolbarLook by mutableStateOf(ToolbarLook())
+
+    /** The colours a pen's menu opens on, [Preferences.inks]. */
+    var inks by mutableStateOf(EFNOTES_INKS)
         private set
     /** Whether and how tinted the chrome is glass, [Preferences.liquidGlass] and [Preferences.glassIntensity]. */
     var glassLook by mutableStateOf(com.xnotes.ui.glass.GlassLook())
@@ -3335,7 +3338,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         if (words.isEmpty() || readOnly || !noteOpen || canvasOpen) return
         textDraft = d.copy(text = "")
         if (settings.textAdd != d.look) {
-            settings = settings.copy(textAdd = d.look).let { if (d.color in TEXT_INKS) it else it.rememberColor(d.color) }
+            settings = settings.copy(textAdd = d.look).let { if (d.color in textInks(it.prefs.inks.colours)) it else it.rememberColor(d.color) }
             saveSettingsSoon()
         }
         selectTool(controller.previousTool?.takeIf { it != Tool.TEXT && it != Tool.TEXT_BOX } ?: Tool.PAN)
@@ -3524,6 +3527,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         useSwatchesFor(dark = resolvedAppearance(p) != "light")
         cornerStyle = p.cornerStyle
         toolbarLook = p.toolbarLook
+        inks = p.inks.colours
         glassLook = com.xnotes.ui.glass.GlassLook.of(p)
         state.palette = palette
         view.cornerScale = p.cornerStyle.scale
@@ -3700,6 +3704,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         com.xnotes.platform.sync.SyncEngine.configure(p.syncDownloads == "auto", p.syncInterval, p.syncWifiOnly)
         cornerStyle = p.cornerStyle
         toolbarLook = p.toolbarLook
+        inks = p.inks.colours
         glassLook = com.xnotes.ui.glass.GlassLook.of(p)
         prefsVersion++
     }
@@ -4668,6 +4673,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         openingNote = name?.let { OpeningNote(uri, it) }
         // The desk is read along with the note, so the book is not seen first on a bare one.
         preferences.deskStyle.picture?.let { com.xnotes.platform.DeskPictures.fetch(appContext, it) {} }
+        readBarPicture(appContext, toolbarLook)
         val t0 = System.nanoTime()
         var readMs = -1L
         var opened = false

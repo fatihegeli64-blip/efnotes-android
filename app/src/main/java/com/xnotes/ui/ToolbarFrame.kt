@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xnotes.settings.BarSkin
 import com.xnotes.settings.ToolbarLook
 import com.xnotes.settings.ToolbarPosition
 import com.xnotes.settings.ToolbarSize
@@ -270,23 +271,25 @@ internal fun ColumnScope.ToolbarAround(
 /** Efnotes: the pill a folded bar leaves behind, holding the [tool] in hand; a tap unfolds the bar. */
 @Composable
 internal fun CollapsedBarPill(tool: Tool, onExpand: () -> Unit) {
+    val look = LocalToolbarLook.current
     val palette = LocalPalette.current
-    val edge = LocalToolbarLook.current.position
+    val ink = remember(palette, look.skin) { palette.barInk(look.skin) }
+    val edge = look.position
     val held: @Composable () -> Unit = {
-        val pen = PEN_IMAGES[tool]
+        val pen = penImage(tool)
         if (pen != null) {
             PenPicture(pen, PILL_PEN, PILL_ACROSS, PILL_PEN_BACK, edge, null, if (edge.vertical) Modifier.size(PILL_ACROSS, PILL_PEN_ROOM) else Modifier.size(PILL_PEN_ROOM, PILL_ACROSS))
         } else {
-            ToolbarItem.fromId(tool.id)?.glyph?.let { BarGlyph(it, null, true, palette.barChosen.toComposeColor(), palette.panel.toComposeColor(), 20.dp) }
+            ToolbarItem.fromId(tool.id)?.glyph?.let { BarGlyph(it, null, true, ink.chosen, ink.ground, 20.dp) }
         }
     }
     val unfold: @Composable () -> Unit = {
         androidx.compose.material3.Icon(
             com.xnotes.ui.icons.BarGlyphs.rest(chevronTo(edge.opposite)), androidx.compose.ui.res.stringResource(com.xnotes.R.string.show_toolbar),
-            tint = palette.text.toComposeColor(), modifier = Modifier.size(20.dp),
+            tint = ink.text, modifier = Modifier.size(20.dp),
         )
     }
-    val pill = Modifier.barPill().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onExpand)
+    val pill = Modifier.barPill(look.skin, edge.vertical).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onExpand)
     if (edge.vertical) {
         Column(pill.width(PILL_ACROSS).padding(vertical = 14.dp), Arrangement.spacedBy(9.dp), Alignment.CenterHorizontally) { held(); unfold() }
     } else {
@@ -468,16 +471,16 @@ internal fun barShape(): RoundedCornerShape {
     return remember(window) { RoundedCornerShape(window * 0.93f) }
 }
 
-/** The lifted pill a floating toolbar is drawn as, and the smaller bars that float with it. */
+/** The lifted pill a floating toolbar is drawn as, made of [skin], and the smaller bars that float with it, which are always plain. */
 @Composable
-internal fun Modifier.barPill(): Modifier {
+internal fun Modifier.barPill(skin: BarSkin = BarSkin.PLAIN, vertical: Boolean = false): Modifier {
     val palette = LocalPalette.current
     val shape = barShape()
-    if (com.xnotes.ui.glass.glassHere()) return glass(shape).clip(shape)
+    if (skin == BarSkin.PLAIN && com.xnotes.ui.glass.glassHere()) return glass(shape).clip(shape)
     val line = if (palette.isDark) palette.border.toComposeColor() else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.08f)
     val shade = androidx.compose.ui.graphics.Color.Black.copy(alpha = if (palette.isDark) 1f else 0.7f)
     return shadow(BAR_LIFT, shape, clip = false, ambientColor = shade, spotColor = shade)
-        .background(palette.panel.toComposeColor(), shape)
+        .then(if (skin == BarSkin.PLAIN) Modifier.background(palette.panel.toComposeColor(), shape) else Modifier.barGround(skin, shape, vertical))
         // Under what the bar holds, so it does not cross the pens that come in over its edge.
         .drawWithCache {
             val edge = shape.createOutline(size, layoutDirection, this)
@@ -596,11 +599,16 @@ internal fun ToolbarFrame(
     val palette = LocalPalette.current
     // Docked, the strip fills its edge; floating, a pill only as long as its tools, up to that edge.
     val inner = look.position.opposite
-    val glassy = com.xnotes.ui.glass.glassHere()
+    val skin = look.skin
+    val plain = skin == BarSkin.PLAIN
+    // A bar made of something is that and not glass.
+    val glassy = plain && com.xnotes.ui.glass.glassHere()
+    val ink = remember(palette, skin) { palette.barInk(skin) }
     val surface = when {
-        look.floating -> Modifier.barPill()
+        look.floating -> Modifier.barPill(skin, bar.vertical)
         glassy -> Modifier.glass(RectangleShape, sides = GlassSides.only(inner), lifted = false)
-        else -> Modifier.background(palette.panel.toComposeColor()).dockedEdge(inner)
+        plain -> Modifier.background(palette.panel.toComposeColor()).dockedEdge(inner)
+        else -> Modifier.barGround(skin, RectangleShape, bar.vertical).dockedEdge(inner)
     }
     val stretch = when {
         look.floating -> Modifier
@@ -625,8 +633,8 @@ internal fun ToolbarFrame(
     if (move != null) SideEffect { move.hug = (tools + pinned).toFloat() }
     val run = rememberScrollState()
     // Glass has no colour of its own to melt into.
-    val melts = if (glassy) Modifier else Modifier.meltsAtEnds(run, bar.vertical, palette.panel.toComposeColor())
-    CompositionLocalProvider(LocalBar provides bar, LocalMenuOffset provides menuOffset, com.xnotes.ui.glass.LocalMenuPointer provides look.position, LocalTipSide provides tipSide) {
+    val melts = if (glassy) Modifier else Modifier.meltsAtEnds(run, bar.vertical, ink.ground)
+    CompositionLocalProvider(LocalBar provides bar, LocalBarInk provides if (plain) null else ink, LocalMenuOffset provides menuOffset, com.xnotes.ui.glass.LocalMenuPointer provides look.position, LocalTipSide provides tipSide) {
         if (bar.vertical) {
             Column(
                 stretch.width(bar.thickness).then(carry).then(surface),

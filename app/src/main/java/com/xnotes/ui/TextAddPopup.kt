@@ -46,7 +46,7 @@ import com.xnotes.ui.theme.toComposeColor
  * What the Metin menu holds: the words, and the look they go on the page with. They come as large as they are
  * written in the menu, [SIZE] on the screen, and are sized on the page, by two fingers or a corner.
  */
-internal data class TextDraft(val text: String = "", val face: FontFace = FontFace.SANS, val color: Rgba = TEXT_INKS.first()) {
+internal data class TextDraft(val text: String = "", val face: FontFace = FontFace.SANS, val color: Rgba = EFNOTES_INKS.first()) {
     /** The look alone, as the settings keep it. */
     val look: BoxDefaults get() = BoxDefaults(face, SIZE.toDouble(), color)
 
@@ -54,7 +54,7 @@ internal data class TextDraft(val text: String = "", val face: FontFace = FontFa
         const val SIZE = 28
 
         /** An empty draft in [look], the one last written with; as it first comes when null. */
-        fun of(look: BoxDefaults?): TextDraft = if (look == null) TextDraft() else TextDraft(face = look.face, color = look.color ?: TEXT_INKS.first())
+        fun of(look: BoxDefaults?): TextDraft = if (look == null) TextDraft() else TextDraft(face = look.face, color = look.color ?: EFNOTES_INKS.first())
     }
 }
 
@@ -68,7 +68,7 @@ internal val TEXT_STYLES: List<Pair<FontFace, Int>> = listOf(
 )
 
 /** The pens' inks, with white in place of the grey: words go on covers and photos too. */
-internal val TEXT_INKS: List<Rgba> = EFNOTES_INKS.dropLast(1) + Rgba(255, 255, 255)
+internal fun textInks(inks: List<Rgba>): List<Rgba> = inks.dropLast(1) + Rgba(255, 255, 255)
 
 private const val STYLES_ACROSS = 5
 
@@ -110,7 +110,7 @@ internal fun TextAddMenu(draft: TextDraft, recents: List<Rgba>, onDraft: (TextDr
             }
         }
         PanelCaption(stringResource(R.string.colour))
-        PanelCard(padding = NO_ROOM) { EfnotesInkGrid(draft.color, recents, TEXT_INKS) { onDraft(draft.copy(color = it)) } }
+        PanelCard(padding = NO_ROOM) { EfnotesInkGrid(draft.color, recents, textInks(LocalInks.current)) { onDraft(draft.copy(color = it)) } }
         PanelCard(padding = NO_ROOM) { DoorLine(stringResource(R.string.text_settings), onClick = onSettings) }
     }
 }

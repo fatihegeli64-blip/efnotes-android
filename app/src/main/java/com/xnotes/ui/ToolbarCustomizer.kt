@@ -346,7 +346,7 @@ private fun ToolFace(item: ToolbarItem, modifier: Modifier = Modifier, mark: @Co
     ) {
         Box(Modifier.size(TOOL_MARK)) { mark() }
         Box(Modifier.size(TOOL_ICON, 32.dp), contentAlignment = Alignment.Center) {
-            val pen = CANVAS_TOOL_OF[item]?.let { PEN_IMAGES[it] }
+            val pen = CANVAS_TOOL_OF[item]?.let { penImage(it) }
             val icon = item.glyph
             if (pen != null) PenTip(pen) else if (icon != null) Icon(icon, null, tint = LocalPalette.current.text.toComposeColor(), modifier = Modifier.size(21.dp))
         }

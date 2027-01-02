@@ -348,9 +348,9 @@ internal fun ToolbarIcon(
     spoken: String? = null,
     onClick: () -> Unit,
 ) {
-    val palette = LocalPalette.current
+    val ink = barInk()
     val bar = LocalBar.current
-    val pen = tool?.let { PEN_IMAGES[it] }
+    val pen = tool?.let { penImage(it) }
     if (pen != null) {
         PenPictureButton(pen, contentDescription, active, hint, shortcut, onClick)
         return
@@ -362,12 +362,13 @@ internal fun ToolbarIcon(
         return
     }
     val tint = when {
-        !enabled -> palette.disabled.toComposeColor()
-        active -> palette.barChosen.toComposeColor()
-        else -> palette.text.toComposeColor()
+        !enabled -> ink.off
+        active -> ink.chosen
+        else -> ink.text
     }
-    val circle = palette.barTile.toComposeColor()
-    val bead = glassHere()
+    val circle = ink.tile
+    val bead = glassHere() && LocalBarInk.current == null
+    val dark = LocalPalette.current.isDark
     // No ripple: the circle is the feedback, and a white flash over it reads as a glitch.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -382,7 +383,7 @@ internal fun ToolbarIcon(
                     .size(bar.circle)
                     .drawBehind {
                         if (!active) return@drawBehind
-                        if (bead) drawGlassBead(Offset.Zero, size, circle, palette.isDark) else drawCircle(circle)
+                        if (bead) drawGlassBead(Offset.Zero, size, circle, dark) else drawCircle(circle)
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -475,14 +476,14 @@ private const val RAIL_FONT_SCALE = 1.1f
  */
 @Composable
 private fun LabeledToolButton(icon: ImageVector, contentDescription: String, label: String, active: Boolean, enabled: Boolean, hint: String?, shortcut: String?, spoken: String?, onClick: () -> Unit) {
-    val palette = LocalPalette.current
+    val ink = barInk()
     val bar = LocalBar.current
     val tint = when {
-        !enabled -> palette.disabled.toComposeColor()
-        active -> palette.barChosen.toComposeColor()
-        else -> palette.text.toComposeColor()
+        !enabled -> ink.off
+        active -> ink.chosen
+        else -> ink.text
     }
-    val tile = palette.barTile.toComposeColor()
+    val tile = ink.tile
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press = if (pressed) 0.9f else 1f
@@ -530,14 +531,14 @@ private val PLAIN_GROWS = 3.dp
 /** Efnotes: the same button without its name: the icon alone, in the middle of a bar just as deep, on the same pale tile while it is armed or open. */
 @Composable
 private fun PlainToolButton(icon: ImageVector, contentDescription: String, active: Boolean, enabled: Boolean, hint: String?, shortcut: String?, spoken: String?, onClick: () -> Unit) {
-    val palette = LocalPalette.current
+    val ink = barInk()
     val bar = LocalBar.current
     val tint = when {
-        !enabled -> palette.disabled.toComposeColor()
-        active -> palette.barChosen.toComposeColor()
-        else -> palette.text.toComposeColor()
+        !enabled -> ink.off
+        active -> ink.chosen
+        else -> ink.text
     }
-    val tile = palette.barTile.toComposeColor()
+    val tile = ink.tile
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press = if (pressed) 0.9f else 1f
@@ -615,7 +616,7 @@ internal fun Swatch(
 internal fun Label(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        color = LocalPalette.current.textDim.toComposeColor(),
+        color = LocalBarInk.current?.text?.copy(alpha = 0.7f) ?: LocalPalette.current.textDim.toComposeColor(),
         fontSize = LocalBar.current.label,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -635,7 +636,7 @@ internal fun Rule() {
     Box(
         Modifier
             .then(if (bar.vertical) Modifier.height(1.dp).width(bar.rule) else Modifier.width(1.dp).height(bar.rule))
-            .background(LocalPalette.current.border.toComposeColor()),
+            .background(barInk().rule),
     )
 }
 
