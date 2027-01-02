@@ -232,11 +232,8 @@ final class Yazi extends Ortak {
             new Araclar(s).sec("Kalem");
             if (!pencereAc()) { de("pencere-acilir-" + i, false); return; }
             s.yaziGir(alan(), i == 0 ? "x" : "deneme"); bekle(900);
-            String o = alanda();
-            s.sh("input text Abcdef"); bekle(1500);
-            String a = alanda();
-            s.yaz(Surucu.j("tur", "tus", "yer", "metin", "yol", "kablolu", "once", o, "sonra", a, "tam", a.equals(o + "Abcdef")));
-            de("kablolu-klavyede-her-harf-" + i, a.equals(o + "Abcdef"), "once", o, "sonra", a);
+            kablolu("metin-" + i);
+            String o, a;
             Surucu.Dugum d = alan(); if (d != null) { s.dokun(d.r.right - 30, d.r.bottom - 20); bekle(1200); }
             o = alanda();
             long ara = new long[]{160, 90, 40}[i];
@@ -254,7 +251,7 @@ final class Yazi extends Ortak {
                 bekle(1800);
                 if (!pencere()) { s.not("duzelt-penceresiz", i); break; }
                 String o = alanda(), a;
-                if (i == 0) { s.sh("input text Abcdef"); bekle(1500); a = alanda(); s.yaz(Surucu.j("tur", "tus", "yer", "duzelt", "yol", "kablolu", "once", o, "sonra", a, "tam", a.equals(o + "Abcdef"))); o = a; }
+                if (i == 0) { kablolu("duzelt"); o = alanda(); }
                 long ara = new long[]{160, 90, 40}[i];
                 tuslar(uzun, ara); bekle(1500);
                 a = alanda();
@@ -272,13 +269,47 @@ final class Yazi extends Ortak {
             bekle(1800);
             Surucu.Dugum d = alan(); if (d != null) { s.dokun(d.x(), d.y()); bekle(1500); }
             String o = alanda();
-            s.sh("input text Abcdef"); bekle(1500);
-            s.yaz(Surucu.j("tur", "tus", "yer", "ara", "yol", "kablolu", "once", o, "sonra", alanda()));
+            kablolu("ara");
             o = alanda(); tuslar(uzun, 90); bekle(1500);
             s.yaz(Surucu.j("tur", "tus", "yer", "ara", "yol", "ekran-90", "once", o, "sonra", alanda()));
             s.resim("ara");
         }
+        renkKodu();
         de("ayakta", s.ayakta("yazitus"));
+    }
+
+    /** Kablolu klavyenin harfleri alanındır: hepsi bir aracın da kısayolu, boşluk sayfa çevirir, silme tuşu seçileni siler. */
+    private void kablolu(String yer) {
+        String harfler = "Abcdefpehvlst", o = alanda();
+        int once = kutular().size();
+        s.sh("input text " + harfler); bekle(1500);
+        String a = alanda();
+        de("kablolu-her-harf-" + yer, a.equals(o + harfler), "once", o, "sonra", a);
+        s.sh("input keyevent 67"); bekle(900);
+        String b = alanda();
+        de("kablolu-silme-" + yer, b.equals(a.substring(0, a.length() - 1)), "once", a, "sonra", b);
+        s.sh("input keyevent 62"); bekle(900);
+        String c = alanda();
+        de("kablolu-bosluk-" + yer, c.equals(b + " "), "once", b, "sonra", c);
+        s.sh("input keyevent 67"); bekle(900);
+        bekle(1500);
+        de("kablolu-sayfaya-dokunmaz-" + yer, kutular().size() == once, "once", once, "sonra", kutular().size());
+    }
+
+    /** Renk kodunun harfleri de (c ve e kalemlerin kısayolu). */
+    private void renkKodu() {
+        if (!defterde()) defterAc();
+        new Araclar(s).sec("Kalem");
+        if (!pencereAc() || !s.dokunAd("Özel renk seç", 2000)) { de("renk-kodu-acilir", false); return; }
+        bekle(1200);
+        Surucu.Dugum d = s.bul(x -> x.yazi.matches("[0-9A-F]{6}"));
+        if (d == null) { de("renk-kodu-alani", false); s.dok("renk-kodu"); return; }
+        s.dokun(d.x(), d.y()); bekle(1500);
+        s.sh("input keyevent 123 67 67 67 67 67 67"); bekle(900);
+        s.sh("input text c0e4b3"); bekle(1200);
+        Surucu.Dugum e = s.bul(x -> x.yazi.matches("[0-9A-F]{1,6}") && x.sinif.contains("EditText") && x.r.left <= d.r.left + 40);
+        s.resim("renk-kodu");
+        de("kablolu-renk-kodu", e != null && e.yazi.equals("C0E4B3"), "once", d.yazi, "sonra", e == null ? "-" : e.yazi);
     }
 
     void kos() {
