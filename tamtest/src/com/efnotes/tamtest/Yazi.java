@@ -278,11 +278,17 @@ final class Yazi extends Ortak {
         de("ayakta", s.ayakta("yazitus"));
     }
 
+    /** Harfleri tek tek verir: tek komutla verilenler aynı basılma anını taşır, yavaş cihazda on saniyeyi geçen kalanını sistem bayat sayıp atar. */
+    private void kabloluYaz(String harfler) {
+        for (char c : harfler.toCharArray()) s.sh("input text " + c);
+        bekle(1500);
+    }
+
     /** Kablolu klavyenin harfleri alanındır: hepsi bir aracın da kısayolu, boşluk sayfa çevirir, silme tuşu seçileni siler. */
     private void kablolu(String yer) {
         String harfler = "Abcdefpehvlst", o = alanda();
         int once = kutular().size();
-        s.sh("input text " + harfler); bekle(1500);
+        kabloluYaz(harfler);
         String a = alanda();
         de("kablolu-her-harf-" + yer, a.equals(o + harfler), "once", o, "sonra", a);
         s.sh("input keyevent 67"); bekle(900);
@@ -310,7 +316,7 @@ final class Yazi extends Ortak {
         s.yaziGir(alan(), "x"); bekle(900);
         for (int i = 0; i < 4; i++) {
             String o = alanda();
-            s.sh("input text Abcdefpehvlst"); bekle(1500);
+            kabloluYaz("Abcdefpehvlst");
             String a = alanda();
             de("ilk-tuslar-" + yer + "-" + i, a.equals(o + "Abcdefpehvlst"), "once", o, "sonra", a);
         }
@@ -325,10 +331,13 @@ final class Yazi extends Ortak {
         Surucu.Dugum d = s.bul(x -> x.yazi.matches("[0-9A-F]{6}"));
         if (d == null) { de("renk-kodu-alani", false); s.dok("renk-kodu"); return; }
         s.dokun(d.x(), d.y()); bekle(1500);
-        s.sh("input keyevent 123 67 67 67 67 67 67"); bekle(900);
-        s.sh("input text c0e4b3"); bekle(1200);
+        s.sh("input keyevent 123"); for (int i = 0; i < 6; i++) s.sh("input keyevent 67");
+        bekle(900);
+        kabloluYaz("c0e4b3");
         Surucu.Dugum e = s.bul(x -> x.yazi.matches("[0-9A-F]{1,6}") && x.sinif.contains("EditText") && x.r.left <= d.r.left + 40);
         s.resim("renk-kodu");
+        int klavye = Integer.MAX_VALUE; for (Surucu.Dugum x : s.ekran()) if (x.klavye && x.r.height() > 0) klavye = Math.min(klavye, x.r.top);
+        de("renk-kodu-klavyenin-ustunde", e != null && e.r.bottom <= klavye, "alan", e == null ? "-" : String.valueOf(e.r), "klavye", klavye);
         de("kablolu-renk-kodu", e != null && e.yazi.equals("C0E4B3"), "once", d.yazi, "sonra", e == null ? "-" : e.yazi);
     }
 
