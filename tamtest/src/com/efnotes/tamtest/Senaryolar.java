@@ -40,6 +40,7 @@ final class Senaryolar {
             case "foto": new Foto(s).kos(); break;
             case "yazi": new Yazi(s).kos(); break;
             case "yazitus": new Yazi(s).tusDenemesi(); break;
+            case "ilktus": new Yazi(s).ilkTus(a.getString("bolum", "metin")); break;
             case "metinkayit": new Yazi(s).kayitHizi(); break;
             case "resimsayfa": new ResimSayfa(s).kos(); break;
             case "onmadde": new OnMadde(s).kos(a.getString("bolum", "hepsi")); break;

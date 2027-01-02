@@ -296,6 +296,26 @@ final class Yazi extends Ortak {
         de("kablolu-sayfaya-dokunmaz-" + yer, kutular().size() == once, "once", once, "sonra", kutular().size());
     }
 
+    /** Klavye uygulaması yeni başlamışken ilk yazılan: aynı şey Ara'da da oluyorsa pencereden değil klavyedendir. Her koşu taze cihazda tek deneme. */
+    void ilkTus(String yer) {
+        hazirla(K, "Kucuk1");
+        defterAc();
+        new Araclar(s).sec("Kalem");
+        if (yer.equals("renk")) { renkKodu(); return; }
+        if (yer.equals("ara")) {
+            s.cubukta("Ara");
+            if (!s.dokunAd("Ara", 2000)) { de("ara-acilir", false); return; }
+            bekle(900);
+        } else if (!pencereAc()) { de("pencere-acilir", false); return; }
+        s.yaziGir(alan(), "x"); bekle(900);
+        for (int i = 0; i < 4; i++) {
+            String o = alanda();
+            s.sh("input text Abcdefpehvlst"); bekle(1500);
+            String a = alanda();
+            de("ilk-tuslar-" + yer + "-" + i, a.equals(o + "Abcdefpehvlst"), "once", o, "sonra", a);
+        }
+    }
+
     /** Renk kodunun harfleri de (c ve e kalemlerin kısayolu). */
     private void renkKodu() {
         if (!defterde()) defterAc();

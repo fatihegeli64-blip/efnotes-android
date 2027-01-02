@@ -2,32 +2,67 @@
  "apk_calismasi": "53345732426",
  "isler": [
   {
-   "ad": "yazi",
-   "is": "yazi",
-   "sure": "3600",
-   "ekran": "1200 1920 270",
-   "ek": "-e x y"
-  },
-  {
-   "ad": "yazitus",
-   "is": "yazitus",
-   "sure": "2400",
-   "ekran": "1200 1920 270",
-   "ek": "-e x y"
-  },
-  {
-   "ad": "on-metin",
-   "is": "onmadde",
-   "sure": "2400",
+   "ad": "ilk-metin-1",
+   "is": "ilktus",
+   "sure": "1500",
    "ekran": "1200 1920 270",
    "ek": "-e bolum metin"
   },
   {
-   "ad": "ek-kenar",
-   "is": "ek-kenar",
-   "sure": "2400",
+   "ad": "ilk-metin-2",
+   "is": "ilktus",
+   "sure": "1500",
    "ekran": "1200 1920 270",
-   "ek": "-e x y"
+   "ek": "-e bolum metin"
+  },
+  {
+   "ad": "ilk-metin-3",
+   "is": "ilktus",
+   "sure": "1500",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum metin"
+  },
+  {
+   "ad": "ilk-metin-4",
+   "is": "ilktus",
+   "sure": "1500",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum metin"
+  },
+  {
+   "ad": "ilk-ara-1",
+   "is": "ilktus",
+   "sure": "1500",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ara"
+  },
+  {
+   "ad": "ilk-ara-2",
+   "is": "ilktus",
+   "sure": "1500",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ara"
+  },
+  {
+   "ad": "ilk-ara-3",
+   "is": "ilktus",
+   "sure": "1500",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ara"
+  },
+  {
+   "ad": "ilk-ara-4",
+   "is": "ilktus",
+   "sure": "1500",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ara"
+  },
+  {
+   "ad": "renk-kodu",
+   "is": "ilktus",
+   "sure": "1500",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum renk"
   }
  ]
 }
