@@ -46,13 +46,14 @@ class ToolbarEdgeTest {
         }
     }
 
-    /** A pen's back end never shows: even the armed one, standing out over the page, reaches past the bar's own edge. */
+    /** A pen's back end never shows, and its tip never leaves the bar: the armed one only comes further out on it. */
     @Test
     fun aPenReachesPastBothSidesItShould() {
         for (size in ToolbarSize.entries) {
             val bar = barMetrics(size)
-            assertTrue("the armed tip stands out over the page", bar.penBack(true).value < 0f)
-            assertTrue("a resting tip stays on the bar", bar.penBack(false).value > 0f)
+            // Pressed, a pen comes 3 dp further still.
+            assertTrue("the armed tip stays on the bar", bar.penBack(true) > 3.dp)
+            assertTrue("and stands well out from the rest", bar.penBack(false) - bar.penBack(true) >= 10.dp)
             for (armed in listOf(true, false)) assertTrue("$size $armed", bar.pen - (bar.thickness - bar.penBack(armed)) > 3.dp)
         }
     }

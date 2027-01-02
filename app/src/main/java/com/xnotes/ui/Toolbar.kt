@@ -43,6 +43,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -418,7 +419,7 @@ private val PEN_GAP = 10.dp
 /** A pen [long], lying across a bar [across] on [edge] with its tip toward the page, [back] short of the bar's side there. */
 @Composable
 internal fun PenPicture(pen: PenImage, long: androidx.compose.ui.unit.Dp, across: androidx.compose.ui.unit.Dp, back: androidx.compose.ui.unit.Dp, edge: ToolbarPosition, contentDescription: String?, modifier: Modifier = Modifier) {
-    Box(modifier.openToPage(edge), contentAlignment = Alignment.Center) {
+    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         Image(
             androidx.compose.ui.res.painterResource(pen.res),
             contentDescription = contentDescription,
@@ -442,7 +443,7 @@ internal fun PenPicture(pen: PenImage, long: androidx.compose.ui.unit.Dp, across
 
 /**
  * Efnotes pen: the picture lies across the bar with its tip toward the page, its back hidden past
- * the bar's own edge; the armed pen stands out over the page. Each pen takes only its own width, so
+ * the bar's own edge; the armed pen comes further out than the rest, all of it on the bar. Each pen takes only its own width, so
  * the gaps are even, but never less than a fingertip finds.
  */
 @Composable

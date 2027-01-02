@@ -13,15 +13,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.xnotes.core.tools.Tool
@@ -107,11 +101,8 @@ internal data class BarMetrics(
     /** How long a pen's picture is: more than the bar is across, its back end hidden past the bar's own edge. */
     val pen: Dp get() = thickness * 1.625f
 
-    /** How far the armed pen's tip stands out over the page. */
-    val reach: Dp get() = thickness * 0.11f
-
-    /** How far short of the page's side of the bar a pen's tip lies. */
-    fun penBack(armed: Boolean): Dp = if (armed) -reach else thickness * 0.14f
+    /** How far short of the page's side of the bar a pen's tip lies: the armed one comes out the furthest, and still ends on the bar. */
+    fun penBack(armed: Boolean): Dp = thickness * (if (armed) 0.075f else 0.25f)
 }
 
 /** The edge across from this one, which a bar on this edge faces. */
@@ -475,60 +466,25 @@ internal fun barShape(): RoundedCornerShape {
     return remember(window) { RoundedCornerShape(window * 0.93f) }
 }
 
-/**
- * The lifted pill a floating toolbar is drawn as, and the smaller bars that float with it. A bar on
- * the edge [pens] lets the tips of its pens stand out over the page; any other keeps to its shape.
- */
+/** The lifted pill a floating toolbar is drawn as, and the smaller bars that float with it. */
 @Composable
-internal fun Modifier.barPill(pens: ToolbarPosition? = null): Modifier {
+internal fun Modifier.barPill(): Modifier {
     val palette = LocalPalette.current
     val shape = barShape()
-    val kept = if (pens == null) Modifier.clip(shape) else Modifier.keptIn(shape, pens)
-    if (com.xnotes.ui.glass.glassHere()) return glass(shape).then(kept)
+    if (com.xnotes.ui.glass.glassHere()) return glass(shape).clip(shape)
     val line = if (palette.isDark) palette.border.toComposeColor() else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.08f)
     val shade = androidx.compose.ui.graphics.Color.Black.copy(alpha = if (palette.isDark) 1f else 0.7f)
     return shadow(BAR_LIFT, shape, clip = false, ambientColor = shade, spotColor = shade)
         .background(palette.panel.toComposeColor(), shape)
-        // Under what the bar holds, so it does not cross a pen standing out over the page.
+        // Under what the bar holds, so it does not cross the pens that come in over its edge.
         .drawWithCache {
             val edge = shape.createOutline(size, layoutDirection, this)
             onDrawBehind { drawOutline(edge, line, style = Stroke(1.dp.toPx())) }
         }
-        .then(kept)
+        .clip(shape)
 }
 
 private val BAR_LIFT = 10.dp
-
-/** Keeps what is drawn inside [shape], but for the pens of a bar on the edge [pens], which may stand out on the page's side, clear of the corners. */
-private fun Modifier.keptIn(shape: RoundedCornerShape, pens: ToolbarPosition): Modifier = drawWithCache {
-    val corner = minOf(shape.topStart.toPx(size, this), size.minDimension / 2)
-    val out = PEN_ROOM.toPx()
-    val room = Path().apply {
-        addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
-        // Begun well inside the bar, so no seam is left along its edge.
-        when (pens) {
-            ToolbarPosition.TOP -> addRect(Rect(corner, size.height - corner, size.width - corner, size.height + out))
-            ToolbarPosition.BOTTOM -> addRect(Rect(corner, -out, size.width - corner, corner))
-            ToolbarPosition.LEFT -> addRect(Rect(size.width - corner, corner, size.width + out, size.height - corner))
-            ToolbarPosition.RIGHT -> addRect(Rect(-out, corner, corner, size.height - corner))
-        }
-    }
-    onDrawWithContent { clipPath(room) { this@onDrawWithContent.drawContent() } }
-}
-
-/** Room past the bar for the tip of a pen, with a little over for one being pressed. */
-private val PEN_ROOM = 14.dp
-
-/** Draws only what is over this box, and past it on the page's side of a bar on [edge], where a pen's tip may stand out. */
-internal fun Modifier.openToPage(edge: ToolbarPosition): Modifier = drawWithContent {
-    val out = PEN_ROOM.toPx()
-    clipRect(
-        left = if (edge == ToolbarPosition.RIGHT) -out else 0f,
-        top = if (edge == ToolbarPosition.BOTTOM) -out else 0f,
-        right = size.width + if (edge == ToolbarPosition.LEFT) out else 0f,
-        bottom = size.height + if (edge == ToolbarPosition.TOP) out else 0f,
-    ) { this@drawWithContent.drawContent() }
-}
 
 /** The ends of a bar too long for its edge melt into its [ground], so it shows that more of it follows; one that is all there has none. */
 private fun Modifier.meltsAtEnds(run: ScrollState, vertical: Boolean, ground: androidx.compose.ui.graphics.Color): Modifier = drawWithCache {
@@ -640,7 +596,7 @@ internal fun ToolbarFrame(
     val inner = look.position.opposite
     val glassy = com.xnotes.ui.glass.glassHere()
     val surface = when {
-        look.floating -> Modifier.barPill(pens = look.position)
+        look.floating -> Modifier.barPill()
         glassy -> Modifier.glass(RectangleShape, sides = GlassSides.only(inner), lifted = false)
         else -> Modifier.background(palette.panel.toComposeColor()).dockedEdge(inner)
     }
@@ -650,8 +606,7 @@ internal fun ToolbarFrame(
         else -> Modifier.fillMaxWidth()
     }
     // Material places a menu below its anchor; shifting it one bar across and one button up puts it
-    // beside the rail, and on a right rail material mirrors it to the left side on its own. Either way it
-    // opens clear of the armed pen's tip.
+    // beside the rail, and on a right rail material mirrors it to the left side on its own.
     val menuOffset = if (bar.vertical) DpOffset(bar.thickness + MENU_GAP, -bar.button) else DpOffset(0.dp, MENU_GAP)
     val tipSide = when (look.position) {
         ToolbarPosition.TOP -> TipSide.BELOW
