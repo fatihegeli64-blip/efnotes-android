@@ -124,6 +124,10 @@ import kotlinx.coroutines.launch
 /** How long the maths waits for the font bytes it measures with before going without. */
 private const val MATH_FONT_WAIT_MS = 1500L
 
+/** How long after the app left the screen its old icon goes off, and how long that waits at a time for work still running. */
+private const val ICON_LEFT_MS = 1000L
+private const val ICON_BUSY_MS = 20_000L
+
 /** Whether the display has a camera cutout (notch/hole-punch). False below API 29, which has no
  *  cutout API; such devices fall back to fullscreen by default. Also false for a context with no
  *  display of its own, which cannot answer the question. */
@@ -289,7 +293,6 @@ class EditorActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         importUri(intent)?.let { pendingImport = it }
-        AppIcons.settle(this, intent)
     }
 
     // The PDF or markdown uri carried by an inbound VIEW ("Open with") or SEND ("Share") intent, else null.
@@ -329,6 +332,9 @@ class EditorActivity : ComponentActivity() {
     // Playback never goes on with xnotes off screen; a split window that only lost focus is still on it.
     override fun onStart() {
         super.onStart()
+        awaitsAnother = false
+        offScreen = false
+        handler.removeCallbacks(iconLeft)
         editor?.returnedToApp()
     }
 
@@ -337,6 +343,25 @@ class EditorActivity : ComponentActivity() {
         com.xnotes.ui.AudioPlayback.pause()
         // The last moment Android lets a foreground service start, which a PDF's export runs under.
         editor?.leftApp()
+        offScreen = true
+        if (!awaitsAnother && !isChangingConfigurations) handler.postDelayed(iconLeft, ICON_LEFT_MS)
+    }
+
+    // Another app opened from here, a picker or a share, brings the user back to this task.
+    private var awaitsAnother = false
+    private var offScreen = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val iconLeft = object : Runnable {
+        override fun run() {
+            if (!offScreen) return
+            AppIcons.left(applicationContext) { handler.postDelayed(this, ICON_BUSY_MS) }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        awaitsAnother = true
+        @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options)
     }
 
     @Suppress("DEPRECATION") // RUNNING_* still arrive below Android 14

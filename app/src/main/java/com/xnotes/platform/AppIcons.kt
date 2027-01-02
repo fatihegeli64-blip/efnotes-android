@@ -1,9 +1,10 @@
 package com.xnotes.platform
 
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.xnotes.R
@@ -21,7 +22,7 @@ enum class AppIcon(val alias: String, @param:DrawableRes val icon: Int, @param:S
     BLACK("com.xnotes.IconBlack", R.mipmap.ic_launcher_black, R.string.icon_black),
 }
 
-/** Which launcher icon shows. Exactly one alias is enabled; the system keeps that across updates. */
+/** Which launcher icon shows. One alias is enabled, two between a pick and the app's leaving the screen; the system keeps that across updates. */
 object AppIcons {
     // One at a time, so quick taps cannot interleave and leave every alias off.
     private val worker = Executors.newSingleThreadExecutor()
@@ -45,36 +46,55 @@ object AppIcons {
     private var known: AppIcon? = null
 
     fun current(context: Context): AppIcon = known ?: (
-        AppIcon.entries.firstOrNull { isOn(context, it.alias) }
+        picked(context)
+            ?: AppIcon.entries.firstOrNull { isOn(context, it.alias) }
             ?: retired.entries.firstOrNull { isOn(context, it.key) }?.value
             ?: AppIcon.WHITE
         ).also { known = it }
 
     /**
-     * Show [icon], off the main thread: its alias goes on first, so the launcher always has one. Android closes a task
-     * whose own alias goes off, so the app is called through the new one, and [settle] turns the others off once it was.
+     * Show [icon], off the main thread. Its alias goes on at once; the others wait for [left], as Android closes a task
+     * whose own alias goes off, and the app would drop to the home screen from under the finger that picked.
      */
     fun apply(context: Context, icon: AppIcon) {
         val app = context.applicationContext
         known = icon
         worker.execute {
+            notes(app).edit().putString(PICKED, icon.alias).commit() // before the alias, so a killed app still knows which one
             set(app, icon.alias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
-            val call = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setComponent(ComponentName(app, icon.alias)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { app.startActivity(call) }.isFailure) keepOnly(app, icon)
         }
     }
 
-    /** The app was called with [intent]: when that came through the picked icon's alias, the other icons go off. */
-    fun settle(context: Context, intent: Intent) {
-        val icon = known?.takeIf { it.alias == intent.component?.className } ?: return // a later pick is still on its way
+    /**
+     * The app went off the screen for the home screen or another app: the icons not picked go off now, where closing the
+     * task shows nowhere. Work that still runs for the user, a recording or an export, would end with it: [later] is called then.
+     */
+    fun left(context: Context, later: () -> Unit) {
         val app = context.applicationContext
-        worker.execute { if (known == icon) keepOnly(app, icon) }
+        worker.execute {
+            val icon = picked(app) ?: return@execute
+            if (!app.getSystemService(PowerManager::class.java).isInteractive) return@execute // only the screen went off
+            if (works(app)) return@execute later()
+            // Never without an icon, whatever became of the pick's own alias: these notes may come from a backup.
+            if (!isOn(app, icon.alias)) set(app, icon.alias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+            if (!isOn(app, icon.alias)) return@execute
+            (AppIcon.entries.map { it.alias } + retired.keys).filter { it != icon.alias && isOn(app, it) }
+                .forEach { set(app, it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
+            notes(app).edit().remove(PICKED).commit()
+        }
     }
 
-    private fun keepOnly(app: Context, icon: AppIcon) =
-        (AppIcon.entries.map { it.alias } + retired.keys).filter { it != icon.alias && isOn(app, it) }
-            .forEach { set(app, it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED) }
+    private fun notes(context: Context) = context.getSharedPreferences("app_icon", Context.MODE_PRIVATE)
+
+    /** The icon picked while the one before it is still on. */
+    private fun picked(context: Context): AppIcon? = notes(context).getString(PICKED, null)?.let { p -> AppIcon.entries.find { it.alias == p } }
+
+    @Suppress("DEPRECATION") // of other apps it says nothing any more; of this one it does
+    private fun works(context: Context): Boolean = runCatching {
+        context.getSystemService(ActivityManager::class.java).getRunningServices(Int.MAX_VALUE).any { it.foreground && it.service.packageName == context.packageName }
+    }.getOrDefault(false)
+
+    private const val PICKED = "picked"
 
     private fun isOn(context: Context, alias: String): Boolean =
         when (runCatching { context.packageManager.getComponentEnabledSetting(ComponentName(context, alias)) }.getOrNull()) {
