@@ -286,6 +286,19 @@ final class Ek extends Ortak {
         return new JSONArray();
     }
 
+    /** Defterin kendisine ait bir bilgi (sayfalara değil); yoksa boş. */
+    String ust(String ad, String ne) {
+        try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(s.shHam("cat " + Defter.KLASOR + ad + ".efnotes")))) {
+            for (ZipEntry e; (e = z.getNextEntry()) != null; ) if (e.getName().equals("manifest.json")) {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                byte[] t = new byte[65536];
+                for (int n; (n = z.read(t)) > 0; ) o.write(t, 0, n);
+                return new JSONObject(o.toString("UTF-8")).optString(ne);
+            }
+        } catch (Exception e) { s.not("dosya-okunamadi", e.toString()); }
+        return "";
+    }
+
     /** [ad] defterinin dosyasında [soz] geçiyor mu: deftere gömülen şablon kendi adını taşır. */
     boolean dosyadaGecer(String ad, String soz) {
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(s.shHam("cat " + Defter.KLASOR + ad + ".efnotes")))) {

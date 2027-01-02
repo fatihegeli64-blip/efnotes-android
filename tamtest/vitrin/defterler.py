@@ -5,7 +5,7 @@ Yazılar uygulamanın kendi el yazısı tipinden kalem izine çevrilir, kapaklar
 import hashlib, json, math, os, random, shutil, sys, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from el import cizgi, kalem, yaz
-from PIL import Image
+from PIL import Image, ImageDraw
 
 BURA = os.path.dirname(os.path.abspath(__file__))
 VARLIK = os.path.join(BURA, "../../app/src/main/assets")
@@ -334,12 +334,23 @@ def tabaka(d):
     z.save(d + "/tabaka.jpg", quality=97, subsampling=0)
 
 
+def manzara(d):
+    """Kapak, çerçeve ve zemin denemelerinin fotoğrafları: çizilmiş iki manzara."""
+    import numpy as np
+    for ad, (en, boy), gok, tepe in (("manzara1.jpg", (1600, 2133), ((126, 170, 214), (250, 214, 186)), ((118, 134, 160), (86, 112, 120), (54, 84, 78))), ("manzara2.jpg", (2133, 1600), ((246, 176, 142), (253, 232, 200)), ((176, 120, 132), (132, 84, 104), (84, 54, 78)))):
+        t = np.linspace(0, 1, boy)[:, None, None]; z = Image.fromarray((np.array(gok[0]) * (1 - t) + np.array(gok[1]) * t).repeat(en, 1).astype("uint8")); c = ImageDraw.Draw(z)
+        c.ellipse((en * .62, boy * .22, en * .62 + 260, boy * .22 + 260), fill=(255, 246, 224))
+        for i, r in enumerate(tepe):
+            y = boy * (.56 + .14 * i); c.polygon([(0, boy)] + [(x, y + boy * .05 * math.sin(x / en * (5 + i * 2) + i * 1.9) + boy * .018 * math.sin(x / en * 17 + i)) for x in range(0, en + 20, 20)] + [(en, boy)], fill=r)
+        z.save(f"{d}/{ad}", quality=93)
+
+
 def hepsi(d):
     os.makedirs(d, exist_ok=True)
     for k in ("sticker", "not"): shutil.copytree(f"{BURA}/{k}", f"{d}/{k}", dirs_exist_ok=True)
     # Fotoğraftan sticker denemesi: Rachel Michetti'nin kahve fotoğrafı (CC0, scikit-image örnekleri) ve fincanın çevresi.
     for k in ("kahve.jpg", "kahve-cevre.json"): shutil.copy(f"{BURA}/foto/{k}", d)
-    tabaka(d)
+    tabaka(d); manzara(d)
     defter(d, "Botanik", [kapak("almond-blossom", "Botanik"), botanik1(), botanik2(), botanik3(), botanik4()], 60,
            ((1, "Yaprağın yapısı", 0), (2, "Fotosentez", 0), (3, "Çiçeğin bölümleri", 0), (4, "Bahçe planı", 0)))
     defter(d, "Gezi", [kapak("saint-tropez", "Gezi"), gezi1(), gezi2(), gezi3(), gezi4()], 40)

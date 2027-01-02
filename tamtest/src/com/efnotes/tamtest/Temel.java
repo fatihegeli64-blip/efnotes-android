@@ -25,10 +25,14 @@ final class Temel extends Ortak {
     /** Yalnız defter açma: uygulama her seferinde kapatılıp yeniden başlatılır, ardından bir de sıcakken açılır. */
     boolean yalnizAcma;
 
+    /** Masa süsü, keten çubuk ve deniz kalemleri açık; defterlerde kurdele, bant, altın kenar ve spiral. Süssüz hâliyle yan yana ölçülür. */
+    boolean suslu;
+
     Temel(Surucu s) { super(s); ek = new Ek(s); }
 
     void kos(boolean hepsi) {
         hazirla("Kucuk0", "Yogun");
+        if (suslu) { ayarYaz("desk_decor", "coffee", "desk_style", "oak", "toolbar_skin", "linen", "pen_look", "sea"); kopyala("YogunSus", "Yogun"); s.baslat(true); kitaplikBekle(15000); s.durul(4000); }
         boolean foto = yalnizSticker || yalnizIz;
         ek.stickerKur(foto ? 1400 : 1200, foto ? 1000 : 800, foto);
         String a = ajanda();

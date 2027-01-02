@@ -72,7 +72,7 @@ final class Vitrin extends Ortak {
         s.baslat(true); kitaplikBekle(15000); s.durul(4000);
     }
 
-    private void galeriye(String ad) {
+    void galeriye(String ad) {
         try {
             byte[] f = s.shHam("cat /data/local/tmp/veri/" + ad);
             ContentValues v = new ContentValues();
@@ -311,7 +311,7 @@ final class Vitrin extends Ortak {
     private void botanik() { if (defterde() && "Botanik".equals(acik)) { panel(false); menuKapat(); return; } kitapligaDon(); ac("Botanik"); bekle(2500); panel(false); menuKapat(); }
 
     /** Parmağı kaldırmadan yolun her durağında bir kare: README'deki hareketli resim için. */
-    private void duraklar(String ad, float[][] n) {
+    void duraklar(String ad, float[][] n) {
         long t = simdi();
         s.ver(t, MotionEvent.ACTION_DOWN, new float[][]{n[0]}, Surucu.PARMAK, .4f, true);
         for (int i = 1; i < n.length; i++) {

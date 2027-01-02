@@ -35,7 +35,7 @@ final class Senaryolar {
             case "arkaplan": new Veri(s).arkaPlan(); break;
             case "acilis": new Veri(s).acilis(); break;
             case "buyuk": new Veri(s).buyuk(); break;
-            case "temel": { Temel t = new Temel(s); t.kisa = "var".equals(a.getString("kisa", "yok")); t.yalnizSticker = "sticker".equals(a.getString("yalniz", "")); t.yalnizAcma = "acma".equals(a.getString("yalniz", "")); t.yalnizIz = "iz".equals(a.getString("yalniz", "")); t.kos("var".equals(a.getString("hepsi", "yok"))); break; }
+            case "temel": { Temel t = new Temel(s); t.suslu = "var".equals(a.getString("sus", "yok")); t.kisa = "var".equals(a.getString("kisa", "yok")); t.yalnizSticker = "sticker".equals(a.getString("yalniz", "")); t.yalnizAcma = "acma".equals(a.getString("yalniz", "")); t.yalnizIz = "iz".equals(a.getString("yalniz", "")); t.kos("var".equals(a.getString("hepsi", "yok"))); break; }
             case "foto": new Foto(s).kos(); break;
             case "yazi": new Yazi(s).kos(); break;
             case "metinkayit": new Yazi(s).kayitHizi(); break;
@@ -66,6 +66,7 @@ final class Senaryolar {
             case "deneme": deneme(s); break;
             case "denetim": new Denetim(s).kos(a.getString("bolum", ""), a); break;
             case "vitrin": new Vitrin(s).kos(a.getString("bolum", "hepsi")); break;
+            case "kisisel": new Kisisel(s).kos(a.getString("bolum", "hepsi")); break;
             case "tur": new Tur(s).kos(a.getString("bolum", "hepsi")); break;
             case "dev": new Denetim(s).kos("dev", a); break;
             default: throw new IllegalArgumentException("Bilinmeyen senaryo: " + is);

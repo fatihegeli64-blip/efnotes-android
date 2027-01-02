@@ -19,8 +19,9 @@ def yazi(r, adet):
         out.append(cizgi(r, 70 + sutun * 62 + r.random() * 6, 150 + (satir * 44) % (H - 260) + r.random() * 5))
     return out
 
-def defter(yol, sayfalar):
-    m = {"format": "xnote", "version": 1, "dpi": DPI, "has_pdf": False, "bookmarks": [],
+def defter(yol, sayfalar, ek=None):
+    """[ek]: defterin kendisine ait bilgiler, örneğin kurdelesi ve cildi."""
+    m = {**(ek or {}), "format": "xnote", "version": 1, "dpi": DPI, "has_pdf": False, "bookmarks": [],
          "pages": [{"width": W, "height": H, "pdf_page": None, "items": it} for it in sayfalar]}
     with zipfile.ZipFile(yol, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(m, separators=(",", ":")))
@@ -66,7 +67,10 @@ def main(d):
     os.makedirs(d, exist_ok=True)
     r = random.Random(7)
     defter(f"{d}/Buyuk500.efnotes", [yazi(r, 60) for _ in range(500)])
-    defter(f"{d}/Yogun.efnotes", [yazi(r, 1500) for _ in range(12)])
+    yogun = [yazi(r, 1500) for _ in range(12)]
+    defter(f"{d}/Yogun.efnotes", yogun)
+    # Aynı yazılar; kurdele, lastik bant, altın sayfa kenarı ve spiral ciltle.
+    defter(f"{d}/YogunSus.efnotes", yogun, {"book": "ribbon:#cd366d,band:#e0a23f,edge:gold,spiral"})
     defter(f"{d}/Fosfor.efnotes", [yazi(r, 150) + [cizgi(r, 80 + (k % 7) * 160, 160 + k // 7 * 150, "highlighter", 24.0, (255, 214, 64, 255), 36, 3.6) for k in range(70)] for _ in range(12)])
     for i in range(6):
         defter(f"{d}/Kucuk{i}.efnotes", [yazi(r, 30 + 20 * i) for _ in range(20 + 30 * i)])

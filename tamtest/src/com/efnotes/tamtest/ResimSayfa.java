@@ -24,7 +24,7 @@ final class ResimSayfa extends Ortak {
 
     private boolean de(String ad, boolean tamam, Object... k) { return s.denetle(B, ad, tamam, k); }
 
-    private boolean bizde() { String o = ""; for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l; return o.contains(Surucu.PKT); }
+    boolean bizde() { String o = ""; for (String l : s.sh("dumpsys window").split("\n")) if (l.contains("mFocusedApp=")) o = l; return o.contains(Surucu.PKT); }
 
     private void defterAc() { if (defterde() && K.equals(acik)) return; kitapligaDon(); ac(K); bekle(1500); panel(false); }
 

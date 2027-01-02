@@ -214,6 +214,9 @@ final class Surucu {
         if (x != null && d.r.top < 60 && d.r.bottom > 120) {
             for (Dugum q : l) if (q.r.top < 125 && q.yazi.equals("Sayfalar")) { d.orta = q.r.centerX() + YENI_ORTA.get(d.ad); return d; }
             for (Dugum q : l) if (q.r.top < 125 && q.yazi.equals("Kütüphane")) { d.orta = q.r.centerX() + YENI_ORTA.get(d.ad) + 10; return d; }
+            // Adları yazmayan çubukta düğme 13 dp (11 piksel yarıçap) daha dardır; tuvalde Kütüphane de aynı endedir.
+            for (Dugum q : l) if (q.r.top < 125 && q.ad.equals("Sayfalar")) { d.orta = q.r.centerX() + YENI_ORTA.get(d.ad) - 11; return d; }
+            for (Dugum q : l) if (q.r.top < 125 && q.ad.equals("Kütüphane")) { d.orta = q.r.centerX() + YENI_ORTA.get(d.ad) - 11; return d; }
             return d;
         }
         Dugum sy = null, ku = null;
@@ -239,6 +242,18 @@ final class Surucu {
     /** Çubuktaki düğmelerin altında yazan kısa adlar; ekranı okuyan servis yalnız bunları görür. */
     static final java.util.Map<String, String> KISA = new java.util.HashMap<>();
     static { String[] k = {"Stickerlar", "Sticker", "Boşluk ekle", "Boşluk", "Alıntı al", "Alıntı", "Geçici kalem", "Geçici", "Metin kutusu", "Kutu", "Kilit açık", "Kilit", "Kilitli", "Kilit", "Yapışkan not", "Not"}; for (int i = 0; i < k.length; i += 2) KISA.put(k[i], k[i + 1]); }
+    /** Adları yazmayan çubukta düğmeler tam adlarıyla okunur: kısa adla arayan da onları bulur. */
+    static final java.util.Map<String, List<String>> TAM = new java.util.HashMap<>();
+    static {
+        TAM.put("Sticker", Arrays.asList("Stickerlar")); TAM.put("Not", Arrays.asList("Yapışkan Not")); TAM.put("Kutu", Arrays.asList("Metin Kutusu")); TAM.put("Kilit", Arrays.asList("Kilitli", "Kilit açık"));
+        TAM.put("Fotoğraf", Arrays.asList("Resim Ekle")); TAM.put("Geçici", Arrays.asList("Geçici Kalem")); TAM.put("Boşluk", Arrays.asList("Boşluk Ekle")); TAM.put("Alıntı", Arrays.asList("Alıntı Al"));
+        TAM.put("İşaret", Arrays.asList("PDF Metin İşaretleme")); TAM.put("Gizle", Arrays.asList("Araç Çubuğunu Katla")); TAM.put("Kapat", Arrays.asList("Bu Bölmeyi Kapat"));
+    }
+    private static boolean uyarTamAdla(Dugum d, String ad) {
+        List<String> t = d.yazi.isEmpty() && !d.ad.isEmpty() && TAM.containsKey(ad) ? TAM.get(ad) : null;
+        if (t != null && (d.r.top < 125 || d.r.width() < 130)) for (String x : t) if (esit(d.ad, x)) return true;
+        return false;
+    }
     static final java.util.Set<String> CUBUK = new HashSet<>(Arrays.asList("Kalem", "Kurşun kalem", "Kesik çizgi", "Kaligrafi", "Hız", "Sivrilen", "Fosforlu kalem", "Silgi", "Stickerlar", "Yapışkan not", "Kilit", "Kaydır", "Seç", "Kement", "Boşluk ekle", "Alıntı al", "Geçici kalem", "Bant", "Şekil", "Cetvel", "Metin", "Metin kutusu", "Ekle", "Resim", "Geri al", "Yinele", "Ara", "Defter ayarları", "Kütüphane", "Sayfalar"));
 
     /** Defterde çubuğun altında açık bir menü var mı: boş sayfada yazı taşıyan düğüm olmaz (yakınlık yüzdesi ve sayfa numarası dışında). */
@@ -338,7 +353,7 @@ final class Surucu {
         return d.r.left < c.r.left + 4 && c.r.left > 0 && d.r.width() < 40 || d.r.right > c.r.right - 6 && d.r.width() < 50 ? null : d;
     }
 
-    static boolean uyar(Dugum d, String ad) { return uyarTam(d, ad) || KISA.containsKey(ad) && uyarTam(d, KISA.get(ad)) || KALEMLER.contains(ad) && d.r.top < 125 && uyarTam(d, kalemAdi(ad)); }
+    static boolean uyar(Dugum d, String ad) { return uyarTam(d, ad) || KISA.containsKey(ad) && uyarTam(d, KISA.get(ad)) || uyarTamAdla(d, ad) || KALEMLER.contains(ad) && d.r.top < 125 && uyarTam(d, kalemAdi(ad)); }
 
     private static boolean uyarTam(Dugum d, String ad) { return esit(d.yazi, ad) || esit(d.ad, ad); }
 
@@ -784,6 +799,11 @@ final class Surucu {
     long baslat(boolean soguk) {
         if (soguk) { sh("am force-stop " + PKT); SystemClock.sleep(400); }
         String s = sh("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n " + GIRIS);
+        // Uygulama simgesi değişince giriş de öteki simgenin adını taşır.
+        if (s.contains("Error")) {
+            String[] g = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " + PKT).trim().split("\n");
+            s = sh("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n " + g[g.length - 1].trim());
+        }
         pid = surec();
         long t = sayi(s, "TotalTime:\\s+(\\d+)");
         // Uygulama zaten bellekteyse Android toplam süreyi vermez, bekleme süresini verir.
