@@ -120,7 +120,9 @@ internal fun CoverScreen(
         }
         var worn by remember(start) { mutableStateOf<Worn>(start) }
         val kit = rememberCoverKit(front?.art)
-        var title by remember(kit) { mutableStateOf(TextFieldValue(kit.start?.title ?: name)) }
+        // A cover with something written on it has its name there already: printing it as well would lay one over the other.
+        val named = front?.written == true
+        var title by remember(kit, named) { mutableStateOf(TextFieldValue(kit.start?.title ?: if (named) "" else name)) }
         if (kit.title != title.text) kit.title = title.text
         val made = kit.made
         var sticking by remember { mutableStateOf(false) }
