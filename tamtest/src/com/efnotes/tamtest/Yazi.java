@@ -129,6 +129,79 @@ final class Yazi extends Ortak {
         de("ayakta", s.ayakta("metinkayit"));
     }
 
+    private Surucu.Dugum dugme(String ad) { return s.bul(d -> d.r.top > 60 && Surucu.uyar(d, ad)); }
+
+    /** Geri'nin ilki klavyeyi, ikincisi pencereyi kapatır. */
+    private void pencereKapat() { for (int i = 0; i < 3 && pencere(); i++) { s.geri(); bekle(700); } }
+
+    /** Eski yazma düzeninin alttaki çubuğu ekranda değil. */
+    private boolean cubukYok() { return !s.var("Üstü çizili") && !s.var("Numaralı liste"); }
+
+    private static String ne(JSONObject o) { return o == null ? "-" : o.optString("text"); }
+
+    /** Metin elde, penceresi kapalı: boş sayfada hiçbir şey açılmaz; yazıya ilk dokunuş seçer, ikincisi pencereyi açar. */
+    private void metinElde() {
+        new Araclar(s).sec("Kalem");
+        if (!koy("Deneme yaz")) { de("deneme-yazisi-konur", false); return; }
+        bekle(1800);
+        s.dokun(w * .85f, h * .9f); bekle(900);
+        Rect r = durgun(); JSONObject k = son();
+        de("deneme-yazisi-konur", r != null && ne(k).equals("Deneme yaz"), "ekranda", String.valueOf(r), "dosyada", yaz(k));
+        if (r == null || !pencereAc()) { de("metin-alinir", false); return; }
+        s.geri(); bekle(800);
+        if (!defterde()) { defterAc(); de("geri-defterden-cikarmaz", false); return; }
+        Defter o = dosya(K, 2600);
+        float bx = w * .8f, by = h * .62f;
+        for (int arac : new int[]{Surucu.PARMAK, Surucu.KALEM}) {
+            s.basKaldir(bx, by, 50, arac); bekle(1300);
+            s.dok("bos-sayfa-" + (arac == Surucu.KALEM ? "kalem" : "parmak"));
+            de("bos-sayfada-bir-sey-acilmaz-" + (arac == Surucu.KALEM ? "kalem" : "parmak"), !pencere() && cubukYok() && defterde());
+        }
+        Defter d = dosya(K, 2600);
+        de("bos-sayfada-dosya-degismez", d.bayt == o.bayt, "once", o.toString(), "sonra", d.toString());
+        s.basKaldir(r.centerX(), r.centerY(), 50, Surucu.PARMAK); bekle(1300);
+        s.dok("yaziya-ilk-dokunus");
+        de("ilk-dokunus-secer", s.var("Metni düzenle") && !pencere() && cubukYok());
+        s.basKaldir(r.centerX(), r.centerY(), 50, Surucu.PARMAK); bekle(1500);
+        s.dok("yaziya-ikinci-dokunus");
+        Surucu.Dugum a = alan();
+        de("ikinci-dokunus-pencereyi-acar", pencere() && cubukYok() && a != null && a.yazi.equals("Deneme yaz"), "alan", String.valueOf(a));
+        if (a == null) return;
+        s.sh("input text Abc"); bekle(900);
+        s.dokunAd("Kaligrafi", 1500); bekle(500);
+        s.resim("ikinci-dokunus-duzeltildi");
+        // Dışarı dokunup kapatmak da düzeltmeyi tutar.
+        pencereKapat();
+        if (!defterde()) defterAc();
+        JSONObject k1 = son();
+        de("kapaninca-duzeltme-kalir", ne(k1).equals("Deneme yazAbc") && !k1.optString("font_face").equals(k.optString("font_face")) && Math.abs(boy(k1) - boy(k)) < 1e-6, "once", yaz(k), "sonra", yaz(k1));
+        s.resim("duzeltme-sayfada");
+        s.dokunAd("Geri al", 1500); JSONObject g = son();
+        de("duzeltme-tek-adimda-geri", ayni(g, k), "beklenen", yaz(k), "bulunan", yaz(g));
+        s.dokunAd("Yinele", 1500); JSONObject y = son();
+        de("duzeltme-yinelenir", ayni(y, k1), "beklenen", yaz(k1), "bulunan", yaz(y));
+        new Araclar(s).sec("Kalem");
+    }
+
+    /** Çubuk katlıyken, yani Metin düğmesi yokken, düzeltme penceresi sayfanın üstünde açılır. */
+    private void katliyken() {
+        s.dokun(w * .85f, h * .9f); bekle(700);
+        Rect r = durgun();
+        if (r == null) { s.not("katliyken", "yazi bulunamadi"); return; }
+        Surucu.Dugum g = s.cubukta("Araç çubuğunu katla");
+        if (g == null) { s.not("katliyken", "katlama dugmesi yok"); return; }
+        s.dokun(g.x(), g.y());
+        bekle(900);
+        r = durgun();
+        s.uzunBas(r.centerX(), r.centerY()); bekle(900);
+        boolean var = s.dokunAd("Metni düzenle", 1500); bekle(1500);
+        s.dok("katliyken-duzelt");
+        Surucu.Dugum a = alan();
+        de("katliyken-de-pencere", var && pencere() && cubukYok() && a != null, "alan", String.valueOf(a));
+        pencereKapat();
+        s.dokunAd("Araç çubuğunu göster", 2000); bekle(900);
+    }
+
     void kos() {
         hazirla(K, "Kucuk1");
         defterAc();
@@ -217,8 +290,12 @@ final class Yazi extends Ortak {
         de("basili-tutunca-secilir", s.var("Metni düzenle"));
         s.dokunAd("Metni düzenle", 1500); bekle(1500);
         s.dok("duzenlerken");
+        Surucu.Dugum da = alan();
+        de("metni-duzenle-pencereyi-acar", pencere() && da != null && da.yazi.equals(SOZ) && dugme("Bitti") != null && cubukYok(), "alan", String.valueOf(da));
         s.sh("input text Abc"); bekle(900);
-        s.geri(); bekle(700);
+        s.resim("duzenlerken-yazildi");
+        Surucu.Dugum bt = dugme("Bitti"); if (bt != null) s.dokun(bt.x(), bt.y()); bekle(1200);
+        de("bitti-kapatir", !pencere() && defterde());
         if (!defterde()) defterAc();
         s.dokun(w * .85f, h * .9f); bekle(900);
         JSONObject k6 = son();
@@ -252,19 +329,8 @@ final class Yazi extends Ortak {
             de("ekle-sil-" + i, kondu && sil && n1 == n + 1 && n2 == n, "once", n, "eklenince", n1, "silince", n2);
         }
 
-        // Metin elde ama pencere yazılmadan kapatılmış: sayfaya dokununca doğrudan yazılır.
-        if (pencereAc()) {
-            Defter o = dosya(K, 1500);
-            s.geri(); bekle(600);
-            if (!defterde()) defterAc();
-            s.basKaldir(w * .3f, h * .3f, 50, Surucu.KALEM); bekle(900);
-            s.sh("input text Dogrudan"); bekle(700);
-            s.dok("dogrudan-yazma");
-            s.geri(); bekle(600);
-            if (!defterde()) defterAc();
-            Defter d = dosya(K, 2600);
-            de("pencere-kapaninca-dogrudan-yazilir", d.bayt != o.bayt, "once", o.toString(), "sonra", d.toString());
-        }
+        metinElde();
+        katliyken();
         de("ayakta", s.ayakta("yazi"));
     }
 }

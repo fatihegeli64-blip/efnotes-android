@@ -1,6 +1,27 @@
 {
- "apk_calismasi": "53329397583",
+ "apk_calismasi": "53336758022",
  "isler": [
+  {
+   "ad": "yazi",
+   "is": "yazi",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e x y"
+  },
+  {
+   "ad": "on-metin",
+   "is": "onmadde",
+   "sure": "2400",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum metin"
+  },
+  {
+   "ad": "kis-resim",
+   "is": "kisisel",
+   "sure": "3600",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum resim"
+  },
   {
    "ad": "ek-kenar",
    "is": "ek-kenar",

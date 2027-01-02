@@ -395,7 +395,7 @@ final class Kisisel extends Ortak {
         if (defterBekle(90000)) { bekle(4500); panel(false); ileri(); bekle(3200); v.cek("gunluk-cicekli"); kapat(); }
     }
 
-    // ---- 11 ve 16 · çerçeve, damga ----
+    // ---- 11 · çerçeve ----
 
     private void resim() {
         v.galeriye("manzara1.jpg");
@@ -417,26 +417,10 @@ final class Kisisel extends Ortak {
             s.cubukta("Geri al"); s.dokunAd("Geri al", 2000); bekle(2500); v.cek("cerceve-geri-alindi");
         } else de("cerceve-dugmesi", false);
         s.dokun(w * .5f, h * .93f); bekle(900);
-        ileri(); bekle(3000);
-        int d0 = Defter.oku(s, "Astronomi").oge(), kondu = 0;
-        for (String[] m : new String[][]{{"tarih", "0"}, {"ÖNEMLİ", "1"}, {"muhur", "2"}, {"Kalp", "3"}}) {
-            arac.sec("Kaydır"); s.dokunAd("Stickerlar", 2500); bekle(1100);
-            if (!bas("Damgalar", 3000)) { de("damgalar-satiri", false); break; }
-            bekle(2500); if (m[1].equals("0")) { v.cek("damgalar"); s.dok("damgalar"); }
-            List<Surucu.Dugum> l = new ArrayList<>();
-            for (Surucu.Dugum x : s.ekran()) if (x.r.top > 260 && x.r.width() > 60 && x.yazi.isEmpty() && !x.ad.isEmpty() && !Surucu.uyar(x, "Damgalar") && (!m[1].equals("2") || x.ad.equals("Mühür"))) l.add(x);
-            Surucu.Dugum z = m[1].equals("1") || m[1].equals("3") ? s.sonuncu(m[0]) : null;
-            if (m[1].equals("3") && z == null) { s.kaydir(w * .5f, h * .6f, w * .5f, h * .3f, 400); bekle(900); v.cek("damgalar-alt"); z = s.sonuncu(m[0]); }
-            if (z == null && !l.isEmpty()) z = l.get(0);
-            if (z == null) { de("damga-" + m[0], false); v.menuKapat(); continue; }
-            s.not("damga-" + m[0], z.isim() + " " + z.r.toShortString());
-            s.dokun(z.x(), z.y()); bekle(2500); kondu++; v.cek("damga-" + m[0]);
-            Surucu.Dugum cop = s.bul("Sil"); if (cop != null) { float cx = w * .41f, cy = h * .5f; s.kaydir(cx, cy, w * (.14f + .17f * kondu), h * (.34f + .07f * kondu), 700); } bekle(700); s.dokun(w * .5f, h * .93f); bekle(900);
-        }
-        bekle(3000); v.cek("damgalar-sayfada");
-        int d1 = Defter.oku(s, "Astronomi").oge();
-        de("damgalar-konur", d1 == d0 + 4, "once", d0, "sonra", d1, "kondu", kondu);
-        kapat(); ac("Astronomi"); bekle(2500); ileri(); bekle(2500); v.cek("cerceve-damga-yeniden-acinca"); kapat();
+        arac.sec("Kaydır"); s.dokunAd("Stickerlar", 2500); bekle(1500); v.cek("sticker-menusu"); s.dok("sticker-menusu");
+        de("damgalar-kalkti", s.var("Fotoğraftan sticker") && !s.var("Damgalar"));
+        v.menuKapat();
+        kapat(); ac("Astronomi"); bekle(2500); ileri(); bekle(2500); v.cek("cerceve-yeniden-acinca"); kapat();
     }
 
     // ---- 10 · masa süsleri ----

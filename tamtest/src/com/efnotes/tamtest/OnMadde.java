@@ -44,6 +44,7 @@ final class OnMadde extends Ortak {
 
     void kos(String bolum) {
         if (bolum.equals("klavye")) { hazirla(K, "Kucuk1"); bolum("klavye", this::klavye); return; }
+        if (bolum.equals("metin")) { hazirla(K, "Kucuk1"); bolum("metin", this::metin); return; }
         if (bolum.equals("hareket")) { hazirla(K, "Kucuk1"); bolum("hareket", this::hareket); return; }
         ResimSayfa galeri = new ResimSayfa(s);
         hazirla(K, "Kucuk1");
@@ -136,7 +137,7 @@ final class OnMadde extends Ortak {
         s.geri(); bekle(800);
     }
 
-    // 1: Metin'e basınca alttaki yazı çubuğu çıkmaz, yazmaya başlayınca çıkar
+    // 1: Metin'e basınca alttaki yazı çubuğu çıkmaz; sayfaya dokununca da
 
     private void metin() {
         defterAc();
@@ -147,8 +148,8 @@ final class OnMadde extends Ortak {
         if (!defterde() || s.menuAcik()) { s.geri(); bekle(700); }
         if (!defterde()) defterAc();
         s.basKaldir(w * .3f, h * .3f, 50, Surucu.KALEM); bekle(1500);
-        s.dok("metin-yazarken");
-        de("yazarken-cubuk-cikar", s.var("Üstü çizili") || s.var("Numaralı liste"));
+        s.dok("metin-bos-sayfada");
+        de("sayfaya-dokununca-da-cikmaz", !s.var("Üstü çizili") && !s.var("Numaralı liste") && !s.var("El yazısı") && defterde());
         s.geri(); bekle(700); if (!defterde()) defterAc();
         new Araclar(s).sec("Kalem");
     }
