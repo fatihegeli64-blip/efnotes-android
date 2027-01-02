@@ -139,6 +139,7 @@ internal class GlassMenuEntry {
     /** Where it comes out of: the middle of what opened it, as parts of the sheet's own size from its corner. */
     var root by mutableStateOf(TransformOrigin(0f, 0f))
     var popover by mutableStateOf(false)
+    val pace: Pace get() = if (popover) Pace.POPOVER else Pace.MENU
     var coming by mutableStateOf(Coming())
 
     /** Closed by its caller, it goes back into what it came out of; until then it only shows what it last held. */
@@ -236,7 +237,7 @@ fun GlassMenuLayer(menus: GlassMenus, modifier: Modifier = Modifier, writes: () 
         val first = open.firstOrNull { !it.leaving }
         for (entry in open) key(entry) {
             LaunchedEffect(entry.leaving) {
-                entry.coming.move(!entry.leaving, if (entry.popover) Pace.POPOVER else Pace.MENU)
+                entry.coming.move(!entry.leaving, entry.pace)
                 if (entry.leaving) menus.open.remove(entry)
             }
             entry.mark?.let { PressedMark(entry, it, host) }
@@ -254,10 +255,6 @@ fun GlassMenuLayer(menus: GlassMenus, modifier: Modifier = Modifier, writes: () 
         }
     }
 }
-
-/** How small a menu is as it leaves its button, and a tool's own small one. */
-private const val SPROUT = 0.55f
-private const val SPROUT_POPOVER = 0.8f
 
 /** The button a menu came out of, still pressed while it is up. Only a button: a menu off a whole row or a page marks nothing. */
 @Composable
@@ -286,7 +283,7 @@ private fun GlassMenuSheet(entry: GlassMenuEntry, host: LayoutCoordinates?, touc
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val glassy = glassHere()
     // Out of its button: glass where the page passes under it; otherwise a solid sheet, its arrow standing out of the side toward its button.
-    val small = if (entry.popover) SPROUT_POPOVER else SPROUT
+    val small = entry.pace.small
     val sheet = if (glassy) Modifier.graphicsLayer {
         alpha = entry.coming.seen
         transformOrigin = entry.root

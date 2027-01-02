@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
@@ -41,26 +43,24 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.layer.setOutline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.xnotes.ui.arrives
 import com.xnotes.ui.theme.Coming
 import com.xnotes.ui.theme.Motion
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 /**
- * A sheet on its way in or out as far as [c] says: out of its [root], [small] as it starts, and [under] its place.
+ * A sheet on its way in or out as far as [c] says: out of its [root], [small] as it starts.
  * It is clipped to [shape] and lifted [height] off what it lies on, [beneath] drawn between the two. While it moves
  * it is one picture: its letters would otherwise be made anew for every size it passes through. [least] is how well
  * it is seen before it starts.
  */
 @Composable
 internal fun Modifier.arrives(
-    c: Coming, shape: Shape, height: Dp, small: Float, under: Dp = 0.dp, least: Float = 0f,
+    c: Coming, shape: Shape, height: Dp, small: Float, least: Float = 0f,
     beneath: Modifier = Modifier, root: () -> TransformOrigin = { TransformOrigin.Center },
 ): Modifier {
     val shade = floatShade()
@@ -69,7 +69,6 @@ internal fun Modifier.arrives(
         alpha = c.seen.coerceAtLeast(least)
         scaleX = 1f - (1f - small) * left
         scaleY = scaleX
-        translationY = under.toPx() * left
         transformOrigin = root()
         // Each part goes faint by itself, so the shade round the sheet is not cut off at its edge.
         compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -96,11 +95,23 @@ internal fun Modifier.arrives(
     }
 }
 
-/** Keeps what comes from an edge at that edge until [c] brings it in. It lies [inset] off the edge. */
-internal fun Modifier.slidesIn(c: Coming, inset: Dp = 0.dp): Modifier = graphicsLayer { translationX = -(size.width + inset.toPx() * 2f) * (1f - c.along) }
+/**
+ * A panel on its way in or out as far as [c] says: from a little toward its edge, [inset] off which it lies. It goes
+ * faint as one, with the room its shade falls in.
+ */
+internal fun Modifier.slidesIn(c: Coming, inset: PaddingValues = PaddingValues()): Modifier = graphicsLayer {
+    translationX = -PANEL_ASIDE.toPx() * (1f - c.along)
+    alpha = c.seen
+}.layout { measurable, room ->
+    val p = measurable.measure(room)
+    layout((p.width + PANEL_SHADE.roundToPx()).coerceAtMost(room.maxWidth), p.height) { p.place(0, 0) }
+}.padding(inset)
 
-/** How one page takes another's place: beside it the way a row of tabs runs or against it, up into the same place, or over it as a step deeper, and that step back. */
-internal enum class Turn { NONE, FORTH, BACK, RISE, DEEPER, OUT }
+private val PANEL_ASIDE = 48.dp
+private val PANEL_SHADE = 40.dp
+
+/** How one page takes another's place: over it where it lies, or from a little aside as a step [DEEPER], and that step back [OUT]. */
+internal enum class Turn { NONE, OVER, DEEPER, OUT }
 
 /**
  * The pictures of pages turned between, a new one for each. One taken up again for another page is counted wrongly by
@@ -125,7 +136,6 @@ private class Pictures(private val from: GraphicsContext) : RememberObserver {
 @Stable
 private class Shown(val turn: Turn, val picture: GraphicsLayer, val was: GraphicsLayer?) {
     val way = Animatable(if (turn == Turn.NONE) 1f else 0f)
-    val before = Animatable(if (turn == Turn.NONE) 0f else 1f)
     var over by mutableStateOf(turn == Turn.NONE)
 }
 
@@ -133,8 +143,8 @@ private class Last<P>(var page: P, var shown: Shown)
 
 /**
  * Shows [page], told from others by its [id], and turns to the next one as [how] says. The next one is there at
- * once, and takes the touches; of the one before it only a picture is left. Going deeper, a page needs the
- * [ground] it lies on to cover the one under it.
+ * once, and takes the touches; of the one before it only a picture is left. Lying on a [ground] of its own, a page
+ * covers the one under it, which then need not go faint too.
  */
 @Composable
 internal fun <P> Turning(page: P, id: Any?, how: (from: P, to: P) -> Turn, modifier: Modifier = Modifier, ground: Color = Color.Transparent, content: @Composable (P) -> Unit) {
@@ -144,20 +154,18 @@ internal fun <P> Turning(page: P, id: Any?, how: (from: P, to: P) -> Turn, modif
     val shown = remember(id) { last[0].let { Shown(if (it == null) Turn.NONE else how(it.page, page), pictures.fresh(), it?.shown?.picture) } }
     SideEffect { last[0] = Last(page, shown) }
     LaunchedEffect(shown) {
-        if (!shown.over) coroutineScope {
-            launch { shown.before.animateTo(0f, Motion.fade(BEFORE_MS)) }
-            launch { shown.way.animateTo(1f, Motion.spring(shown.turn.ms)) }
-        }
+        if (!shown.over) shown.way.animateTo(1f, if (shown.turn == Turn.OVER) Motion.fade(OVER_MS) else Motion.move(if (shown.turn == Turn.OUT) OUT_MS else DEEPER_MS))
         shown.over = true
         // Nothing of the page before is held on to.
         pictures.keepOnly(shown.picture)
     }
+    val covers = ground.alpha == 1f
     val before = Modifier.drawBehind {
         val was = shown.was
         if (shown.over || was == null) return@drawBehind
         val at = shown.way.value
-        was.translationX = when (shown.turn) { Turn.DEEPER -> -UNDER * was.size.width * at; Turn.OUT -> was.size.width * at; else -> 0f }
-        was.alpha = if (shown.turn == Turn.DEEPER || shown.turn == Turn.OUT) 1f else shown.before.value
+        was.translationX = if (shown.turn == Turn.OUT) BESIDE.toPx() * at else 0f
+        was.alpha = if (covers && shown.turn != Turn.OUT) 1f else 1f - at
         drawLayer(was)
     }
     Box(modifier, propagateMinConstraints = true) {
@@ -166,15 +174,8 @@ internal fun <P> Turning(page: P, id: Any?, how: (from: P, to: P) -> Turn, modif
             Modifier
                 .graphicsLayer {
                     val left = 1f - shown.way.value
-                    when (shown.turn) {
-                        Turn.NONE -> Unit
-                        Turn.FORTH -> translationX = BESIDE.toPx() * left
-                        Turn.BACK -> translationX = -BESIDE.toPx() * left
-                        Turn.RISE -> translationY = 18.dp.toPx() * left
-                        Turn.DEEPER -> translationX = size.width * left
-                        Turn.OUT -> translationX = -UNDER * size.width * left
-                    }
-                    if (shown.turn != Turn.DEEPER && shown.turn != Turn.OUT) alpha = 1f - left
+                    if (shown.turn == Turn.DEEPER) translationX = BESIDE.toPx() * left
+                    if (!covers || shown.turn != Turn.OUT) alpha = 1f - left
                     compositingStrategy = if (shown.over) CompositingStrategy.Auto else CompositingStrategy.Offscreen
                 }
                 .drawWithContent {
@@ -191,17 +192,15 @@ internal fun <P> Turning(page: P, id: Any?, how: (from: P, to: P) -> Turn, modif
     }
 }
 
-/** How far aside a page starts that comes from beside the one before it, and how far that is pushed off by one going over it, of its width. */
-internal val BESIDE = 44.dp
-private const val UNDER = 0.28f
+/** How far aside a deeper page starts, and goes again. */
+private val BESIDE = 26.dp
 
-/** How long the page before is still to be seen. */
-private const val BEFORE_MS = 110
+private const val OVER_MS = 120
+private const val DEEPER_MS = 180
+private const val OUT_MS = 130
 
-private val Turn.ms: Int get() = when (this) { Turn.RISE -> 300; Turn.DEEPER -> 420; Turn.OUT -> 340; else -> 380 }
-
-/** The turn from one of a row of tabs to another, by where each stands. */
-internal fun aside(from: Int, to: Int): Turn = if (to > from) Turn.FORTH else if (to < from) Turn.BACK else Turn.NONE
+/** The turn from a page so deep to another. */
+internal fun deeper(from: Int, to: Int): Turn = if (to > from) Turn.DEEPER else if (to < from) Turn.OUT else Turn.NONE
 
 /**
  * What marks the chosen part of a row: each part says where it stands with [spot], and [mark] draws behind them all
@@ -220,7 +219,7 @@ internal class Slide {
         val next = remember(part) { Snapshot.withoutReadObservation { Run(if (moves) at() else null) } }
         run = next
         on = part
-        LaunchedEffect(next) { next.way.animateTo(1f, Motion.spring(SLIDE_MS)) }
+        LaunchedEffect(next) { next.way.animateTo(1f, Motion.glide(SLIDE_MS)) }
     }
 
     /** Where the mark starts and how wide it is. */
@@ -238,12 +237,12 @@ internal class Slide {
     }
 }
 
-private const val SLIDE_MS = 380
+private const val SLIDE_MS = 180
 
 /** Gives under a finger that presses [by], a little smaller than it is. */
 @Composable
-internal fun Modifier.gives(by: InteractionSource, to: Float = 0.92f): Modifier {
+internal fun Modifier.gives(by: InteractionSource, to: Float = 0.95f): Modifier {
     val down by by.collectIsPressedAsState()
-    val size = animateFloatAsState(if (down) to else 1f, Motion.spring(140), label = "gives")
+    val size = animateFloatAsState(if (down) to else 1f, Motion.move(140), label = "gives")
     return graphicsLayer { scaleX = size.value; scaleY = size.value }
 }

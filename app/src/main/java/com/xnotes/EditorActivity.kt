@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1957,7 +1958,7 @@ private fun EditorPane(
                         if (panelUp || coming.there) {
                             val clear = Modifier.padding(com.xnotes.ui.LocalToolbarCover.current)
                             val inset = if (floatingPanel) 12.dp else 0.dp
-                            Box(clear.padding(inset).slidesIn(coming, inset).keepsake(!panelUp)) { if (panelUp) panel(Modifier.leavesLetByTouches()) }
+                            Box(clear.slidesIn(coming, PaddingValues(inset)).keepsake(!panelUp)) { if (panelUp) panel(Modifier.leavesLetByTouches()) }
                         }
                         if (menus == null) com.xnotes.ui.glass.GlassMenuLayer(
                             glassMenus,

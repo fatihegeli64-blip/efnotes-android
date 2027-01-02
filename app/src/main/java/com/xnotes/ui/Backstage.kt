@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -366,7 +367,7 @@ private fun BackstageContent(
         val bin = rememberComing(trash, Pace.PAGE, standing = true)
         if (trash || bin.there) Box(Modifier.fillMaxSize().graphicsLayer { alpha = bin.seen }.efnotesDesk(palette).then(if (trash) Modifier.solid() else Modifier).keepsake(!trash)) {
             if (trash) CompositionLocalProvider(LocalOnDesk provides true) {
-                Box(Modifier.fillMaxSize().graphicsLayer { translationX = BESIDE.toPx() * (1f - bin.along) }.padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp)) {
+                Box(Modifier.fillMaxSize().padding(start = PANE_GUTTER, end = PANE_GUTTER, top = 4.dp)) {
                     TrashPane(editor, { drawerOpen = true }) { selectView(BackstageView.HOME) }
                 }
             }
@@ -379,7 +380,7 @@ private fun BackstageContent(
                 Modifier.fillMaxSize().darkens(drawer)
                     .then(if (!drawerOpen) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null) { dismissDrawer() }),
             )
-            Box(Modifier.padding(SIDEBAR_IN).slidesIn(drawer, SIDEBAR_IN).keepsake(!drawerOpen)) { if (drawerOpen) Opened { LibrarySidebar(Modifier, nav, dismissDrawer) } }
+            Box(Modifier.slidesIn(drawer, PaddingValues(SIDEBAR_IN)).keepsake(!drawerOpen)) { if (drawerOpen) Opened { LibrarySidebar(Modifier, nav, dismissDrawer) } }
         }
     }
 }
@@ -1866,10 +1867,10 @@ private class ShelfPage(
     val still: Boolean get() = layout != ExplorerLayout.TIMELINE && layout != ExplorerLayout.COLUMNS
 }
 
-/** The turn from one place of the library to another: to a side as its tabs stand, and into a folder as on to a tab further on. */
+/** The turn from one place of the library to another, a tab or a folder. Shown anew, the same place does not turn. */
 private fun shelfTurn(from: ShelfPage, to: ShelfPage): Turn {
     fun tab(p: ShelfPage) = when { p.chain != null || p.id == "columns" -> 0; p.id.endsWith(LibraryShelf.FAVOURITES.name) -> 1; p.id.endsWith(LibraryShelf.FOLDERS.name) -> 2; else -> 3 }
-    return aside(tab(from), tab(to)).takeIf { it != Turn.NONE } ?: aside(from.chain?.size ?: 0, to.chain?.size ?: 0)
+    return if (tab(from) == tab(to) && (from.chain?.size ?: 0) == (to.chain?.size ?: 0)) Turn.NONE else Turn.OVER
 }
 
 /** What an empty explorer body says under its [icon], with [more] of it, or the [place] that says it in its own way. */

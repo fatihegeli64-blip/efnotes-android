@@ -186,12 +186,12 @@ internal fun HoldLayer(b: ExplorerBody, held: Held, over: Boolean, onDismiss: ()
         when {
             carrying -> { held.lift.snapTo(1f); held.carry.animateTo(1f, Motion.medium(out = true)) }
             held.up -> coroutineScope {
-                launch { held.lift.animateTo(1f, Motion.spring(Pace.MENU.into)) }
+                launch { held.lift.animateTo(1f, Motion.move(Pace.MENU.into)) }
                 if (held.menu) launch { held.coming.move(true, Pace.MENU) }
             }
             else -> {
                 coroutineScope {
-                    launch { held.lift.animateTo(0f, Motion.leave(Pace.MENU.off)) }
+                    launch { held.lift.animateTo(0f, Motion.move(Pace.MENU.off)) }
                     launch { held.coming.move(false, Pace.MENU) }
                 }
                 onGone()
@@ -322,7 +322,7 @@ private fun HoldMenu(b: ExplorerBody, held: Held, windowW: Float, windowH: Float
                 if (f != null && p.width > 0 && p.height > 0) root = menuRoot(f, x.roundToInt(), y, p.width, p.height, near)
                 layout(constraints.maxWidth, constraints.maxHeight) { p.place(x.roundToInt(), y) }
             }
-            .arrives(held.coming, shape, 16.dp, small = 0.55f) { root }
+            .arrives(held.coming, shape, 16.dp, Pace.MENU.small) { root }
             .background(palette.plate.toComposeColor())
             .then(if (!held.up) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
             .keepsake(!held.up),

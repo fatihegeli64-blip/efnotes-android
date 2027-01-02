@@ -123,10 +123,10 @@ internal fun SettingsButton(name: String, open: Boolean, onOpen: (Boolean) -> Un
 @Composable
 internal fun PageBack(onBack: () -> Unit) = BackHandler(onBack = onBack)
 
-/** Shows [page], each with a state of its own; a deeper one, by its [depth], comes from the end, and the way back from the start. */
+/** Shows [page], each with a state of its own; a deeper one, by its [depth], comes from a little toward the end, and goes back there. */
 @Composable
 internal fun <P : Enum<P>> PanelPages(page: P, depth: (P) -> Int, content: @Composable ColumnScope.(P) -> Unit) =
-    Turning(page, page, { a, b -> aside(depth(a), depth(b)) }) { Column(Modifier.fillMaxWidth()) { content(it) } }
+    Turning(page, page, { a, b -> deeper(depth(a), depth(b)) }) { Column(Modifier.fillMaxWidth()) { content(it) } }
 
 /** A block of related controls: a white plate on the ground of a window or a popover. */
 @Composable

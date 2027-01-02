@@ -153,13 +153,13 @@ private val SHADE_RING = Color.Black.copy(alpha = 0.0105f)
 /** Takes the taps meant for nothing on a surface laid over others, so they never reach what lies behind it. */
 internal fun Modifier.solid(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
-/** A window's surface on its way: up from a little under its place, and a little smaller than it is. */
+/** A window's surface on its way: in its place, and a little smaller than it is. */
 @Composable
 private fun Modifier.comesUp(c: Coming, shape: Shape = MaterialTheme.shapes.extraLarge, height: Dp = 24.dp): Modifier =
-    arrives(c, shape, height, small = 0.9f, under = 46.dp, least = UNSEEN).background(LocalPalette.current.ground.toComposeColor())
+    arrives(c, shape, height, Pace.WINDOW.small, least = UNSEEN).background(LocalPalette.current.ground.toComposeColor())
 
 /** The dark a window or the library's menu lays over what is behind it, as far as that has come. */
-internal fun Modifier.darkens(c: Coming): Modifier = drawBehind { drawRect(Color.Black, alpha = SCRIM * c.along.coerceIn(0f, 1f)) }
+internal fun Modifier.darkens(c: Coming): Modifier = drawBehind { drawRect(Color.Black, alpha = SCRIM * c.dimmed) }
 
 /**
  * The settings' window over everything in its box while [open]. It keeps one size, whatever its [content]. Closed,

@@ -280,14 +280,14 @@ internal fun PreferencesPane(
 /** Where the settings are: on a [page] or the [sub] page one of its rows opened, or on none, at the list or what a search found. */
 private data class PrefPlace(val page: PrefCategory?, val sub: PrefSub?)
 
-/** A page's own sub page comes over it, and another page of the list up into its place. */
+/** A page's own sub page comes over it from a little aside, and another page of the list where it lies. */
 private fun prefTurn(from: PrefPlace, to: PrefPlace): Turn {
     fun deep(p: PrefPlace) = if (p.page == null) 0 else if (p.sub == null) 1 else 2
     return when {
-        from.page != null && to.page != null && from.page != to.page -> Turn.RISE
+        from.page != null && to.page != null && from.page != to.page -> Turn.OVER
         deep(to) > deep(from) -> Turn.DEEPER
         deep(to) < deep(from) -> Turn.OUT
-        else -> Turn.RISE
+        else -> Turn.OVER
     }
 }
 

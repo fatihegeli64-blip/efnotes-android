@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@anim/leaves" android:duration="170">
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@anim/quick" android:duration="140">
     <alpha android:fromAlpha="1" android:toAlpha="0" />
     <scale
-        android:fromXScale="100%" android:toXScale="94%" android:fromYScale="100%" android:toYScale="94%"
+        android:fromXScale="100%" android:toXScale="96%" android:fromYScale="100%" android:toYScale="96%"
         android:pivotX="50%" android:pivotY="50%" />
 </set>
