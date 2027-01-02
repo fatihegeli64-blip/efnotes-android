@@ -16,6 +16,7 @@ import com.xnotes.core.model.CanvasItem
 import com.xnotes.core.model.ConnectorItem
 import com.xnotes.core.model.GeometrySnapshot
 import com.xnotes.core.model.GlueFollow
+import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.ShapeHandle
 import com.xnotes.core.model.ShapeItem
 import com.xnotes.core.model.TapeItem
@@ -120,7 +121,7 @@ class CanvasSelection(private val doc: InfiniteDocument) {
     /** True when [p] is inside the selection, so a press there grabs it rather than starting a band. */
     fun contains(p: Pt, screenMargin: Double = 0.0): Boolean = chromeBox(screenMargin)?.contains(p) == true
 
-    /** The resize handles, in content space; a shape that keeps its aspect gets corners only, a line, an arrow or a strip of tape its two ends. */
+    /** The resize handles, in content space; a shape that keeps its aspect and a picture get corners only, a line, an arrow or a strip of tape its two ends. */
     fun handles(screenMargin: Double = 0.0): List<ResizeHandle> {
         loneTapeStrip?.let { t -> return listOf(ResizeHandle(HandleId.START, t.shape.points[0]), ResizeHandle(HandleId.END, t.shape.points[1])) }
         loneEndpointShape?.let { s -> return listOf(ResizeHandle(HandleId.START, s.start), ResizeHandle(HandleId.END, s.end)) }
@@ -128,7 +129,7 @@ class CanvasSelection(private val doc: InfiniteDocument) {
         // A pill scales by its corners and lengthens by its sides; nothing stretches it upright.
         if (items.all { it is AudioItem }) return all.filter { it.id != HandleId.T && it.id != HandleId.B }
         val square = (items.singleOrNull() as? ShapeItem)?.shape?.keepsAspect == true
-        return if (square || loneTapeBox != null) all.filter { it.id in CORNERS } else all
+        return if (square || loneTapeBox != null || items.any { it is ImageItem }) all.filter { it.id in CORNERS } else all
     }
 
     /** True when the selection turns by a grip: never with a pill in it, nor a lone line, arrow or strip of tape, which its ends reorient. */

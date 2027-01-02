@@ -34,6 +34,10 @@ class CanvasSelectionTest {
     private fun box(x: Double, y: Double, w: Double = 40.0, h: Double = 30.0): ImageItem =
         ImageItem(ImageData(File("none"), 10, 10), Rect(x, y, w, h))
 
+    /** Two shapes without a line that fill this box between them: anything but a picture, which has no handle on its sides. */
+    private fun halves(w: Double, h: Double): List<ShapeItem> =
+        listOf(Pt(0.0, 0.0) to Pt(w / 2.0, h), Pt(w / 2.0, 0.0) to Pt(w, h)).map { (from, to) -> ShapeItem(ShapeKind.RECTANGLE, from, to, Rgba(0, 0, 0), 0.0) }
+
     private fun line(x: Double, y: Double): Stroke = Stroke(
         Tool.PEN,
         ToolDefaults.configFor(Tool.PEN),
@@ -100,7 +104,7 @@ class CanvasSelectionTest {
 
     @Test fun everyCornerAndEdgeHasAHandle() {
         val sel = CanvasSelection(docOf())
-        sel.select(listOf(box(0.0, 0.0, 100.0, 60.0)))
+        sel.select(halves(100.0, 60.0))
         assertEquals(8, sel.handles().size)
         assertEquals(HandleId.TL, sel.hitHandle(Pt(0.0, 0.0), 5.0))
         assertEquals(HandleId.BR, sel.hitHandle(Pt(100.0, 60.0), 5.0))
@@ -109,11 +113,22 @@ class CanvasSelectionTest {
 
     @Test fun theMiddleOfASmallBoxIsNoHandle() {
         val sel = CanvasSelection(docOf())
-        sel.select(listOf(box(0.0, 0.0, 60.0, 40.0)))
+        sel.select(halves(60.0, 40.0))
         for (p in listOf(Pt(30.0, 20.0), Pt(30.0, 12.0), Pt(30.0, 28.0), Pt(18.0, 20.0))) assertNull("$p", sel.hitHandle(p, 24.0))
         assertEquals(HandleId.T, sel.hitHandle(Pt(30.0, 6.0), 24.0))
         assertEquals("beside it the reach is whole", HandleId.T, sel.hitHandle(Pt(30.0, -20.0), 24.0))
         assertEquals("the nearest, not the first", HandleId.R, sel.hitHandle(Pt(62.0, 20.0), 24.0))
+    }
+
+    /** Nothing shows on a picture's sides, so a press there moves it rather than squashing it. */
+    @Test fun aPictureHasItsCornersAlone() {
+        val picture = ImageItem(ImageData(File("yok"), 60, 40), Rect(0.0, 0.0, 60.0, 40.0))
+        for (with in listOf(listOf(picture), listOf(picture, box(0.0, 60.0, 60.0, 40.0)))) {
+            val sel = CanvasSelection(docOf())
+            sel.select(with)
+            assertEquals(setOf(HandleId.TL, HandleId.TR, HandleId.BL, HandleId.BR), sel.handles().map { it.id }.toSet())
+            assertNull(sel.hitHandle(Pt(30.0, 2.0), 24.0))
+        }
     }
 
     @Test fun theRotateGripSitsBelowTheBox() {
@@ -444,7 +459,7 @@ class CanvasSelectionTest {
     @Test fun aLineAmongOthersKeepsTheBox() {
         val l = straight()
         val sel = CanvasSelection(docOf(l))
-        sel.select(listOf(l, box(200.0, 0.0)))
+        sel.select(listOf(l, line(200.0, 0.0)))
         assertEquals(8, sel.handles().size)
         assertNotNull(sel.rotateGrip(30.0))
     }
