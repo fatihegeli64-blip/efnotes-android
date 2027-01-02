@@ -319,6 +319,11 @@ class EditorActivity : ComponentActivity() {
         if (hasFocus && editor?.fullscreen == true) applyFullscreen(true) // re-hide transient bars after they swipe in
     }
 
+    override fun onResume() {
+        super.onResume()
+        awaitsAnother = false // here and not in onStart: a picker shown as a sheet only pauses this activity
+    }
+
     override fun onPause() {
         super.onPause()
         editor?.persist()
@@ -332,7 +337,6 @@ class EditorActivity : ComponentActivity() {
     // Playback never goes on with xnotes off screen; a split window that only lost focus is still on it.
     override fun onStart() {
         super.onStart()
-        awaitsAnother = false
         offScreen = false
         handler.removeCallbacks(iconLeft)
         editor?.returnedToApp()
