@@ -6,6 +6,8 @@ data class ToolbarLook(
     val size: ToolbarSize = ToolbarSize.REGULAR,
     /** A rounded pill over the canvas instead of a strip along the pane's edge. */
     val floating: Boolean = true,
+    /** Whether each button has its name written under its icon; held down, a button says its name either way. */
+    val names: Boolean = false,
 )
 
 /** Which edge of its pane the toolbar runs along. */

@@ -357,7 +357,8 @@ internal fun ToolbarIcon(
     }
     val shown = label ?: tool?.let { TOOL_SHORT_LABEL[it] }?.let { stringResource(it) }
     if (shown != null) {
-        LabeledToolButton(icon, contentDescription, shown, active, enabled, hint, shortcut, spoken, onClick)
+        if (bar.names) LabeledToolButton(icon, contentDescription, shown, active, enabled, hint, shortcut, spoken, onClick)
+        else PlainToolButton(icon, contentDescription, active, enabled, hint, shortcut, spoken, onClick)
         return
     }
     val tint = when {
@@ -371,7 +372,7 @@ internal fun ToolbarIcon(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press = if (pressed) 0.85f else 1f
-    Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
+    Tooltip(contentDescription, hint = hint, shortcut = shortcut, held = true) {
         Box(
             Modifier.size(bar.button).marked(active).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
@@ -452,7 +453,7 @@ private fun PenPictureButton(pen: PenImage, contentDescription: String, active: 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val slot = maxOf(bar.pen * (pen.w.toFloat() / pen.h) + PEN_GAP, bar.thickness * 0.41f)
-    Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
+    Tooltip(contentDescription, hint = hint, shortcut = shortcut, held = true) {
         PenPicture(
             pen, bar.pen, bar.thickness, bar.penBack(active) - if (pressed) 3.dp else 0.dp, bar.edge, contentDescription,
             Modifier
@@ -488,7 +489,7 @@ private fun LabeledToolButton(icon: ImageVector, contentDescription: String, lab
     val fontScale = LocalDensity.current.fontScale
     val fit = if (bar.vertical && fontScale > RAIL_FONT_SCALE) RAIL_FONT_SCALE / fontScale else 1f
     val round = MaterialTheme.shapes.large
-    Tooltip(contentDescription, hint = hint, shortcut = shortcut) {
+    Tooltip(contentDescription, hint = hint, shortcut = shortcut, held = true) {
         Box(
             Modifier
                 // A rail has less length to spend than a bar has, so its buttons sit a little closer.
@@ -519,6 +520,45 @@ private fun LabeledToolButton(icon: ImageVector, contentDescription: String, lab
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+/** How much larger an icon stands in a bar that leaves the names out. */
+private val PLAIN_GROWS = 3.dp
+
+/** Efnotes: the same button without its name: the icon alone, in the middle of a bar just as deep, on the same pale tile while it is armed or open. */
+@Composable
+private fun PlainToolButton(icon: ImageVector, contentDescription: String, active: Boolean, enabled: Boolean, hint: String?, shortcut: String?, spoken: String?, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    val bar = LocalBar.current
+    val tint = when {
+        !enabled -> palette.disabled.toComposeColor()
+        active -> palette.barChosen.toComposeColor()
+        else -> palette.text.toComposeColor()
+    }
+    val tile = palette.barTile.toComposeColor()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press = if (pressed) 0.9f else 1f
+    val round = MaterialTheme.shapes.large
+    val long = bar.button - 4.dp
+    Tooltip(contentDescription, hint = hint, shortcut = shortcut, held = true) {
+        Box(
+            Modifier
+                .then(if (bar.vertical) Modifier.size(bar.thickness, long) else Modifier.size(long, bar.thickness))
+                .marked(active)
+                .semantics { this.contentDescription = spoken ?: contentDescription }
+                .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .then(if (bar.vertical) Modifier.size(bar.button, long) else Modifier.size(long, bar.button))
+                    .graphicsLayer { scaleX = press; scaleY = press }
+                    .drawBehind { if (active) drawOutline(round.createOutline(size, layoutDirection, this), tile) },
+                contentAlignment = Alignment.Center,
+            ) { BarGlyph(icon, null, active, tint, tile, bar.icon + PLAIN_GROWS) }
         }
     }
 }

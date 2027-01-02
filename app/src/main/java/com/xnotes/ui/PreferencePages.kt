@@ -337,6 +337,7 @@ private fun toolbarGroups(s: PrefsState): List<PrefGroup> {
             listOf(
                 segmentItem(stringResource(R.string.pref_toolbar_style), styles, look.floating) { setLook(look.copy(floating = it)) },
                 choiceItem(stringResource(R.string.pref_toolbar_size), sizes, look.size) { setLook(look.copy(size = it)) },
+                switchItem(stringResource(R.string.pref_toolbar_names), look.names) { setLook(look.copy(names = it)) },
             ),
         ),
         PrefGroup(

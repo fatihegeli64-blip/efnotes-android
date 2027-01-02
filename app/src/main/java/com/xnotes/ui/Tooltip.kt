@@ -66,7 +66,8 @@ internal val LocalTipSide = compositionLocalOf { TipSide.BELOW }
  * wait, or at once while the pointer moves on from a neighbour whose tip was showing. [hint] is a
  * dimmer second line for a gesture the control hides; [shortcut] shows beside the name only while a
  * hardware keyboard is attached. A press hides the tip until the pointer leaves, so a tapped button
- * doesn't name itself again under the pen.
+ * doesn't name itself again under the pen. With [held] a button also names itself to a finger that
+ * rests on it, and letting go of it then presses nothing.
  */
 @Composable
 internal fun Tooltip(
@@ -75,12 +76,13 @@ internal fun Tooltip(
     hint: String? = null,
     shortcut: String? = null,
     side: TipSide = LocalTipSide.current,
+    held: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val tip = remember { TipState(scope) }
     DisposableEffect(tip) { onDispose { tip.dispose() } }
-    Box(modifier.pointerInput(tip) { trackHover(tip) }, propagateMinConstraints = true) {
+    Box(modifier.pointerInput(tip, held) { trackHover(tip, held) }, propagateMinConstraints = true) {
         content()
         if (tip.mounted) TipPopup(tip, text, hint, shortcut?.takeIf { keyboardAttached() }, side)
     }
@@ -93,7 +95,9 @@ internal fun keyboardAttached(): Boolean {
     return c.keyboard != Configuration.KEYBOARD_NOKEYS && c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
 }
 
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.trackHover(tip: TipState) = awaitPointerEventScope {
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.trackHover(tip: TipState, held: Boolean) = awaitPointerEventScope {
+    val slop = viewConfiguration.touchSlop
+    var down = androidx.compose.ui.geometry.Offset.Zero
     while (true) {
         val e = awaitPointerEvent(PointerEventPass.Initial)
         val change = e.changes.firstOrNull() ?: continue
@@ -101,8 +105,18 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.trackHov
             PointerEventType.Enter ->
                 if (!change.pressed && (change.type == PointerType.Stylus || change.type == PointerType.Eraser || change.type == PointerType.Mouse)) tip.enter()
             PointerEventType.Exit -> tip.exit()
-            PointerEventType.Press, PointerEventType.Scroll -> tip.press()
-            PointerEventType.Release -> tip.release()
+            PointerEventType.Press -> {
+                tip.press()
+                down = change.position
+                if (held && e.changes.size == 1) tip.hold(viewConfiguration.longPressTimeoutMillis)
+            }
+            PointerEventType.Scroll -> tip.press()
+            PointerEventType.Move -> if (tip.holding && (e.changes.size > 1 || (change.position - down).getDistance() > slop)) tip.press()
+            PointerEventType.Release -> {
+                // A button that has just said its name was asked what it is, not pressed.
+                if (tip.holding && tip.mounted) e.changes.forEach { it.consume() }
+                tip.release()
+            }
         }
     }
 }
@@ -158,7 +172,22 @@ private class TipState(private val scope: CoroutineScope) {
         }
     }
 
+    /** A finger rests on the button: once it has for [wait] the name shows, and stays until a moment after it lifts. */
+    fun hold(wait: Long) {
+        holding = true
+        job?.cancel()
+        job = scope.launch {
+            delay(wait)
+            appear(warm = false)
+        }
+    }
+
+    /** Whether a finger is down that may rest on the button yet, or is resting on it. */
+    var holding = false
+        private set
+
     fun press() {
+        holding = false
         suppressed = true
         vanish()
         Tips.cool()
@@ -166,6 +195,15 @@ private class TipState(private val scope: CoroutineScope) {
 
     fun release() {
         releasedAt = SystemClock.uptimeMillis()
+        if (!holding) return
+        holding = false
+        job?.cancel()
+        if (mounted) job = scope.launch {
+            fade.snapTo(1f)
+            delay(TIP_LINGER_MS)
+            fade.animateTo(0f, tween(TIP_OUT_MS, easing = LinearEasing))
+            unmount()
+        }
     }
 
     fun dispose() {
@@ -318,6 +356,9 @@ private const val TIP_DELAY_MS = 500L
 private const val TIP_WARM_MS = 600L
 private const val TIP_SETTLE_MS = 400L
 private const val TIP_IN_MS = 160
+
+/** How long a name asked for with a finger stays after it lifts. */
+private const val TIP_LINGER_MS = 900L
 private const val TIP_WARM_IN_MS = 90
 private const val TIP_OUT_MS = 110
 private const val TIP_START_SCALE = 0.92f

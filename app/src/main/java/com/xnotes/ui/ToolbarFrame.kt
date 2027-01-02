@@ -91,6 +91,8 @@ internal data class BarMetrics(
     val rule: Dp,
     val label: TextUnit,
     val edge: ToolbarPosition = ToolbarPosition.TOP,
+    /** Whether the buttons have their names under them; without, the icons stand a little larger in the same bar. */
+    val names: Boolean = false,
 ) {
     val vertical: Boolean get() = edge.vertical
 
@@ -590,7 +592,7 @@ internal fun ToolbarFrame(
     content: @Composable () -> Unit,
 ) {
     val look = LocalToolbarLook.current
-    val bar = barMetrics(look.size).copy(edge = look.position)
+    val bar = barMetrics(look.size).copy(edge = look.position, names = look.names)
     val palette = LocalPalette.current
     // Docked, the strip fills its edge; floating, a pill only as long as its tools, up to that edge.
     val inner = look.position.opposite

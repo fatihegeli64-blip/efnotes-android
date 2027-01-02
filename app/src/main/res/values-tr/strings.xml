@@ -1005,6 +1005,7 @@
     <string name="toolbar_floating">Yüzen</string>
     <string name="pref_toolbar_position">Konum</string>
     <string name="pref_toolbar_size">Boyut</string>
+    <string name="pref_toolbar_names">Adları Göster</string>
     <string name="toolbar_size_compact">Küçük</string>
     <string name="toolbar_size_regular">Normal</string>
     <string name="toolbar_size_comfortable">Geniş</string>

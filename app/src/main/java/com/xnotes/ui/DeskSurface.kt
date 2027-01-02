@@ -197,6 +197,9 @@ private fun LookBar(p: Preferences, modifier: Modifier) {
     val fill = palette.menuBg.toComposeColor()
     val pens = picturesOf(LOOK_PEN_PICTURES)
     val widths = remember { LOOK_PENS.mapNotNull { PEN_IMAGES[it] }.map { PEN_LONG * (it.w.toFloat() / it.h) } }
+    val names = p.toolbarLook.names
+    @Composable
+    fun button(icon: ImageVector, name: Int, on: Boolean = false) = LookButton(icon, if (names) stringResource(name) else null, on)
     @Composable
     fun line() = Box(Modifier.padding(horizontal = 3.dp).size(1.dp, 17.dp).background(palette.border.toComposeColor()))
     Box(modifier.padding(horizontal = 16.dp).widthIn(max = 460.dp).height(40.dp).paintedShade(5.dp, shape).clip(shape).background(if (p.liquidGlass) fill.copy(alpha = 0.9f) else fill)) {
@@ -204,9 +207,9 @@ private fun LookBar(p: Preferences, modifier: Modifier) {
             Modifier.wrapContentWidth(Alignment.Start, unbounded = true).fillMaxHeight().padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LookButton(XnotesIcons.chevronLeft, stringResource(R.string.lbl_home))
+            button(XnotesIcons.chevronLeft, R.string.lbl_home)
             line()
-            LookButton(XnotesIcons.sidebar, stringResource(R.string.lbl_sidebar))
+            button(XnotesIcons.sidebar, R.string.lbl_sidebar)
             line()
             Spacer(
                 Modifier.width(widths.fold(0.dp) { all, w -> all + w + PEN_GAP }).fillMaxHeight().clipToBounds().drawBehind {
@@ -223,31 +226,32 @@ private fun LookBar(p: Preferences, modifier: Modifier) {
                 },
             )
             line()
-            LookButton(XnotesIcons.sticker, stringResource(R.string.toolbar_sticker))
-            LookButton(XnotesIcons.lock, stringResource(R.string.lbl_lock))
+            button(XnotesIcons.sticker, R.string.toolbar_sticker)
+            button(XnotesIcons.lock, R.string.lbl_lock)
             line()
-            LookButton(XnotesIcons.pan, stringResource(R.string.lbl_pan), on = true)
-            LookButton(XnotesIcons.select, stringResource(R.string.lbl_select))
-            LookButton(XnotesIcons.lasso, stringResource(R.string.lbl_lasso))
-            LookButton(XnotesIcons.insertSpace, stringResource(R.string.lbl_insert_space))
+            button(XnotesIcons.pan, R.string.lbl_pan, on = true)
+            button(XnotesIcons.select, R.string.lbl_select)
+            button(XnotesIcons.lasso, R.string.lbl_lasso)
+            button(XnotesIcons.insertSpace, R.string.lbl_insert_space)
         }
     }
 }
 
-/** A button of [LookBar], its name under its icon; the tool in hand is [on]. */
+/** A button of [LookBar], its [name] under its icon where the bar writes them; the tool in hand is [on]. */
 @Composable
-private fun LookButton(icon: ImageVector, name: String, on: Boolean = false) {
+private fun LookButton(icon: ImageVector, name: String?, on: Boolean = false) {
     val palette = LocalPalette.current
     val ink = (if (on) palette.barChosen else palette.text).toComposeColor()
     // Part of a picture, so its letters do not grow with the system's.
     val letters = with(LocalDensity.current) { 6.5.dp.toSp() }
     Column(
-        Modifier.then(if (on) Modifier.background(palette.accentWash.toComposeColor(), RoundedCornerShape(6.dp)) else Modifier).padding(horizontal = 5.dp, vertical = 4.dp),
+        Modifier.then(if (on) Modifier.background(palette.accentWash.toComposeColor(), RoundedCornerShape(6.dp)) else Modifier)
+            .padding(horizontal = if (name != null) 5.dp else 7.dp, vertical = if (name != null) 4.dp else 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        Icon(icon, null, tint = ink, modifier = Modifier.size(11.dp))
-        Text(name, color = ink, fontSize = letters, lineHeight = letters * 1.25f, letterSpacing = 0.sp, maxLines = 1)
+        Icon(icon, null, tint = ink, modifier = Modifier.size(if (name != null) 11.dp else 13.dp))
+        if (name != null) Text(name, color = ink, fontSize = letters, lineHeight = letters * 1.25f, letterSpacing = 0.sp, maxLines = 1)
     }
 }
 

@@ -203,6 +203,7 @@ data class Preferences(
             if (toolbarLook.position != ToolbarPosition.TOP) put("toolbar_position", toolbarLook.position.id)
             if (toolbarLook.size != ToolbarSize.REGULAR) put("toolbar_size", toolbarLook.size.id)
             put("toolbar_floating", toolbarLook.floating)
+            if (toolbarLook.names) put("toolbar_names", true)
             put("liquid_glass", liquidGlass)
             put("desk_style", deskStyle.id)
             if (glassIntensity != GLASS_DEFAULT) put("glass_intensity", glassIntensity)
@@ -309,6 +310,7 @@ data class Preferences(
                     position = ToolbarPosition.fromId(o.optString("toolbar_position")),
                     size = ToolbarSize.fromId(o.optString("toolbar_size")),
                     floating = o.optBoolean("toolbar_floating", true),
+                    names = o.optBoolean("toolbar_names", false),
                 ),
                 liquidGlass = o.optBoolean("liquid_glass", true),
                 deskStyle = Desk.fromId(o.optString("desk_style")),
