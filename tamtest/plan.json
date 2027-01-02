@@ -1,31 +1,26 @@
 {
- "apk_calismasi": "53316689554",
+ "apk_calismasi": "53329397583",
  "isler": [
   {
-   "ad": "simge-gunc",
-   "is": "kisisel",
+   "ad": "ek-kenar",
+   "is": "ek-kenar",
    "sure": "2400",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum simge",
-   "apk2": "53321727801"
+   "ek": "-e x y"
   },
   {
-   "ad": "yeni-yuz",
+   "ad": "ek",
+   "is": "ek",
+   "sure": "5400",
+   "ekran": "1200 1920 270",
+   "ek": "-e x y"
+  },
+  {
+   "ad": "kis-resim",
    "is": "kisisel",
-   "sure": "2400",
+   "sure": "3600",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum yuz",
-   "apk2": "53321727801",
-   "ikili": "eski"
-  },
-  {
-   "ad": "yeni-tur-ayar",
-   "is": "tur",
-   "sure": "3000",
-   "ekran": "1200 1920 270",
-   "ek": "-e bolum ayarlar",
-   "apk2": "53321727801",
-   "ikili": "eski"
+   "ek": "-e bolum resim"
   }
  ]
 }
