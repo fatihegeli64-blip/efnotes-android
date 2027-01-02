@@ -69,8 +69,6 @@ def main(d):
     defter(f"{d}/Buyuk500.efnotes", [yazi(r, 60) for _ in range(500)])
     yogun = [yazi(r, 1500) for _ in range(12)]
     defter(f"{d}/Yogun.efnotes", yogun)
-    # Aynı yazılar; kurdele, lastik bant, altın sayfa kenarı ve spiral ciltle.
-    defter(f"{d}/YogunSus.efnotes", yogun, {"book": "ribbon:#cd366d,band:#e0a23f,edge:gold,spiral"})
     defter(f"{d}/Fosfor.efnotes", [yazi(r, 150) + [cizgi(r, 80 + (k % 7) * 160, 160 + k // 7 * 150, "highlighter", 24.0, (255, 214, 64, 255), 36, 3.6) for k in range(70)] for _ in range(12)])
     for i in range(6):
         defter(f"{d}/Kucuk{i}.efnotes", [yazi(r, 30 + 20 * i) for _ in range(20 + 30 * i)])

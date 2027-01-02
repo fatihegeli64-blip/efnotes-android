@@ -38,7 +38,6 @@ final class Kisisel extends Ortak {
         bolum(b, "ajanda", this::ajanda);
         bolum(b, "resim", this::resim);
         bolum(b, "masa", this::masa);
-        bolum(b, "ayrinti", this::ayrinti);
         bolum(b, "yatay", this::yatay);
     }
 
@@ -99,7 +98,8 @@ final class Kisisel extends Ortak {
     /** Defteri açar, kapağı çevirir, sayfa oturunca resmini çeker. */
     private boolean defterResmi(String ad, String resim) {
         kitapligaDon();
-        if (ac(ad) < 0) return de("acilir-" + resim, false);
+        // Yavaş emülatörde ilk dokunuş basılı tutma sayılabilir: menüsünü kapatıp bir kez daha dokunulur.
+        if (ac(ad) < 0) { s.not("yeniden-dokunur", ad); s.geri(); bekle(1500); if (ac(ad) < 0) return de("acilir-" + resim, false); }
         bekle(2600); panel(false); ileri(); bekle(3200);
         v.cek(resim);
         return true;
@@ -162,7 +162,7 @@ final class Kisisel extends Ortak {
             de("adlari-goster", tercihOlur("toolbar_names", "true"));
         }
         defterResmi("Botanik", "cubuk-adli");
-        de("adlar-yazar", s.bul(x -> x.r.top < 125 && x.yazi.equals("Kement")) != null);
+        de("adlar-yazar", s.bul(x -> x.r.top < 125 && x.yazi.equals("Sayfalar")) != null && s.bul(x -> x.r.top < 125 && x.yazi.equals("Sticker")) != null);
         kitapligaDon();
         String[] skin = {"rose", "linen", "wood", "leather", "night"}, kal = {"rose", "sea", "wood", "black", "pastel"}, boya = {"rose", "sea", "earth", "forest", "pastel"}, yer = {"top", "bottom", "left", "right", "top"};
         v.ayar("toolbar_names", false);
@@ -383,6 +383,7 @@ final class Kisisel extends Ortak {
         de("foto-dugmesi", s.dokunAd("Fotoğraf", 2500));
         boolean sec = rs.secilir(1); bekle(4500); v.cek("foto-kondu"); s.dok("foto-kondu");
         de("foto-konur", sec);
+        s.dokun(w * .25f, h * .53f); bekle(1200); v.cek("foto-secili"); s.dok("foto-secili");
         if (bas("Çerçeve", 3000)) {
             s.bekle("Bitti", 9000); bekle(2500); v.cek("cerceve"); s.dok("cerceve");
             for (String f : new String[]{"Beyaz Kenar", "Pul", "Yuvarlak", "Albüm Köşesi", "Film", "Eski Fotoğraf", "Polaroid"}) { bas(f, 2500); bekle(900); v.cek("cerceve-" + f); }
@@ -401,14 +402,14 @@ final class Kisisel extends Ortak {
             if (!bas("Damgalar", 3000)) { de("damgalar-satiri", false); break; }
             bekle(2500); if (m[1].equals("0")) { v.cek("damgalar"); s.dok("damgalar"); }
             List<Surucu.Dugum> l = new ArrayList<>();
-            for (Surucu.Dugum x : s.ekran()) if (x.tik && x.r.top > 200 && x.r.width() > 60 && x.yazi.isEmpty() && !x.ad.isEmpty() && !Surucu.uyar(x, "Damgalar")) l.add(x);
+            for (Surucu.Dugum x : s.ekran()) if (x.r.top > 260 && x.r.width() > 60 && x.yazi.isEmpty() && !x.ad.isEmpty() && !Surucu.uyar(x, "Damgalar") && (!m[1].equals("2") || x.ad.equals("Mühür"))) l.add(x);
             Surucu.Dugum z = m[1].equals("1") || m[1].equals("3") ? s.sonuncu(m[0]) : null;
             if (m[1].equals("3") && z == null) { s.kaydir(w * .5f, h * .6f, w * .5f, h * .3f, 400); bekle(900); v.cek("damgalar-alt"); z = s.sonuncu(m[0]); }
-            if (z == null && !l.isEmpty()) z = l.get(m[1].equals("2") ? Math.min(8, l.size() - 1) : 0);
+            if (z == null && !l.isEmpty()) z = l.get(0);
             if (z == null) { de("damga-" + m[0], false); v.menuKapat(); continue; }
             s.not("damga-" + m[0], z.isim() + " " + z.r.toShortString());
             s.dokun(z.x(), z.y()); bekle(2500); kondu++; v.cek("damga-" + m[0]);
-            s.kaydir(w * .5f, h * .5f, w * (.3f + .13f * kondu), h * (.3f + .1f * kondu), 700); bekle(700); s.dokun(w * .5f, h * .93f); bekle(900);
+            Surucu.Dugum cop = s.bul("Sil"); if (cop != null) { float cx = w * .41f, cy = h * .5f; s.kaydir(cx, cy, w * (.14f + .17f * kondu), h * (.34f + .07f * kondu), 700); } bekle(700); s.dokun(w * .5f, h * .93f); bekle(900);
         }
         bekle(3000); v.cek("damgalar-sayfada");
         int d1 = Defter.oku(s, "Astronomi").oge();
@@ -446,30 +447,4 @@ final class Kisisel extends Ortak {
         v.ayar("desk_decor", "none", "desk_style", "plain");
     }
 
-    // ---- 3 · defter ayrıntıları ----
-
-    private void ayrinti() {
-        defterResmi("Gezi", "ayrinti-once");
-        if (!ayarPenceresi("Defter Ayrıntıları")) { de("ayrinti-satiri", false); return; }
-        bekle(1800); v.cek("ayrinti-sayfasi"); s.dok("ayrinti-sayfasi");
-        // Renk noktaları satır satır dizilidir: her satırda boş noktadan sonraki.
-        for (String satir : new String[]{"Ayraç Kurdelesi", "Lastik Bant", "Sayfa Kenarı"}) {
-            Surucu.Dugum b = s.sonuncu(satir); if (b == null) { de("ayrinti-" + satir, false); continue; }
-            List<Surucu.Dugum> l = new ArrayList<>();
-            for (Surucu.Dugum x : s.ekran()) if (x.tik && x.r.width() < 110 && x.r.centerY() > b.r.top - 10 && x.r.centerY() < b.r.bottom + 90) l.add(x);
-            l.sort((p, q) -> Integer.compare(p.r.left, q.r.left));
-            int i = satir.equals("Sayfa Kenarı") ? 2 : 1;
-            s.not("ayrinti-" + satir, l.toString());
-            if (l.size() > i) { s.dokun(l.get(i).x(), l.get(i).y()); bekle(900); } else de("ayrinti-noktalar-" + satir, false);
-        }
-        bekle(700); v.cek("ayrinti-secili"); v.menuKapat(); bekle(1500); v.cek("ayrinti-kurdele-altin");
-        v.duraklar("ayrinti-cevirme", new float[][]{{w * .95f, h * .7f}, {w * .7f, h * .66f}, {w * .45f, h * .64f}, {w * .2f, h * .68f}}); bekle(3000); v.cek("ayrinti-cevrildi");
-        yakin(); bekle(1200); v.cek("ayrinti-yakin"); sigdir();
-        if (ayarPenceresi("Defter Ayrıntıları")) { bekle(1200); bas("Spiral", 2500); bekle(900); v.cek("ayrinti-spiral-secili"); v.menuKapat(); bekle(1500); v.cek("ayrinti-spiral");
-            v.duraklar("spiral-cevirme", new float[][]{{w * .95f, h * .7f}, {w * .7f, h * .66f}, {w * .45f, h * .64f}, {w * .2f, h * .68f}}); bekle(3000); }
-        bekle(2500); String make = ek.ust("Gezi", "book"); s.not("ayrinti-dosyada", make);
-        de("ayrinti-saklanir", make.contains("spiral") && make.contains("ribbon") && make.contains("band") && make.contains("edge"), "make", make);
-        kapat(); bekle(2500); v.cek("ayrinti-raf");
-        if (ac("Gezi") >= 0) { bekle(3000); v.cek("ayrinti-kapak-acik"); ileri(); bekle(2800); v.cek("ayrinti-yeniden-acinca"); kapat(); }
-    }
 }

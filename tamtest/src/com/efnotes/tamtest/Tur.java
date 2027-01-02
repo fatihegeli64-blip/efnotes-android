@@ -73,7 +73,7 @@ final class Tur extends Ortak {
 
     private void pencereler() {
         kitapligaDon();
-        yeni("Yeni defter"); s.bekle("Oluştur", 9000); bekle(3000); bak("yeni-defter", "Oluştur", "Sayfa Sayısı", "Tüm Şablonlar");
+        yeni("Yeni defter"); s.bekle("Oluştur", 9000); bekle(3000); bak("yeni-defter", "Oluştur", "Süslü Kâğıtlar"); s.kaydir(w / 2, h * .75f, w / 2, h * .4f, 500); bekle(1200); bak("yeni-defter-alt", "Sayfa Sayısı", "Tüm Şablonlar");
         if (bas("Tüm Şablonlar", 2000)) { bekle(1500); bak("tum-sablonlar"); s.geri(); bekle(900); }
         for (int i = 0; i < 2; i++) { s.kaydir(w / 2, h * .75f, w / 2, h * .4f, 500); bekle(1200); v.cek("yeni-defter-" + i); }
         kitapligaDon();
