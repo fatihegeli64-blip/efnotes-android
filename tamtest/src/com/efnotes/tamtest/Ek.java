@@ -49,6 +49,65 @@ final class Ek extends Ortak {
         bolum("kilit", this::kilitKaydi);
     }
 
+    /** Seçimin kenar işaretleri: kenarından kısalıp uzar (oranı değişir), köşesinden oranıyla büyür; tuvalde yazı seçiliyken de. */
+    void kenar() {
+        hazirla(K, "Kucuk1");
+        stickerKur();
+        bolum("kenar", this::kenarDefter);
+        bolum("kenar-tuval", this::kenarTuval);
+    }
+
+    private void kenarDefter() {
+        defterAc();
+        new Araclar(s).sec("Kalem");
+        boolean kondu = stickerKoy();
+        Rect m = durgunMagenta(3000);
+        de("kenar-sticker-kondu", kondu && m != null && s.var("Kilitle"), "ekranda", String.valueOf(m));
+        if (m == null) return;
+        s.resim("kenar-secili");
+        String[] ad = {"sag", "sol", "ust", "alt"};
+        for (int tip : new int[]{Surucu.PARMAK, Surucu.KALEM}) for (int y = 0; y < 4; y++) for (int kac : new int[]{70, -35}) {
+            Rect q = magenta(); double[] k0 = son();
+            if (q == null || k0 == null) break;
+            float x1 = y == 0 ? q.right : y == 1 ? q.left : q.centerX(), y1 = y == 2 ? q.top : y == 3 ? q.bottom : q.centerY();
+            float dx = y == 0 ? kac : y == 1 ? -kac : 0, dy = y == 2 ? -kac : y == 3 ? kac : 0;
+            s.yol(new float[][]{{x1, y1}, {x1 + dx, y1 + dy}}, 500, tip, 0); bekle(900);
+            double[] k1 = son(); Rect q1 = magenta();
+            boolean yatay = y < 2;
+            int e0 = yatay ? q.width() : q.height(), e1 = q1 == null ? 0 : yatay ? q1.width() : q1.height();
+            int o0 = yatay ? q.height() : q.width(), o1 = q1 == null ? 0 : yatay ? q1.height() : q1.width();
+            de("kenar-" + ad[y] + (kac > 0 ? "-uzar-" : "-kisalir-") + (tip == Surucu.KALEM ? "kalem" : "parmak"),
+                k1 != null && Math.abs(e1 - e0 - kac) < 16 && Math.abs(o1 - o0) < 6 && Math.abs(k1[yatay ? 3 : 2] - k0[yatay ? 3 : 2]) < .6, "once", yaz(k0), "sonra", yaz(k1), "ekran", q + " → " + q1);
+            if (y == 0 && kac > 0) s.resim("kenar-uzadi-" + (tip == Surucu.KALEM ? "kalem" : "parmak"));
+        }
+        Rect q = magenta(); double[] k0 = son();
+        if (q == null || k0 == null) return;
+        s.kaydir(q.right, q.bottom, q.right + 60, q.bottom + 60f * q.height() / q.width(), 500); bekle(900);
+        double[] k1 = son();
+        de("koseden-orani-kalir", k1 != null && k1[2] > k0[2] * 1.1 && Math.abs(k1[2] / k1[3] - k0[2] / k0[3]) < .01, "once", yaz(k0), "sonra", yaz(k1));
+        Rect r = magenta(); k0 = son();
+        if (r != null) { s.kaydir(r.centerX(), r.centerY(), r.centerX() - 60, r.centerY() + 80, 500); bekle(900); k1 = son();
+            de("ortasindan-tasinir", k1 != null && k0 != null && Math.abs(k1[2] - k0[2]) < .6 && Math.abs(k1[3] - k0[3]) < .6 && k1[1] > k0[1] + 30, "once", yaz(k0), "sonra", yaz(k1)); }
+        s.resim("kenar-son");
+    }
+
+    private void kenarTuval() {
+        if (new Tasarim(s).tuvalAc() == null) { de("tuval-acilir", false); return; }
+        bekle(1500);
+        new Araclar(s).sec("Kalem"); bekle(500);
+        float x0 = w * .25f, x1 = w * .55f, y0 = h * .36f, y1 = h * .48f;
+        for (int i = 0; i < 5; i++) { float x = x0 + (x1 - x0) * i / 5f; s.kalem(new float[][]{{x, y1}, {x + (x1 - x0) / 10f, y0}, {x + (x1 - x0) / 5f, y1}}, 500); bekle(200); }
+        new Araclar(s).sec("Kement"); bekle(500);
+        float p = 50;
+        s.kalem(new float[][]{{x0 - p, y0 - p}, {x1 + p, y0 - p}, {x1 + p, y1 + p}, {x0 - p, y1 + p}, {x0 - p, y0 - p}}, 1200); bekle(1200);
+        boolean secili = s.var("Kilitle") || s.var("Sil") || s.var("Kopyala");
+        s.resim("tuval-kenar-secili");
+        int[] once = sayfaResmi();
+        s.kalem(new float[][]{{x1, (y0 + y1) / 2}, {x1 + 140, (y0 + y1) / 2}}, 600); bekle(1200);
+        s.resim("tuval-kenar-uzadi");
+        de("tuvalde-kenardan-uzar", secili && Surucu.fark(once, sayfaResmi()) > .002, "secili", secili, "fark", Surucu.fark(once, sayfaResmi()));
+    }
+
     /** Sıfırdan açılan uygulamada ilk sürükleme: sticker konur konmaz parmakla tutulur; hareketin ortası da görüntülenir. */
     void ilkSurukleme() {
         hazirla(K, "Kucuk1");
