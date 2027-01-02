@@ -2,11 +2,30 @@
  "apk_calismasi": "53316689554",
  "isler": [
   {
-   "ad": "kis-yuz",
+   "ad": "simge-gunc",
    "is": "kisisel",
-   "sure": "3600",
+   "sure": "2400",
    "ekran": "1200 1920 270",
-   "ek": "-e bolum yuz"
+   "ek": "-e bolum simge",
+   "apk2": "53321727801"
+  },
+  {
+   "ad": "yeni-yuz",
+   "is": "kisisel",
+   "sure": "2400",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum yuz",
+   "apk2": "53321727801",
+   "ikili": "eski"
+  },
+  {
+   "ad": "yeni-tur-ayar",
+   "is": "tur",
+   "sure": "3000",
+   "ekran": "1200 1920 270",
+   "ek": "-e bolum ayarlar",
+   "apk2": "53321727801",
+   "ikili": "eski"
   }
  ]
 }
